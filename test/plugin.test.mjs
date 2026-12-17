@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fakeHost } from './harness.mjs'
 import * as plugin from '../index.js'
-import { MEMORY_FILE } from '../engine/store.js'
+import { MEMORY_FILE, getSection } from '../engine/store.js'
 
 const MEM = [
   '# 项目记忆',
@@ -184,7 +184,7 @@ test('工具：search → read → update → delete 全链路，长文本可写
     assert.equal(long.ok, true, '不再有 15 行硬上限，条理清楚的清单可以写')
     const updated = await update.execute({ title: '决定', body: '改用 SQLite 并集中在 repo.ts 查询。' }, exec)
     assert.equal(updated.ok, true, updated.message)
-    assert.ok(readFileSync(join(s.workspace, MEMORY_FILE), 'utf8').includes('repo.ts'))
+    assert.ok(getSection(s.workspace, '决定')?.body.includes('repo.ts'), '更新应落入主题分片并可读回')
 
     const removed = await update.execute({ title: '长清单', mode: 'delete' }, exec)
     assert.equal(removed.ok, true)

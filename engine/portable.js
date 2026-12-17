@@ -1,7 +1,7 @@
 // 可移植记忆交换格式：JSON 包装器，不改变 PROJECT_MEMORY.md 作为唯一事实源。
 // 格式标识 meta-memory/v2，便于导出、备份、跨智能体迁移；MCP/其他工具可直接读取 sections。
 
-import { readMemory, saveMemory, replaceAllMemory, MEMORY_FILE } from './store.js'
+import { readMemory, saveMemory, replaceAllMemory, validateEntry, MEMORY_FILE } from './store.js'
 
 export const FORMAT_ID = 'meta-memory/v2'
 
@@ -43,6 +43,10 @@ export async function importMemory(root, data, options = {}) {
   const parsed = normalizeImport(data)
   if (!parsed.ok) return parsed
   if (options.replace === true) return replaceAllMemory(root, parsed.sections)
+  for (const section of parsed.sections) {
+    const invalid = validateEntry(section.title, section.body)
+    if (invalid !== null) return { ok: false, message: `导入「${section.title || '未命名'}」失败：${invalid}`, imported: 0 }
+  }
   let imported = 0
   for (const section of parsed.sections) {
     const result = await saveMemory(root, { title: section.title, body: section.body })

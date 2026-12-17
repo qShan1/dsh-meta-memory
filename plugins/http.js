@@ -8,7 +8,7 @@
 // 架构：路由表 + 统一错误码；每次请求从 store 的不可变快照取数据，响应带 revision 供面板判断是否变化。
 // 只服务人看的面板概览与分段正文；检索与健康度是 AI 工具（meta_memory_search / meta_memory_health），不暴露给人操作。
 
-import { readMemory, getSection, MEMORY_FILE, HANDOFF_TITLE } from '../engine/store.js'
+import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR } from '../engine/store.js'
 import { assessMemory } from '../engine/health.js'
 import { service, bindEffect, listWorkspaces, resolveRequestWorkspace } from '../engine/host.js'
 
@@ -51,6 +51,8 @@ function table(ctx, config) {
         workspace: root,
         projects: listWorkspaces(ctx),
         file: MEMORY_FILE,
+        layout: memory.layout,
+        shardDir: SHARD_DIR,
         state: config.enabled === false ? 'disabled' : health.status,
         handoff,
         tree: {
@@ -62,6 +64,7 @@ function table(ctx, config) {
           updatedAt: memory.updatedAt,
           sections: memory.sections.map((section) => ({
             title: section.title,
+            file: section.source,
             lines: section.lines,
             chars: section.chars,
             preview: previewOf(section.body),
@@ -74,13 +77,13 @@ function table(ctx, config) {
     '/section': ({ root, query }) => {
       const title = query.get('title') || HANDOFF_TITLE
       const memory = readMemory(root)
-      const found = getSection(root, title)
+      const found = memory.sections.find((section) => section.title === title) ?? null
       if (found === null) return [404, { ok: false, code: 'NOT_FOUND', message: `没有找到「${title}」`, revision: memory.revision }]
       return [200, {
         ok: true,
         revision: memory.revision,
         updatedAt: memory.updatedAt,
-        file: MEMORY_FILE,
+        file: found.source ?? MEMORY_FILE,
         title,
         content: found.body,
         lines: found.lines,

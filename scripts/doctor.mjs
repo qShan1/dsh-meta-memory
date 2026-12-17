@@ -1,11 +1,11 @@
 // 自检：安装状态 + 引擎冒烟。任何一项 FAIL 退出码为 1。
 // 用法：node scripts/doctor.mjs [--profile <dir>] [--json]
 
-import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readlinkSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MEMORY_FILE, saveMemory, readMemory } from '../engine/store.js'
+import { MEMORY_FILE, SHARD_DIR, saveMemory, readMemory, migrateLegacyMemory } from '../engine/store.js'
 import { searchMemory } from '../engine/search.js'
 import { assessMemory } from '../engine/health.js'
 import { exportMemory, importMemory } from '../engine/portable.js'
@@ -77,9 +77,22 @@ try {
   check('读回冒烟：1 条', memory.exists && memory.sections.length === 1)
   const health = assessMemory(memory)
   check('健康度冒烟：能发现缺少接手区', health.status === 'attention' && health.issues.some((issue) => issue.code === 'no_handoff'))
+  const handoff = await saveMemory(workspace, { title: '接手', body: '- 目标　自检接手区。' })
+  const multi = readMemory(workspace)
+  check('多文件冒烟：入口只留接手区，主题写入分片', handoff.ok && multi.layout === 'multi' && multi.sections.length === 2
+    && existsSync(join(workspace, SHARD_DIR)) && !readFileSync(join(workspace, MEMORY_FILE), 'utf8').includes('robocopy'))
   const exported = exportMemory(workspace)
   const restored = await importMemory(join(sandbox, 'restored'), exported, { replace: true })
-  check('可移植导出/导入冒烟', restored.ok && exportMemory(join(sandbox, 'restored')).sections.length === 1)
+  check('可移植导出/导入冒烟', restored.ok && exportMemory(join(sandbox, 'restored')).sections.length === 2)
+  const legacyWs = join(sandbox, 'legacy')
+  mkdirSync(legacyWs, { recursive: true })
+  const legacyText = '# 项目记忆\n\n## 接手\n\n- 旧接手\n\n## 旧主题\n\n- 旧内容\n'
+  writeFileSync(join(legacyWs, MEMORY_FILE), legacyText, 'utf8')
+  const migrated = await migrateLegacyMemory(legacyWs)
+  const afterMigrate = readMemory(legacyWs)
+  check('迁移冒烟：旧单文件转为多文件且原内容保留', migrated.ok && migrated.migrated && afterMigrate.layout === 'multi'
+    && afterMigrate.sections.some((section) => section.title === '旧主题')
+    && !readFileSync(join(legacyWs, MEMORY_FILE), 'utf8').includes('旧内容'))
   const config = resolveConfig({})
   check('配置冒烟：默认注入预算 600', config.maxInjectChars === 600)
 } catch (error) {

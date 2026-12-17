@@ -1,0 +1,57 @@
+// 四个元记忆动作的共享实现：宿主工具与 MCP bridge 复用同一套文案与返回形状。
+
+import { readMemory, getSection, saveMemory, MEMORY_FILE, HANDOFF_TITLE } from './store.js'
+import { searchMemory } from './search.js'
+import { assessMemory } from './health.js'
+
+export function toolSearch(root, args) {
+  const query = typeof args?.query === 'string' ? args.query.trim() : ''
+  if (query === '') return { ok: false, message: 'query 不能为空：给出要查的关键词。', items: [] }
+  const top = Number.isInteger(args?.top) ? Math.min(Math.max(args.top, 1), 20) : 5
+  const result = searchMemory(root, query, top)
+  if (!result.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [] }
+  if (result.items.length === 0) return { ok: true, message: `没有命中「${query}」（共 ${result.total} 条）。`, items: [] }
+  const listing = result.items.map((item, index) => `${index + 1}. ${item.title}（${item.score} 分，${item.lines} 行）\n   ${item.excerpt}`)
+  return {
+    ok: true,
+    message: `命中 ${result.items.length} 条（共 ${result.total} 条）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。`,
+    items: result.items,
+  }
+}
+
+export function toolRead(root, args) {
+  const title = typeof args?.title === 'string' && args.title.trim() !== '' ? args.title.trim() : HANDOFF_TITLE
+  const found = getSection(root, title)
+  if (found === null) {
+    const memory = readMemory(root)
+    if (!memory.exists) return { ok: false, message: `这个项目还没有 ${MEMORY_FILE}。`, title, content: '', lines: 0 }
+    const titles = memory.sections.map((section) => `「${section.title}」`).join('、')
+    return { ok: false, message: `没有找到「${title}」。现有条目：${titles || '（空）'}`, title, content: '', lines: 0 }
+  }
+  return { ok: true, message: `${title}（${found.lines} 行）`, title, content: found.body, lines: found.lines }
+}
+
+export function toolHealth(root, options = {}) {
+  const health = assessMemory(readMemory(root))
+  const lines = [`状态：${health.status}；${health.summary}`]
+  for (const issue of health.issues) lines.push(`- ${issue.message}`)
+  if (options.hint !== false && health.status === 'attention') lines.push('按上面的建议用 meta_memory_update 整理条目；不要删除用户明确要求保留的内容。')
+  return {
+    ok: true,
+    message: lines.join('\n'),
+    status: health.status,
+    summary: health.summary,
+    entries: health.entries,
+    chars: health.chars,
+    issues: health.issues,
+  }
+}
+
+export async function toolUpdate(root, args) {
+  if (args?.mode !== undefined && args.mode !== 'upsert' && args.mode !== 'delete') {
+    return { ok: false, message: 'mode 只能是 upsert 或 delete。', title: '', mode: 'upsert', lines: 0 }
+  }
+  const result = await saveMemory(root, { title: args?.title, body: args?.body, mode: args?.mode })
+  if (!result.ok) return { ok: false, message: result.message, title: result.title ?? '', mode: result.mode ?? 'upsert', lines: 0 }
+  return { ok: true, message: result.message, title: result.title, mode: result.mode, lines: result.lines ?? 0 }
+}

@@ -1,0 +1,394 @@
+// 多文件记忆内核测试：迁移、跨文件一致性、并发写、失败回滚、边界与敏感信息、面板/注入兼容。
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import {
+  mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import {
+  MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, MAX_BODY_CHARS, readMemory, getSection, saveMemory,
+  migrateLegacyMemory, clearMemoryCache, scanSecrets, shardNameOf, shardPathOf, replaceAllMemory,
+} from '../engine/store.js'
+import { searchMemory, rebuildIndex } from '../engine/search.js'
+import { assessMemory } from '../engine/health.js'
+import { buildBlock } from '../plugins/inject.js'
+import { fakeHost, callRoute } from './harness.mjs'
+import * as plugin from '../index.js'
+import { API_PREFIX } from '../plugins/http.js'
+
+function sandbox() {
+  const root = mkdtempSync(join(tmpdir(), 'dfm-multi-'))
+  const workspace = join(root, 'ws')
+  mkdirSync(workspace, { recursive: true })
+  return { root, workspace, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+}
+
+const LEGACY = [
+  '# 项目记忆', '',
+  '## 接手', '- 目标　导出模块验收。', '',
+  '## 决定', '- 数据库选用 SQLite。', '',
+  '## 高价值排错', '- robocopy 遇 EPERM 先关句柄。', '',
+].join('\n')
+
+const readRoot = (ws) => readFileSync(join(ws, MEMORY_FILE), 'utf8')
+const shardNames = (ws) => {
+  try { return readdirSync(join(ws, SHARD_DIR)).filter((name) => name.endsWith('.md')).sort() } catch { return [] }
+}
+
+test('迁移：旧单文件转为入口 + 分片，内容完整且幂等', async () => {
+  const s = sandbox()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), LEGACY, 'utf8')
+    const before = readMemory(s.workspace)
+    assert.equal(before.layout, 'legacy')
+    assert.deepEqual(before.sections.map((x) => x.title), ['接手', '决定', '高价值排错'])
+
+    const result = await migrateLegacyMemory(s.workspace)
+    assert.equal(result.ok, true, result.message)
+    assert.equal(result.migrated, true)
+    assert.equal(result.moved, 2)
+    const rootText = readRoot(s.workspace)
+    assert.ok(rootText.includes('## 接手'))
+    assert.equal(rootText.includes('SQLite'), false)
+    assert.equal(rootText.includes('robocopy'), false)
+    assert.equal(shardNames(s.workspace).length, 2)
+    assert.equal(getSection(s.workspace, '决定').body, '- 数据库选用 SQLite。')
+    assert.equal(getSection(s.workspace, HANDOFF_TITLE).body.trim(), '- 目标　导出模块验收。')
+    const after = readMemory(s.workspace)
+    assert.equal(after.layout, 'multi')
+    assert.deepEqual(after.sections.map((x) => x.title).sort(), ['决定', '接手', '高价值排错'].sort())
+
+    const again = await migrateLegacyMemory(s.workspace)
+    assert.equal(again.ok, true)
+    assert.equal(again.migrated, false)
+    assert.equal(readRoot(s.workspace), rootText)
+  } finally { s.cleanup() }
+})
+
+test('迁移：首次写入主题时自动迁移，旧条目保留', async () => {
+  const s = sandbox()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), LEGACY, 'utf8')
+    const saved = await saveMemory(s.workspace, { title: '新主题', body: '- 新内容' })
+    assert.equal(saved.ok, true, saved.message)
+    assert.equal(readMemory(s.workspace).layout, 'multi')
+    assert.equal(getSection(s.workspace, '新主题').body, '- 新内容')
+    assert.equal(getSection(s.workspace, '决定').body, '- 数据库选用 SQLite。')
+    assert.equal(readRoot(s.workspace).includes('新主题'), false)
+    assert.equal(shardNames(s.workspace).length, 3)
+  } finally { s.cleanup() }
+})
+
+test('迁移：目标分片冲突时中止，不改入口也不改已有分片', async () => {
+  const s = sandbox()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), LEGACY, 'utf8')
+    mkdirSync(join(s.workspace, SHARD_DIR), { recursive: true })
+    const conflict = join(s.workspace, SHARD_DIR, shardNameOf('决定'))
+    writeFileSync(conflict, '# 决定\n\n- 完全不同的内容\n', 'utf8')
+    const result = await migrateLegacyMemory(s.workspace)
+    assert.equal(result.ok, false)
+    assert.match(result.message, /迁移中止/)
+    assert.equal(readRoot(s.workspace), LEGACY)
+    assert.equal(readFileSync(conflict, 'utf8'), '# 决定\n\n- 完全不同的内容\n')
+    assert.deepEqual(shardNames(s.workspace), [shardNameOf('决定')])
+    assert.equal(existsSync(join(s.workspace, SHARD_DIR, '.journal.json')), false)
+  } finally { s.cleanup() }
+})
+
+test('迁移：journal 无法写入时不产生分片、原入口文件不变', async () => {
+  const s = sandbox()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), LEGACY, 'utf8')
+    mkdirSync(join(s.workspace, SHARD_DIR, '.journal.json'), { recursive: true })
+    const result = await migrateLegacyMemory(s.workspace)
+    assert.equal(result.ok, false)
+    assert.equal(readRoot(s.workspace), LEGACY)
+    assert.deepEqual(shardNames(s.workspace), [])
+    assert.equal(readMemory(s.workspace).layout, 'legacy')
+  } finally { s.cleanup() }
+})
+
+test('迁移：敏感信息写入在校验阶段被拒，不会触发迁移或落盘', async () => {
+  const s = sandbox()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), LEGACY, 'utf8')
+    const bad = await saveMemory(s.workspace, { title: '密钥', body: 'api_key=sk-abcdefghijklmnopqrstuvwx' })
+    assert.equal(bad.ok, false)
+    assert.match(bad.message, /敏感|密钥/)
+    assert.equal(readRoot(s.workspace), LEGACY)
+    assert.equal(existsSync(join(s.workspace, SHARD_DIR)), false)
+    assert.equal(readMemory(s.workspace).layout, 'legacy')
+  } finally { s.cleanup() }
+})
+
+test('跨文件：入口只存接手区，主题分片可读、可改、可删，搜索覆盖全部文件', async () => {
+  const s = sandbox()
+  try {
+    assert.equal((await saveMemory(s.workspace, { title: '接手', body: '- 目标　跑通导出' })).ok, true)
+    assert.equal((await saveMemory(s.workspace, { title: '决定', body: '- 数据库选用 SQLite，不引 ORM。' })).ok, true)
+    assert.equal((await saveMemory(s.workspace, { title: 'SQLite 选型', body: '- 导出分页与索引都走 SQLite，批量写入用事务。' })).ok, true)
+    const rootText = readRoot(s.workspace)
+    assert.ok(rootText.includes('## 接手'))
+    assert.equal(rootText.includes('SQLite'), false)
+    assert.equal(shardNames(s.workspace).length, 2)
+    const memory = readMemory(s.workspace)
+    assert.equal(memory.layout, 'multi')
+    assert.equal(memory.sections.length, 3)
+    assert.equal(memory.sections.find((x) => x.title === '决定').source, `${SHARD_DIR}/${shardNameOf('决定')}`)
+
+    const hit = searchMemory(s.workspace, 'SQLite', 5)
+    assert.equal(hit.items[0].title, 'SQLite 选型')
+    assert.ok(hit.items.some((x) => x.title === '决定'))
+    assert.equal(hit.revision, memory.revision)
+
+    const upd = await saveMemory(s.workspace, { title: '决定', body: '- 数据库选用 SQLite + FTS5。' })
+    assert.equal(upd.ok, true)
+    assert.equal(upd.created, false)
+    assert.equal(searchMemory(s.workspace, 'SQLite', 5).revision, upd.revision)
+    assert.equal(getSection(s.workspace, '决定').body.includes('FTS5'), true)
+
+    const del = await saveMemory(s.workspace, { title: '决定', mode: 'delete' })
+    assert.equal(del.ok, true)
+    assert.equal(del.removed, true)
+    assert.equal(getSection(s.workspace, '决定'), null)
+    assert.equal(shardNames(s.workspace).length, 1)
+    assert.ok(readRoot(s.workspace).includes('跑通导出'))
+    const delHandoff = await saveMemory(s.workspace, { title: '接手', mode: 'delete' })
+    assert.equal(delHandoff.ok, true)
+    assert.equal(readRoot(s.workspace).includes('跑通导出'), false)
+    assert.equal(readMemory(s.workspace).sections.some((x) => x.title === '接手'), false)
+  } finally { s.cleanup() }
+})
+
+test('跨文件：外部改动分片、新增分片或修改入口后快照自动失效', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　初始' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 旧结论' })
+    const first = readMemory(s.workspace)
+    assert.equal(first.sections.find((x) => x.title === '决定').body, '- 旧结论')
+
+    const shardPath = shardPathOf(s.workspace, '决定')
+    writeFileSync(shardPath, '# 决定\n\n- 外部写入的新结论，长度不同\n', 'utf8')
+    // 原地改写不改变目录 mtime，最迟在第 256 次读取的兜底校验时被发现。
+    let second = readMemory(s.workspace)
+    for (let i = 0; i < 256 && !/外部写入/.test(second.sections.find((x) => x.title === '决定').body); i += 1) {
+      second = readMemory(s.workspace)
+    }
+    assert.notEqual(second.revision, first.revision)
+    assert.match(second.sections.find((x) => x.title === '决定').body, /外部写入/)
+
+    const extraName = shardNameOf('外部新增')
+    writeFileSync(join(s.workspace, SHARD_DIR, extraName), '# 外部新增\n\n- 直接落盘的分片\n', 'utf8')
+    const third = readMemory(s.workspace)
+    assert.ok(third.sections.some((x) => x.title === '外部新增'))
+    assert.ok(searchMemory(s.workspace, '落盘', 5).items.some((x) => x.title === '外部新增'))
+
+    writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n\n- 入口被外部改写，长度也变了\n', 'utf8')
+    const fourth = readMemory(s.workspace)
+    assert.match(fourth.sections.find((x) => x.title === '接手').body, /外部改写/)
+  } finally { s.cleanup() }
+})
+
+test('跨文件：重复标题被健康度发现，索引可显式重建', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　继续' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 分片里的决定' })
+    // 手工把同名主题写进入口文件，制造跨文件重复。
+    writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n\n- 目标　继续\n\n## 决定\n\n- 入口里的决定\n', 'utf8')
+    const memory = readMemory(s.workspace)
+    assert.equal(memory.sections.filter((x) => x.title === '决定').length, 2)
+    const health = assessMemory(memory)
+    assert.ok(health.issues.some((x) => x.code === 'duplicate_titles'))
+
+    searchMemory(s.workspace, '决定', 5)
+    const rebuilt = rebuildIndex(s.workspace)
+    assert.equal(rebuilt.sections, 3)
+    assert.ok(rebuilt.terms > 0)
+    assert.equal(rebuilt.revision, readMemory(s.workspace).revision)
+  } finally { s.cleanup() }
+})
+
+test('并发：多个进程同时写不同主题，全部保留且锁串行生效', async () => {
+  const s = sandbox()
+  try {
+    const storeUrl = pathToFileURL(resolve('engine/store.js')).href
+    const script = `
+      const mod = await import(${JSON.stringify(storeUrl)})
+      const r = await mod.saveMemory(process.env.MM_ROOT, { title: process.env.MM_TITLE, body: '- 记录 ' + process.env.MM_TITLE })
+      console.log(JSON.stringify(r))
+      process.exit(r.ok ? 0 : 1)
+    `
+    const titles = ['并发-A', '并发-B', '并发-C', '并发-D', '并发-E', '并发-F']
+    const results = await Promise.all(titles.map((title) => new Promise((resolveDone, reject) => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+        env: { ...process.env, MM_ROOT: s.workspace, MM_TITLE: title },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      let out = ''
+      let err = ''
+      child.stdout.on('data', (chunk) => { out += chunk })
+      child.stderr.on('data', (chunk) => { err += chunk })
+      child.on('error', reject)
+      child.on('close', (code) => resolveDone({ code, out: out.trim(), err: err.trim() }))
+    })))
+    for (const result of results) {
+      assert.equal(result.code, 0, result.err || result.out)
+      assert.equal(JSON.parse(result.out.split('\n').pop()).ok, true)
+    }
+    assert.equal((await saveMemory(s.workspace, { title: '接手', body: '- 并发后接手' })).ok, true)
+    const memory = readMemory(s.workspace)
+    for (const title of titles) {
+      assert.equal(getSection(s.workspace, title)?.body, `- 记录 ${title}`, title)
+    }
+    assert.equal(memory.sections.length, titles.length + 1)
+    assert.equal(shardNames(s.workspace).length, titles.length)
+  } finally { s.cleanup() }
+})
+
+test('失败回滚：.projectmemory 被同名文件占用时写入失败，入口文件不变', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　安全写入' })
+    rmSync(join(s.workspace, SHARD_DIR), { recursive: true, force: true })
+    writeFileSync(join(s.workspace, SHARD_DIR), '挡住目录', 'utf8')
+    const before = readRoot(s.workspace)
+    const failed = await saveMemory(s.workspace, { title: '决定', body: '- 这条写不进去' })
+    assert.equal(failed.ok, false)
+    assert.equal(readRoot(s.workspace), before)
+    assert.equal(statSync(join(s.workspace, SHARD_DIR)).isFile(), true)
+    assert.equal((await saveMemory(s.workspace, { title: '接手', body: '- 改成新目标' })).ok, true)
+    assert.match(readRoot(s.workspace), /改成新目标/)
+  } finally { s.cleanup() }
+})
+
+test('边界：8000 字符可写、8001 拒绝、CRLF 归一化、标题换行拒绝、路径安全', async () => {
+  const s = sandbox()
+  try {
+    const exact = 'a'.repeat(MAX_BODY_CHARS)
+    assert.equal((await saveMemory(s.workspace, { title: '上限内', body: exact })).ok, true)
+    assert.equal(readMemory(s.workspace).sections.find((x) => x.title === '上限内').body.length, MAX_BODY_CHARS)
+    const tooLong = await saveMemory(s.workspace, { title: '超限', body: 'a'.repeat(MAX_BODY_CHARS + 1) })
+    assert.equal(tooLong.ok, false)
+    assert.match(tooLong.message, /超过单条上限/)
+    assert.equal(getSection(s.workspace, '超限'), null)
+
+    const crlf = await saveMemory(s.workspace, { title: '换行', body: '第一行\r\n第二行\r\n' })
+    assert.equal(crlf.ok, true)
+    const body = getSection(s.workspace, '换行').body
+    assert.equal(body, '第一行\n第二行')
+    assert.equal(body.includes('\r'), false)
+
+    assert.equal((await saveMemory(s.workspace, { title: '坏\n标题', body: 'x' })).ok, false)
+    assert.equal((await saveMemory(s.workspace, { title: '   ', body: 'x' })).ok, false)
+
+    const evil = '../../evil'
+    assert.equal((await saveMemory(s.workspace, { title: evil, body: '- 合法内容' })).ok, true)
+    const evilPath = shardPathOf(s.workspace, evil)
+    assert.equal(dirname(evilPath), join(s.workspace, SHARD_DIR))
+    assert.equal(existsSync(join(s.root, 'evil.md')), false)
+    assert.equal(getSection(s.workspace, evil).body, '- 合法内容')
+
+    const reserved = await saveMemory(s.workspace, { title: 'CON', body: '- 保留名也能安全落盘' })
+    assert.equal(reserved.ok, true)
+    assert.ok(shardNameOf('CON').startsWith('t-CON-'))
+  } finally { s.cleanup() }
+})
+
+test('敏感信息：各类密钥、令牌、内网地址都被拦截且不落盘', async () => {
+  const cases = [
+    'sk-abcdefghijklmnopqrstuvwx',
+    'ghp_abcdefghijklmnopqrstuvwxyz',
+    'AKIAABCDEFGHIJKLMNOP',
+    'password=hunter2',
+    '密码：abc123',
+    '-----BEGIN RSA PRIVATE KEY-----',
+    'Authorization: Bearer abcdefghijklmnop',
+    '服务地址 192.168.1.20',
+  ]
+  for (const content of cases) {
+    const s = sandbox()
+    try {
+      assert.ok(scanSecrets(content).length > 0, content)
+      const res = await saveMemory(s.workspace, { title: '敏感', body: content })
+      assert.equal(res.ok, false, content)
+      assert.equal(existsSync(join(s.workspace, MEMORY_FILE)), false, content)
+      assert.equal(existsSync(join(s.workspace, SHARD_DIR)), false, content)
+    } finally { s.cleanup() }
+  }
+})
+
+test('兼容：导入替换会清理旧分片，只保留新条目', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 旧接手' })
+    await saveMemory(s.workspace, { title: '旧主题', body: '- 应被清理' })
+    const replaced = await replaceAllMemory(s.workspace, [
+      { title: '接手', body: '- 新接手' },
+      { title: '新主题', body: '- 新内容' },
+    ])
+    assert.equal(replaced.ok, true, replaced.message)
+    assert.deepEqual(readMemory(s.workspace).sections.map((x) => x.title).sort(), ['接手', '新主题'].sort())
+    assert.equal(getSection(s.workspace, '旧主题'), null)
+    assert.deepEqual(shardNames(s.workspace), [shardNameOf('新主题')])
+  } finally { s.cleanup() }
+})
+
+test('读取：冷读直接定位目标分片，手写文件名与入口重复标题走正确回退', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　冷读测试' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 分片里的决定' })
+    clearMemoryCache()
+    const shard = getSection(s.workspace, '决定')
+    assert.equal(shard.body, '- 分片里的决定')
+    assert.equal(shard.source, `${SHARD_DIR}/${shardNameOf('决定')}`)
+    assert.equal(getSection(s.workspace, '接手').source, MEMORY_FILE)
+    assert.equal(getSection(s.workspace, '不存在'), null)
+
+    writeFileSync(join(s.workspace, SHARD_DIR, '手写名字.md'), '# 手写主题\n\n- 手写内容\n', 'utf8')
+    clearMemoryCache()
+    const manual = getSection(s.workspace, '手写主题')
+    assert.equal(manual.body, '- 手写内容')
+    assert.equal(manual.source, `${SHARD_DIR}/手写名字.md`)
+
+    clearMemoryCache()
+    writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n\n- 目标　冷读测试\n\n## 决定\n\n- 入口里的决定\n', 'utf8')
+    const fromRoot = getSection(s.workspace, '决定')
+    assert.equal(fromRoot.body.trim(), '- 入口里的决定')
+    assert.equal(fromRoot.source, MEMORY_FILE)
+  } finally { s.cleanup() }
+})
+
+test('宿主兼容：多文件下注入块短而含接手区与标题，面板 overview/section 返回真实文件', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　完成多文件面板。' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 采用入口 + 主题分片布局。' })
+    const block = buildBlock(s.workspace, { maxInjectChars: 600 })
+    assert.ok(block.includes('完成多文件面板'))
+    assert.ok(block.includes('「决定」'))
+    assert.equal(block.includes('采用入口 + 主题分片布局'), false)
+
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, {})
+    const overview = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.equal(overview.status, 200)
+    assert.equal(overview.json.layout, 'multi')
+    assert.equal(overview.json.shardDir, SHARD_DIR)
+    assert.equal(overview.json.file, MEMORY_FILE)
+    assert.equal(overview.json.tree.sections.find((x) => x.title === '接手').file, MEMORY_FILE)
+    assert.equal(overview.json.tree.sections.find((x) => x.title === '决定').file, `${SHARD_DIR}/${shardNameOf('决定')}`)
+
+    const section = await callRoute(host.routes.get(`${API_PREFIX}/section`), { url: '/x?title=' + encodeURIComponent('决定') })
+    assert.equal(section.status, 200)
+    assert.equal(section.json.file, `${SHARD_DIR}/${shardNameOf('决定')}`)
+    assert.match(section.json.content, /入口 \+ 主题分片/)
+  } finally { s.cleanup() }
+})

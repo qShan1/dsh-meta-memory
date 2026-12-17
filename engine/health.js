@@ -1,5 +1,5 @@
 // 记忆健康度：给 AI 看的诊断结果（工具 meta_memory_health 与提示注入），不是给人改写的操作面板。
-// 只读计算，不写文件、不删条目；人看的状态只用面板上的动效表示。
+// 只读计算，不写文件、不删条目；快照对象不可变，诊断结果按快照缓存。
 
 import { HANDOFF_TITLE, MAX_BODY_CHARS, scanSecrets } from './store.js'
 
@@ -8,10 +8,9 @@ export const LONG_SECTIONS = 40
 export const LONG_SECTION_LINES = 120
 export const LONG_SECTION_CHARS = 4000
 
-/**
- * @param {ReturnType<import('./store.js').readMemory>} memory
- */
-export function assessMemory(memory) {
+const healthCache = new WeakMap()
+
+function computeHealth(memory) {
   const base = {
     status: 'missing',
     summary: '这个项目还没有记忆文件。',
@@ -67,4 +66,16 @@ export function assessMemory(memory) {
     summary: `需要整理：${issues.map((issue) => issue.code).join('、')}。`,
     issues,
   }
+}
+
+/**
+ * @param {ReturnType<import('./store.js').readMemory>} memory
+ */
+export function assessMemory(memory) {
+  if (memory !== null && typeof memory === 'object' && Object.isFrozen(memory)) {
+    let cached = healthCache.get(memory)
+    if (cached === undefined) { cached = computeHealth(memory); healthCache.set(memory, cached) }
+    return cached
+  }
+  return computeHealth(memory)
 }

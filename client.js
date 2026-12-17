@@ -38,13 +38,13 @@ window.__ModuleLoader__.load({
 
     const DICT_ZH = {
       'meta.title': '元记忆',
-      'meta.description': '把项目根的 PROJECT_MEMORY.md 变成长期记忆：接手区注入、智能体读写与健康检查、只读面板。',
+      'meta.description': '把项目根的 PROJECT_MEMORY.md 入口与 .projectmemory/ 主题分片变成长期记忆：接手区注入、智能体读写与健康检查、只读面板。',
       'tab.memory': '元记忆',
       'tab.handoff': '接手区',
       'tab.tree': '目录',
       'tab.listLabel': '元记忆视图',
       'panel.title': '元记忆',
-      'panel.subtitle': '当前项目的 PROJECT_MEMORY.md；智能体读写的同一份 Markdown。',
+      'panel.subtitle': '当前项目的 PROJECT_MEMORY.md 入口与 .projectmemory/ 主题分片；智能体读写的同一份 Markdown。',
       'action.refresh': '刷新',
       'action.retry': '重试',
       'action.copy': '复制',
@@ -91,13 +91,13 @@ window.__ModuleLoader__.load({
 
     const DICT_EN = {
       'meta.title': 'Meta Memory',
-      'meta.description': 'Turns PROJECT_MEMORY.md in the project root into long-term memory: handoff injection, agent tools and health checks, read-only panel.',
+      'meta.description': 'Turns the PROJECT_MEMORY.md entry and .projectmemory/ topic shards in the project into long-term memory: handoff injection, agent tools and health checks, read-only panel.',
       'tab.memory': 'Meta Memory',
       'tab.handoff': 'Handoff',
       'tab.tree': 'Outline',
       'tab.listLabel': 'Meta Memory views',
       'panel.title': 'Meta Memory',
-      'panel.subtitle': 'PROJECT_MEMORY.md of this project; the same Markdown the agent reads and writes.',
+      'panel.subtitle': 'PROJECT_MEMORY.md entry and .projectmemory/ topic shards of this project; the same Markdown the agent reads and writes.',
       'action.refresh': 'Refresh',
       'action.retry': 'Retry',
       'action.copy': 'Copy',
@@ -554,6 +554,7 @@ window.__ModuleLoader__.load({
           if (mine !== detailSeq.current) return
           setDetail({
             title: data.title ?? title,
+            file: data.file ?? '',
             content: data.content ?? '',
             lines: data.lines ?? 0,
             chars: data.chars ?? (data.content ?? '').length,
@@ -702,7 +703,7 @@ window.__ModuleLoader__.load({
             ),
           ),
           h('div', { className: 'fm-meta' },
-            h('span', null, t('detail.file') + ' ' + (overview?.file ?? 'PROJECT_MEMORY.md')),
+            h('span', null, t('detail.file') + ' ' + (detail.file || overview?.file || 'PROJECT_MEMORY.md')),
             h('span', null, t('detail.lines', { count: detail.lines })),
             h('span', null, t('detail.chars', { count: detail.chars })),
           ),

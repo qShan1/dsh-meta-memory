@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": false,
   "type": "module",
-  "description": "元记忆：DeepSeek Harness 的项目长期记忆插件。单文件 Markdown、短提示注入、智能体工具、只读面板、MCP 桥与可移植导出。",
+  "description": "元记忆：DeepSeek Harness 的项目长期记忆插件。多文件 Markdown、短提示注入、智能体工具、只读面板、MCP 桥与可移植导出。",
   "icon": "icon.svg",
   "main": "index.js",
   "license": "MIT",

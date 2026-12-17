@@ -1,0 +1,56 @@
+{
+  "layout": "legacy",
+  "sections": 40,
+  "fixtureChars": 9673,
+  "node": "v22.23.2",
+  "platform": "win32",
+  "results": {
+    "searchHot": {
+      "medianMs": 0.0943,
+      "meanMs": 0.0943,
+      "p95Ms": null,
+      "iterations": 2000
+    },
+    "readHot": {
+      "medianMs": 0.00646,
+      "meanMs": 0.00646,
+      "p95Ms": null,
+      "iterations": 3000
+    },
+    "healthHot": {
+      "medianMs": 0.01623,
+      "meanMs": 0.01623,
+      "p95Ms": null,
+      "iterations": 1000
+    },
+    "searchCold": {
+      "medianMs": 0.372,
+      "meanMs": 0.3894,
+      "p95Ms": 0.6113,
+      "iterations": 30
+    },
+    "readCold": {
+      "medianMs": 0.1912,
+      "meanMs": 0.2161,
+      "p95Ms": 0.3596,
+      "iterations": 30
+    },
+    "healthCold": {
+      "medianMs": 0.1895,
+      "meanMs": 0.2241,
+      "p95Ms": 0.3194,
+      "iterations": 30
+    },
+    "writeUpsert": {
+      "medianMs": 1.4757,
+      "meanMs": 1.5979,
+      "p95Ms": 2.8388,
+      "iterations": 20
+    }
+  },
+  "memory": {
+    "heapUsedMB": 4.63,
+    "rssMB": 37.71,
+    "snapshotHeapDeltaKB": 63.8
+  }
+}

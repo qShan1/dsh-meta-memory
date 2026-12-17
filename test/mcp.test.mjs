@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MEMORY_FILE } from '../engine/store.js'
+import { MEMORY_FILE, getSection } from '../engine/store.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const mcpPath = join(root, 'bin', 'meta-memory-mcp.mjs')
@@ -66,7 +66,7 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
 
     const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', body: '- 使用 MCP 共享记忆' } })
     assert.equal(update.result.isError, undefined, JSON.stringify(update))
-    assert.ok(readFileSync(join(workspace, MEMORY_FILE), 'utf8').includes('使用 MCP 共享记忆'))
+    assert.ok(getSection(workspace, '约定')?.body.includes('使用 MCP 共享记忆'), '非接手条目应写入 .projectmemory 分片并可读回')
   } finally {
     child.kill()
     rmSync(sandbox, { recursive: true, force: true })

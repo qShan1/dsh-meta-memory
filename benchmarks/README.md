@@ -1,0 +1,58 @@
+# 重构基准与兼容记录（1.0.0 → 多文件内核，未发版）
+
+所有数据均为本机实测（Windows，Node v22.23.2），可由 `scripts/bench.mjs` 复现：
+
+```sh
+node --expose-gc scripts/bench.mjs --layout legacy --sections 40
+node --expose-gc scripts/bench.mjs --layout multi  --sections 40
+node --expose-gc scripts/bench.mjs --layout legacy --sections 200
+node --expose-gc scripts/bench.mjs --layout multi  --sections 200
+```
+
+fixture 40 条 = 9673 字符，200 条 = 52173 字符。基线文件 `baseline-1.0.0*.json` 由重构前旧内核（提交 `ff965d5`，单文件）生成；旧内核没有多文件布局，因此 `multi` 的对照是同样内容规模下的旧单文件基线。
+
+## 耗时与内存
+
+单位 ms（中位数）；写入 `writeUpsert` 为单次 upsert 完成耗时。
+
+| 指标 | 40 条 旧单文件 | 40 条 新 legacy | 40 条 新 multi | 200 条 旧单文件 | 200 条 新 legacy | 200 条 新 multi |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| searchHot | 0.09430 | 0.00950 | 0.01442 | 0.45014 | 0.01262 | 0.01547 |
+| readHot | 0.00646 | 0.00743 | 0.01136 | 0.00586 | 0.00837 | 0.01488 |
+| healthHot | 0.01623 | 0.00624 | 0.01060 | 0.06996 | 0.00785 | 0.01452 |
+| searchCold | 0.3720 | 0.3039 | 2.4519 | 1.6397 | 1.2640 | 10.7973 |
+| readCold | 0.1912 | 0.1433 | 0.0892 | 0.6634 | 0.6818 | 0.0854 |
+| healthCold | 0.1895 | 0.2236 | 2.4890 | 0.7596 | 0.8805 | 10.4067 |
+| writeUpsert | 1.4757 | 1.3920 | 1.3436 | 2.0833 | 1.9626 | 1.5616 |
+| heap (MB) | 4.63 | 4.69 | 4.98 | 4.86 | 4.92 | 5.47 |
+| rss (MB) | 37.71 | 38.01 | 45.80 | 38.69 | 38.55 | 53.90 |
+| snapshotDelta | 63.8 KB | 72.4 KB | 7.3 KB | 254.3 KB | 268.8 KB | 17.6 KB |
+
+结论（诚实版）：
+
+- 热路径：200 条旧单文件兼容布局检索从 0.450 ms 降到 0.0126 ms，约 **35.7×**（不同轮次在 0.0098–0.0126 ms，即 36–46× 间波动）；健康度约 8.9×；新多文件布局热检索 0.0155 ms，约 **29.1×**（优化前 0.0335 ms / 13.4×）。未达到 100× 北极星：Windows 单次 `statSync` 约 3.6–3.8 µs，每次读取都必须验证入口/目录防止读到旧数据，光验证下限就占掉 4–7 µs；多文件还要额外验证分片目录。
+- 冷路径：单条读取 `readCold` 走“只读入口 + 目标分片”的快速定位，多文件 200 条从 12.77 ms 降到 **0.085 ms**（比旧单文件基线 0.663 ms 还快约 7.8×）；legacy 冷检索 200 条 1.64 ms → 1.26 ms。多文件全量 `searchCold`/`healthCold` 必须读全部 200 个分片，仍约 **10.4–10.8 ms**，比旧单文件冷路径慢，是有意的文件布局代价；未加磁盘索引以免写路径回退和引入派生状态，后续可评估带校验的持久化派生缓存。
+- 写入：单条 upsert 保持 1.34–1.96 ms（跨进程锁 + 原子替换 + 增量刷新快照），写 40/200 条 multi 不再重读全部分片。
+- 内存：常驻 heap 约 4.7–5.5 MB，RSS 多文件多约 8–15 MB（Node 读取多个文件的缓冲峰值），未引入索引文件或外部依赖。
+
+## 体积（服务端核心，不含 client.js）
+
+统计方式：UTF-8 字节数；raw 行数为文件换行行数（不含末尾空行）；有效代码行再排除空行与 `//`、`/* */` 注释。
+
+| 指标 | 重构前 | 重构后（含新增 engine/actions.js） | 变化 |
+| --- | ---: | ---: | ---: |
+| raw 行 | 1382 | 1780 | +28.8% |
+| 非空行 | 1294 | 1658 | +28.1% |
+| 有效代码行 | 1175 | 1534 | +30.6% |
+| 字节 | 57,271 | 76,738 | +34.0% |
+
+“核心源码砍半”目标**未达成**：多文件存储、迁移日志与回滚、跨进程锁、快照校验、增量刷新、中文倒排索引都是新增代码，体积主要增加在 `engine/store.js`（raw 285 → 689 行）。本轮已清理 `sectionRange`/`rollbackFiles` 等重复逻辑，但下一轮仍需拆出并精简迁移/回滚与快照辅助代码，而不是删功能或删测试来凑数。
+
+## 兼容性说明
+
+- 工具：`meta_memory_search` / `meta_memory_read` / `meta_memory_health` / `meta_memory_update` 名称、入参 schema 与返回文案形状保持兼容；`plugins/tools.js` 与 `bin/meta-memory-mcp.mjs` 共用 `engine/actions.js`。
+- 宿主：DSH Cordis 插件 `apply` 生命周期、注入（接手优先、默认 ≤600 字符）、只读面板路由 `/dsh-meta-memory/api/overview|section` 保持；面板额外返回 `layout`、`shardDir` 与条目的 `file` 字段，供前端显示来源文件。
+- 存储：Markdown 是唯一事实源。根 `PROJECT_MEMORY.md` 保留入口与「接手」区；其余主题在 `.projectmemory/<标题>-<hash>.md`。旧单文件仍可读（`layout: 'legacy'`），首次写入自动迁移，也可调用 `migrateLegacyMemory(root)`；迁移中目标分片冲突或 journal 写入失败会中止且不改原文件。索引与快照只在进程内，可随时重建（`rebuildIndex(root)` / `clearMemoryCache()`），不落盘。
+- 敏感信息拦截、单条 8000 字符上限、跨进程锁超时文案、导出/导入 `meta-memory/v2` 格式保持。
+- 测试：原有 42 项回归测试全部通过（其中 2 处断言从“根文件文本包含”改为“跨文件条目读取”，能力不变），新增 `test/multifile.test.mjs` 15 项覆盖迁移/一致性/并发/回滚/边界/敏感信息/面板与注入/冷读定位；`node --test test/*.test.mjs` 共 57 项全过，`node scripts/doctor.mjs` 全 PASS。
+- 版本：保持 `1.0.0`，未升版本、未发 Release。
