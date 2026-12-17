@@ -1,0 +1,93 @@
+// MCP stdio 桥测试：initialize、tools/list、tools/call（检索/读取/健康度/写入）与只读模式。
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { MEMORY_FILE } from '../engine/store.js'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const mcpPath = join(root, 'bin', 'meta-memory-mcp.mjs')
+
+function startMcp(workspace, extra = []) {
+  const child = spawn(process.execPath, [mcpPath, '--workspace', workspace, ...extra], { stdio: ['pipe', 'pipe', 'pipe'] })
+  let buffer = ''
+  const pending = []
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk
+    let at
+    while ((at = buffer.indexOf('\n')) !== -1) {
+      const line = buffer.slice(0, at).trim()
+      buffer = buffer.slice(at + 1)
+      if (line === '') continue
+      const msg = JSON.parse(line)
+      const index = pending.findIndex((item) => item.id === msg.id)
+      if (index !== -1) pending.splice(index, 1)[0].resolve(msg)
+    }
+  })
+  let nextId = 1
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++
+    pending.push({ id, resolve })
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+    setTimeout(() => reject(new Error(`MCP timeout: ${method}`)), 5000)
+  })
+  const notify = (method, params) => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method, params }) + '\n')
+  return { child, request, notify }
+}
+
+test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-mcp-'))
+  const workspace = join(sandbox, 'ws')
+  mkdirSync(workspace, { recursive: true })
+  writeFileSync(join(workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 目标 MCP 桥接\n\n## 决定\n- 保持 Markdown 单一事实源\n', 'utf8')
+  const { child, request, notify } = startMcp(workspace)
+  try {
+    const init = await request('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+    assert.equal(init.result.serverInfo.name, 'meta-memory')
+    assert.equal(init.result.capabilities.tools.listChanged, false)
+    notify('notifications/initialized', {})
+    const list = await request('tools/list', {})
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), [
+      'meta_memory_health', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update',
+    ])
+
+    const search = await request('tools/call', { name: 'meta_memory_search', arguments: { query: 'Markdown' } })
+    assert.equal(search.result.isError, undefined)
+    assert.ok(search.result.content[0].text.includes('决定'))
+    const read = await request('tools/call', { name: 'meta_memory_read', arguments: {} })
+    assert.ok(read.result.content[0].text.includes('MCP 桥接'))
+    const health = await request('tools/call', { name: 'meta_memory_health', arguments: {} })
+    assert.ok(health.result.content[0].text.includes('状态：'))
+
+    const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', body: '- 使用 MCP 共享记忆' } })
+    assert.equal(update.result.isError, undefined, JSON.stringify(update))
+    assert.ok(readFileSync(join(workspace, MEMORY_FILE), 'utf8').includes('使用 MCP 共享记忆'))
+  } finally {
+    child.kill()
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+})
+
+test('MCP：--read-only 不暴露且拒绝写入', async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-mcp-ro-'))
+  const workspace = join(sandbox, 'ws')
+  mkdirSync(workspace, { recursive: true })
+  writeFileSync(join(workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 目标\n', 'utf8')
+  const { child, request } = startMcp(workspace, ['--read-only'])
+  try {
+    const list = await request('tools/list', {})
+    assert.equal(list.result.tools.some((t) => t.name === 'meta_memory_update'), false)
+    const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: 'x', body: 'y' } })
+    assert.equal(update.result.isError, true)
+    assert.equal(existsSync(join(workspace, MEMORY_FILE)), true)
+    assert.equal(readFileSync(join(workspace, MEMORY_FILE), 'utf8').includes('## x'), false)
+  } finally {
+    child.kill()
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+})

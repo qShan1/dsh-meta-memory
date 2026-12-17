@@ -1,0 +1,249 @@
+// 插件注册测试：按官方契约验证注入段、工具注册、路由注册与卸载。
+// 重新设计后：只有一个注入段、四个工具、两条只读路由，不再注册直写守卫。
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fakeHost } from './harness.mjs'
+import * as plugin from '../index.js'
+import { MEMORY_FILE } from '../engine/store.js'
+
+const MEM = [
+  '# 项目记忆',
+  '',
+  '## 接手',
+  '- 目标　完成导出模块。',
+  '- 下一步　从 `src/export.js` 入手改分页参数，预期导出 200 行不报错。',
+  '',
+  '## 决定',
+  '- 用 SQLite，不引 ORM。',
+  '',
+].join('\n')
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), 'dfm-plugin-'))
+  const workspace = join(root, 'ws')
+  mkdirSync(workspace, { recursive: true })
+  writeFileSync(join(workspace, MEMORY_FILE), MEM, 'utf8')
+  const host = fakeHost({ cwd: workspace, defaultDirectory: workspace })
+  return { root, workspace, host, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+}
+
+const ALLOWED_SCHEMA_KEYWORDS = new Set([
+  'type', 'oneOf', 'properties', 'required', 'additionalProperties', 'items',
+  'enum', 'const', 'description', 'title', 'default', 'examples',
+])
+const ALLOWED_TYPES = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean', 'null'])
+
+function assertSchemaSubset(node, where) {
+  assert.ok(node !== null && typeof node === 'object' && !Array.isArray(node), `${where} 必须是对象`)
+  for (const key of Object.keys(node)) assert.ok(ALLOWED_SCHEMA_KEYWORDS.has(key), `${where} 用了不支持的 ${key}`)
+  if (node.type !== undefined) assert.ok(ALLOWED_TYPES.has(node.type), `${where} type 非法`)
+  if (node.properties !== undefined) {
+    assert.equal(node.type, 'object', `${where} properties 只能配 object`)
+    for (const [name, child] of Object.entries(node.properties)) assertSchemaSubset(child, `${where}.${name}`)
+  }
+  if (node.items !== undefined) assertSchemaSubset(node.items, `${where}[]`)
+  if (node.oneOf !== undefined) node.oneOf.forEach((child, index) => assertSchemaSubset(child, `${where}.oneOf[${index}]`))
+}
+
+test('包名一致：package.json、cordis.patch.yml 与 client 模块 id 都使用 dsh-meta-memory', () => {
+  const root = new URL('..', import.meta.url)
+  const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'))
+  const patch = readFileSync(new URL('cordis.patch.yml', root), 'utf8')
+  const client = readFileSync(new URL('client.js', root), 'utf8')
+  const patchName = /^\s*name:\s*['"]?([^'"\n#]+?)['"]?\s*$/m.exec(patch)?.[1]?.trim()
+  assert.equal(pkg.name, 'dsh-meta-memory')
+  assert.equal(patchName, pkg.name, 'dsh-client-modules 按加载条目名匹配清单 name，不一致会丢掉前端入口')
+  assert.ok(client.includes("id: 'dsh-meta-memory'"))
+})
+
+test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务就绪导致面板路由 404', () => {
+  assert.ok(Array.isArray(plugin.inject))
+  for (const name of ['webServer', 'tools', 'systemPrompt', 'workingDirectory', 'agents']) {
+    assert.ok(plugin.inject.includes(name), `inject 应包含 ${name}`)
+  }
+})
+
+test('注册：一段注入 + 四个工具 + 两条路由，不注册直写守卫；清理函数全部撤掉', () => {
+  const s = setup()
+  try {
+    const dispose = plugin.apply(s.host.ctx, {})
+    assert.equal(typeof dispose, 'function', 'apply 返回清理函数')
+    assert.deepEqual([...s.host.tools.keys()].sort(), ['meta_memory_health', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update'])
+    assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
+    assert.deepEqual([...s.host.routes.keys()].sort(), [
+      '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/section',
+    ])
+    assert.equal(s.host.guards.length, 0, '不再拦截直接编辑文件，避免与时间线等插件冲突')
+    for (const route of s.host.routes.values()) {
+      assert.equal(route.kind, 'exact')
+      assert.equal(route.auth, 'required')
+      assert.equal(typeof route.handler, 'function')
+    }
+    dispose()
+    assert.equal(s.host.routes.size, 0)
+    assert.equal(s.host.tools.size, 0)
+    assert.equal(s.host.sections.length, 0)
+  } finally { s.cleanup() }
+})
+
+test('工具定义符合官方契约：name/description/parameters/output.schema/render/execute，schema 在受支持子集内', () => {
+  const s = setup()
+  try {
+    plugin.apply(s.host.ctx, {})
+    for (const [name, definition] of s.host.tools) {
+      assert.equal(definition.name, name)
+      assert.equal(typeof definition.description, 'string')
+      assert.ok(definition.description.length > 20, `${name} 应有可读描述`)
+      assert.equal(definition.parameters.type, 'object')
+      assert.equal(typeof definition.execute, 'function')
+      assert.equal(typeof definition.output?.render, 'function')
+      assertSchemaSubset(definition.parameters, `${name}.parameters`)
+      assertSchemaSubset(definition.output.schema, `${name}.output.schema`)
+      assert.equal(definition.output.schema.type, 'object')
+      assert.ok(Array.isArray(definition.output.schema.required))
+    }
+  } finally { s.cleanup() }
+})
+
+test('注入：单段包含用法与接手区，按会话冻结，受预算约束', () => {
+  const s = setup()
+  try {
+    plugin.apply(s.host.ctx, { maxInjectChars: 400 })
+    const section = s.host.sections[0]
+    assert.equal(section.interpolate, false)
+    assert.equal(section.order, 3200)
+    const session = { id: 'sess-1', header: { cwd: s.workspace } }
+    const first = section.text({ session })
+    assert.ok(first.includes('meta_memory_search'))
+    assert.ok(first.includes('meta_memory_health'))
+    assert.ok(first.includes('PROJECT_MEMORY.md'))
+    assert.ok(first.includes('完成导出模块'))
+    assert.ok(first.includes('「决定」'), '短预算内应列出其余条目标题')
+    assert.ok(first.length <= 400)
+    writeFileSync(join(s.workspace, MEMORY_FILE), MEM.replace('完成导出模块', '已改内容'), 'utf8')
+    assert.equal(section.text({ session }), first, '同一会话应冻结')
+    assert.equal(section.text({}), '', '没有 session 时不注入')
+  } finally { s.cleanup() }
+})
+
+test('注入：没有记忆文件时返回空且不冻结，文件出现后即可注入', () => {
+  const s = setup()
+  try {
+    rmSync(join(s.workspace, MEMORY_FILE))
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, {})
+    const section = host.sections[0]
+    const session = { id: 'sess-empty', header: { cwd: s.workspace } }
+    assert.equal(section.text({ session }), '', '没有记忆文件时不占上下文')
+    writeFileSync(join(s.workspace, MEMORY_FILE), MEM, 'utf8')
+    assert.ok(section.text({ session }).includes('完成导出模块'))
+  } finally { s.cleanup() }
+})
+
+test('降级：宿主服务缺失时跳过对应部分，不抛错', () => {
+  const logs = []
+  const bare = {
+    get: () => undefined,
+    logger: () => ({ info: (m) => logs.push(m), warn: (m) => logs.push(m), error: (m) => logs.push(m) }),
+  }
+  const dispose = plugin.apply(bare, {})
+  assert.equal(typeof dispose, 'function')
+  dispose()
+  assert.ok(logs.some((line) => line.includes('systemPrompt')))
+  assert.ok(logs.some((line) => line.includes('tools')))
+  assert.ok(logs.some((line) => line.includes('webServer')))
+})
+
+test('工具：search → read → update → delete 全链路，长文本可写', async () => {
+  const s = setup()
+  try {
+    plugin.apply(s.host.ctx, {})
+    const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
+    const search = s.host.tools.get('meta_memory_search')
+    const read = s.host.tools.get('meta_memory_read')
+    const health = s.host.tools.get('meta_memory_health')
+    const update = s.host.tools.get('meta_memory_update')
+
+    const hit = await search.execute({ query: 'SQLite' }, exec)
+    assert.equal(hit.ok, true)
+    assert.ok(hit.items.some((item) => item.title === '决定'))
+    assert.equal('file' in hit.items[0], false, '单文件后条目不再带 file 字段')
+
+    const doc = await read.execute({ title: '决定' }, exec)
+    assert.equal(doc.ok, true)
+    assert.ok(doc.content.includes('SQLite'))
+    const handoff = await read.execute({}, exec)
+    assert.equal(handoff.title, '接手')
+
+    const longBody = Array.from({ length: 30 }, (_, i) => `- 第 ${i + 1} 行内容`).join('\n')
+    const long = await update.execute({ title: '长清单', body: longBody }, exec)
+    assert.equal(long.ok, true, '不再有 15 行硬上限，条理清楚的清单可以写')
+    const updated = await update.execute({ title: '决定', body: '改用 SQLite 并集中在 repo.ts 查询。' }, exec)
+    assert.equal(updated.ok, true, updated.message)
+    assert.ok(readFileSync(join(s.workspace, MEMORY_FILE), 'utf8').includes('repo.ts'))
+
+    const removed = await update.execute({ title: '长清单', mode: 'delete' }, exec)
+    assert.equal(removed.ok, true)
+    assert.equal(existsSync(join(s.workspace, MEMORY_FILE)), true)
+    const missing = await read.execute({ title: '不存在' }, exec)
+    assert.equal(missing.ok, false)
+
+    const okHealth = await health.execute({}, exec)
+    assert.equal(okHealth.ok, true)
+    assert.equal(okHealth.status, 'ready')
+    const many = Array.from({ length: 60 }, (_, i) => `## 条目 ${i}\n- 内容 ${i}`).join('\n\n')
+    writeFileSync(join(s.workspace, MEMORY_FILE), `# 项目记忆\n\n${many}\n`, 'utf8')
+    const longHealth = await health.execute({}, exec)
+    assert.equal(longHealth.ok, true)
+    assert.equal(longHealth.status, 'attention')
+    assert.ok(longHealth.issues.some((issue) => issue.code === 'long_memory' || issue.code === 'no_handoff'))
+  } finally { s.cleanup() }
+})
+
+test('工具：空 query、空 body、密钥、无工作区、关闭开关都返回人话 ok:false', async () => {
+  const s = setup()
+  try {
+    plugin.apply(s.host.ctx, {})
+    const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
+    const search = s.host.tools.get('meta_memory_search')
+    const update = s.host.tools.get('meta_memory_update')
+    const read = s.host.tools.get('meta_memory_read')
+
+    const a = await search.execute({ query: '  ' }, exec)
+    assert.equal(a.ok, false)
+    assert.ok(Array.isArray(a.items))
+    const b = await update.execute({ title: 'x', body: '' }, exec)
+    assert.equal(b.ok, false)
+    const secret = await update.execute({ title: 'x', body: 'token: ghp_abcdefghijklmnopqrstuvwxyz123456' }, exec)
+    assert.equal(secret.ok, false)
+    assert.ok(secret.message.includes('不要') || secret.message.includes('不保存'))
+
+    const empty = fakeHost({ cwd: '', defaultDirectory: '' })
+    plugin.apply(empty.ctx, {})
+    const c = await empty.tools.get('meta_memory_search').execute({ query: 'x' }, {})
+    assert.equal(c.ok, false)
+    const d = await empty.tools.get('meta_memory_read').execute({}, {})
+    assert.equal(d.ok, false)
+
+    const off = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(off.ctx, { tools: false })
+    assert.equal(off.tools.size, 0)
+    assert.equal(typeof plugin.apply(fakeHost({ cwd: s.workspace }).ctx, { enabled: false }), 'function')
+  } finally { s.cleanup() }
+})
+
+test('配置关闭：inject/httpApi 关闭时不注册对应部分', () => {
+  const s = setup()
+  try {
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    const dispose = plugin.apply(host.ctx, { inject: false, httpApi: false })
+    assert.equal(host.sections.length, 0)
+    assert.equal(host.routes.size, 0)
+    assert.equal(host.tools.size, 4)
+    dispose()
+  } finally { s.cleanup() }
+})

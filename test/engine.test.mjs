@@ -1,0 +1,207 @@
+// 引擎测试：单文件存储（解析/写入/删除/锁）、检索、敏感信息拦截。
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, unlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import {
+  MEMORY_FILE, readMemory, parseSections, upsertSection, deleteSection, saveMemory, scanSecrets,
+} from '../engine/store.js'
+import { searchMemory, termsOf } from '../engine/search.js'
+import { assessMemory } from '../engine/health.js'
+import { resolveConfig } from '../engine/config.js'
+
+function sandbox() {
+  const root = mkdtempSync(join(tmpdir(), 'dfm-engine-'))
+  const workspace = join(root, 'ws')
+  mkdirSync(workspace, { recursive: true })
+  return { root, workspace, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+}
+
+const SAMPLE = [
+  '# 项目记忆',
+  '',
+  '## 接手',
+  '- 目标　v1.2 导出模块完成，等验收。',
+  '- 下一步　从 `src/export.js` 入手改分页参数，预期导出 200 行不报错。',
+  '',
+  '## 高价值排错',
+  '- robocopy 跨盘复制遇 EPERM：改用 `/MIR` 并先关闭目标句柄。',
+  '',
+  '## 决定',
+  '- 数据库选用 SQLite，不引 ORM，查询集中在 `repo.ts`。',
+  '',
+].join('\n')
+
+test('存储：解析两级标题外的内容忽略，条目行数准确', () => {
+  const sections = parseSections(SAMPLE)
+  assert.deepEqual(sections.map((s) => s.title), ['接手', '高价值排错', '决定'])
+  assert.equal(sections[0].lines, 2)
+})
+
+test('写入：新建文件、追加条目、替换条目都保留其他内容', () => {
+  let text = upsertSection('', '接手', '- 目标　跑通导出')
+  text = upsertSection(text, '决定', '- 用 SQLite')
+  text = upsertSection(text, '接手', '- 目标　导出已完成')
+  const sections = parseSections(text)
+  assert.deepEqual(sections.map((s) => s.title), ['接手', '决定'])
+  assert.ok(sections[0].body.includes('导出已完成'))
+  assert.ok(text.startsWith('# 项目记忆'))
+})
+
+test('删除：删掉目标条目并收拢空行，其余不动', () => {
+  const text = deleteSection(SAMPLE, '高价值排错')
+  const titles = parseSections(text).map((s) => s.title)
+  assert.deepEqual(titles, ['接手', '决定'])
+  assert.equal(text.includes('robocopy'), false)
+})
+
+test('saveMemory：新建 → 更新 → 删除，全程只写 PROJECT_MEMORY.md', async () => {
+  const s = sandbox()
+  try {
+    assert.equal(MEMORY_FILE, 'PROJECT_MEMORY.md')
+    const add = await saveMemory(s.workspace, { title: '接手', body: '- 目标　跑通导出' })
+    assert.equal(add.ok, true, add.message)
+    assert.equal(add.created, true)
+    assert.ok(add.revision.length > 0)
+    assert.ok(readFileSync(join(s.workspace, MEMORY_FILE), 'utf8').includes('跑通导出'))
+    const upd = await saveMemory(s.workspace, { title: '决定', body: '- 用 SQLite' })
+    assert.equal(upd.ok, true)
+    assert.equal(upd.created, true)
+    const again = await saveMemory(s.workspace, { title: '决定', body: '- 用 SQLite 和 FTS' })
+    assert.equal(again.created, false)
+    assert.equal(readMemory(s.workspace).sections.length, 2)
+    const del = await saveMemory(s.workspace, { title: '接手', mode: 'delete' })
+    assert.equal(del.ok, true)
+    assert.equal(del.removed, true)
+    assert.deepEqual(readMemory(s.workspace).sections.map((x) => x.title), ['决定'])
+    const miss = await saveMemory(s.workspace, { title: '没有', mode: 'delete' })
+    assert.equal(miss.ok, false)
+  } finally { s.cleanup() }
+})
+
+test('saveMemory：空内容、超长与敏感信息都返回人话 ok:false', async () => {
+  const s = sandbox()
+  try {
+    assert.equal((await saveMemory(s.workspace, { title: '', body: 'x' })).ok, false)
+    assert.equal((await saveMemory(s.workspace, { title: 'x', body: '   ' })).ok, false)
+    assert.equal((await saveMemory(s.workspace, { title: 'x', body: 'a'.repeat(8001) })).ok, false)
+    const secret = await saveMemory(s.workspace, { title: '配置', body: 'api_key = sk-abcdefghijklmnopqrstuvwx' })
+    assert.equal(secret.ok, false)
+    assert.ok(secret.message.includes('密钥'))
+    assert.equal(readMemory(s.workspace).exists, false, '被拒的写入不应留下文件')
+    assert.equal(scanSecrets('服务地址 192.168.1.20').includes('内网地址'), true)
+    assert.deepEqual(scanSecrets('普通结论：改用 pnpm。'), [])
+  } finally { s.cleanup() }
+})
+
+test('并发写：两笔不同条目的写入同时完成，不互相覆盖', async () => {
+  const s = sandbox()
+  try {
+    const results = await Promise.all([
+      saveMemory(s.workspace, { title: '甲', body: '第一条' }),
+      saveMemory(s.workspace, { title: '乙', body: '第二条' }),
+    ])
+    assert.ok(results.every((r) => r.ok))
+    assert.deepEqual(readMemory(s.workspace).sections.map((x) => x.title).sort(), ['乙', '甲'])
+  } finally { s.cleanup() }
+})
+
+test('锁超时：不抢活跃锁，返回稍后重试而不是并发覆盖', async () => {
+  const s = sandbox()
+  const lock = join(tmpdir(), `dsh-memory-${createHash('sha1').update(String(s.workspace)).digest('hex').slice(0, 12)}.lock`)
+  try {
+    writeFileSync(lock, `${process.pid}:${Date.now()}:test`, 'utf8')
+    const result = await saveMemory(s.workspace, { title: '甲', body: '第一条' })
+    assert.equal(result.ok, false)
+    assert.ok(result.message.includes('稍后重试'))
+    assert.equal(existsSync(lock), true, '活跃锁不应被删除')
+    assert.equal(readMemory(s.workspace).exists, false)
+  } finally {
+    try { unlinkSync(lock) } catch { /* 忽略 */ }
+    s.cleanup()
+  }
+})
+
+test('检索：中文与英文标识符命中，标题优先，返回摘要', () => {
+  const s = sandbox()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), SAMPLE, 'utf8')
+    const hit = searchMemory(s.workspace, 'robocopy EPERM', 3)
+    assert.equal(hit.items[0].title, '高价值排错')
+    assert.ok(hit.items[0].excerpt.includes('robocopy'))
+    const sql = searchMemory(s.workspace, '数据库', 3)
+    assert.ok(sql.items.some((item) => item.title === '决定'))
+    const titled = searchMemory(s.workspace, '决定', 3)
+    assert.equal(titled.items[0].title, '决定')
+    assert.deepEqual(searchMemory(s.workspace, '   ', 3).items, [])
+    assert.ok(termsOf('导出 Export').includes('导出'))
+    assert.ok(termsOf('导出 Export').includes('export'))
+  } finally { s.cleanup() }
+})
+
+test('检索：没有记忆文件时返回 exists:false 与空列表', () => {
+  const s = sandbox()
+  try {
+    const r = searchMemory(s.workspace, '任何词', 3)
+    assert.equal(r.exists, false)
+    assert.deepEqual(r.items, [])
+  } finally { s.cleanup() }
+})
+
+test('快照缓存：同版本复用，外部改写后自动失效，revision 随之变化', () => {
+  const s = sandbox()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), SAMPLE, 'utf8')
+    const first = readMemory(s.workspace)
+    const second = readMemory(s.workspace)
+    assert.equal(second.revision, first.revision)
+    assert.equal(second.text, first.text)
+    assert.equal(first.totalLines, 4)
+    writeFileSync(join(s.workspace, MEMORY_FILE), SAMPLE.replace('SQLite', 'PostgreSQL'), 'utf8')
+    const third = readMemory(s.workspace)
+    assert.notEqual(third.revision, first.revision)
+    assert.ok(third.text.includes('PostgreSQL'))
+    const hit = searchMemory(s.workspace, 'PostgreSQL', 3)
+    assert.equal(hit.revision, third.revision)
+    assert.ok(hit.items.some((item) => item.title === '决定'))
+  } finally { s.cleanup() }
+})
+
+test('配置：未知键被忽略，maxInjectChars 收进 200–4000', () => {
+  const warns = []
+  const config = resolveConfig({ maxInjectChars: 10, bogus: 1, inject: 'yes' }, { warn: (m) => warns.push(m) })
+  assert.equal(config.maxInjectChars, 200)
+  assert.equal(config.bogus, undefined)
+  assert.equal(config.inject, true)
+  assert.equal(warns.length, 1)
+})
+
+test('健康度：正常 / 缺少接手 / 重复标题 / 偏长 / 敏感信息', () => {
+  const s = sandbox()
+  try {
+    assert.equal(assessMemory(readMemory(s.workspace)).status, 'missing')
+    writeFileSync(join(s.workspace, MEMORY_FILE), SAMPLE, 'utf8')
+    assert.equal(assessMemory(readMemory(s.workspace)).status, 'ready')
+
+    writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 决定\n- 一条\n', 'utf8')
+    const noHandoff = assessMemory(readMemory(s.workspace))
+    assert.equal(noHandoff.status, 'attention')
+    assert.ok(noHandoff.issues.some((issue) => issue.code === 'no_handoff'))
+
+    const dup = '# 项目记忆\n\n## 接手\n- 目标\n\n## 决定\n- A\n\n## 决定\n- B\n'
+    writeFileSync(join(s.workspace, MEMORY_FILE), dup, 'utf8')
+    assert.ok(assessMemory(readMemory(s.workspace)).issues.some((issue) => issue.code === 'duplicate_titles'))
+
+    const many = Array.from({ length: 45 }, (_, i) => `## 条目 ${i}\n- 内容 ${i}`).join('\n\n')
+    writeFileSync(join(s.workspace, MEMORY_FILE), `# 项目记忆\n\n## 接手\n- 目标\n\n${many}\n`, 'utf8')
+    const big = assessMemory(readMemory(s.workspace))
+    assert.equal(big.status, 'attention')
+    assert.ok(big.issues.some((issue) => issue.code === 'long_memory'))
+
+    writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 内网 192.168.1.20\n', 'utf8')
+    assert.ok(assessMemory(readMemory(s.workspace)).issues.some((issue) => issue.code === 'sensitive'))
+  } finally { s.cleanup() }
+})

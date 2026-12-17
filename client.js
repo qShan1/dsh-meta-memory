@@ -1,0 +1,932 @@
+/**
+ * 元记忆（dsh-meta-memory）— 浏览器侧只读面板。
+ *
+ * 加载契约：window.__ModuleLoader__.load({ id, factory })；exports = { name, inject, apply }。
+ * 展示：接手区 + 长记忆目录（左侧大纲 + 右侧正文）；状态用 CSS 动效表示，不用绿黄红状态色。
+ * 定位：人只读；写入、检索、健康度检查都由智能体通过工具完成，面板不提供搜索与编辑入口。
+ * 数据来自 /dsh-meta-memory/api/*，只读、不轮询、不驻留后台任务。
+ *
+ * 座位：
+ *   - plugins.bundle.config（插件详情）
+ *   - sidebar.panellist + main（侧栏入口与主面板）
+ *   - conversation.view（当前对话页标签页）
+ *   - conversation.session.header.utilities（当前对话页右上角「元记忆」按钮，点开主面板）
+ */
+
+window.__ModuleLoader__.load({
+  id: 'dsh-meta-memory',
+  factory(require) {
+    const module = { exports: {} }
+    const React = require('react')
+    const h = React.createElement
+    const { useState, useEffect, useCallback, useRef } = React
+
+    const NS = 'metaMemory'
+    const PACKAGE = 'dsh-meta-memory'
+    const PANEL = 'meta-memory'
+    // 宿主命名空间路径：/api/* 是 DSH 宿主网关保留前缀，插件接口必须挂在自己的 /<插件名>/ 下。
+    const API = '/dsh-meta-memory/api'
+    const TAB_IDS = ['handoff', 'tree']
+    const STATES = {
+      missing: 'state.missing',
+      empty: 'state.empty',
+      ready: 'state.ready',
+      attention: 'state.attention',
+      disabled: 'state.disabled',
+      error: 'state.error',
+    }
+
+    const DICT_ZH = {
+      'meta.title': '元记忆',
+      'meta.description': '把项目根的 PROJECT_MEMORY.md 变成长期记忆：接手区注入、智能体读写与健康检查、只读面板。',
+      'tab.memory': '元记忆',
+      'tab.handoff': '接手区',
+      'tab.tree': '目录',
+      'tab.listLabel': '元记忆视图',
+      'panel.title': '元记忆',
+      'panel.subtitle': '当前项目的 PROJECT_MEMORY.md；智能体读写的同一份 Markdown。',
+      'action.refresh': '刷新',
+      'action.retry': '重试',
+      'action.copy': '复制',
+      'action.open': '打开',
+      'status.project': '项目',
+      'status.entries': '条目',
+      'status.chars': '字符',
+      'status.lines': '正文行数',
+      'status.updatedAt': '最近更新',
+      'status.inject': '注入',
+      'status.injectOn': '注入已开',
+      'status.injectOff': '注入已关',
+      'status.tools': '工具',
+      'status.toolsOn': '工具已开',
+      'status.toolsOff': '工具已关',
+      'status.budget': '注入预算 ≤ {count} 字符',
+      'status.disabled': '插件已停用',
+      'state.missing': '未建立',
+      'state.empty': '空记忆',
+      'state.ready': '正常',
+      'state.attention': '需整理',
+      'state.disabled': '已停用',
+      'state.error': '不可读',
+      'outline.count': '共 {count} 条',
+      'outline.hint': '从左侧目录选择一条查看全文。',
+      'detail.lines': '{count} 行',
+      'detail.chars': '{count} 字符',
+      'detail.close': '收起',
+      'detail.copy': '复制',
+      'detail.file': '文件',
+      'error.load': '加载失败：{message}',
+      'error.auth': '登录状态已失效（{status}）：重新打开 DSH 或刷新页面。',
+      'error.route': '接口未加载（404）：确认插件已启用并完全重启 DSH。',
+      'loading': '加载中…',
+      'empty.noMemory': '这个项目还没有 PROJECT_MEMORY.md。',
+      'empty.noMemoryHint': '在对话里告诉智能体要记住的内容，它会通过 meta_memory_update 写入；面板只读。',
+      'empty.copyPrompt': '复制写入提示',
+      'empty.promptText': '请用元记忆把当前项目的关键约定、决定和下一步记到 PROJECT_MEMORY.md。',
+      'hint.readonly': '只读面板：写入、检索和健康检查都由智能体通过工具完成。',
+      'toast.copied': '已复制到剪贴板',
+      'toast.copyFailed': '复制失败，请手动选择文本复制',
+      'time.never': '还没有',
+    }
+
+    const DICT_EN = {
+      'meta.title': 'Meta Memory',
+      'meta.description': 'Turns PROJECT_MEMORY.md in the project root into long-term memory: handoff injection, agent tools and health checks, read-only panel.',
+      'tab.memory': 'Meta Memory',
+      'tab.handoff': 'Handoff',
+      'tab.tree': 'Outline',
+      'tab.listLabel': 'Meta Memory views',
+      'panel.title': 'Meta Memory',
+      'panel.subtitle': 'PROJECT_MEMORY.md of this project; the same Markdown the agent reads and writes.',
+      'action.refresh': 'Refresh',
+      'action.retry': 'Retry',
+      'action.copy': 'Copy',
+      'action.open': 'Open',
+      'status.project': 'Project',
+      'status.entries': 'Entries',
+      'status.chars': 'Chars',
+      'status.lines': 'Body lines',
+      'status.updatedAt': 'Updated',
+      'status.inject': 'Injection',
+      'status.injectOn': 'Injection on',
+      'status.injectOff': 'Injection off',
+      'status.tools': 'Tools',
+      'status.toolsOn': 'Tools on',
+      'status.toolsOff': 'Tools off',
+      'status.budget': 'Inject ≤ {count} chars',
+      'status.disabled': 'Plugin disabled',
+      'state.missing': 'Not created',
+      'state.empty': 'Empty',
+      'state.ready': 'Ready',
+      'state.attention': 'Needs tidy',
+      'state.disabled': 'Disabled',
+      'state.error': 'Unreadable',
+      'outline.count': '{count} entries',
+      'outline.hint': 'Pick an entry on the left to read it here.',
+      'detail.lines': '{count} lines',
+      'detail.chars': '{count} chars',
+      'detail.close': 'Close',
+      'detail.copy': 'Copy',
+      'detail.file': 'File',
+      'error.load': 'Failed to load: {message}',
+      'error.auth': 'Session expired ({status}): reopen DSH or refresh the page.',
+      'error.route': 'API not loaded (404): make sure the plugin is enabled and DSH was fully restarted.',
+      'loading': 'Loading…',
+      'empty.noMemory': 'This project has no PROJECT_MEMORY.md yet.',
+      'empty.noMemoryHint': 'Tell the agent what to remember in chat; it writes via meta_memory_update. This panel is read-only.',
+      'empty.copyPrompt': 'Copy write prompt',
+      'empty.promptText': 'Use Meta Memory to save the key conventions, decisions and next steps of this project to PROJECT_MEMORY.md.',
+      'hint.readonly': 'Read-only panel: writing, search and health checks are done by the agent via tools.',
+      'toast.copied': 'Copied to clipboard',
+      'toast.copyFailed': 'Copy failed; select the text and copy manually',
+      'time.never': 'Never',
+    }
+
+    function fallbackT(key, params) {
+      const template = DICT_ZH[key] ?? key
+      if (params === undefined) return template
+      return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? `${params[name]}` : match))
+    }
+
+    // 样式只用 --dsw-alias-* / --dsh-* 主题令牌（带回退值），不写死主题色。
+    // 状态不靠绿/黄/红底色：用 orb 呼吸、虚线旋转、流动线等动效区分。
+    const CSS = `
+.fm-root{--fm-radius:12px;--fm-ease:cubic-bezier(.2,.7,.2,1);height:100%;overflow:auto;box-sizing:border-box;position:relative;
+  background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#1f2328);
+  padding:var(--dsh-frame-top-clearance,24px) 0 44px;font-size:13px;line-height:1.6;font-family:var(--dsh-font-family-ui,inherit)}
+.fm-wrap{max-width:960px;margin:0 auto;padding:0 24px}
+.fm-hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-1,#fff);
+  margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.03);animation:fm-rise .28s var(--fm-ease) backwards}
+.fm-hero-icon{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:12px;
+  color:var(--dsw-alias-label-primary,#1f2328);background:var(--dsw-alias-bg-layer-2,#f6f8fa);
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));transition:transform .2s var(--fm-ease)}
+.fm-hero:hover .fm-hero-icon{transform:translateY(-1px) rotate(-3deg)}
+.fm-flow{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden;border-radius:2px;background:var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-flow::after{content:'';position:absolute;top:0;bottom:0;left:0;width:38%;
+  background:linear-gradient(90deg,transparent,var(--dsw-alias-state-business-primary,#4f6bed),transparent);
+  animation:fm-flow 2.2s linear infinite;opacity:.55}
+[data-state="ready"] .fm-flow::after{animation-duration:4.6s;opacity:.32}
+[data-state="missing"] .fm-flow::after,[data-state="disabled"] .fm-flow::after{animation:none;opacity:0}
+[data-state="empty"] .fm-flow::after{animation-duration:3.2s;opacity:.4}
+[data-state="attention"] .fm-flow::after{animation-duration:1.5s;opacity:.65}
+[data-state="error"] .fm-flow::after{background:linear-gradient(90deg,transparent,var(--dsw-alias-state-error-primary,#cf222e),transparent);animation-duration:1.1s}
+.fm-grow{flex:1;min-width:0}
+.fm-title{margin:0;font-size:16px;font-weight:650;letter-spacing:.1px}
+.fm-sub{margin:3px 0 0;color:var(--dsw-alias-label-secondary,#57606a);font-size:12px;word-break:break-word}
+.fm-status-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px}
+.fm-pill{display:inline-flex;align-items:center;gap:6px;height:22px;max-width:100%;padding:0 8px;border-radius:999px;
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-2,#f6f8fa);
+  color:var(--dsw-alias-label-secondary,#57606a);font-size:11px;white-space:nowrap;box-sizing:border-box}
+.fm-pill-path{padding:0 8px;cursor:pointer;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:11px;overflow:hidden;text-overflow:ellipsis;transition:color .16s ease,border-color .16s ease,background-color .16s ease}
+.fm-pill-path:hover{color:var(--dsw-alias-label-primary,#1f2328);border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.22));
+  background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.04))}
+.fm-pill-path span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(420px,52vw)}
+.fm-orb{position:relative;width:8px;height:8px;flex:none;border-radius:50%;background:var(--dsw-alias-state-business-primary,#4f6bed);box-sizing:border-box}
+.fm-pill .fm-orb{width:6px;height:6px;background:transparent;border:1.5px solid var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-pill.live .fm-orb{background:var(--dsw-alias-label-secondary,#57606a);border-color:transparent;animation:fm-breathe 2.6s ease-in-out infinite}
+.fm-state-pill .fm-orb{background:var(--dsw-alias-label-primary,#1f2328);border-color:transparent}
+[data-state="ready"] .fm-orb{animation:fm-breathe 2.6s ease-in-out infinite}
+[data-state="missing"] .fm-orb{background:transparent;border:1.5px dashed var(--dsw-alias-label-secondary,#57606a);animation:fm-orbit 4s linear infinite}
+[data-state="empty"] .fm-orb{background:transparent;border:1.5px solid var(--dsw-alias-label-secondary,#57606a);animation:fm-blink 1.8s ease-in-out infinite}
+[data-state="attention"] .fm-orb{animation:fm-pulse 1.5s ease-in-out infinite}
+[data-state="disabled"] .fm-orb{opacity:.35;animation:none}
+[data-state="error"] .fm-orb{background:var(--dsw-alias-state-error-primary,#cf222e);animation:fm-shake .9s ease-in-out infinite}
+.fm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;box-sizing:border-box;
+  padding:5px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));
+  background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-primary,#1f2328);
+  font:inherit;font-size:12.5px;line-height:18px;white-space:nowrap;cursor:pointer;
+  transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .14s var(--fm-ease),box-shadow .16s ease,opacity .16s ease}
+.fm-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05));
+  border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.22));transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,.07)}
+.fm-btn:active:not(:disabled){transform:translateY(0) scale(.97);box-shadow:none}
+.fm-btn:disabled{opacity:.5;cursor:default}
+.fm-btn.primary{border-color:transparent;background:var(--dsw-alias-state-business-primary,#4f6bed);
+  color:var(--dsw-alias-label-primary-foreground,#fff)}
+.fm-btn.primary:hover:not(:disabled){background:var(--dsw-alias-state-business-primary,#4f6bed);opacity:.9}
+.fm-btn.ghost{border-color:transparent;background:transparent;min-height:26px;padding:2px 7px;font-size:12px;
+  color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-btn.ghost:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05));
+  color:var(--dsw-alias-label-primary,#1f2328);box-shadow:none}
+.fm-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.fm-icon-btn{display:inline-flex;align-items:center;justify-content:center;transition:transform .2s var(--fm-ease)}
+.fm-btn:hover:not(:disabled) .fm-icon-btn{transform:rotate(90deg)}
+.fm-spinning .fm-icon-btn,.fm-spinning .fm-icon{animation:fm-spin .9s linear infinite;transition:none}
+.fm-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.fm-stat{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:var(--fm-radius);
+  padding:11px 13px;background:var(--dsw-alias-bg-layer-1,#fff);min-width:0;box-sizing:border-box;
+  animation:fm-rise .26s var(--fm-ease) backwards;animation-delay:calc(var(--fm-i,0) * 45ms);
+  transition:border-color .18s ease,box-shadow .18s ease,transform .18s var(--fm-ease)}
+.fm-stat:hover{transform:translateY(-1px);border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.22));box-shadow:0 3px 12px rgba(0,0,0,.05)}
+.fm-stat-top{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
+.fm-stat-top .fm-icon{opacity:.75}
+.fm-stat .n{margin-top:3px;font-size:21px;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-stat .n.small{font-size:13.5px;font-weight:600;padding-top:5px}
+.fm-tabs{position:relative;display:flex;gap:4px;margin:0 0 12px;padding:4px;border-radius:13px;
+  background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-tab-ind{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 12px) / 2);box-sizing:border-box;border-radius:9px;
+  background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));
+  box-shadow:0 1px 3px rgba(0,0,0,.07);pointer-events:none;
+  transform:translateX(calc(var(--fm-tab,0) * (100% + 4px)));transition:transform .26s var(--fm-ease)}
+.fm-tab{position:relative;z-index:1;flex:1;min-height:30px;padding:6px 10px;border:0;border-radius:9px;background:transparent;
+  color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:12.5px;cursor:pointer;
+  transition:color .18s ease,transform .14s var(--fm-ease)}
+.fm-tab:hover{color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-tab:active{transform:scale(.98)}
+.fm-tab.on{color:var(--dsw-alias-label-primary,#1f2328);font-weight:600}
+.fm-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.fm-layout.split{grid-template-columns:minmax(250px,.8fr) minmax(0,1.2fr)}
+.fm-main{min-width:0}
+.fm-side{min-width:0;position:sticky;top:12px;max-height:min(72vh,760px);overflow:auto;box-sizing:border-box}
+.fm-card{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:14px;padding:14px 16px;
+  margin-bottom:12px;background:var(--dsw-alias-bg-layer-1,#fff);box-sizing:border-box;
+  transition:border-color .18s ease,box-shadow .18s ease}
+.fm-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.fm-card-title{display:flex;align-items:center;gap:7px;margin:0;font-size:13px;font-weight:650;min-width:0}
+.fm-detail-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-badge{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;box-sizing:border-box;
+  background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-tertiary,#8b949e);
+  font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fm-meta{display:flex;flex-wrap:wrap;gap:6px 10px;margin-bottom:8px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
+.fm-pre{margin:0;padding:12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));
+  background:var(--dsw-alias-bg-layer-2,#f6f8fa);white-space:pre-wrap;word-break:break-word;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.65;max-height:min(62vh,640px);overflow:auto}
+.fm-list{display:flex;flex-direction:column;gap:5px}
+.fm-outline-list{max-height:min(60vh,620px);overflow:auto;padding-right:3px;overscroll-behavior:contain}
+.fm-item{display:flex;flex-direction:column;gap:4px;width:100%;padding:9px 10px;
+  border:1px solid transparent;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;
+  animation:fm-rise .24s var(--fm-ease) backwards;animation-delay:calc(var(--fm-i,0) * 20ms);
+  transition:background-color .16s ease,border-color .16s ease,transform .16s var(--fm-ease)}
+.fm-item:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2,#f6f8fa));transform:translateX(2px)}
+.fm-item:active{transform:translateX(2px) scale(.995)}
+.fm-item.on{background:var(--dsw-alias-interactive-bg-hover-accent,var(--dsw-alias-bg-layer-2,#f6f8fa));
+  border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.18))}
+.fm-item-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.fm-item-main{display:flex;align-items:center;gap:9px;min-width:0}
+.fm-item-index{flex:none;font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-item-title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-item-side{display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
+.fm-item-arrow{display:inline-flex;transition:transform .18s var(--fm-ease)}
+.fm-item:hover .fm-item-arrow{transform:translateX(2px)}
+.fm-excerpt{color:var(--dsw-alias-label-secondary,#57606a);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:28px}
+.fm-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:30px 16px;text-align:center;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-empty-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;margin-bottom:2px;
+  background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));
+  color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-empty-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-empty-hint{max-width:420px;font-size:12px;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-error{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border-color:var(--dsw-alias-state-error-primary,#cf222e);color:var(--dsw-alias-state-error-primary,#cf222e)}
+.fm-error-text{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere}
+.fm-detail-actions{display:flex;align-items:center;gap:4px;flex:none}
+.fm-skeleton{display:block;width:100%;height:12px;border-radius:6px;
+  background:linear-gradient(90deg,var(--dsw-alias-bg-layer-2,#f6f8fa) 25%,var(--dsw-alias-bg-layer-1,#fff) 37%,var(--dsw-alias-bg-layer-2,#f6f8fa) 63%);
+  background-size:400% 100%;animation:fm-shimmer 1.3s ease infinite}
+.fm-skeleton.block{height:76px;border-radius:12px;margin-bottom:12px}
+.fm-skel-lines{display:flex;flex-direction:column;gap:8px}
+.fm-foot{padding:8px 0 0;text-align:center;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
+.fm-toast{position:fixed;left:50%;bottom:28px;z-index:30;transform:translateX(-50%);padding:7px 14px;border-radius:999px;
+  border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));background:var(--dsw-alias-bg-layer-1,#fff);
+  color:var(--dsw-alias-label-primary,#1f2328);font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);
+  animation:fm-pop .2s var(--fm-ease) backwards}
+.fm-toast.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
+.fm-anim{animation:fm-rise .24s var(--fm-ease) backwards}
+.fm-card.fm-anim{animation:fm-rise .24s var(--fm-ease) backwards}
+.fm-detail.fm-anim{animation:fm-pop .22s var(--fm-ease) backwards}
+.fm-btn:focus-visible,.fm-tab:focus-visible,.fm-item:focus-visible,.fm-pill-path:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f6bed);outline-offset:2px}
+.fm-hbtn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:8px;
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:transparent;color:var(--dsw-alias-label-secondary,#57606a);
+  font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;
+  transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .14s var(--fm-ease)}
+.fm-hbtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05));color:var(--dsw-alias-label-primary,#1f2328);
+  border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.16));transform:translateY(-1px)}
+.fm-hbtn:active{transform:scale(.97)}
+.fm-hbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f6bed);outline-offset:2px}
+.fm-hbtn-dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--dsw-alias-state-business-primary,#4f6bed);animation:fm-breathe 2.6s ease-in-out infinite}
+@keyframes fm-rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes fm-pop{from{opacity:0;transform:scale(.96) translateY(2px)}to{opacity:1;transform:none}}
+@keyframes fm-spin{to{transform:rotate(360deg)}}
+@keyframes fm-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+@keyframes fm-flow{from{transform:translateX(-110%)}to{transform:translateX(280%)}}
+@keyframes fm-breathe{0%,100%{opacity:.45;transform:scale(.88)}50%{opacity:1;transform:scale(1.08)}}
+@keyframes fm-pulse{0%,100%{opacity:.4;transform:scale(.9)}50%{opacity:1;transform:scale(1)}}
+@keyframes fm-blink{0%,100%{opacity:.35}50%{opacity:.95}}
+@keyframes fm-orbit{to{transform:rotate(360deg)}}
+@keyframes fm-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
+@media (prefers-reduced-motion:reduce){.fm-root *,.fm-hbtn,.fm-hbtn *{animation:none!important;transition:none!important}}
+@media (max-width:720px){
+  .fm-wrap{padding:0 14px}
+  .fm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fm-layout.split{grid-template-columns:minmax(0,1fr)}
+  .fm-side{position:static;max-height:none}
+  .fm-hero{flex-wrap:wrap}
+  .fm-pill-path span{max-width:70vw}
+}
+`
+
+    async function request(url, timeout = 15000) {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), timeout)
+      try {
+        const response = await fetch(url, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: { accept: 'application/json' },
+          signal: controller.signal,
+        })
+        let data = null
+        try { data = await response.json() } catch { data = null }
+        if (!response?.ok || data?.ok === false || data === null) {
+          const reason = (data && data.message) || (response ? `HTTP ${response.status}` : 'network')
+          const error = new Error(reason)
+          error.status = response ? response.status : 0
+          error.code = data?.code ?? ''
+          throw error
+        }
+        return data
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+
+    async function copyText(value) {
+      const text = String(value ?? '')
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text)
+          return true
+        }
+      } catch { /* 回退到选择复制 */ }
+      try {
+        if (typeof document === 'undefined' || !document.body) return false
+        const area = document.createElement('textarea')
+        area.value = text
+        area.setAttribute('readonly', '')
+        area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'
+        document.body.appendChild(area)
+        area.select()
+        const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false
+        area.remove()
+        return ok
+      } catch {
+        return false
+      }
+    }
+
+    function formatTime(ms) {
+      if (!Number.isFinite(ms) || ms <= 0) return ''
+      try {
+        return new Intl.DateTimeFormat(undefined, {
+          year: '2-digit', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+        }).format(new Date(ms))
+      } catch {
+        try { return new Date(ms).toLocaleString() } catch { return '' }
+      }
+    }
+
+    function Icon(props) {
+      const size = props?.size ?? 16
+      const name = props?.name ?? 'file'
+      let body
+      switch (name) {
+        case 'refresh':
+          body = [h('path', { key: 'a', d: 'M20 12a8 8 0 1 1-2.34-5.66' }), h('path', { key: 'b', d: 'M20 4v5h-5' })]
+          break
+        case 'close':
+          body = [h('path', { key: 'a', d: 'M6 6l12 12M18 6L6 18' })]
+          break
+        case 'copy':
+          body = [h('rect', { key: 'a', x: 9, y: 9, width: 11, height: 11, rx: 2 }), h('path', { key: 'b', d: 'M5 15V5a2 2 0 0 1 2-2h10' })]
+          break
+        case 'layers':
+          body = [h('path', { key: 'a', d: 'M12 3l9 5-9 5-9-5z' }), h('path', { key: 'b', d: 'M3 12l9 5 9-5' }), h('path', { key: 'c', d: 'M3 16l9 5 9-5' })]
+          break
+        case 'text':
+          body = [h('path', { key: 'a', d: 'M5 7h14M5 12h10M5 17h7' })]
+          break
+        case 'list':
+          body = [h('path', { key: 'a', d: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01' })]
+          break
+        case 'clock':
+          body = [h('circle', { key: 'a', cx: 12, cy: 12, r: 8.5 }), h('path', { key: 'b', d: 'M12 7.5V12l3 2' })]
+          break
+        case 'chevron':
+          body = [h('path', { key: 'a', d: 'M9 6l6 6-6 6' })]
+          break
+        case 'inbox':
+          body = [h('path', { key: 'a', d: 'M4 13l2.5-7h11L20 13v6H4z' }), h('path', { key: 'b', d: 'M4 13h5l1 2h4l1-2h5' })]
+          break
+        case 'alert':
+          body = [h('circle', { key: 'a', cx: 12, cy: 12, r: 8.5 }), h('path', { key: 'b', d: 'M12 8v5M12 16.5h.01' })]
+          break
+        case 'book':
+        case 'file':
+        default:
+          body = [h('path', { key: 'a', d: 'M6 3.5h9.5L19 7v13.5H6z' }), h('path', { key: 'b', d: 'M15 3.5V7h4' }), h('path', { key: 'c', d: 'M9 12h7M9 15.5h7M9 18h4' })]
+      }
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+        className: `fm-icon fm-icon-${name}`,
+      }, ...body)
+    }
+
+    function Panel(props) {
+      const sessionId = props?.sessionId
+      // 用 ref 固定 t：宿主每次渲染可能传入新的 props.t，直接进依赖会让 load 反复重建并无限请求。
+      const tRef = useRef(fallbackT)
+      tRef.current = typeof props?.t === 'function' ? props.t : fallbackT
+      const t = useCallback((key, params) => tRef.current(key, params), [])
+
+      const [tab, setTab] = useState('handoff')
+      const [overview, setOverview] = useState(null)
+      const overviewRef = useRef(null)
+      overviewRef.current = overview
+      const [loading, setLoading] = useState(true)
+      const [refreshing, setRefreshing] = useState(false)
+      const [error, setError] = useState('')
+      const [detail, setDetail] = useState(null)
+      const [detailLoading, setDetailLoading] = useState(null)
+      const [toast, setToast] = useState(null)
+      const seq = useRef(0)
+      const detailSeq = useRef(0)
+      const toastTimer = useRef(null)
+
+      useEffect(() => () => {
+        if (toastTimer.current !== null) clearTimeout(toastTimer.current)
+      }, [])
+
+      const withParams = useCallback((extra = {}) => {
+        const params = new URLSearchParams()
+        if (typeof sessionId === 'string' && sessionId !== '') params.set('session', sessionId)
+        for (const [key, value] of Object.entries(extra)) {
+          if (value !== undefined && value !== null && value !== '') params.set(key, value)
+        }
+        const text = params.toString()
+        return text === '' ? '' : `?${text}`
+      }, [sessionId])
+
+      const showToast = useCallback((text, bad = false) => {
+        if (toastTimer.current !== null) clearTimeout(toastTimer.current)
+        setToast({ text, bad })
+        toastTimer.current = setTimeout(() => {
+          toastTimer.current = null
+          setToast(null)
+        }, 1600)
+      }, [])
+
+      const errorText = useCallback((failure) => {
+        const status = Number(failure?.status ?? 0)
+        if (status === 401 || status === 403) return t('error.auth', { status })
+        if (status === 404 && !failure?.code) return t('error.route')
+        return t('error.load', { message: failure?.message ?? String(failure) })
+      }, [t])
+
+      const load = useCallback(async (silent = false) => {
+        const mine = ++seq.current
+        const hasData = overviewRef.current !== null
+        if (silent && hasData) setRefreshing(true)
+        else setLoading(true)
+        setError('')
+        try {
+          const data = await request(`${API}/overview${withParams()}`)
+          if (mine !== seq.current) return
+          setOverview(data)
+        } catch (failure) {
+          if (mine === seq.current) setError(errorText(failure))
+        } finally {
+          if (mine === seq.current) { setLoading(false); setRefreshing(false) }
+        }
+      }, [withParams, errorText])
+
+      // 会话切换或首次挂载：重置选择并拉取概览。
+      useEffect(() => {
+        setDetail(null)
+        setDetailLoading(null)
+        load()
+      }, [load])
+
+      // 回到页面时静默刷新一次，不轮询、不挂后台定时器。
+      useEffect(() => {
+        if (typeof document === 'undefined') return undefined
+        const onVisible = () => {
+          if (document.visibilityState === 'visible' && overviewRef.current !== null) load(true)
+        }
+        document.addEventListener('visibilitychange', onVisible)
+        return () => document.removeEventListener('visibilitychange', onVisible)
+      }, [load])
+
+      const handleCopy = useCallback(async (text) => {
+        const ok = await copyText(text)
+        showToast(ok ? t('toast.copied') : t('toast.copyFailed'), !ok)
+      }, [showToast, t])
+
+      const selectTab = useCallback((id, focus = false) => {
+        setTab(id)
+        if (focus && typeof document !== 'undefined') {
+          setTimeout(() => {
+            const node = document.getElementById(`fm-tab-${id}`)
+            if (node && typeof node.focus === 'function') node.focus()
+          }, 0)
+        }
+      }, [])
+
+      const onTabKeyDown = useCallback((event) => {
+        const current = TAB_IDS.indexOf(tab)
+        let next = -1
+        if (event.key === 'ArrowRight') next = (current + 1) % TAB_IDS.length
+        else if (event.key === 'ArrowLeft') next = (current + TAB_IDS.length - 1) % TAB_IDS.length
+        else if (event.key === 'Home') next = 0
+        else if (event.key === 'End') next = TAB_IDS.length - 1
+        if (next < 0) return
+        event.preventDefault()
+        selectTab(TAB_IDS[next], true)
+      }, [tab, selectTab])
+
+      const openSection = useCallback(async (title) => {
+        const mine = ++detailSeq.current
+        setDetailLoading(title)
+        setError('')
+        try {
+          const data = await request(`${API}/section${withParams({ title })}`)
+          if (mine !== detailSeq.current) return
+          setDetail({
+            title: data.title ?? title,
+            content: data.content ?? '',
+            lines: data.lines ?? 0,
+            chars: data.chars ?? (data.content ?? '').length,
+            revision: data.revision ?? '',
+            updatedAt: data.updatedAt ?? 0,
+          })
+        } catch (failure) {
+          if (mine === detailSeq.current) setError(errorText(failure))
+        } finally {
+          if (mine === detailSeq.current) setDetailLoading(null)
+        }
+      }, [withParams, errorText])
+
+      const tree = overview?.tree ?? { exists: false, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] }
+      const status = overview?.status ?? {}
+      const state = overview?.state ?? (overview === null ? 'missing' : 'ready')
+      const busy = loading || refreshing
+      const firstLoad = loading && overview === null
+
+      function pill(key, on, onText, offText) {
+        return h('span', { className: `fm-pill${on ? ' live' : ''}`, key },
+          h('span', { className: 'fm-orb', 'aria-hidden': 'true' }),
+          on ? onText : offText,
+        )
+      }
+
+      function statCard(opts) {
+        const value = firstLoad ? null : opts.value
+        return h('div', { className: 'fm-stat', style: { '--fm-i': opts.index }, title: opts.title },
+          h('div', { className: 'fm-stat-top' },
+            h('span', null, opts.label),
+            h(Icon, { name: opts.icon, size: 14 }),
+          ),
+          firstLoad
+            ? h('div', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
+            : h('div', { className: `n${opts.small ? ' small' : ''}` }, value),
+        )
+      }
+
+      function emptyState(icon, title, hint) {
+        return h('div', { className: 'fm-empty' },
+          h('div', { className: 'fm-empty-icon' }, h(Icon, { name: icon, size: 18 })),
+          h('div', { className: 'fm-empty-title' }, title),
+          hint ? h('div', { className: 'fm-empty-hint' }, hint) : null,
+        )
+      }
+
+      function emptyCard(icon, title, hint, extra) {
+        return h('div', { className: 'fm-card' },
+          emptyState(icon, title, hint),
+          extra ?? null,
+        )
+      }
+
+      function skeletonCard(lines) {
+        return h('div', { className: 'fm-card fm-anim' },
+          h('div', { className: 'fm-skeleton', style: { width: '38%', marginBottom: '14px', height: '14px' } }),
+          h('div', { className: 'fm-skel-lines' },
+            Array.from({ length: lines }, (_, index) => h('span', {
+              key: index,
+              className: 'fm-skeleton',
+              style: { width: `${92 - (index % 3) * 14}%` },
+            })),
+          ),
+        )
+      }
+
+      function missingGuide() {
+        return emptyCard('inbox', t('empty.noMemory'), t('empty.noMemoryHint'),
+          h('div', { style: { display: 'flex', justifyContent: 'center', paddingBottom: '12px' } },
+            h('button', { type: 'button', className: 'fm-btn', onClick: () => handleCopy(t('empty.promptText')) },
+              h(Icon, { name: 'copy', size: 13 }), t('empty.copyPrompt')),
+          ),
+        )
+      }
+
+      function handoffTab() {
+        if (overview === null) return null
+        if (tree.unreadable) return emptyCard('alert', t('state.error'), t('error.route'))
+        const handoff = overview.handoff ?? ''
+        if (handoff.trim() === '') {
+          return tree.entries > 0
+            ? emptyCard('inbox', t('tab.handoff'), t('outline.hint'))
+            : missingGuide()
+        }
+        return h('div', { className: 'fm-card' },
+          h('div', { className: 'fm-card-head' },
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), (overview.file ?? 'PROJECT_MEMORY.md') + ' · ' + t('tab.handoff')),
+            h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => handleCopy(handoff) },
+              h(Icon, { name: 'copy', size: 13 }), t('detail.copy')),
+          ),
+          h('pre', { className: 'fm-pre' }, handoff),
+        )
+      }
+
+      function outlineTab() {
+        const sections = tree.sections ?? []
+        if (tree.unreadable) return emptyCard('alert', t('state.error'), t('error.route'))
+        if (sections.length === 0) return missingGuide()
+        return h('div', { className: 'fm-card' },
+          h('div', { className: 'fm-card-head' },
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('tab.tree')),
+            h('span', { className: 'fm-badge' }, t('outline.count', { count: sections.length })),
+          ),
+          h('div', { className: 'fm-list fm-outline-list' },
+            ...sections.map((section, index) => h('button', {
+              key: `${section.title}-${index}`,
+              type: 'button',
+              className: `fm-item${detail?.title === section.title ? ' on' : ''}`,
+              style: { '--fm-i': Math.min(index, 12) },
+              onClick: () => openSection(section.title),
+            },
+            h('span', { className: 'fm-item-row' },
+              h('span', { className: 'fm-item-main' },
+                h('span', { className: 'fm-item-index' }, String(index + 1).padStart(2, '0')),
+                h('span', { className: 'fm-item-title' }, section.title),
+              ),
+              h('span', { className: 'fm-item-side' },
+                h('span', { className: 'fm-badge' }, t('detail.lines', { count: section.lines })),
+                h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
+              ),
+            ),
+            section.preview ? h('span', { className: 'fm-excerpt' }, section.preview) : null,
+            )),
+          ),
+        )
+      }
+
+      function detailCard() {
+        if (detail === null) {
+          return h('div', { className: 'fm-card' }, emptyState('list', t('tab.tree'), t('outline.hint')))
+        }
+        return h('div', { className: 'fm-card fm-detail fm-anim', key: `detail-${detail.title}` },
+          h('div', { className: 'fm-card-head' },
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), h('span', { className: 'fm-detail-title' }, detail.title)),
+            h('div', { className: 'fm-detail-actions' },
+              h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => handleCopy(detail.content) },
+                h(Icon, { name: 'copy', size: 13 }), t('detail.copy')),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost',
+                title: t('detail.close'),
+                'aria-label': t('detail.close'),
+                onClick: () => { detailSeq.current += 1; setDetail(null); setDetailLoading(null) },
+              }, h(Icon, { name: 'close', size: 13 })),
+            ),
+          ),
+          h('div', { className: 'fm-meta' },
+            h('span', null, t('detail.file') + ' ' + (overview?.file ?? 'PROJECT_MEMORY.md')),
+            h('span', null, t('detail.lines', { count: detail.lines })),
+            h('span', null, t('detail.chars', { count: detail.chars })),
+          ),
+          h('pre', { className: 'fm-pre' }, detail.content),
+        )
+      }
+
+      const split = tab === 'tree'
+      const tabIndex = TAB_IDS.indexOf(tab)
+      const updatedTitle = tree.updatedAt > 0 ? new Date(tree.updatedAt).toLocaleString() : undefined
+      const stateLabel = t(STATES[state] ?? 'state.missing')
+      const fileState = overview === null ? 'missing' : state
+
+      return h('div', { className: 'fm-root', 'data-dsh-meta-memory': '1', 'data-state': fileState },
+        h('div', { className: 'fm-wrap' },
+          h('div', { className: 'fm-hero' },
+            h('div', { className: 'fm-hero-icon' }, h(Icon, { name: 'book', size: 20 })),
+            h('div', { className: 'fm-grow' },
+              h('h2', { className: 'fm-title' }, t('panel.title')),
+              h('p', { className: 'fm-sub' }, t('panel.subtitle')),
+              overview !== null
+                ? h('div', { className: 'fm-status-chips' },
+                  overview.workspace
+                    ? h('button', {
+                      type: 'button',
+                      className: 'fm-pill fm-pill-path',
+                      title: `${t('status.project')} · ${t('action.copy')} · ${overview.workspace}`,
+                      onClick: () => handleCopy(overview.workspace),
+                    }, h('span', null, overview.workspace))
+                    : null,
+                  h('span', { className: 'fm-pill fm-state-pill' },
+                    h('span', { className: 'fm-orb', 'aria-hidden': 'true' }),
+                    stateLabel,
+                  ),
+                  pill('inject', status.inject, t('status.injectOn'), t('status.injectOff')),
+                  pill('tools', status.tools, t('status.toolsOn'), t('status.toolsOff')),
+                  status.maxInjectChars !== undefined
+                    ? h('span', { className: 'fm-pill' }, t('status.budget', { count: status.maxInjectChars }))
+                    : null,
+                )
+                : null,
+            ),
+            h('button', {
+              type: 'button',
+              className: `fm-btn${busy ? ' fm-spinning' : ''}`,
+              disabled: busy,
+              'aria-busy': busy ? 'true' : 'false',
+              'aria-label': t('action.refresh'),
+              title: t('action.refresh'),
+              onClick: () => load(true),
+            }, h('span', { className: 'fm-icon-btn' }, h(Icon, { name: 'refresh', size: 14 })), t('action.refresh')),
+            h('span', { className: 'fm-flow', 'aria-hidden': 'true' }),
+          ),
+
+          error !== ''
+            ? h('div', { className: 'fm-card fm-error fm-anim', role: 'alert' },
+              h('span', { className: 'fm-error-text' }, h(Icon, { name: 'alert', size: 15 }), error),
+              h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => load(overviewRef.current !== null) }, t('action.retry')),
+            )
+            : null,
+
+          h('div', { className: 'fm-stats' },
+            statCard({ index: 0, icon: 'layers', label: t('status.entries'), value: tree.entries }),
+            statCard({ index: 1, icon: 'text', label: t('status.chars'), value: tree.chars }),
+            statCard({ index: 2, icon: 'list', label: t('status.lines'), value: tree.totalLines }),
+            statCard({
+              index: 3,
+              icon: 'clock',
+              label: t('status.updatedAt'),
+              value: tree.exists ? (formatTime(tree.updatedAt) || t('time.never')) : t('time.never'),
+              small: true,
+              title: updatedTitle,
+            }),
+          ),
+
+          h('div', {
+            className: 'fm-tabs',
+            role: 'tablist',
+            'aria-label': t('tab.listLabel'),
+            style: { '--fm-tab': tabIndex },
+            onKeyDown: onTabKeyDown,
+          },
+          h('span', { className: 'fm-tab-ind', 'aria-hidden': 'true' }),
+          ...TAB_IDS.map((id) => h('button', {
+            key: id,
+            id: `fm-tab-${id}`,
+            type: 'button',
+            role: 'tab',
+            className: `fm-tab${tab === id ? ' on' : ''}`,
+            'aria-selected': tab === id ? 'true' : 'false',
+            'aria-controls': `fm-panel-${id}`,
+            tabIndex: tab === id ? 0 : -1,
+            onClick: () => selectTab(id),
+          }, t(`tab.${id}`))),
+          ),
+
+          firstLoad
+            ? h('div', null,
+              h('div', { className: 'fm-card fm-anim' }, h('div', { className: 'fm-skeleton block' }), h('div', { className: 'fm-skel-lines' },
+                h('span', { className: 'fm-skeleton', style: { width: '84%' } }),
+                h('span', { className: 'fm-skeleton', style: { width: '66%' } }),
+                h('span', { className: 'fm-skeleton', style: { width: '74%' } }),
+              )),
+              h('div', { className: 'fm-card fm-anim' }, h('div', { className: 'fm-skel-lines' },
+                h('span', { className: 'fm-skeleton', style: { width: '52%' } }),
+                h('span', { className: 'fm-skeleton', style: { width: '88%' } }),
+              )),
+            )
+            : h('div', { className: `fm-layout${split ? ' split' : ''}` },
+              h('div', {
+                key: tab,
+                className: 'fm-main fm-anim',
+                id: `fm-panel-${tab}`,
+                role: 'tabpanel',
+                'aria-labelledby': `fm-tab-${tab}`,
+              },
+              tab === 'handoff' ? handoffTab() : null,
+              tab === 'tree' ? outlineTab() : null,
+              ),
+              split
+                ? h('div', { className: 'fm-side' },
+                  detailLoading !== null
+                    ? skeletonCard(6)
+                    : detailCard(),
+                )
+                : null,
+            ),
+
+          h('div', { className: 'fm-foot' }, t('hint.readonly')),
+          toast !== null
+            ? h('div', { className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' }, toast.text)
+            : null,
+        ),
+      )
+    }
+
+    function MemoryView(props) {
+      return h(Panel, props ?? {})
+    }
+
+    /** 当前对话页右上角的「元记忆」按钮：点击切到主面板。 */
+    function MemoryHeaderButton(props) {
+      const tr = typeof props?.t === 'function' ? props.t : fallbackT
+      const open = props?.open
+      return h('button', {
+        type: 'button',
+        className: 'fm-hbtn',
+        title: tr('panel.title'),
+        'aria-label': tr('panel.title'),
+        onClick: () => { if (typeof open === 'function') open() },
+      },
+      h('span', { className: 'fm-hbtn-dot', 'aria-hidden': 'true' }),
+      h('span', null, tr('tab.memory')),
+      )
+    }
+
+    /** 侧栏入口图标：书签式记忆图标，跟随主题前景色。 */
+    function MemoryIcon({ size = 16 }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+      },
+      h('path', { d: 'M6 3.5h9.5L19 7v13.5H6z' }),
+      h('path', { d: 'M15 3.5V7h4' }),
+      h('path', { d: 'M9 12h7M9 15.5h7M9 18h4' }),
+      )
+    }
+
+    const inject = ['slots', 'locale', 'layout']
+
+    function apply(ctx) {
+      ctx.effect(() => ctx.locale.register(NS, { zh: DICT_ZH, en: DICT_EN }), 'dsh-meta-memory: dictionaries')
+      ctx.effect(() => {
+        const tag = document.createElement('style')
+        tag.dataset.plugin = 'dsh-meta-memory'
+        tag.textContent = CSS
+        document.head.appendChild(tag)
+        return () => tag.remove()
+      }, 'dsh-meta-memory: styles')
+      const t = ctx.locale.bind(NS)
+      ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+        name: 'plugins.bundle.config',
+        key: PACKAGE,
+        locale: NS,
+      }, MemoryView))
+      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+        name: 'sidebar.panellist',
+        id: PANEL,
+        order: 20,
+        locale: NS,
+        label: () => t('tab.memory'),
+      }, MemoryIcon))
+      ctx.slots.inject('main', () => ctx.slots.register({
+        name: 'main',
+        key: PANEL,
+        locale: NS,
+      }, MemoryView))
+      ctx.slots.inject('conversation.view', () => ctx.slots.register({
+        name: 'conversation.view',
+        id: PANEL,
+        order: 45,
+        locale: NS,
+        label: () => t('tab.memory'),
+        inject: (sessionId) => ({ sessionId }),
+      }, MemoryView))
+      // 当前对话页头部工具区：一个轻量「元记忆」按钮，点开主面板（layout.selectPanel 是侧栏同款公开入口）。
+      ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
+        name: 'conversation.session.header.utilities',
+        id: 'meta-memory',
+        order: -4,
+        locale: NS,
+        inject: () => ({
+          open: () => {
+            try {
+              if (typeof ctx.layout?.selectPanel === 'function') ctx.layout.selectPanel(PANEL)
+            } catch { /* 面板不可用时保持安静，不打断对话 */ }
+          },
+        }),
+      }, MemoryHeaderButton))
+    }
+
+    module.exports.name = 'dsh-meta-memory'
+    module.exports.inject = inject
+    module.exports.apply = apply
+    return module.exports
+  },
+})

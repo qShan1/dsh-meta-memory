@@ -1,0 +1,148 @@
+// 面板的只读 HTTP 接口（GET，JSON）。
+//
+// 走 dsh-host-webserver 的公开契约：
+//   ctx.webServer.register({ kind: 'exact', path, auth: 'required', handler(req, res, peer) })
+// 路径按 DSH 插件的实际约定挂在自己的命名空间下：/dsh-meta-memory/api/*。
+// 不要用 /api/*——那是 DSH 宿主 API 的保留前缀，会被宿主网关截走（表现为 402/404）。
+//
+// 架构：路由表 + 统一错误码；每次请求从 store 的不可变快照取数据，响应带 revision 供面板判断是否变化。
+// 只服务人看的面板概览与分段正文；检索与健康度是 AI 工具（meta_memory_search / meta_memory_health），不暴露给人操作。
+
+import { readMemory, getSection, MEMORY_FILE, HANDOFF_TITLE } from '../engine/store.js'
+import { assessMemory } from '../engine/health.js'
+import { service, bindEffect, listWorkspaces, resolveRequestWorkspace } from '../engine/host.js'
+
+export const API_PREFIX = '/dsh-meta-memory/api'
+export const ROUTES = Object.freeze(['/overview', '/section'])
+
+function previewOf(body) {
+  const flat = String(body ?? '').replace(/\s+/g, ' ').trim()
+  return flat.length > 80 ? `${flat.slice(0, 79)}…` : flat
+}
+
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+
+function send(res, status, payload, extraHeaders = {}) {
+  res.writeHead(status, { ...JSON_HEADERS, ...extraHeaders })
+  res.end(JSON.stringify(payload))
+}
+
+function fail(res, status, code, message, extraHeaders = {}) {
+  return send(res, status, { ok: false, code, message }, extraHeaders)
+}
+
+/** 路由处理函数表：path → ({ ctx, config, query, root }) => [status, payload] */
+function table(ctx, config) {
+  const statusOf = () => ({
+    enabled: config.enabled !== false,
+    inject: config.inject === true,
+    tools: config.tools === true,
+    maxInjectChars: config.maxInjectChars,
+  })
+
+  return {
+    '/overview': ({ root }) => {
+      const memory = readMemory(root)
+      const health = assessMemory(memory)
+      const handoff = memory.sections.find((section) => section.title === HANDOFF_TITLE)?.body ?? ''
+      return [200, {
+        ok: true,
+        revision: memory.revision,
+        workspace: root,
+        projects: listWorkspaces(ctx),
+        file: MEMORY_FILE,
+        state: config.enabled === false ? 'disabled' : health.status,
+        handoff,
+        tree: {
+          exists: memory.exists,
+          unreadable: memory.unreadable,
+          entries: memory.sections.length,
+          chars: memory.chars,
+          totalLines: memory.totalLines,
+          updatedAt: memory.updatedAt,
+          sections: memory.sections.map((section) => ({
+            title: section.title,
+            lines: section.lines,
+            chars: section.chars,
+            preview: previewOf(section.body),
+          })),
+        },
+        status: statusOf(),
+      }]
+    },
+
+    '/section': ({ root, query }) => {
+      const title = query.get('title') || HANDOFF_TITLE
+      const memory = readMemory(root)
+      const found = getSection(root, title)
+      if (found === null) return [404, { ok: false, code: 'NOT_FOUND', message: `没有找到「${title}」`, revision: memory.revision }]
+      return [200, {
+        ok: true,
+        revision: memory.revision,
+        updatedAt: memory.updatedAt,
+        file: MEMORY_FILE,
+        title,
+        content: found.body,
+        lines: found.lines,
+        chars: found.chars,
+      }]
+    },
+  }
+}
+
+export function apply({ ctx, config, log }) {
+  const server = service(ctx, 'webServer')
+  if (server === undefined || typeof server.register !== 'function') {
+    log.warn('webServer 服务不可用，跳过面板接口')
+    return []
+  }
+  if (!config.httpApi) {
+    log.info('面板接口已关闭')
+    return []
+  }
+  const disposers = []
+  const routes = table(ctx, config)
+
+  function makeHandler(path) {
+    return async (req, res, peer) => {
+      try {
+        if (config.enabled === false || config.httpApi === false) {
+          fail(res, 403, 'DISABLED', '元记忆已停用。')
+          return
+        }
+        if (peer?.principal?.kind !== undefined && peer.principal.kind !== 'owner') {
+          fail(res, 403, 'FORBIDDEN', '只允许当前用户访问。')
+          return
+        }
+        if (req.method !== 'GET') {
+          fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 GET。', { allow: 'GET' })
+          return
+        }
+        const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')
+        const query = url.searchParams
+        const root = resolveRequestWorkspace(ctx, { session: query.get('session'), workspace: query.get('workspace') })
+        if (root === null) return fail(res, 409, 'WORKSPACE_UNKNOWN', '该项目不在当前会话列表里，请从会话或设置里重新打开面板。')
+        if (root === '') return fail(res, 409, 'WORKSPACE_UNRESOLVED', '无法确定项目目录：还没有活跃会话，也没有默认工作目录。')
+
+        const handler = routes[path]
+        if (handler === undefined) return fail(res, 404, 'NOT_FOUND', '没有这个接口。')
+        const [status, payload] = handler({ root, query })
+        return send(res, status, payload)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        log.warn(`面板接口 ${path} 出错：${message}`)
+        try { fail(res, 500, 'INTERNAL', `这个操作没能完成：${message}`) } catch { /* 响应已发出 */ }
+      }
+    }
+  }
+
+  for (const path of ROUTES) {
+    disposers.push(bindEffect(ctx, () => server.register({
+      kind: 'exact',
+      path: `${API_PREFIX}${path}`,
+      auth: 'required',
+      handler: makeHandler(path),
+    }), `dsh-meta-memory: route ${path}`))
+  }
+  return disposers
+}

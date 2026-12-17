@@ -1,0 +1,15 @@
+# dsh-meta-memory 的默认配置。
+# 关键：这里的 name 必须与 package.json 的 name、profile 依赖键完全一致（dsh-meta-memory）。
+# 宿主按这个名字解析 Host 模块，dsh-client-modules 也用它定位前端 client.js；写成 @local/... 别名会让面板入口消失。
+- insert:
+    - id: dsh-meta-memory
+      name: dsh-meta-memory
+      config:
+        enabled: true
+        # 注入：只注入一段很短的提示（用法 + 接手区 + 其余标题）；项目里没有 PROJECT_MEMORY.md 时不注入。
+        inject: true
+        maxInjectChars: 600
+        # 模型工具：meta_memory_search / meta_memory_read / meta_memory_health / meta_memory_update。
+        tools: true
+        # 面板只读接口：/dsh-meta-memory/api/*。
+        httpApi: true

@@ -1,0 +1,78 @@
+{
+  "name": "dsh-meta-memory",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "元记忆：DeepSeek Harness 的项目长期记忆插件。单文件 Markdown、短提示注入、智能体工具、只读面板、MCP 桥与可移植导出。",
+  "icon": "icon.svg",
+  "main": "index.js",
+  "license": "MIT",
+  "bin": {
+    "meta-memory-mcp": "./bin/meta-memory-mcp.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./engine/store": "./engine/store.js",
+    "./engine/search": "./engine/search.js",
+    "./engine/health": "./engine/health.js",
+    "./engine/portable": "./engine/portable.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "bin",
+    "engine",
+    "plugins",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "scripts",
+    "install.bat",
+    "install.ps1",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2",
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "mcp": "node bin/meta-memory-mcp.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.3.0-rc.2+": "compatible"
+      }
+    }
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "cordis",
+    "plugin",
+    "memory",
+    "project-memory",
+    "meta-memory",
+    "agent-memory",
+    "mcp"
+  ]
+}

@@ -1,0 +1,99 @@
+// 自检：安装状态 + 引擎冒烟。任何一项 FAIL 退出码为 1。
+// 用法：node scripts/doctor.mjs [--profile <dir>] [--json]
+
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readlinkSync, rmSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { MEMORY_FILE, saveMemory, readMemory } from '../engine/store.js'
+import { searchMemory } from '../engine/search.js'
+import { assessMemory } from '../engine/health.js'
+import { exportMemory, importMemory } from '../engine/portable.js'
+import { resolveConfig } from '../engine/config.js'
+
+const scriptDir = dirname(fileURLToPath(import.meta.url))
+const pluginDir = resolve(scriptDir, '..')
+const args = process.argv.slice(2)
+const profileArg = args.indexOf('--profile')
+const profileDir = profileArg >= 0 && args[profileArg + 1]
+  ? resolve(args[profileArg + 1])
+  : (process.env.DSH_PROFILE_DIR || join(homedir(), '.dsh', 'profiles', 'desktop'))
+const PACKAGE_NAME = 'dsh-meta-memory'
+const results = []
+
+function check(name, ok, detail = '') {
+  results.push({ name, ok: Boolean(ok), detail })
+}
+
+// 1. Node 版本
+const major = Number(process.versions.node.split('.')[0])
+check('Node >= 20', major >= 20, `当前 v${process.versions.node}`)
+
+// 2. 插件文件齐全
+for (const rel of ['index.js', 'client.js', 'cordis.patch.yml', 'package.json', 'engine/store.js', 'engine/search.js', 'engine/health.js', 'engine/portable.js', 'plugins/tools.js', 'bin/meta-memory-mcp.mjs', 'scripts/export.mjs', 'scripts/import.mjs']) {
+  check(`文件存在 ${rel}`, existsSync(join(pluginDir, rel)))
+}
+let pkg = null
+try { pkg = JSON.parse(readFileSync(join(pluginDir, 'package.json'), 'utf8')) } catch { /* 下面报 */ }
+check('package.json 可解析且 name 正确', pkg?.name === PACKAGE_NAME, String(pkg?.name ?? '无法解析'))
+
+// 3. profile 安装状态
+const profileFile = join(profileDir, 'package.json')
+let profile = null
+try { profile = JSON.parse(readFileSync(profileFile, 'utf8')) } catch { /* 下面报 */ }
+check('DSH profile 存在', profile !== null, profileFile)
+check(`dependencies 含 ${PACKAGE_NAME}`, Boolean(profile?.dependencies?.[PACKAGE_NAME]), String(profile?.dependencies?.[PACKAGE_NAME] ?? '未安装'))
+check(`bundles 含 ${PACKAGE_NAME}`, (profile?.dsh?.profile?.bundles ?? []).includes(PACKAGE_NAME))
+const linkPath = join(profileDir, 'node_modules', ...PACKAGE_NAME.split('/'))
+let linkOk = false
+try {
+  const st = lstatSync(linkPath)
+  const target = st.isSymbolicLink() ? resolve(dirname(linkPath), readlinkSync(linkPath)) : linkPath
+  linkOk = target.toLowerCase() === pluginDir.toLowerCase()
+} catch { /* 没有链接 */ }
+check('node_modules 链接指向本插件', linkOk, linkPath)
+// 宿主按 cordis.patch.yml 里的 name 解析插件模块；写错名字会让后端整块不加载、接口全 404。
+try {
+  const patchText = readFileSync(join(pluginDir, 'cordis.patch.yml'), 'utf8')
+  const patchName = /^\s*name:\s*['"]?([^'"\n#]+?)['"]?\s*$/m.exec(patchText)?.[1]?.trim() ?? ''
+  const patchResolvable = patchName !== '' && existsSync(join(profileDir, 'node_modules', ...patchName.split('/'), 'package.json'))
+  check('cordis.patch.yml 的 name 能在 profile 里解析', patchResolvable, patchName || '未找到 name')
+  // Host 解析与前端启动清单都要求 patch/entry 名称与 package.json 的 name 完全一致；不一致时面板入口会消失。
+  check('cordis.patch.yml 的 name 与 package.json 一致', patchName !== '' && patchName === pkg?.name, `${patchName || '未找到'} vs ${pkg?.name ?? '无法解析'}`)
+} catch (error) {
+  check('cordis.patch.yml 的 name 能在 profile 里解析', false, error instanceof Error ? error.message : String(error))
+}
+
+// 4. 引擎冒烟：临时工作区里写一条 → 检索 → 读回 → 清理
+const sandbox = mkdtempSync(join(tmpdir(), 'dsh-meta-memory-doctor-'))
+try {
+  const workspace = join(sandbox, 'workspace')
+  mkdirSync(workspace, { recursive: true })
+  const saved = await saveMemory(workspace, { title: '排错', body: '- robocopy 跨盘复制遇 EPERM：改用镜像参数。' })
+  check('写入冒烟：建立 PROJECT_MEMORY.md', saved.ok && existsSync(join(workspace, MEMORY_FILE)))
+  const result = searchMemory(workspace, 'robocopy EPERM', 3)
+  check('检索冒烟：命中「排错」', result.items[0]?.title === '排错', JSON.stringify(result.items.map((item) => item.title)))
+  const memory = readMemory(workspace)
+  check('读回冒烟：1 条', memory.exists && memory.sections.length === 1)
+  const health = assessMemory(memory)
+  check('健康度冒烟：能发现缺少接手区', health.status === 'attention' && health.issues.some((issue) => issue.code === 'no_handoff'))
+  const exported = exportMemory(workspace)
+  const restored = await importMemory(join(sandbox, 'restored'), exported, { replace: true })
+  check('可移植导出/导入冒烟', restored.ok && exportMemory(join(sandbox, 'restored')).sections.length === 1)
+  const config = resolveConfig({})
+  check('配置冒烟：默认注入预算 600', config.maxInjectChars === 600)
+} catch (error) {
+  check('引擎冒烟', false, error instanceof Error ? error.message : String(error))
+} finally {
+  try { rmSync(sandbox, { recursive: true, force: true }) } catch { /* Windows 占用时留给系统清理 */ }
+}
+
+if (args.includes('--json')) {
+  console.log(JSON.stringify({ ok: results.every((item) => item.ok), results }, null, 2))
+} else {
+  for (const item of results) {
+    console.log(`${item.ok ? 'PASS' : 'FAIL'}  ${item.name}${item.detail === '' ? '' : `  (${item.detail})`}`)
+  }
+  console.log(results.every((item) => item.ok) ? '\n全部通过。' : '\n有失败项，见上。')
+}
+process.exit(results.every((item) => item.ok) ? 0 : 1)

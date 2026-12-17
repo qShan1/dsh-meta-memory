@@ -1,0 +1,279 @@
+// 浏览器侧测试：官方模块格式加载、词条与 locale/*.json 逐键一致、座位参数、状态动效、长记忆目录与对话页入口。
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const source = readFileSync(join(root, 'client.js'), 'utf8')
+const zh = JSON.parse(readFileSync(join(root, 'locale', 'zh.json'), 'utf8'))
+const en = JSON.parse(readFileSync(join(root, 'locale', 'en.json'), 'utf8'))
+
+function fakeReact() {
+  return {
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+    useState: () => [null, () => {}],
+    useEffect: () => {},
+    useCallback: (fn) => fn,
+    useRef: () => ({ current: 0 }),
+  }
+}
+
+const insertedStyles = []
+
+function loadClient() {
+  let mod = null
+  insertedStyles.length = 0
+  const sandbox = {
+    window: { __ModuleLoader__: { load(definition) { mod = definition } } },
+    console,
+    URLSearchParams,
+    fetch: () => { throw new Error('not called in this test') },
+    document: {
+      createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
+      head: { appendChild: (tag) => insertedStyles.push(tag) },
+    },
+  }
+  vm.runInNewContext(source, sandbox, { filename: 'client.js' })
+  assert.ok(mod !== null, '应当调用 window.__ModuleLoader__.load')
+  return mod
+}
+
+function makeCtx() {
+  const registrations = []
+  const localeRegisters = []
+  const counts = { effects: 0, panels: [] }
+  return {
+    registrations,
+    localeRegisters,
+    counts,
+    ctx: {
+      effect: (fn) => { counts.effects += 1; const result = fn(); return typeof result === 'function' ? result : () => {} },
+      layout: { selectPanel: (id) => { counts.panels.push(id) } },
+      locale: {
+        register: (ns, dicts) => { localeRegisters.push({ ns, dicts }); return () => {} },
+        bind: (ns) => (key) => `T:${ns}:${key}`,
+      },
+      slots: {
+        inject: (_name, fn) => { const result = fn(); return typeof result === 'function' ? result : () => {} },
+        register: (options, component) => { registrations.push({ options, component }); return () => {} },
+      },
+    },
+  }
+}
+
+test('客户端：id 与包名一致，inject 声明 slots/locale/layout，factory 返回插件形状', () => {
+  const mod = loadClient()
+  assert.equal(mod.id, 'dsh-meta-memory')
+  const plugin = mod.factory((name) => {
+    assert.equal(name, 'react')
+    return fakeReact()
+  })
+  assert.deepEqual([...plugin.inject], ['slots', 'locale', 'layout'])
+  assert.equal(typeof plugin.apply, 'function')
+})
+
+test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一致，标题为元记忆', () => {
+  const mod = loadClient()
+  const plugin = mod.factory(() => fakeReact())
+  const { ctx, localeRegisters, counts } = makeCtx()
+  plugin.apply(ctx)
+  assert.equal(counts.effects, 2, 'locale.register 与样式注入都应包在 ctx.effect 里随插件卸载')
+  assert.equal(localeRegisters.length, 1)
+  assert.equal(localeRegisters[0].ns, 'metaMemory')
+  const plain = (value) => JSON.parse(JSON.stringify(value))
+  assert.deepEqual(plain(localeRegisters[0].dicts.zh), zh)
+  assert.deepEqual(plain(localeRegisters[0].dicts.en), en)
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), '中英词条键集合必须一致')
+  assert.equal(zh['panel.title'], '元记忆')
+  assert.equal(zh['tab.memory'], '元记忆')
+  assert.equal(zh['tab.search'], undefined, '检索是 AI 工具，不再做人看的搜索页')
+  assert.ok(zh['meta.description'].includes('PROJECT_MEMORY.md'))
+})
+
+test('座位：插件页 / 侧栏 / 主页面 / 会话标签 / 会话头部按钮各注册一次，参数与入口正确', () => {
+  const mod = loadClient()
+  const plugin = mod.factory(() => fakeReact())
+  const { ctx, registrations, counts } = makeCtx()
+  plugin.apply(ctx)
+  assert.deepEqual(registrations.map((r) => r.options.name), [
+    'plugins.bundle.config', 'sidebar.panellist', 'main', 'conversation.view', 'conversation.session.header.utilities',
+  ])
+  const [pluginConfig, sidebar, main, view, header] = registrations.map((r) => r.options)
+
+  assert.equal(pluginConfig.key, 'dsh-meta-memory')
+  assert.equal(pluginConfig.locale, 'metaMemory')
+
+  assert.equal(sidebar.id, 'meta-memory')
+  assert.equal(typeof sidebar.order, 'number')
+  assert.equal(typeof sidebar.label, 'function')
+  assert.equal(sidebar.label(), 'T:metaMemory:tab.memory')
+
+  assert.equal(main.key, 'meta-memory')
+  assert.equal(main.locale, 'metaMemory')
+
+  assert.equal(view.id, 'meta-memory')
+  assert.equal(view.locale, 'metaMemory')
+  assert.equal(view.label(), 'T:metaMemory:tab.memory')
+  assert.equal(view.inject('sess-9').sessionId, 'sess-9')
+
+  assert.equal(header.id, 'meta-memory')
+  assert.equal(header.locale, 'metaMemory')
+  const injected = header.inject('sess-9')
+  assert.equal(typeof injected.open, 'function')
+  injected.open()
+  assert.deepEqual(counts.panels, ['meta-memory'], '对话页头部按钮应切到主面板')
+
+  const button = registrations[4].component({ t: (key) => key, open: injected.open })
+  assert.equal(button.type, 'button')
+  assert.equal(button.props.className, 'fm-hbtn')
+  button.props.onClick()
+  assert.deepEqual(counts.panels, ['meta-memory', 'meta-memory'])
+})
+
+test('接口：只调用 /dsh-meta-memory/api 概览与分段，不提供人类搜索；使用命名空间绝对路径', () => {
+  assert.ok(source.includes("const API = '/dsh-meta-memory/api'"))
+  assert.equal(source.includes("const API = 'api/dsh-meta-memory'"), false)
+  assert.equal(source.includes("const API = '/api/dsh-meta-memory'"), false)
+  assert.equal(source.includes('/search'), false, '客户端不再请求检索接口')
+  assert.equal(source.includes('/health'), false, '健康度只给 AI 工具，面板不请求')
+  assert.ok(source.includes('AbortController'))
+  assert.ok(source.includes("cache: 'no-store'"))
+  assert.ok(source.includes("credentials: 'same-origin'"))
+})
+
+test('防死循环：t 固定为稳定引用，不用每次渲染都变的 props.t 做 effect 依赖；不轮询', () => {
+  assert.ok(source.includes('tRef.current(key, params)'))
+  assert.ok(source.includes('const t = useCallback((key, params) => tRef.current(key, params), [])'))
+  assert.equal(source.includes('[translate])'), false)
+  assert.equal(source.includes('setInterval'), false, '不挂轮询定时器')
+  assert.ok(source.includes('visibilitychange'), '回到页面时静默刷新一次')
+})
+
+test('样式：官方主题令牌；状态不使用成功/警告色块，改用动效 orb 与流动线', () => {
+  assert.equal(source.includes('--dsw-alias-border-primary'), false)
+  assert.equal(source.includes('--dsw-alias-label-danger'), false)
+  assert.equal(source.includes('--dsw-alias-state-success-primary'), false, '状态不再用成功色块')
+  for (const token of [
+    '--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-border-l1', '--dsw-alias-bg-layer-1',
+    '--dsw-alias-bg-base', '--dsw-alias-state-error-primary', '--dsh-frame-top-clearance',
+    '--dsw-alias-state-business-primary', '--dsw-alias-label-primary-foreground',
+    '--dsw-alias-interactive-bg-hover', '--dsw-alias-border-l2', '--dsw-alias-bg-layer-2',
+  ]) {
+    assert.ok(source.includes(`var(${token}`), `应使用主题令牌 ${token}`)
+  }
+  const mod = loadClient()
+  const plugin = mod.factory(() => fakeReact())
+  const { ctx } = makeCtx()
+  plugin.apply(ctx)
+  assert.equal(insertedStyles.length, 1, '应注入一份样式表')
+  const css = insertedStyles[0].textContent
+  for (const marker of ['.fm-root', '.fm-stats', '.fm-tabs', '.fm-layout.split', '.fm-skeleton', '.fm-toast', '.fm-outline-list', '.fm-hbtn', '@media']) {
+    assert.ok(css.includes(marker), `样式应包含 ${marker}`)
+  }
+  for (const marker of [
+    '@keyframes fm-breathe', '@keyframes fm-flow', '@keyframes fm-pulse', '@keyframes fm-orbit', '@keyframes fm-blink', '@keyframes fm-shake',
+    '[data-state="ready"] .fm-orb', '[data-state="missing"] .fm-orb', '[data-state="attention"] .fm-orb', '.fm-flow::after',
+  ]) {
+    assert.ok(css.includes(marker), `状态动效应包含 ${marker}`)
+  }
+  assert.equal(insertedStyles[0].dataset.plugin, 'dsh-meta-memory')
+})
+
+test('交互动画：入场、滑轨 tab、骨架屏、悬停、按下、刷新旋转、头部按钮与减少动效偏好', () => {
+  const mod = loadClient()
+  const plugin = mod.factory(() => fakeReact())
+  const { ctx } = makeCtx()
+  plugin.apply(ctx)
+  const css = insertedStyles[0].textContent
+  for (const marker of [
+    '@keyframes fm-rise', '@keyframes fm-pop', '@keyframes fm-spin', '@keyframes fm-shimmer',
+    'cubic-bezier', ':hover', ':active', ':focus-visible', 'transition:', 'transform:', 'prefers-reduced-motion',
+    '.fm-tab-ind', '.fm-spinning .fm-icon-btn', '.fm-anim',
+  ]) {
+    assert.ok(css.includes(marker), `样式应包含 ${marker}`)
+  }
+  assert.ok(source.includes("className: 'fm-main fm-anim'"), '入场动画类要挂到实际节点')
+  assert.ok(source.includes('fm-icon-btn'), '刷新按钮图标旋转过渡')
+  assert.ok(source.includes('disabled: busy'), '请求进行中禁用刷新按钮，防止重复请求')
+  assert.ok(source.includes("className: 'fm-hbtn'"), '对话页头部按钮有独立样式')
+})
+
+test('交互与架构：深链复制、tab 键盘切换、长记忆目录双栏、空态引导，不轮询', () => {
+  assert.ok(source.includes('navigator.clipboard'), '复制能力带剪贴板回退')
+  assert.ok(source.includes("role: 'tablist'"), 'tab 列表有无障碍语义')
+  assert.ok(source.includes("'aria-selected'"), 'tab 暴露选中状态')
+  assert.ok(source.includes('onTabKeyDown'), '支持方向键切换 tab')
+  assert.ok(source.includes('fm-tab-ind'), 'tab 有滑动指示条')
+  assert.ok(source.includes('fm-skeleton'), '首次加载显示骨架屏')
+  assert.ok(source.includes("const split = tab === 'tree'"), '目录页固定双栏：左大纲右正文')
+  assert.ok(source.includes('empty.copyPrompt'), '空态提供复制写入提示')
+})
+
+test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可读 / 需整理状态都不抛错', () => {
+  const OVERVIEW = {
+    ok: true,
+    revision: 'abc123',
+    workspace: 'E:/demo/project',
+    file: 'PROJECT_MEMORY.md',
+    state: 'ready',
+    handoff: '- 目标　跑通导出',
+    tree: {
+      exists: true,
+      unreadable: false,
+      entries: 2,
+      chars: 120,
+      totalLines: 7,
+      updatedAt: Date.now(),
+      sections: [
+        { title: '接手', lines: 2, chars: 40, preview: '目标 跑通导出' },
+        { title: '决定', lines: 1, chars: 20, preview: '用 SQLite' },
+      ],
+    },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600 },
+  }
+
+  function makeRenderer(states) {
+    let stateIndex = 0
+    const createElement = (type, props, ...children) => {
+      if (typeof type === 'function') return type({ ...(props ?? {}), children })
+      return { type, props: props ?? {}, children }
+    }
+    const react = {
+      createElement,
+      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+      useRef: (initial) => ({ current: initial }),
+    }
+    return { react, reset: () => { stateIndex = 0 } }
+  }
+
+  const scenarios = [
+    // [tab, overview, loading, refreshing, error, detail, detailLoading, toast]
+    ['handoff', OVERVIEW, false, false, '', null, null, null],
+    ['tree', OVERVIEW, false, false, '', { title: '决定', content: '- 用 SQLite', lines: 1, chars: 12 }, null, null],
+    ['tree', OVERVIEW, false, false, '', null, '决定', null],
+    ['handoff', { ...OVERVIEW, state: 'attention', handoff: '' }, false, false, '', null, null, null],
+    ['handoff', { ...OVERVIEW, state: 'missing', handoff: '', tree: { ...OVERVIEW.tree, exists: false, sections: [], entries: 0 } }, false, false, '', null, null, null],
+    ['handoff', { ...OVERVIEW, state: 'error', handoff: '', tree: { ...OVERVIEW.tree, unreadable: true, sections: [] } }, false, false, '', null, null, null],
+    ['handoff', null, true, false, '', null, null, null],
+    ['handoff', null, false, false, '加载失败：HTTP 404', null, null, null],
+    ['tree', OVERVIEW, false, true, '', null, null, { text: '已复制到剪贴板', bad: false }],
+  ]
+
+  for (const states of scenarios) {
+    const mod = loadClient()
+    const renderer = makeRenderer(states)
+    const plugin = mod.factory(() => renderer.react)
+    const { ctx, registrations } = makeCtx()
+    plugin.apply(ctx)
+    const view = registrations.find((entry) => entry.options.name === 'main').component
+    const tree = view({ t: (fallbackKey, params) => fallbackKey, sessionId: 'sess-1' })
+    assert.ok(tree && tree.type === 'div', `场景 ${states[0]} 应渲染出根节点`)
+    assert.equal(tree.props['data-state'], states[1]?.state ?? 'missing')
+  }
+})

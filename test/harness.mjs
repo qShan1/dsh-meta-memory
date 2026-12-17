@@ -1,0 +1,86 @@
+// 最小宿主桩：按 DSH 官方公开契约（tools / systemPrompt / webServer / workingDirectory / agents）
+// 给一套假服务并记录注册内容。不依赖宿主、不碰真实 DSH profile。
+
+export function fakeHost({ cwd = '', defaultDirectory = '' } = {}) {
+  const tools = new Map()
+  const guards = []
+  const sections = []
+  const routes = new Map()
+  const logs = []
+  const agents = cwd === '' ? [] : [{ session: { id: 's1', header: { cwd } } }]
+
+  const services = {
+    tools: {
+      register: (definition) => {
+        if (tools.has(definition.name)) throw new Error(`duplicate tool ${definition.name}`)
+        tools.set(definition.name, definition)
+        return () => tools.delete(definition.name)
+      },
+      guard: (guard) => {
+        guards.push(guard)
+        return () => { const index = guards.indexOf(guard); if (index >= 0) guards.splice(index, 1) }
+      },
+    },
+    systemPrompt: {
+      section: (section) => {
+        sections.push(section)
+        return () => { const index = sections.indexOf(section); if (index >= 0) sections.splice(index, 1) }
+      },
+    },
+    webServer: {
+      register: (route) => {
+        for (const field of ['kind', 'path', 'handler']) {
+          if (route?.[field] === undefined) throw new Error(`webServer.register 缺少 ${field}`)
+        }
+        if (route.kind !== 'exact' && route.kind !== 'prefix') throw new Error(`未知 kind ${route.kind}`)
+        if (typeof route.handler !== 'function') throw new Error('handler 必须是函数')
+        if (route.auth !== undefined && !['required', 'anonymous', 'deny'].includes(route.auth) && typeof route.auth !== 'function') {
+          throw new Error(`未知 auth ${String(route.auth)}`)
+        }
+        if (routes.has(route.path)) throw new Error(`duplicate route ${route.path}`)
+        routes.set(route.path, route)
+        return () => routes.delete(route.path)
+      },
+    },
+    workingDirectory: {
+      get: (session) => session?.header?.cwd ?? '',
+      defaultDirectory,
+    },
+    agents: {
+      list: () => agents,
+      get: (sessionId) => agents.find((agent) => agent.session.id === sessionId),
+    },
+  }
+
+  const ctx = {
+    get(key) { return services[key] },
+    effect(fn, label) {
+      const result = fn()
+      return typeof result === 'function' ? result : () => {}
+    },
+    logger: (ns) => ({
+      info: (m) => logs.push(`info ${ns} ${m}`),
+      warn: (m) => logs.push(`warn ${ns} ${m}`),
+      error: (m) => logs.push(`error ${ns} ${m}`),
+    }),
+  }
+  return { ctx, tools, guards, sections, routes, logs, services }
+}
+
+/** 调一个假路由；handler 自行 writeHead/res.end，这里收结果。 */
+export async function callRoute(route, { method = 'GET', url = '/', peer } = {}) {
+  const handler = typeof route === 'function' ? route : route?.handler
+  if (typeof handler !== 'function') throw new Error('route 没有 handler')
+  const req = { method, url }
+  const res = {
+    status: 0,
+    headers: {},
+    text: '',
+    writeHead(status, headers) { this.status = status; this.headers = headers ?? {} },
+    end(chunk) { if (chunk !== undefined) this.text += String(chunk) },
+  }
+  await handler(req, res, peer)
+  let json = null
+  try { json = JSON.parse(res.text) } catch { json = null }
+  return { status: res.status, headers: res.headers, text: res.text, json }
+}
