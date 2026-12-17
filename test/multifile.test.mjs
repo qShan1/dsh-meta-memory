@@ -366,6 +366,24 @@ test('读取：冷读直接定位目标分片，手写文件名与入口重复�
   } finally { s.cleanup() }
 })
 
+test('注入：其余条目过多时只按完整标题截断并加省略号', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　验证注入截断。' })
+    for (let i = 1; i <= 12; i += 1) {
+      await saveMemory(s.workspace, { title: `很长的主题名称第${i}号`, body: `- 主题 ${i}` })
+    }
+    const block = buildBlock(s.workspace, { maxInjectChars: 400 })
+    assert.ok(block.length <= 400)
+    const line = block.split('\n').find((item) => item.startsWith('其余条目：'))
+    assert.ok(line)
+    assert.ok(line.endsWith('…'), line)
+    const body = line.slice('其余条目：'.length, -1)
+    assert.equal((body.match(/「/g) ?? []).length, (body.match(/」/g) ?? []).length)
+    assert.ok(body.includes('「很长的主题名称第1号」'))
+  } finally { s.cleanup() }
+})
+
 test('宿主兼容：多文件下注入块短而含接手区与标题，面板 overview/section 返回真实文件', async () => {
   const s = sandbox()
   try {
