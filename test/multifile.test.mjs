@@ -378,15 +378,16 @@ test('通用长记忆：接手区超长时健康度告警，注入截断并提�
     assert.equal(health.status, 'attention')
     const issue = health.issues.find((x) => x.code === 'handoff_too_long')
     assert.ok(issue)
-    assert.match(issue.message, /meta_memory_update/)
+    assert.match(issue.message, /主题分片/)
+    assert.match(issue.message, /不要直接删除/)
 
     const block = buildBlock(s.workspace, { maxInjectChars: 600 })
     assert.ok(block.length <= 600)
     assert.ok(block.includes('handoff_too_long'))
-    assert.ok(block.includes('接手区过长，请精简'))
+    assert.ok(block.includes('勿直接删'))
     assert.ok(block.includes('「主题甲」'))
     assert.equal(block.includes(longBody.trim()), false)
-    assert.equal(block.includes('…（接手区过长，请精简）'), true)
+    assert.equal(block.includes('先迁细节到主题分片'), true)
   } finally { s.cleanup() }
 })
 
