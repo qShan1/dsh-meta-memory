@@ -3,7 +3,7 @@
 
 import { readMemory } from './store.js'
 
-/** 拆检索词：英文按词，中文按字 + 相邻二元组。 */
+/** 拆检索词：英文按词，中文按相邻二元组；单字词保留单字。 */
 export function termsOf(query) {
   const raw = String(query ?? '').toLowerCase().trim()
   const terms = new Set()
@@ -11,10 +11,11 @@ export function termsOf(query) {
     if (word.length >= 2) terms.add(word)
   }
   for (const run of raw.match(/[\u4e00-\u9fff]+/g) ?? []) {
-    for (let i = 0; i < run.length; i += 1) {
-      terms.add(run[i])
-      if (i + 1 < run.length) terms.add(run.slice(i, i + 2))
+    if (run.length === 1) {
+      terms.add(run)
+      continue
     }
+    for (let i = 0; i + 1 < run.length; i += 1) terms.add(run.slice(i, i + 2))
   }
   return [...terms]
 }

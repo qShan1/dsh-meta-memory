@@ -142,6 +142,18 @@ test('检索：中文与英文标识符命中，标题优先，返回摘要', ()
   } finally { s.cleanup() }
 })
 
+test('检索：中文长词不拆单字误命中，单字查询仍可用', () => {
+  const s = sandbox()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), SAMPLE, 'utf8')
+    assert.deepEqual(termsOf('路径解析'), ['路径', '径解', '解析'])
+    assert.deepEqual(termsOf('坑'), ['坑'])
+    assert.deepEqual(searchMemory(s.workspace, '不存在词', 3).items, [])
+    assert.ok(searchMemory(s.workspace, '排错', 3).items.some((item) => item.title === '高价值排错'))
+    assert.ok(searchMemory(s.workspace, '错', 3).items.some((item) => item.title === '高价值排错'))
+  } finally { s.cleanup() }
+})
+
 test('检索：没有记忆文件时返回 exists:false 与空列表', () => {
   const s = sandbox()
   try {
