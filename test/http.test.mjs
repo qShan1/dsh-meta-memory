@@ -60,7 +60,7 @@ test('overview：返回单文件概览、接手区与状态', async () => {
   } finally { s.cleanup() }
 })
 
-test('overview：带 session 参数按会话解析；未知 workspace 拒绝', async () => {
+test('overview：带 session 参数按会话解析；无参数时优先活跃会话而非 defaultDirectory', async () => {
   const s = setup()
   try {
     const host = boot(s)
@@ -69,6 +69,17 @@ test('overview：带 session 参数按会话解析；未知 workspace 拒绝', a
     assert.equal(res.json.workspace, s.workspace)
     const unknown = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: `/x?workspace=${encodeURIComponent('C:/not/opened')}` })
     assert.equal(unknown.status, 409)
+
+    // 侧栏主面板没有 session 参数；默认目录是 DSH profile 时，不能被误当成当前项目。
+    const profile = join(s.root, 'profile')
+    mkdirSync(profile, { recursive: true })
+    const host2 = fakeHost({ cwd: s.workspace, defaultDirectory: profile })
+    plugin.apply(host2.ctx, {})
+    const auto = await callRoute(host2.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.equal(auto.status, 200)
+    assert.equal(auto.json.workspace, s.workspace)
+    assert.deepEqual(auto.json.projects, [s.workspace, profile])
+    assert.equal(auto.json.state, 'ready')
   } finally { s.cleanup() }
 })
 

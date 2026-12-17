@@ -119,11 +119,22 @@ export function listWorkspaces(ctx) {
   return [...seen.values()]
 }
 
+function activeWorkspaces(ctx) {
+  const seen = new Set()
+  const out = []
+  for (const agent of activeAgents(ctx)) {
+    const path = workspaceOfSession(ctx, agent?.session)
+    const key = path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+    if (path !== '' && !seen.has(key)) { seen.add(key); out.push(path) }
+  }
+  return out
+}
+
 /**
  * 面板请求对应的项目目录：
  *   1. `session` 参数且能解析到活跃会话 → 该会话的工作目录；
  *   2. `workspace` 参数且等于某个已知目录 → 该目录；
- *   3. 都没给 → 唯一活跃会话的目录，否则默认目录。
+ *   3. 都没给 → 活跃会话目录优先（多个时取第一个），没有活跃会话才退回默认目录。
  * @returns {string | null} 空串表示暂无可用目录；null 表示参数指向未知目录。
  */
 export function resolveRequestWorkspace(ctx, { session, workspace }) {
@@ -141,6 +152,7 @@ export function resolveRequestWorkspace(ctx, { session, workspace }) {
     const key = requested.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
     return known.find((path) => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase() === key) ?? null
   }
-  if (known.length === 1) return known[0]
+  const active = activeWorkspaces(ctx)
+  if (active.length > 0) return active[0]
   return defaultWorkspace(ctx) || known[0] || ''
 }
