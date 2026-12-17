@@ -14,7 +14,7 @@ import {
   migrateLegacyMemory, clearMemoryCache, scanSecrets, shardNameOf, shardPathOf, replaceAllMemory,
 } from '../engine/store.js'
 import { searchMemory, rebuildIndex } from '../engine/search.js'
-import { assessMemory } from '../engine/health.js'
+import { assessMemory, HANDOFF_WARN_CHARS } from '../engine/health.js'
 import { buildBlock } from '../plugins/inject.js'
 import { fakeHost, callRoute } from './harness.mjs'
 import * as plugin from '../index.js'
@@ -363,6 +363,30 @@ test('读取：冷读直接定位目标分片，手写文件名与入口重复�
     const fromRoot = getSection(s.workspace, '决定')
     assert.equal(fromRoot.body.trim(), '- 入口里的决定')
     assert.equal(fromRoot.source, MEMORY_FILE)
+  } finally { s.cleanup() }
+})
+
+test('通用长记忆：接手区超长时健康度告警，注入截断并提示精简', async () => {
+  const s = sandbox()
+  try {
+    const longBody = `- 目标　${'很长的接手区内容'.repeat(70)}`
+    await saveMemory(s.workspace, { title: '接手', body: longBody })
+    await saveMemory(s.workspace, { title: '主题甲', body: '- 细节放在分片里。' })
+    const memory = readMemory(s.workspace)
+    assert.ok(memory.sections.find((x) => x.title === '接手').body.trim().length > HANDOFF_WARN_CHARS)
+    const health = assessMemory(memory)
+    assert.equal(health.status, 'attention')
+    const issue = health.issues.find((x) => x.code === 'handoff_too_long')
+    assert.ok(issue)
+    assert.match(issue.message, /meta_memory_update/)
+
+    const block = buildBlock(s.workspace, { maxInjectChars: 600 })
+    assert.ok(block.length <= 600)
+    assert.ok(block.includes('handoff_too_long'))
+    assert.ok(block.includes('接手区过长，请精简'))
+    assert.ok(block.includes('「主题甲」'))
+    assert.equal(block.includes(longBody.trim()), false)
+    assert.equal(block.includes('…（接手区过长，请精简）'), true)
   } finally { s.cleanup() }
 })
 

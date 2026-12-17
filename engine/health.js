@@ -7,6 +7,7 @@ export const LONG_TOTAL_CHARS = 16000
 export const LONG_SECTIONS = 40
 export const LONG_SECTION_LINES = 120
 export const LONG_SECTION_CHARS = 4000
+export const HANDOFF_WARN_CHARS = 400
 
 const healthCache = new WeakMap()
 
@@ -37,8 +38,11 @@ function computeHealth(memory) {
   }
 
   const handoff = memory.sections.find((section) => section.title === HANDOFF_TITLE)
-  if (handoff === undefined || handoff.body.trim() === '') {
+  const handoffBody = handoff?.body.trim() ?? ''
+  if (handoff === undefined || handoffBody === '') {
     issues.push({ code: 'no_handoff', message: `缺少「${HANDOFF_TITLE}」区或内容为空；新会话会不知道从哪里接着做。` })
+  } else if (handoffBody.length > HANDOFF_WARN_CHARS) {
+    issues.push({ code: 'handoff_too_long', message: `「${HANDOFF_TITLE}」区有 ${handoffBody.length} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；用 meta_memory_update 只保留当前目标、关键结论与下一步，细节移到主题分片。` })
   }
 
   const hugeSections = memory.sections.filter((section) =>

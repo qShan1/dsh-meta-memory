@@ -84,6 +84,10 @@ try {
   const exported = exportMemory(workspace)
   const restored = await importMemory(join(sandbox, 'restored'), exported, { replace: true })
   check('可移植导出/导入冒烟', restored.ok && exportMemory(join(sandbox, 'restored')).sections.length === 2)
+  const longHandoff = await saveMemory(workspace, { title: '接手', body: `- ${'很长的接手区内容'.repeat(70)}` })
+  const longHealth = assessMemory(readMemory(workspace))
+  check('长接手区冒烟：健康度能告警', longHandoff.ok && longHealth.status === 'attention'
+    && longHealth.issues.some((issue) => issue.code === 'handoff_too_long'))
   const legacyWs = join(sandbox, 'legacy')
   mkdirSync(legacyWs, { recursive: true })
   const legacyText = '# 项目记忆\n\n## 接手\n\n- 旧接手\n\n## 旧主题\n\n- 旧内容\n'
