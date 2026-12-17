@@ -378,17 +378,42 @@ test('通用长记忆：接手区超长时健康度告警，注入截断并提�
     assert.equal(health.status, 'attention')
     const issue = health.issues.find((x) => x.code === 'handoff_too_long')
     assert.ok(issue)
-    assert.match(issue.message, /主题分片/)
-    assert.match(issue.message, /不要直接删内容/)
+    assert.match(issue.message, /汇报式数据/)
+    assert.match(issue.message, /不要误删/)
 
     const block = buildBlock(s.workspace, { maxInjectChars: 600 })
     assert.ok(block.length <= 600)
     assert.ok(block.includes('handoff_too_long'))
+    assert.ok(block.includes('面向智能体'))
+    assert.ok(block.includes('不写汇报'))
     assert.ok(block.includes('勿直接删'))
     assert.ok(block.includes('整理时保留关键结论'))
     assert.ok(block.includes('「主题甲」'))
     assert.equal(block.includes(longBody.trim()), false)
     assert.equal(block.includes('先迁细节'), false)
+  } finally { s.cleanup() }
+})
+
+test('记忆减负：健康度识别汇报式内容，不误伤技术约束', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, {
+      title: '接手',
+      body: '- 结论：已推送（`abc1234`）。\n- 基线：searchHot 0.0126ms；测试 59/59，doctor 全过。',
+    })
+    const bloated = assessMemory(readMemory(s.workspace))
+    assert.equal(bloated.status, 'attention')
+    const issue = bloated.issues.find((x) => x.code === 'report_like')
+    assert.ok(issue)
+    assert.match(issue.message, /面向人的汇报内容/)
+
+    await saveMemory(s.workspace, {
+      title: '接手',
+      body: '- 当前目标：完成多文件内核。\n- 约束：版本保持 1.0.0，不发 Release；改后跑 `node --test test/*.test.mjs` 和 `node scripts/doctor.mjs`。\n- 下一步：检查面板并做旧单文件迁移演练。',
+    })
+    const lean = assessMemory(readMemory(s.workspace))
+    assert.equal(lean.issues.some((x) => x.code === 'report_like'), false)
+    assert.equal(lean.status, 'ready')
   } finally { s.cleanup() }
 })
 

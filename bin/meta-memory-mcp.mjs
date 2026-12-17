@@ -47,15 +47,15 @@ const tools = [
   },
   {
     name: 'meta_memory_health',
-    description: `检查元记忆（${MEMORY_FILE} 与 ${SHARD_DIR}/）的健康度：状态、条目数、体积与问题列表（含接手区过长）。只读。`,
+    description: `检查元记忆（${MEMORY_FILE} 与 ${SHARD_DIR}/）的健康度：状态、条目数、体积与问题列表（含接手区过长、混入汇报式内容）。只读。`,
     inputSchema: schema({}),
   },
   ...(readOnly ? [] : [{
     name: 'meta_memory_update',
-    description: `写入或删除项目记忆的一条（${HANDOFF_TITLE}写入入口文件，是给新会话的入口摘要，保持简短，建议 ≤400 字符，详细内容写入分片，整理时不要直接删内容；其余写入 ${SHARD_DIR}/ 分片）；不写密钥、口令、令牌、个人敏感信息、内网地址。`,
+    description: `写入或删除项目记忆的一条（${HANDOFF_TITLE}写入入口文件，是给新会话的入口摘要，保持简短，建议 ≤400 字符，详细内容写入分片，整理时不要误删有效内容；其余写入 ${SHARD_DIR}/ 分片）。只记面向智能体的执行信息：目标、决策/约定、坑、入口和下一步；不写汇报、基准数字、提交历史、测试计数、流水账或发布计划；不写密钥、口令、令牌、个人敏感信息、内网地址。`,
     inputSchema: schema({
       title: { type: 'string', description: '条目标题。' },
-      body: { type: 'string', description: '条目的 Markdown 正文；只写结论和判断。' },
+      body: { type: 'string', description: '条目的 Markdown 正文；只写面向智能体执行的目标、约束/决策、入口、坑和下一步，不写过程汇报。' },
       mode: { type: 'string', enum: ['upsert', 'delete'], description: 'upsert（默认）或 delete。' },
     }, ['title']),
   }]),

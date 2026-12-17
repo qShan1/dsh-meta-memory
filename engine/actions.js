@@ -35,7 +35,7 @@ export function toolHealth(root, options = {}) {
   const health = assessMemory(readMemory(root))
   const lines = [`状态：${health.status}；${health.summary}`]
   for (const issue of health.issues) lines.push(`- ${issue.message}`)
-  if (options.hint !== false && health.status === 'attention') lines.push('按上面的建议用 meta_memory_update 整理条目；不要删除用户明确要求保留的内容。')
+  if (options.hint !== false && health.status === 'attention') lines.push('按上面的建议用 meta_memory_update 整理；只删对智能体执行无帮助的汇报、流水账和过时内容，不要误删仍有效的技术结论或用户明确要求记住的约束。')
   return {
     ok: true,
     message: lines.join('\n'),

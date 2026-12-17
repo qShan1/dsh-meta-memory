@@ -1,6 +1,6 @@
 {
   "meta.title": "Meta Memory",
-  "meta.description": "Turns the PROJECT_MEMORY.md entry and .projectmemory/ topic shards in the project into long-term memory: handoff injection, agent tools and health checks, read-only panel.",
+  "meta.description": "Turns the PROJECT_MEMORY.md entry and .projectmemory/ topic shards in the project into agent working memory: handoff injection, agent tools and health checks, read-only panel.",
   "tab.memory": "Meta Memory",
   "tab.handoff": "Handoff",
   "tab.tree": "Outline",
@@ -44,7 +44,7 @@
   "empty.noMemory": "This project has no PROJECT_MEMORY.md yet.",
   "empty.noMemoryHint": "Tell the agent what to remember in chat; it writes via meta_memory_update. This panel is read-only.",
   "empty.copyPrompt": "Copy write prompt",
-  "empty.promptText": "Use Meta Memory to save the key conventions, decisions and next steps of this project to PROJECT_MEMORY.md.",
+  "empty.promptText": "Use Meta Memory to save this project's agent-facing conventions, key decisions and next steps to PROJECT_MEMORY.md; no reports or activity logs.",
   "hint.readonly": "Read-only panel: writing, search and health checks are done by the agent via tools.",
   "toast.copied": "Copied to clipboard",
   "toast.copyFailed": "Copy failed; select the text and copy manually",
