@@ -51,7 +51,7 @@ fixture 40 条 = 9673 字符，200 条 = 52173 字符。基线文件 `baseline-1
 ## 兼容性说明
 
 - 工具：`meta_memory_search` / `meta_memory_read` / `meta_memory_health` / `meta_memory_update` 名称、入参 schema 与返回文案形状保持兼容；`plugins/tools.js` 与 `bin/meta-memory-mcp.mjs` 共用 `engine/actions.js`。
-- 宿主：DSH Cordis 插件 `apply` 生命周期、注入（接手优先、默认 ≤600 字符）、只读面板路由 `/dsh-meta-memory/api/overview|section` 保持；面板额外返回 `layout`、`shardDir` 与条目的 `file` 字段，供前端显示来源文件。注入的其余条目标题按完整标题截断；接手区超过 400 字符时健康度报 `handoff_too_long`，注入会截断并提示“先迁细节到主题分片再压缩，勿直接删”。
+- 宿主：DSH Cordis 插件 `apply` 生命周期、注入（接手优先、默认 ≤600 字符）、只读面板路由 `/dsh-meta-memory/api/overview|section` 保持；面板额外返回 `layout`、`shardDir` 与条目的 `file` 字段，供前端显示来源文件。注入的其余条目标题按完整标题截断；接手区超过 400 字符时健康度报 `handoff_too_long`，注入会截断并提示“整理时保留关键结论，勿直接删”。
 - 存储：Markdown 是唯一事实源。根 `PROJECT_MEMORY.md` 保留入口与「接手」区；其余主题在 `.projectmemory/<标题>-<hash>.md`。旧单文件仍可读（`layout: 'legacy'`），首次写入自动迁移，也可调用 `migrateLegacyMemory(root)`；迁移中目标分片冲突或 journal 写入失败会中止且不改原文件。索引与快照只在进程内，可随时重建（`rebuildIndex(root)` / `clearMemoryCache()`），不落盘。
 - 敏感信息拦截、单条 8000 字符上限、跨进程锁超时文案、导出/导入 `meta-memory/v2` 格式保持。
 - 测试：原有 42 项回归测试全部通过（其中 2 处断言从“根文件文本包含”改为“跨文件条目读取”，能力不变），新增 `test/multifile.test.mjs` 16 项覆盖迁移/一致性/并发/回滚/边界/敏感信息/面板与注入/冷读定位/标题截断；`node --test test/*.test.mjs` 共 58 项全过，`node scripts/doctor.mjs` 全 PASS。

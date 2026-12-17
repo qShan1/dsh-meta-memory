@@ -42,7 +42,7 @@ function computeHealth(memory) {
   if (handoff === undefined || handoffBody === '') {
     issues.push({ code: 'no_handoff', message: `缺少「${HANDOFF_TITLE}」区或内容为空；新会话会不知道从哪里接着做。` })
   } else if (handoffBody.length > HANDOFF_WARN_CHARS) {
-    issues.push({ code: 'handoff_too_long', message: `「${HANDOFF_TITLE}」区有 ${handoffBody.length} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；先用 meta_memory_update 把细节迁到主题分片并保留关键结论，再压缩接手区，不要直接删除原文。` })
+    issues.push({ code: 'handoff_too_long', message: `「${HANDOFF_TITLE}」区有 ${handoffBody.length} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；整理时压缩为当前目标、关键结论与下一步，保留未完成项，不要直接删内容；详细内容可写入主题分片。` })
   }
 
   const hugeSections = memory.sections.filter((section) =>

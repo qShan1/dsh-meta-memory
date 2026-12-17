@@ -366,7 +366,7 @@ test('读取：冷读直接定位目标分片，手写文件名与入口重复�
   } finally { s.cleanup() }
 })
 
-test('通用长记忆：接手区超长时健康度告警，注入截断并提示精简', async () => {
+test('通用长记忆：接手区超长时健康度告警，注入截断并提示保留内容', async () => {
   const s = sandbox()
   try {
     const longBody = `- 目标　${'很长的接手区内容'.repeat(70)}`
@@ -379,15 +379,16 @@ test('通用长记忆：接手区超长时健康度告警，注入截断并提�
     const issue = health.issues.find((x) => x.code === 'handoff_too_long')
     assert.ok(issue)
     assert.match(issue.message, /主题分片/)
-    assert.match(issue.message, /不要直接删除/)
+    assert.match(issue.message, /不要直接删内容/)
 
     const block = buildBlock(s.workspace, { maxInjectChars: 600 })
     assert.ok(block.length <= 600)
     assert.ok(block.includes('handoff_too_long'))
     assert.ok(block.includes('勿直接删'))
+    assert.ok(block.includes('整理时保留关键结论'))
     assert.ok(block.includes('「主题甲」'))
     assert.equal(block.includes(longBody.trim()), false)
-    assert.equal(block.includes('先迁细节到主题分片'), true)
+    assert.equal(block.includes('先迁细节'), false)
   } finally { s.cleanup() }
 })
 

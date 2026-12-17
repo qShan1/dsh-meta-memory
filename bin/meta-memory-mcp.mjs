@@ -52,7 +52,7 @@ const tools = [
   },
   ...(readOnly ? [] : [{
     name: 'meta_memory_update',
-    description: `写入或删除项目记忆的一条（${HANDOFF_TITLE}写入入口文件并保持简短，建议 ≤400 字符；超长时先把细节迁到分片并保留关键结论，再压缩接手区，不要直接删内容；其余写入 ${SHARD_DIR}/ 分片）；不写密钥、口令、令牌、个人敏感信息、内网地址。`,
+    description: `写入或删除项目记忆的一条（${HANDOFF_TITLE}写入入口文件，是给新会话的入口摘要，保持简短，建议 ≤400 字符，详细内容写入分片，整理时不要直接删内容；其余写入 ${SHARD_DIR}/ 分片）；不写密钥、口令、令牌、个人敏感信息、内网地址。`,
     inputSchema: schema({
       title: { type: 'string', description: '条目标题。' },
       body: { type: 'string', description: '条目的 Markdown 正文；只写结论和判断。' },
