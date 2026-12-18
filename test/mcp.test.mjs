@@ -53,9 +53,12 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
     notify('notifications/initialized', {})
     const list = await request('tools/list', {})
     assert.deepEqual(list.result.tools.map((t) => t.name).sort(), [
-      'meta_memory_health', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update',
+      'meta_memory_health', 'meta_memory_list', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update',
     ])
 
+    const catalog = await request('tools/call', { name: 'meta_memory_list', arguments: {} })
+    assert.equal(catalog.result.isError, undefined)
+    assert.ok(catalog.result.content[0].text.includes('目录（共 2 条）'))
     const search = await request('tools/call', { name: 'meta_memory_search', arguments: { query: 'Markdown' } })
     assert.equal(search.result.isError, undefined)
     assert.ok(search.result.content[0].text.includes('决定'))
@@ -67,6 +70,10 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
     const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', body: '- 使用 MCP 共享记忆' } })
     assert.equal(update.result.isError, undefined, JSON.stringify(update))
     assert.ok(getSection(workspace, '约定')?.body.includes('使用 MCP 共享记忆'), '非接手条目应写入 .projectmemory 分片并可读回')
+    const append = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', mode: 'append', body: '- 追加一条约定' } })
+    assert.equal(append.result.isError, undefined, JSON.stringify(append))
+    assert.ok(getSection(workspace, '约定')?.body.includes('使用 MCP 共享记忆'))
+    assert.ok(getSection(workspace, '约定')?.body.includes('追加一条约定'))
   } finally {
     child.kill()
     rmSync(sandbox, { recursive: true, force: true })
@@ -82,6 +89,10 @@ test('MCP：--read-only 不暴露且拒绝写入', async () => {
   try {
     const list = await request('tools/list', {})
     assert.equal(list.result.tools.some((t) => t.name === 'meta_memory_update'), false)
+    assert.equal(list.result.tools.some((t) => t.name === 'meta_memory_list'), true, '只读模式仍应提供目录工具')
+    const catalog = await request('tools/call', { name: 'meta_memory_list', arguments: {} })
+    assert.equal(catalog.result.isError, undefined)
+    assert.ok(catalog.result.content[0].text.includes('接手'))
     const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: 'x', body: 'y' } })
     assert.equal(update.result.isError, true)
     assert.equal(existsSync(join(workspace, MEMORY_FILE)), true)

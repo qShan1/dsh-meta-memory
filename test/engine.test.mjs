@@ -97,6 +97,59 @@ test('saveMemory：空内容、超长与敏感信息都返回人话 ok:false', a
   } finally { s.cleanup() }
 })
 
+test('append：向已有条目追加正文并保留原内容；缺条目、超限、敏感信息都拒绝', async () => {
+  const s = sandbox()
+  try {
+    const added = await saveMemory(s.workspace, { title: '决定', body: '- 用 SQLite' })
+    assert.equal(added.ok, true)
+    const appended = await saveMemory(s.workspace, { title: '决定', mode: 'append', body: '- 查询集中在 `repo.ts`' })
+    assert.equal(appended.ok, true, appended.message)
+    assert.equal(appended.mode, 'append')
+    assert.equal(appended.created, false)
+    assert.ok(appended.message.includes('已追加'))
+    assert.equal(readMemory(s.workspace).sections.find((x) => x.title === '决定')?.body, '- 用 SQLite\n- 查询集中在 `repo.ts`')
+
+    const handoffAdded = await saveMemory(s.workspace, { title: '接手', body: '- 目标　完成导出' })
+    assert.equal(handoffAdded.ok, true)
+    const handoffAppended = await saveMemory(s.workspace, { title: '接手', mode: 'append', body: '- 下一步　改分页' })
+    assert.equal(handoffAppended.ok, true)
+    assert.equal(readMemory(s.workspace).sections.find((x) => x.title === '接手')?.body, '- 目标　完成导出\n- 下一步　改分页')
+
+    const before = readMemory(s.workspace).revision
+    const missing = await saveMemory(s.workspace, { title: '不存在', mode: 'append', body: '- 不应新建' })
+    assert.equal(missing.ok, false)
+    assert.ok(missing.message.includes('不能追加'))
+    assert.equal(readMemory(s.workspace).sections.some((x) => x.title === '不存在'), false)
+    const empty = await saveMemory(s.workspace, { title: '决定', mode: 'append', body: '  ' })
+    assert.equal(empty.ok, false)
+    assert.ok(empty.message.includes('追加内容不能为空'))
+    const secret = await saveMemory(s.workspace, { title: '决定', mode: 'append', body: '- token: ghp_abcdefghijklmnopqrstuvwxyz123456' })
+    assert.equal(secret.ok, false)
+    const tooLong = await saveMemory(s.workspace, { title: '决定', mode: 'append', body: 'x'.repeat(7990) })
+    assert.equal(tooLong.ok, false)
+    assert.equal(tooLong.message.includes('上限'), true)
+    assert.equal(readMemory(s.workspace).revision, before, '被拒绝的追加不应改动记忆')
+    const invalid = await saveMemory(s.workspace, { title: '决定', mode: 'insert', body: 'x' })
+    assert.equal(invalid.ok, false)
+  } finally { s.cleanup() }
+})
+
+test('append：并发追加同一主题不会互相覆盖', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '清单', body: '- 第一项' })
+    const results = await Promise.all([
+      saveMemory(s.workspace, { title: '清单', mode: 'append', body: '- 第二项' }),
+      saveMemory(s.workspace, { title: '清单', mode: 'append', body: '- 第三项' }),
+    ])
+    assert.equal(results.every((result) => result.ok), true)
+    const body = readMemory(s.workspace).sections.find((x) => x.title === '清单')?.body ?? ''
+    assert.ok(body.includes('第一项'))
+    assert.ok(body.includes('第二项'))
+    assert.ok(body.includes('第三项'))
+  } finally { s.cleanup() }
+})
+
 test('并发写：两笔不同条目的写入同时完成，不互相覆盖', async () => {
   const s = sandbox()
   try {

@@ -1,5 +1,5 @@
 // 插件注册测试：按官方契约验证注入段、工具注册、路由注册与卸载。
-// 重新设计后：只有一个注入段、四个工具、两条只读路由，不再注册直写守卫。
+// 重新设计后：只有一个注入段、五个工具、两条只读路由，不再注册直写守卫。
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -67,12 +67,12 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 四个工具 + 两条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 五个工具 + 两条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
     assert.equal(typeof dispose, 'function', 'apply 返回清理函数')
-    assert.deepEqual([...s.host.tools.keys()].sort(), ['meta_memory_health', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update'])
+    assert.deepEqual([...s.host.tools.keys()].sort(), ['meta_memory_health', 'meta_memory_list', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update'])
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
     assert.deepEqual([...s.host.routes.keys()].sort(), [
       '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/section',
@@ -158,15 +158,23 @@ test('降级：宿主服务缺失时跳过对应部分，不抛错', () => {
   assert.ok(logs.some((line) => line.includes('webServer')))
 })
 
-test('工具：search → read → update → delete 全链路，长文本可写', async () => {
+test('工具：list → search → read → update/append → delete 全链路，长文本可写', async () => {
   const s = setup()
   try {
     plugin.apply(s.host.ctx, {})
     const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
     const search = s.host.tools.get('meta_memory_search')
+    const list = s.host.tools.get('meta_memory_list')
     const read = s.host.tools.get('meta_memory_read')
     const health = s.host.tools.get('meta_memory_health')
     const update = s.host.tools.get('meta_memory_update')
+
+    const catalog = await list.execute({}, exec)
+    assert.equal(catalog.ok, true)
+    assert.equal(catalog.total, 2)
+    assert.deepEqual(catalog.items.map((item) => item.title), ['接手', '决定'])
+    assert.ok(catalog.items.every((item) => item.excerpt.length > 0 && item.file.length > 0))
+    assert.ok(catalog.message.includes('目录（共 2 条）'))
 
     const hit = await search.execute({ query: 'SQLite' }, exec)
     assert.equal(hit.ok, true)
@@ -184,7 +192,11 @@ test('工具：search → read → update → delete 全链路，长文本可写
     assert.equal(long.ok, true, '不再有 15 行硬上限，条理清楚的清单可以写')
     const updated = await update.execute({ title: '决定', body: '改用 SQLite 并集中在 repo.ts 查询。' }, exec)
     assert.equal(updated.ok, true, updated.message)
+    const appended = await update.execute({ title: '决定', mode: 'append', body: '- 索引仅进程内派生，可重建。' }, exec)
+    assert.equal(appended.ok, true, appended.message)
+    assert.equal(appended.mode, 'append')
     assert.ok(getSection(s.workspace, '决定')?.body.includes('repo.ts'), '更新应落入主题分片并可读回')
+    assert.ok(getSection(s.workspace, '决定')?.body.includes('仅进程内派生'), '追加应保留原正文并写入主题分片')
 
     const removed = await update.execute({ title: '长清单', mode: 'delete' }, exec)
     assert.equal(removed.ok, true)
@@ -221,6 +233,14 @@ test('工具：空 query、空 body、密钥、无工作区、关闭开关都返
     const secret = await update.execute({ title: 'x', body: 'token: ghp_abcdefghijklmnopqrstuvwxyz123456' }, exec)
     assert.equal(secret.ok, false)
     assert.ok(secret.message.includes('不要') || secret.message.includes('不保存'))
+    const badMode = await update.execute({ title: 'x', body: 'y', mode: 'insert' }, exec)
+    assert.equal(badMode.ok, false)
+    assert.ok(badMode.message.includes('append'))
+    const missingAppend = await update.execute({ title: '不存在', mode: 'append', body: '- 不应新建' }, exec)
+    assert.equal(missingAppend.ok, false)
+    const catalog = await s.host.tools.get('meta_memory_list').execute({}, exec)
+    assert.equal(catalog.ok, true)
+    assert.equal(catalog.items.some((item) => item.title === '不存在'), false)
 
     const empty = fakeHost({ cwd: '', defaultDirectory: '' })
     plugin.apply(empty.ctx, {})
@@ -243,7 +263,7 @@ test('配置关闭：inject/httpApi 关闭时不注册对应部分', () => {
     const dispose = plugin.apply(host.ctx, { inject: false, httpApi: false })
     assert.equal(host.sections.length, 0)
     assert.equal(host.routes.size, 0)
-    assert.equal(host.tools.size, 4)
+    assert.equal(host.tools.size, 5)
     dispose()
   } finally { s.cleanup() }
 })

@@ -4,7 +4,7 @@ DeepSeek Harness 的项目记忆插件。把项目根目录的记忆文件变成
 
 - **多文件 Markdown 事实源**：项目根 `PROJECT_MEMORY.md` 是入口与「接手」区，主题详情放在 `.projectmemory/` 的独立 Markdown 分片里，可直接阅读、编辑和版本管理；旧单文件在首次写入时自动迁移。
 - **短提示注入**：只在检测到记忆文件时注入一小段接手提示，默认不超过 600 字符；其余条目按完整标题列出，预算不够时省略并加 `…`。
-- **智能体工具**：`meta_memory_search`、`meta_memory_read`、`meta_memory_health`、`meta_memory_update`。
+- **智能体工具**：`meta_memory_list`（完整目录）、`meta_memory_search`、`meta_memory_read`、`meta_memory_health`、`meta_memory_update`（`upsert` / `append` / `delete`）。
 - **只读面板与总控**：左侧栏「元记忆」是项目级总控台，汇总活跃会话与最近用过的项目（默认目录只有确实已有记忆才列入，不把 DSH profile 当项目），显示状态、条目数和更新时间，点进去看单项目只读详情；对话页标签仍只展示当前会话项目。支持长记忆目录双栏浏览，状态用 CSS 动效表示。
 - **MCP 桥**：内置零依赖 stdio MCP 服务，让 Claude Code、Codex、Cursor 等 MCP 客户端共享同一份项目记忆。
 - **可移植导出**：支持导出/导入 `meta-memory/v2` JSON，方便备份和跨工具迁移。
@@ -62,6 +62,8 @@ node scripts/uninstall.mjs
 - 生命周期跟着任务和决策走：任务结束或决定被覆盖就更新或删除，不设“永久保留”。
 
 「接手」区是给新会话的入口摘要，保持简短（建议 ≤ 400 字符），只反映当前还在进行的任务；详细内容写成主题分片。超长时注入会截断并提示“整理时保留关键结论，勿直接删”，健康度会报 `handoff_too_long`。健康度还会用 `report_like` 提示混入的汇报式内容，用 `long_sections`/`long_memory` 提示整体减负。
+
+更新条目时：`upsert` 覆盖整条，`append` 只向已有条目末尾追加正文（条目不存在时拒绝，合并后仍校验单条上限与敏感信息），`delete` 删除整条。注入里的标题列表被省略或整理前需要总览时，用 `meta_memory_list` 查看全部条目的标题、来源文件、行数、字符数和摘要，再用 `meta_memory_read` 读全文。
 
 性能基准、体积对比与兼容说明见 `benchmarks/README.md`。
 

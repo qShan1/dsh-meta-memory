@@ -1,8 +1,13 @@
-// 四个元记忆动作的共享实现：宿主工具与 MCP bridge 复用同一套文案与返回形状。
+// 五个元记忆动作的共享实现：宿主工具与 MCP bridge 复用同一套文案与返回形状。
 
 import { readMemory, getSection, saveMemory, MEMORY_FILE, HANDOFF_TITLE } from './store.js'
 import { searchMemory } from './search.js'
 import { assessMemory } from './health.js'
+
+function previewOf(body) {
+  const flat = String(body ?? '').replace(/\s+/g, ' ').trim()
+  return flat.length > 80 ? `${flat.slice(0, 79)}…` : flat
+}
 
 export function toolSearch(root, args) {
   const query = typeof args?.query === 'string' ? args.query.trim() : ''
@@ -16,6 +21,31 @@ export function toolSearch(root, args) {
     ok: true,
     message: `命中 ${result.items.length} 条（共 ${result.total} 条）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。`,
     items: result.items,
+  }
+}
+
+export function toolList(root) {
+  const memory = readMemory(root)
+  if (!memory.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [], total: 0 }
+  const items = memory.sections.map((section) => ({
+    title: section.title,
+    file: section.source ?? MEMORY_FILE,
+    lines: section.lines,
+    chars: section.chars,
+    excerpt: previewOf(section.body),
+  }))
+  if (items.length === 0) return { ok: true, message: `记忆文件已建立，但还没有条目（共 0 条）。`, items: [], total: 0 }
+  const listing = items.map((item, index) => {
+    const meta = `${item.file}，${item.lines} 行，${item.chars} 字符`
+    return item.excerpt === ''
+      ? `${index + 1}. ${item.title}（${meta}）`
+      : `${index + 1}. ${item.title}（${meta}）\n   ${item.excerpt}`
+  })
+  return {
+    ok: true,
+    message: `目录（共 ${items.length} 条）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。`,
+    items,
+    total: items.length,
   }
 }
 
@@ -48,8 +78,8 @@ export function toolHealth(root, options = {}) {
 }
 
 export async function toolUpdate(root, args) {
-  if (args?.mode !== undefined && args.mode !== 'upsert' && args.mode !== 'delete') {
-    return { ok: false, message: 'mode 只能是 upsert 或 delete。', title: '', mode: 'upsert', lines: 0 }
+  if (args?.mode !== undefined && args.mode !== 'upsert' && args.mode !== 'append' && args.mode !== 'delete') {
+    return { ok: false, message: 'mode 只能是 upsert、append 或 delete。', title: '', mode: 'upsert', lines: 0 }
   }
   const result = await saveMemory(root, { title: args?.title, body: args?.body, mode: args?.mode })
   if (!result.ok) return { ok: false, message: result.message, title: result.title ?? '', mode: result.mode ?? 'upsert', lines: 0 }

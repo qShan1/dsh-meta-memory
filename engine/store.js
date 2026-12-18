@@ -67,7 +67,7 @@ export function parseSections(text) {
   let current = null
   const flush = () => {
     if (current === null) return
-    const body = current.lines.join('\n').replace(/\s+$/, '')
+    const body = current.lines.join('\n').trim()
     out.push({ title: current.title, body, lines: body === '' ? 0 : body.split('\n').length, chars: body.length })
     current = null
   }
@@ -509,7 +509,7 @@ export async function migrateLegacyMemory(root) {
   }
 }
 
-async function saveUnderLock(root, title, mode, body) {
+async function saveUnderLock(root, title, mode, inputBody) {
   const rootPath = join(root, MEMORY_FILE)
   let memory = readMemory(root)
   if (memory.layout === 'legacy') {
@@ -553,6 +553,16 @@ async function saveUnderLock(root, title, mode, body) {
   }
 
   const old = memory.sections.find((section) => section.title === title)
+  let body = inputBody
+  if (mode === 'append') {
+    if (old === undefined) {
+      return { ok: false, message: `没有找到「${title}」，不能追加；请用 mode: "upsert" 新建。`, title, mode }
+    }
+    body = `${old.body.trim()}\n${inputBody.trim()}`.trim()
+    const invalid = validateEntry(title, body)
+    if (invalid !== null) return { ok: false, message: invalid, title, mode }
+  }
+  const action = mode === 'append' ? '已追加到' : old === undefined ? '记下了' : '更新了'
   if (title === HANDOFF_TITLE) {
     const next = upsertSection(memory.rootText, title, body)
     try {
@@ -562,7 +572,7 @@ async function saveUnderLock(root, title, mode, body) {
     }
     const revision = next === memory.rootText ? memory.revision : revisionAfterWrite(root, { rootText: next })
     const lines = body.split('\n').length
-    return { ok: true, message: `${old === undefined ? '记下了' : '更新了'}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, revision }
+    return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, revision }
   }
 
   const rootMissing = statOf(rootPath) === undefined
@@ -593,20 +603,27 @@ async function saveUnderLock(root, title, mode, body) {
     shards: [{ name: shardName, text: nextShard }],
   })
   const lines = body === '' ? 0 : body.split('\n').length
-  return { ok: true, message: `${old === undefined ? '记下了' : '更新了'}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, revision }
+  return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, revision }
 }
 
 /**
- * 唯一的写入口：upsert（「接手」写入口文件，其余写 .projectmemory/ 分片）或 delete。
+ * 唯一的写入口：upsert（「接手」写入口文件，其余写 .projectmemory/ 分片）、append（向已有条目追加正文）或 delete。
  * @param {string} root
- * @param {{ title: string, body?: string, mode?: 'upsert'|'delete', oldTitle?: string }} input
+ * @param {{ title: string, body?: string, mode?: 'upsert'|'append'|'delete', oldTitle?: string }} input
  */
 export async function saveMemory(root, input) {
   const title = String(input?.title ?? '').trim()
-  const mode = input?.mode === 'delete' ? 'delete' : 'upsert'
+  const rawMode = input?.mode
+  const mode = rawMode === undefined || rawMode === null || rawMode === '' ? 'upsert' : rawMode
+  if (mode !== 'upsert' && mode !== 'append' && mode !== 'delete') {
+    return { ok: false, message: 'mode 只能是 upsert、append 或 delete。', title, mode: 'upsert' }
+  }
   if (title === '' || title.includes('\n')) return { ok: false, message: '标题不能为空，也不能换行。', title, mode }
   const body = nl(input?.body).trim()
-  if (mode === 'upsert') {
+  if (mode === 'append' && body === '') {
+    return { ok: false, message: '追加内容不能为空；要覆盖整条请用 mode: "upsert"。', title, mode }
+  }
+  if (mode === 'upsert' || mode === 'append') {
     const invalid = validateEntry(title, body)
     if (invalid !== null) return { ok: false, message: invalid, title, mode }
   }
