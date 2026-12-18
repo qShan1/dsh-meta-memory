@@ -4,7 +4,7 @@ DeepSeek Harness 的项目记忆插件。把项目根目录的记忆文件变成
 
 - **多文件 Markdown 事实源**：项目根 `PROJECT_MEMORY.md` 是入口与「接手」区，主题详情放在 `.projectmemory/` 的独立 Markdown 分片里，可直接阅读、编辑和版本管理；旧单文件在首次写入时自动迁移。
 - **短提示注入**：只在检测到记忆文件时注入一小段接手提示，默认不超过 600 字符；其余条目按完整标题列出，预算不够时省略并加 `…`。
-- **智能体工具**：`meta_memory_list`（完整目录）、`meta_memory_search`、`meta_memory_read`、`meta_memory_health`、`meta_memory_update`（`upsert` / `append` / `delete`）。
+- **智能体工具**：`meta_memory_list`（完整目录）、`meta_memory_search`、`meta_memory_read`（附 `revision`）、`meta_memory_health`（只读整理清单）、`meta_memory_update`（`upsert` / `append` / `delete`，支持 `expectedRevision` 防覆盖）。
 - **只读面板与总控**：左侧栏「元记忆」是项目级总控台，汇总活跃会话与最近用过的项目（默认目录只有确实已有记忆才列入，不把 DSH profile 当项目），显示状态、条目数和更新时间，点进去看单项目只读详情；对话页标签仍只展示当前会话项目。支持长记忆目录双栏浏览，状态用 CSS 动效表示。
 - **MCP 桥**：内置零依赖 stdio MCP 服务，让 Claude Code、Codex、Cursor 等 MCP 客户端共享同一份项目记忆。
 - **可移植导出**：支持导出/导入 `meta-memory/v2` JSON，方便备份和跨工具迁移。
@@ -17,8 +17,8 @@ DeepSeek Harness 的项目记忆插件。把项目根目录的记忆文件变成
 **验收标准**
 
 - **接手有效**：接手区建议 ≤400 字符、注入 ≤600 字符；用固定接手问题集（目标、约束、关键决策、坑、下一步、入口文件）验证：只看注入 + 必要工具调用能答对，无需通读全部记忆。
-- **内容减负**：只记面向智能体执行的信息；正常记忆健康度无 `handoff_too_long`、`report_like`、`long_sections`、`long_memory` 告警，整理时不自动改写或删除用户内容。
-- **写入可靠**：Markdown 是唯一事实源；并发、迁移、回滚、敏感信息拦截、外部修改失效都有测试覆盖；`meta_memory_*` 工具与 MCP 行为一致。
+- **内容减负**：只记面向智能体执行的信息；正常记忆的状态检查没有待整理项（接手区完整、不偏长、无重复/汇报式内容/敏感信息），整理时不自动改写或删除用户内容。
+- **写入可靠**：Markdown 是唯一事实源；并发、迁移、回滚、敏感信息拦截、外部修改失效和 `expectedRevision` 覆盖冲突都有测试覆盖；`meta_memory_*` 工具与 MCP 行为一致。
 - **总控可用**：DSH 侧栏总控正确列出活跃与最近项目且不误报 profile 目录，进入只读详情可看接手区和目录；对话页只显示当前会话项目。
 - **性能预算**：单项目 200 条分片规模下，热读/热搜 ≤5ms、冷读/冷搜 ≤50ms、单条写入 ≤50ms、常驻 heap ≤50MB；以绝对耗时和回归基线为准，不设“100×”这类倍数目标。
 - **维护可持续**：核心模块职责清晰（`format` / `fsutil` / `snapshot` / `store` 等），新增能力带失败路径测试；`node --test test/*.test.mjs` 与 `node scripts/doctor.mjs` 全过，不靠删功能或测试达标。
@@ -81,11 +81,25 @@ node scripts/uninstall.mjs
 - 不该记：基准/性能数字、测试计数、LOC、提交号、发布计划、给人看的进度汇报、过程流水账、重复总结，或 README/CHANGELOG 里已有的完整说明（最多留文件指针）。
 - 生命周期跟着任务和决策走：任务结束或决定被覆盖就更新或删除，不设“永久保留”。
 
-「接手」区是给新会话的入口摘要，保持简短（建议 ≤ 400 字符），只反映当前还在进行的任务；详细内容写成主题分片。超长时注入会截断并提示“整理时保留关键结论，勿直接删”，健康度会报 `handoff_too_long`。健康度还会用 `report_like` 提示混入的汇报式内容，用 `long_sections`/`long_memory` 提示整体减负。
+「接手」区是给新会话的入口摘要，保持简短（建议 ≤ 400 字符），只反映当前还在进行的任务；详细内容写成主题分片。超长时注入会截断并提示“整理时保留关键结论，勿直接删”，状态检查会报 `handoff_too_long`。状态检查还会用 `report_like` 提示混入的汇报式内容，用 `duplicate_content` 提示多个主题分片写了同一行，用 `long_sections`/`long_memory` 提示整体减负。
 
 更新条目时：`upsert` 覆盖整条，`append` 只向已有条目末尾追加正文（条目不存在时拒绝，合并后仍校验单条上限与敏感信息），`delete` 删除整条。注入里的标题列表被省略或整理前需要总览时，用 `meta_memory_list` 查看全部条目的标题、来源文件、行数、字符数和摘要，再用 `meta_memory_read` 读全文。
 
+`meta_memory_read`、`meta_memory_list`、`meta_memory_health` 和成功的 `meta_memory_update` 会返回 `revision`；MCP 的 `meta_memory_read` 输出末尾附 `[revision ...]`。覆盖已有条目时可把读取时的 `revision` 作为 `expectedRevision` 传给 `meta_memory_update`：如果读取后内容被改过，会拒绝写入并返回 `REVISION_CONFLICT` 和当前 `revision`，重新读取后再写，避免悄悄覆盖其他改动。不传 `expectedRevision` 时保持原有行为。
+
 性能基准、体积对比与兼容说明见 `benchmarks/README.md`。
+
+## 状态检查（健康度）
+
+`meta_memory_health` 和面板里的“状态检查”不是评分，而是一份只读整理清单，只提示、不自动改文件。检查项：
+
+- `no_handoff` / `handoff_too_long`：缺少接手区，或接手区超过 400 字符。
+- `duplicate_titles` / `duplicate_content`：标题重复，或多个主题分片里出现同一行内容（只比较主题分片，忽略接手区摘要，避免把正常摘要误报成重复）。
+- `report_like`：同一段里混入两类以上面向人的汇报信号（基准数字、测试计数、提交/发布记录）。
+- `long_sections` / `long_memory`：单条偏大，或整体条目/字符过多。
+- `sensitive`：疑似包含密钥、令牌、内网地址等敏感信息。
+
+状态值：`ready`（可正常使用）、`attention`（有 N 项待整理）、`missing`（未建立）、`empty`（空记忆）、`error`（不可读）。面板会直接显示“可以正常使用”或“有 N 项待整理”及原因；总控列表里“需整理”的项目下方显示第一条原因。需要整理时，在对话里让智能体调用 `meta_memory_health` 查看建议，再用 `meta_memory_update` 修改。
 
 ## 面板与总控
 
@@ -100,7 +114,7 @@ node scripts/uninstall.mjs
 
 - **Letta / MemGPT（核心记忆 + 外部记忆分层）**：常驻上下文的小块核心记忆有字符上限，大量细节放外部按需检索。本项目对应「接手」区 ≤400 字符 + 主题分片 + `list/search/read`；不引入 Letta runtime、向量库或额外服务。<https://docs.letta.com/v1-sdk/memory/context-hierarchy>
 - **Mem0（memory-triage 整理规则）**：写前先查重，相同内容跳过，只有实质变化才更新，零散条目合并，临时约束不覆盖长期决策。这组规则写进 `meta_memory_update` 说明；不引入它的托管 API 或自动抽取流水线。<http://raw.githubusercontent.com/mem0ai/mem0/main/integrations/openclaw/skills/memory-triage/SKILL.md>
-- **Basic Memory（Markdown 事实源 + 派生索引）**：文件可读可改，索引只是副产物，写入要防互相覆盖。本项目已是 Markdown 唯一事实源 + 进程内派生快照/索引，并有跨进程锁与原子写；暂不引入 SQLite、全文/向量混合检索和 wiki-link 图谱，写入版本号冲突校验留作后续候选。<https://docs.basicmemory.com/reference/technical-information/>
+- **Basic Memory（Markdown 事实源 + 派生索引）**：文件可读可改，索引只是副产物，写入要防互相覆盖。本项目已是 Markdown 唯一事实源 + 进程内派生快照/索引，并有跨进程锁与原子写；已借它的写入保护思路给 `meta_memory_update` 加上可选的 `expectedRevision` 冲突校验；暂不引入 SQLite、全文/向量混合检索和 wiki-link 图谱。<https://docs.basicmemory.com/reference/technical-information/>
 - **Claude-Mem（渐进披露）**：先给短索引，再按需读取全文；不把全部内容塞进上下文。本项目用注入标题 + `meta_memory_list` + `search` + `read` 实现；不采纳自动抓取会话、AI 压缩、worker 常驻、SQLite 存储。<https://docs.claude-mem.ai/introduction>
 - **Cline Memory Bank（按用途拆分）**：把“当前焦点/长期模式/技术约束/进度”分开。本项目把当前焦点收敛到「接手」，长期细节写主题分片，进度汇报明确不进记忆；不照搬六文件模板。<https://docs.cline.bot/features/memory-bank>
 - **界面（Linear 设计刷新 + shadcn/dashboard 常见模式）**：借用统计卡、空态、骨架屏、状态徽标和“非交互元素不要有假交互、次要信息退后”的克制原则；已去掉不可点击统计卡的悬停位移/阴影与标题图标旋转。不引入 Tailwind/shadcn 依赖，也不复制大型仪表盘的图表、图谱和搜索管理台，因为本面板只读且只覆盖活跃与最近项目。<https://linear.app/now/behind-the-latest-design-refresh>

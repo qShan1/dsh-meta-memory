@@ -69,6 +69,7 @@ function hubPayload(ctx, config) {
       totalLines: memory.totalLines,
       updatedAt: memory.updatedAt,
       issues: health.issues.map((issue) => issue.code),
+      healthSummary: health.summary,
     }
   })
   return { ok: true, scope: 'hub', status: statusOf(config), projects }
@@ -91,6 +92,11 @@ function table(ctx, config) {
         shardDir: SHARD_DIR,
         state: config.enabled === false ? 'disabled' : health.status,
         handoff,
+        health: {
+          status: health.status,
+          summary: health.summary,
+          issues: health.issues.map((issue) => ({ code: issue.code, label: issue.label })),
+        },
         tree: {
           exists: memory.exists,
           unreadable: memory.unreadable,

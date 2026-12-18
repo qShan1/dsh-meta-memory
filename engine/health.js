@@ -20,6 +20,27 @@ function reportSignals(text) {
   return REPORT_SIGNALS.filter((signal) => signal.re.test(text)).map((signal) => signal.label)
 }
 
+const issue = (code, label, message) => ({ code, label, message })
+
+function duplicateContent(memory) {
+  const byLine = new Map()
+  for (const section of memory.sections) {
+    if (section.title === HANDOFF_TITLE) continue
+    const seen = new Set()
+    for (const raw of String(section.body ?? '').split('\n')) {
+      const line = raw.replace(/\s+/g, ' ').trim()
+      if (line.length < 12 || line.startsWith('#') || seen.has(line)) continue
+      seen.add(line)
+      const list = byLine.get(line) ?? []
+      list.push(section.title)
+      byLine.set(line, list)
+    }
+  }
+  return [...byLine.entries()]
+    .filter(([, titles]) => new Set(titles).size > 1)
+    .map(([line, titles]) => ({ line, titles: [...new Set(titles)] }))
+}
+
 const healthCache = new WeakMap()
 
 function computeHealth(memory) {
@@ -45,15 +66,24 @@ function computeHealth(memory) {
   for (const section of memory.sections) counts.set(section.title, (counts.get(section.title) ?? 0) + 1)
   const duplicates = [...counts.entries()].filter(([, count]) => count > 1).map(([title]) => title)
   if (duplicates.length > 0) {
-    issues.push({ code: 'duplicate_titles', message: `重复标题：${duplicates.slice(0, 4).map((t) => `「${t}」`).join('、')}。保留一条，其余合并或删除。` })
+    issues.push(issue('duplicate_titles', '有重复标题', `重复标题：${duplicates.slice(0, 4).map((t) => `「${t}」`).join('、')}。保留一条，其余合并或删除。`))
+  }
+
+  const repeated = duplicateContent(memory)
+  if (repeated.length > 0) {
+    const detail = repeated.slice(0, 3).map((item) => {
+      const excerpt = item.line.length > 28 ? `${item.line.slice(0, 27)}…` : item.line
+      return `「${item.titles.slice(0, 2).join('」「')}」都写了「${excerpt}」`
+    }).join('；')
+    issues.push(issue('duplicate_content', '有重复内容', `发现 ${repeated.length} 处重复内容：${detail}。确认后合并到一条并删掉重复表述，保留各自独有的结论，不要直接删除有效内容。`))
   }
 
   const handoff = memory.sections.find((section) => section.title === HANDOFF_TITLE)
   const handoffBody = handoff?.body.trim() ?? ''
   if (handoff === undefined || handoffBody === '') {
-    issues.push({ code: 'no_handoff', message: `缺少「${HANDOFF_TITLE}」区或内容为空；新会话会不知道当前目标、约束和下一步。` })
+    issues.push(issue('no_handoff', '缺少接手区', `缺少「${HANDOFF_TITLE}」区或内容为空；新会话会不知道当前目标、约束和下一步。`))
   } else if (handoffBody.length > HANDOFF_WARN_CHARS) {
-    issues.push({ code: 'handoff_too_long', message: `「${HANDOFF_TITLE}」区有 ${handoffBody.length} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；整理时只留智能体接手所需：当前目标、关键结论/决策、未完成项与下一步，删掉汇报式数据、流水账和历史记录，不要误删仍有效的技术结论。` })
+    issues.push(issue('handoff_too_long', '接手区偏长', `「${HANDOFF_TITLE}」区有 ${handoffBody.length} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；整理时只留智能体接手所需：当前目标、关键结论/决策、未完成项与下一步，删掉汇报式数据、流水账和历史记录，不要误删仍有效的技术结论。`))
   }
 
   const reportLike = []
@@ -64,32 +94,32 @@ function computeHealth(memory) {
   if (reportLike.length > 0) {
     const names = reportLike.slice(0, 4).map((item) => `「${item.title}」`).join('、')
     const labels = [...new Set(reportLike.flatMap((item) => item.signals))].join('、')
-    issues.push({ code: 'report_like', message: `${names}混入面向人的汇报内容（${labels}）；这类信息留在 README、benchmarks、CHANGELOG 或 git 历史，记忆只留会影响智能体执行的目标、约束、入口、坑和下一步。` })
+    issues.push(issue('report_like', '混入汇报式内容', `${names}混入面向人的汇报内容（${labels}）；这类信息留在 README、benchmarks、CHANGELOG 或 git 历史，记忆只留会影响智能体执行的目标、约束、入口、坑和下一步。`))
   }
 
   const hugeSections = memory.sections.filter((section) =>
     section.chars > Math.min(LONG_SECTION_CHARS, MAX_BODY_CHARS) || section.lines > LONG_SECTION_LINES)
   if (hugeSections.length > 0) {
     const names = hugeSections.slice(0, 4).map((section) => `「${section.title}」`).join('、')
-    issues.push({ code: 'long_sections', message: `${names} 偏大（单条建议 ≤ ${LONG_SECTION_LINES} 行、≤ ${LONG_SECTION_CHARS} 字符）；拆成更小的主题条，只留面向智能体的执行信息，完整文档留在仓库文件里。` })
+    issues.push(issue('long_sections', '有条目偏大', `${names} 偏大（单条建议 ≤ ${LONG_SECTION_LINES} 行、≤ ${LONG_SECTION_CHARS} 字符）；拆成更小的主题条，只留面向智能体的执行信息，完整文档留在仓库文件里。`))
   }
 
   if (memory.chars > LONG_TOTAL_CHARS || memory.sections.length > LONG_SECTIONS) {
-    issues.push({ code: 'long_memory', message: `记忆较长（${memory.sections.length} 条 / ${memory.chars} 字符）。先按“是否影响智能体行动”判断：删掉汇报数据、流水账、历史记录和重复内容，仓库文档已有的只留指针，保留当前有效的约束、坑和下一步。` })
+    issues.push(issue('long_memory', '整体偏长', `记忆较长（${memory.sections.length} 条 / ${memory.chars} 字符）。先按“是否影响智能体行动”判断：删掉汇报数据、流水账、历史记录和重复内容，仓库文档已有的只留指针，保留当前有效的约束、坑和下一步。`))
   }
 
   const secrets = scanSecrets(memory.text)
   if (secrets.length > 0) {
-    issues.push({ code: 'sensitive', message: `疑似包含${secrets.join('、')}；不要保留敏感信息，提醒用户处理。` })
+    issues.push(issue('sensitive', '疑似敏感信息', `疑似包含${secrets.join('、')}；不要保留敏感信息，提醒用户处理。`))
   }
 
   if (issues.length === 0) {
-    return { ...base, status: 'ready', summary: `正常：${memory.sections.length} 条，${memory.chars} 字符。` }
+    return { ...base, status: 'ready', summary: `未发现待整理问题（${memory.sections.length} 条，${memory.chars} 字符）。` }
   }
   return {
     ...base,
     status: 'attention',
-    summary: `需要整理：${issues.map((issue) => issue.code).join('、')}。`,
+    summary: `有 ${issues.length} 项待整理：${issues.map((item) => item.label).join('、')}。`,
     issues,
   }
 }

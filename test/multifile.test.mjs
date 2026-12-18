@@ -383,7 +383,7 @@ test('通用长记忆：接手区超长时健康度告警，注入截断并提�
 
     const block = buildBlock(s.workspace, { maxInjectChars: 600 })
     assert.ok(block.length <= 600)
-    assert.ok(block.includes('handoff_too_long'))
+    assert.ok(block.includes('接手区偏长'))
     assert.ok(block.includes('面向智能体'))
     assert.ok(block.includes('不写汇报'))
     assert.ok(block.includes('勿直接删'))
@@ -414,6 +414,63 @@ test('记忆减负：健康度识别汇报式内容，不误伤技术约束', as
     const lean = assessMemory(readMemory(s.workspace))
     assert.equal(lean.issues.some((x) => x.code === 'report_like'), false)
     assert.equal(lean.status, 'ready')
+  } finally { s.cleanup() }
+})
+
+test('健康度：重复内容只提示不误伤接手区摘要，摘要用可读标签', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 当前目标：验证重复内容提示。\n- 约束：导出必须保持 SQLite 单库，不引入 ORM。' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 约束：导出必须保持 SQLite 单库，不引入 ORM。\n- 导出分页放在 repo.ts。' })
+    const clean = assessMemory(readMemory(s.workspace))
+    assert.equal(clean.issues.some((x) => x.code === 'duplicate_content'), false, '接手区与分片重复属于摘要，不算重复内容')
+    assert.equal(clean.status, 'ready')
+    assert.match(clean.summary, /未发现待整理问题/)
+
+    await saveMemory(s.workspace, { title: '技术约束', body: '- 约束：导出必须保持 SQLite 单库，不引入 ORM。\n- 其他约束：保持零依赖。' })
+    const health = assessMemory(readMemory(s.workspace))
+    assert.equal(health.status, 'attention')
+    const issue = health.issues.find((x) => x.code === 'duplicate_content')
+    assert.ok(issue)
+    assert.equal(issue.label, '有重复内容')
+    assert.match(health.summary, /有 .* 项待整理：有重复内容/)
+    assert.equal(health.summary.includes('duplicate_content'), false, '摘要不直接把内部 code 暴露给人看')
+    assert.match(issue.message, /决定.*技术约束|技术约束.*决定/)
+    assert.match(issue.message, /保留各自独有的结论/)
+  } finally { s.cleanup() }
+})
+
+test('写入冲突保护：expectedRevision 过期时拒绝覆盖，重新读取后可写', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　初始目标。' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 数据库选 SQLite。' })
+    const first = readMemory(s.workspace).revision
+    assert.ok(first)
+
+    const saved = await saveMemory(s.workspace, {
+      title: '决定', body: '- 数据库选 SQLite，不引 ORM。', expectedRevision: first,
+    })
+    assert.equal(saved.ok, true, saved.message)
+    assert.equal(getSection(s.workspace, '决定').body, '- 数据库选 SQLite，不引 ORM。')
+    const second = saved.revision
+    assert.ok(second && second !== first)
+
+    const stale = await saveMemory(s.workspace, {
+      title: '决定', body: '- 数据库改 PostgreSQL。', expectedRevision: first,
+    })
+    assert.equal(stale.ok, false)
+    assert.equal(stale.code, 'REVISION_CONFLICT')
+    assert.equal(stale.currentRevision, second)
+    assert.match(stale.message, /重新读取/)
+    assert.equal(getSection(s.workspace, '决定').body, '- 数据库选 SQLite，不引 ORM。', '冲突不能落盘')
+    assert.equal(readMemory(s.workspace).revision, second)
+
+    const retry = await saveMemory(s.workspace, {
+      title: '决定', body: '- 数据库选 SQLite，不引 ORM；查询集中在 repo.ts。', expectedRevision: second,
+    })
+    assert.equal(retry.ok, true, retry.message)
+    assert.match(getSection(s.workspace, '决定').body, /repo\.ts/)
   } finally { s.cleanup() }
 })
 

@@ -52,6 +52,7 @@ window.__ModuleLoader__.load({
       'hub.statReady': '已建立',
       'hub.statAttention': '需整理',
       'hub.statBudget': '注入预算',
+      'hub.issuePrefix': '待整理：',
       'hub.projectEntries': '{count} 条',
       'hub.back': '返回总控',
       'hub.empty': '还没有已知项目。',
@@ -75,10 +76,24 @@ window.__ModuleLoader__.load({
       'status.disabled': '插件已停用',
       'state.missing': '未建立',
       'state.empty': '空记忆',
-      'state.ready': '正常',
+      'state.ready': '可正常使用',
       'state.attention': '需整理',
+      'state.attentionCount': '需整理 · {count} 项',
       'state.disabled': '已停用',
       'state.error': '不可读',
+      'health.title': '状态检查',
+      'health.ready': '可以正常使用',
+      'health.readyHint': '接手区在，未发现偏长、重复、汇报式内容或敏感信息。',
+      'health.attention': '有 {count} 项待整理',
+      'health.attentionHint': '只是整理提示，不影响读取；在对话里让智能体调用 meta_memory_health 查看，或说“帮我整理项目记忆”。',
+      'health.code.duplicate_titles': '有重复标题',
+      'health.code.duplicate_content': '有重复内容',
+      'health.code.no_handoff': '缺少接手区',
+      'health.code.handoff_too_long': '接手区偏长',
+      'health.code.report_like': '混入汇报式内容',
+      'health.code.long_sections': '有条目偏大',
+      'health.code.long_memory': '整体偏长',
+      'health.code.sensitive': '疑似敏感信息',
       'outline.count': '共 {count} 条',
       'outline.hint': '从左侧目录选择一条查看全文。',
       'detail.lines': '{count} 行',
@@ -116,6 +131,7 @@ window.__ModuleLoader__.load({
       'hub.statReady': 'Created',
       'hub.statAttention': 'Needs tidy',
       'hub.statBudget': 'Inject budget',
+      'hub.issuePrefix': 'To tidy: ',
       'hub.projectEntries': '{count} entries',
       'hub.back': 'Back to hub',
       'hub.empty': 'No known projects yet.',
@@ -139,10 +155,24 @@ window.__ModuleLoader__.load({
       'status.disabled': 'Plugin disabled',
       'state.missing': 'Not created',
       'state.empty': 'Empty',
-      'state.ready': 'Ready',
+      'state.ready': 'Ready to use',
       'state.attention': 'Needs tidy',
+      'state.attentionCount': 'Needs tidy · {count}',
       'state.disabled': 'Disabled',
       'state.error': 'Unreadable',
+      'health.title': 'Status check',
+      'health.ready': 'Ready to use',
+      'health.readyHint': 'Handoff exists and no length, duplicate, report-like or sensitive-content issues were found.',
+      'health.attention': '{count} item(s) to tidy',
+      'health.attentionHint': 'These are tidy-up hints only and do not block reading. Ask the agent to run meta_memory_health or say “tidy this project memory”.',
+      'health.code.duplicate_titles': 'Duplicate titles',
+      'health.code.duplicate_content': 'Duplicate content',
+      'health.code.no_handoff': 'Missing handoff',
+      'health.code.handoff_too_long': 'Handoff too long',
+      'health.code.report_like': 'Report-like content',
+      'health.code.long_sections': 'Oversized entry',
+      'health.code.long_memory': 'Memory overall too long',
+      'health.code.sensitive': 'Possible sensitive data',
       'outline.count': '{count} entries',
       'outline.hint': 'Pick an entry on the left to read it here.',
       'detail.lines': '{count} lines',
@@ -168,6 +198,15 @@ window.__ModuleLoader__.load({
       const template = DICT_ZH[key] ?? key
       if (params === undefined) return template
       return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? `${params[name]}` : match))
+    }
+
+    const HEALTH_CODES = new Set([
+      'duplicate_titles', 'duplicate_content', 'no_handoff', 'handoff_too_long',
+      'report_like', 'long_sections', 'long_memory', 'sensitive',
+    ])
+
+    function healthLabel(t, code, fallback = '') {
+      return HEALTH_CODES.has(code) ? t(`health.code.${code}`) : (fallback || code || '')
     }
 
     // 样式只用 --dsw-alias-* / --dsh-* 主题令牌（带回退值），不写死主题色。
@@ -244,6 +283,16 @@ window.__ModuleLoader__.load({
 .fm-stat .n{margin-top:3px;font-size:21px;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fm-stat .n.small{font-size:13.5px;font-weight:600;padding-top:5px}
+.fm-health{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;padding:10px 13px;border-radius:12px;
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-1,#fff);
+  color:var(--dsw-alias-label-primary,#1f2328);box-sizing:border-box}
+.fm-health[data-tone="attention"]{border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.18))}
+.fm-health-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;
+  background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-health-body{min-width:0;flex:1}
+.fm-health-title{font-size:12.5px;font-weight:600;line-height:1.5}
+.fm-health-list{margin:4px 0 0;padding-left:18px;color:var(--dsw-alias-label-secondary,#57606a);font-size:12px;line-height:1.65}
+.fm-health-hint{margin-top:3px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px;line-height:1.55}
 .fm-tabs{position:relative;display:flex;gap:4px;margin:0 0 12px;padding:4px;border-radius:13px;
   background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
 .fm-tab-ind{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 12px) / 2);box-sizing:border-box;border-radius:9px;
@@ -602,6 +651,10 @@ window.__ModuleLoader__.load({
       const tree = overview?.tree ?? { exists: false, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] }
       const status = overview?.status ?? {}
       const state = overview?.state ?? (overview === null ? 'missing' : 'ready')
+      const health = overview?.health ?? null
+      const healthCodes = Array.isArray(health?.issues)
+        ? health.issues.map((issue) => issue?.code).filter(Boolean)
+        : (Array.isArray(overview?.issues) ? overview.issues : [])
       const busy = loading || refreshing
       const firstLoad = loading && overview === null
 
@@ -742,10 +795,38 @@ window.__ModuleLoader__.load({
         )
       }
 
+      function healthCard() {
+        if (overview === null) return null
+        if (state === 'ready') {
+          return h('div', { className: 'fm-health', 'data-tone': 'ready' },
+            h('span', { className: 'fm-health-icon' }, h(Icon, { name: 'book', size: 14 })),
+            h('div', { className: 'fm-health-body' },
+              h('div', { className: 'fm-health-title' }, t('health.ready')),
+              h('div', { className: 'fm-health-hint' }, t('health.readyHint')),
+            ),
+          )
+        }
+        if (state !== 'attention' || healthCodes.length === 0) return null
+        const labels = healthCodes.map((code) => {
+          const item = Array.isArray(health?.issues) ? health.issues.find((issue) => issue?.code === code) : null
+          return healthLabel(t, code, item?.label ?? '')
+        })
+        return h('div', { className: 'fm-health', 'data-tone': 'attention' },
+          h('span', { className: 'fm-health-icon' }, h(Icon, { name: 'alert', size: 14 })),
+          h('div', { className: 'fm-health-body' },
+            h('div', { className: 'fm-health-title' }, t('health.attention', { count: labels.length })),
+            h('ul', { className: 'fm-health-list' }, ...labels.map((label, index) => h('li', { key: `${label}-${index}` }, label))),
+            h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
+          ),
+        )
+      }
+
       const split = tab === 'tree'
       const tabIndex = TAB_IDS.indexOf(tab)
       const updatedTitle = tree.updatedAt > 0 ? new Date(tree.updatedAt).toLocaleString() : undefined
-      const stateLabel = t(STATES[state] ?? 'state.missing')
+      const stateLabel = state === 'attention' && healthCodes.length > 0
+        ? t('state.attentionCount', { count: healthCodes.length })
+        : t(STATES[state] ?? 'state.missing')
       const fileState = overview === null ? 'missing' : state
 
       return h('div', { className: 'fm-root', 'data-dsh-meta-memory': '1', 'data-state': fileState },
@@ -820,6 +901,8 @@ window.__ModuleLoader__.load({
               title: updatedTitle,
             }),
           ),
+
+          healthCard(),
 
           h('div', {
             className: 'fm-tabs',
@@ -1004,6 +1087,11 @@ window.__ModuleLoader__.load({
               const path = project.workspace ?? ''
               const rowState = project.state ?? 'missing'
               const updated = project.updatedAt > 0 ? formatTime(project.updatedAt) : ''
+              const issueCodes = Array.isArray(project.issues) ? project.issues : []
+              const issueLabels = issueCodes.map((code) => healthLabel(t, code))
+              const issueText = rowState === 'attention' && issueLabels.length > 0
+                ? `${t('hub.issuePrefix')}${issueLabels.slice(0, 2).join('、')}${issueLabels.length > 2 ? '…' : ''}`
+                : ''
               return h('button', {
                 key: path || String(index),
                 type: 'button',
@@ -1024,7 +1112,9 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
                 ),
               ),
-              h('span', { className: 'fm-excerpt fm-project-path' }, updated === '' ? path : `${path} · ${updated}`),
+              h('span', { className: 'fm-excerpt fm-project-path' }, issueText !== ''
+                ? `${issueText} · ${path}${updated === '' ? '' : ` · ${updated}`}`
+                : (updated === '' ? path : `${path} · ${updated}`)),
               )
             }),
           ),

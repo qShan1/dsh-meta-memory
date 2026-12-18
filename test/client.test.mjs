@@ -278,6 +278,55 @@ test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可�
   }
 })
 
+test('状态检查：总控与详情都显示可读的待整理原因', () => {
+  const OVERVIEW = {
+    ok: true,
+    revision: 'abc123',
+    workspace: 'E:/demo/project',
+    file: 'PROJECT_MEMORY.md',
+    state: 'attention',
+    handoff: '- 目标　跑通导出',
+    health: { status: 'attention', issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] },
+    tree: { exists: true, unreadable: false, entries: 2, chars: 120, totalLines: 7, updatedAt: Date.now(), sections: [] },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600 },
+  }
+  const CATALOG = {
+    ok: true,
+    scope: 'hub',
+    projects: [{
+      workspace: 'E:/demo/project', state: 'attention', exists: true, entries: 2, chars: 120,
+      totalLines: 7, updatedAt: Date.now(), issues: ['handoff_too_long'],
+    }],
+    status: OVERVIEW.status,
+  }
+  function renderWith(states, opts = {}) {
+    let stateIndex = 0
+    const createElement = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
+    const react = {
+      createElement,
+      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+      useRef: (initial) => ({ current: initial }),
+    }
+    const mod = loadClient()
+    const plugin = mod.factory(() => react)
+    const { ctx, registrations } = makeCtx()
+    plugin.apply(ctx)
+    const component = registrations.find((entry) => entry.options.name === 'main').component
+    return component({ t: (key) => key, ...opts })
+  }
+
+  const hubTree = renderWith([CATALOG, false, false, '', ''])
+  assert.ok(JSON.stringify(hubTree).includes('hub.issuePrefix'), '总控行应说明待整理原因')
+  assert.ok(JSON.stringify(hubTree).includes('health.code.handoff_too_long'))
+
+  const detailTree = renderWith([CATALOG, false, false, '', 'E:/demo/project', 'handoff', OVERVIEW, false, false, '', null, null, null])
+  assert.ok(JSON.stringify(detailTree).includes('health.attention'), '详情应显示待整理卡片标题')
+  assert.ok(JSON.stringify(detailTree).includes('health.code.handoff_too_long'))
+  assert.ok(JSON.stringify(detailTree).includes('health.attentionHint'))
+})
+
 test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入项目详情，会话视图保持单项目', () => {
   const OVERVIEW = {
     ok: true,

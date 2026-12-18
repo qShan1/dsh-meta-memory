@@ -64,6 +64,7 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
     assert.ok(search.result.content[0].text.includes('决定'))
     const read = await request('tools/call', { name: 'meta_memory_read', arguments: {} })
     assert.ok(read.result.content[0].text.includes('MCP 桥接'))
+    assert.match(read.result.content[0].text, /\[revision [0-9a-f]+\]/, 'MCP 读取结果应附 revision 供 expectedRevision 使用')
     const health = await request('tools/call', { name: 'meta_memory_health', arguments: {} })
     assert.ok(health.result.content[0].text.includes('状态：'))
 

@@ -119,9 +119,19 @@ export async function migrateLegacyMemory(root) {
   }
 }
 
-async function saveUnderLock(root, title, mode, inputBody) {
+async function saveUnderLock(root, title, mode, inputBody, expectedRevision = '') {
   const rootPath = join(root, MEMORY_FILE)
   let memory = readMemory(root)
+  if (expectedRevision !== '' && memory.revision !== expectedRevision) {
+    return {
+      ok: false,
+      code: 'REVISION_CONFLICT',
+      message: `记忆已被其他操作修改（当前 revision ${memory.revision}，读取时是 ${expectedRevision}）；请重新读取后再写。`,
+      title,
+      mode,
+      currentRevision: memory.revision,
+    }
+  }
   if (memory.layout === 'legacy') {
     const migrated = migrateUnderLock(root)
     if (!migrated.ok) return { ok: false, message: migrated.message, title, mode }
@@ -219,10 +229,11 @@ async function saveUnderLock(root, title, mode, inputBody) {
 /**
  * 唯一的写入口：upsert（「接手」写入口文件，其余写 .projectmemory/ 分片）、append（向已有条目追加正文）或 delete。
  * @param {string} root
- * @param {{ title: string, body?: string, mode?: 'upsert'|'append'|'delete', oldTitle?: string }} input
+ * @param {{ title: string, body?: string, mode?: 'upsert'|'append'|'delete', expectedRevision?: string }} input
  */
 export async function saveMemory(root, input) {
   const title = String(input?.title ?? '').trim()
+  const expectedRevision = typeof input?.expectedRevision === 'string' ? input.expectedRevision.trim() : ''
   const rawMode = input?.mode
   const mode = rawMode === undefined || rawMode === null || rawMode === '' ? 'upsert' : rawMode
   if (mode !== 'upsert' && mode !== 'append' && mode !== 'delete') {
@@ -238,7 +249,7 @@ export async function saveMemory(root, input) {
     if (invalid !== null) return { ok: false, message: invalid, title, mode }
   }
   try {
-    return await withLock(root, () => saveUnderLock(root, title, mode, body))
+    return await withLock(root, () => saveUnderLock(root, title, mode, body, expectedRevision))
   } catch (error) {
     if (error?.code === 'LOCK_TIMEOUT') return { ok: false, message: error.message, title, mode }
     return { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}`, title, mode }

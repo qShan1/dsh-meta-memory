@@ -18,6 +18,8 @@
 - 拆分 `engine/store.js`：格式/校验迁到 `engine/format.js`，锁与原子写迁到 `engine/fsutil.js`，快照与读取迁到 `engine/snapshot.js`；`store.js` 保留迁移、写入与全部兼容导出，行为不变。
 - 重新定义项目目标与验收（README「目标与边界」）：主线改为新会话接手质量，按接手有效、内容减负、写入可靠、总控可用、绝对性能预算、维护可持续评估；`100×` 与 `源码砍半` 改为早期理想值/结构记录，不再作为验收指标。
 - 借鉴现有记忆实现：`meta_memory_update` 说明加入先查重、只补实质变化、合并零散条目、临时约束不覆盖长期决策的整理规则（参考 Mem0 memory-triage）；README 新增「参考与取舍」，记录 Letta、Mem0、Basic Memory、Claude-Mem、Cline Memory Bank 及 Linear 界面模式的采用与不采用；总控去掉不可点击统计卡的悬停位移/阴影和图标旋转等假交互。
+- 写入冲突保护：`meta_memory_update` 支持可选 `expectedRevision`，`meta_memory_read/list/health` 与成功的更新返回 `revision`；读取后记忆被改过时返回 `REVISION_CONFLICT` 和当前 `revision`，拒绝覆盖；MCP 读取输出末尾附 `[revision ...]`。
+- 状态检查更易懂：健康摘要不再输出内部 code，改用“有 N 项待整理：接手区偏长”这类可读标签；新增 `duplicate_content` 检测多个主题分片里的重复行（忽略接手区摘要）；面板项目详情显示“可以正常使用”或“有 N 项待整理”及原因，总控列表行显示待整理原因，工具说明写明这是只读整理清单不是打分。
 - 新增迁移、跨文件一致性、并发写、失败回滚、边界/敏感信息测试与可复现基准脚本；版本号仍为 1.0.0。
 
 ## 1.0.0

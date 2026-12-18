@@ -47,21 +47,22 @@ const tools = [
   },
   {
     name: 'meta_memory_read',
-    description: `读取项目记忆里某一条的全文；不传 title 时读「${HANDOFF_TITLE}」区。`,
+    description: `读取项目记忆里某一条的全文；不传 title 时读「${HANDOFF_TITLE}」区。输出附 revision，覆盖写入时作为 expectedRevision 传入。`,
     inputSchema: schema({ title: { type: 'string', description: `条目标题；缺省为「${HANDOFF_TITLE}」。` } }),
   },
   {
     name: 'meta_memory_health',
-    description: `检查元记忆（${MEMORY_FILE} 与 ${SHARD_DIR}/）的健康度：状态、条目数、体积与问题列表（含接手区过长、混入汇报式内容）。只读。`,
+    description: `检查元记忆（${MEMORY_FILE} 与 ${SHARD_DIR}/）的整理清单（不是打分）：是否缺接手区、接手区过长、标题/内容重复、混入汇报式内容、单条过大、整体偏长、疑似敏感信息。只读。`,
     inputSchema: schema({}),
   },
   ...(readOnly ? [] : [{
     name: 'meta_memory_update',
-    description: `写入或删除项目记忆的一条（${HANDOFF_TITLE}写入入口文件，是给新会话的入口摘要，保持简短，建议 ≤400 字符，详细内容写入分片，整理时不要误删有效内容；其余写入 ${SHARD_DIR}/ 分片）。mode:"upsert" 覆盖或新建，mode:"append" 向已有条目末尾追加正文，mode:"delete" 删除该条。只记面向智能体的执行信息：目标、决策/约定、坑、入口和下一步；不写汇报、基准数字、提交历史、测试计数、流水账或发布计划；不写密钥、口令、令牌、个人敏感信息、内网地址。写入前先查重：相同结论不重复写；只有实质变化才更新；零散同主题合并到一条并删冗余；临时约束不要覆盖长期决策。`,
+    description: `写入或删除项目记忆的一条（${HANDOFF_TITLE}写入入口文件，是给新会话的入口摘要，保持简短，建议 ≤400 字符，详细内容写入分片，整理时不要误删有效内容；其余写入 ${SHARD_DIR}/ 分片）。mode:"upsert" 覆盖或新建，mode:"append" 向已有条目末尾追加正文，mode:"delete" 删除该条。只记面向智能体的执行信息：目标、决策/约定、坑、入口和下一步；不写汇报、基准数字、提交历史、测试计数、流水账或发布计划；不写密钥、口令、令牌、个人敏感信息、内网地址。写入前先查重：相同结论不重复写；只有实质变化才更新；零散同主题合并到一条并删冗余；临时约束不要覆盖长期决策。覆盖已有条目时建议传 expectedRevision（从 meta_memory_read 的 revision 拿），若期间被改过会拒绝写入。`,
     inputSchema: schema({
       title: { type: 'string', description: '条目标题。' },
       body: { type: 'string', description: '条目的 Markdown 正文；只写面向智能体执行的目标、约束/决策、入口、坑和下一步，不写过程汇报。' },
       mode: { type: 'string', enum: ['upsert', 'append', 'delete'], description: 'upsert（默认）写入或替换；append 追加到已有条目末尾；delete 删除该条。' },
+      expectedRevision: { type: 'string', description: '可选：读取时拿到的 revision；若记忆在读取后被改过则拒绝写入。' },
     }, ['title']),
   }]),
 ]
@@ -80,7 +81,8 @@ async function callTool(name, input) {
   if (name === 'meta_memory_read') {
     const result = toolRead(workspace, a)
     if (!result.ok) return { isError: true, content: text(result.message) }
-    return { content: text(result.content) }
+    const footer = result.revision ? `\n\n[revision ${result.revision}]` : ''
+    return { content: text(`${result.content}${footer}`) }
   }
   if (name === 'meta_memory_health') {
     return { content: text(toolHealth(workspace, { hint: false }).message) }

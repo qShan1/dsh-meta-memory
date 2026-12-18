@@ -1,6 +1,6 @@
 // 五个元记忆动作的共享实现：宿主工具与 MCP bridge 复用同一套文案与返回形状。
 
-import { readMemory, getSection, saveMemory, MEMORY_FILE, HANDOFF_TITLE } from './store.js'
+import { readMemory, saveMemory, MEMORY_FILE, HANDOFF_TITLE } from './store.js'
 import { searchMemory } from './search.js'
 import { assessMemory } from './health.js'
 
@@ -26,7 +26,7 @@ export function toolSearch(root, args) {
 
 export function toolList(root) {
   const memory = readMemory(root)
-  if (!memory.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [], total: 0 }
+  if (!memory.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [], total: 0, revision: memory.revision }
   const items = memory.sections.map((section) => ({
     title: section.title,
     file: section.source ?? MEMORY_FILE,
@@ -34,7 +34,7 @@ export function toolList(root) {
     chars: section.chars,
     excerpt: previewOf(section.body),
   }))
-  if (items.length === 0) return { ok: true, message: `记忆文件已建立，但还没有条目（共 0 条）。`, items: [], total: 0 }
+  if (items.length === 0) return { ok: true, message: `记忆文件已建立，但还没有条目（共 0 条）。`, items: [], total: 0, revision: memory.revision }
   const listing = items.map((item, index) => {
     const meta = `${item.file}，${item.lines} 行，${item.chars} 字符`
     return item.excerpt === ''
@@ -46,24 +46,35 @@ export function toolList(root) {
     message: `目录（共 ${items.length} 条）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。`,
     items,
     total: items.length,
+    revision: memory.revision,
   }
 }
 
 export function toolRead(root, args) {
   const title = typeof args?.title === 'string' && args.title.trim() !== '' ? args.title.trim() : HANDOFF_TITLE
-  const found = getSection(root, title)
+  const memory = readMemory(root)
+  if (!memory.exists) return { ok: false, message: `这个项目还没有 ${MEMORY_FILE}。`, title, content: '', lines: 0, revision: memory.revision }
+  const found = memory.sections.find((section) => section.title === title) ?? null
   if (found === null) {
-    const memory = readMemory(root)
-    if (!memory.exists) return { ok: false, message: `这个项目还没有 ${MEMORY_FILE}。`, title, content: '', lines: 0 }
     const titles = memory.sections.map((section) => `「${section.title}」`).join('、')
-    return { ok: false, message: `没有找到「${title}」。现有条目：${titles || '（空）'}`, title, content: '', lines: 0 }
+    return { ok: false, message: `没有找到「${title}」。现有条目：${titles || '（空）'}`, title, content: '', lines: 0, revision: memory.revision }
   }
-  return { ok: true, message: `${title}（${found.lines} 行）`, title, content: found.body, lines: found.lines }
+  return { ok: true, message: `${title}（${found.lines} 行，revision ${memory.revision}）`, title, content: found.body, lines: found.lines, revision: memory.revision }
+}
+
+const HEALTH_STATE_TEXT = {
+  ready: '可正常使用',
+  attention: '有内容待整理',
+  missing: '尚未建立',
+  empty: '空记忆',
+  error: '不可读',
 }
 
 export function toolHealth(root, options = {}) {
-  const health = assessMemory(readMemory(root))
-  const lines = [`状态：${health.status}；${health.summary}`]
+  const memory = readMemory(root)
+  const health = assessMemory(memory)
+  const stateText = HEALTH_STATE_TEXT[health.status] ?? health.status
+  const lines = [`状态：${stateText}（${health.status}）`, health.summary]
   for (const issue of health.issues) lines.push(`- ${issue.message}`)
   if (options.hint !== false && health.status === 'attention') lines.push('按上面的建议用 meta_memory_update 整理；只删对智能体执行无帮助的汇报、流水账和过时内容，不要误删仍有效的技术结论或用户明确要求记住的约束。')
   return {
@@ -74,6 +85,7 @@ export function toolHealth(root, options = {}) {
     entries: health.entries,
     chars: health.chars,
     issues: health.issues,
+    revision: memory.revision,
   }
 }
 
@@ -81,7 +93,22 @@ export async function toolUpdate(root, args) {
   if (args?.mode !== undefined && args.mode !== 'upsert' && args.mode !== 'append' && args.mode !== 'delete') {
     return { ok: false, message: 'mode 只能是 upsert、append 或 delete。', title: '', mode: 'upsert', lines: 0 }
   }
-  const result = await saveMemory(root, { title: args?.title, body: args?.body, mode: args?.mode })
-  if (!result.ok) return { ok: false, message: result.message, title: result.title ?? '', mode: result.mode ?? 'upsert', lines: 0 }
-  return { ok: true, message: result.message, title: result.title, mode: result.mode, lines: result.lines ?? 0 }
+  const result = await saveMemory(root, {
+    title: args?.title,
+    body: args?.body,
+    mode: args?.mode,
+    expectedRevision: args?.expectedRevision,
+  })
+  if (!result.ok) {
+    return {
+      ok: false,
+      message: result.message,
+      title: result.title ?? '',
+      mode: result.mode ?? 'upsert',
+      lines: 0,
+      ...(result.code ? { code: result.code } : {}),
+      ...(result.currentRevision ? { currentRevision: result.currentRevision } : {}),
+    }
+  }
+  return { ok: true, message: result.message, title: result.title, mode: result.mode, lines: result.lines ?? 0, revision: result.revision ?? '' }
 }
