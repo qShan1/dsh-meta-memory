@@ -256,7 +256,11 @@ export function apply({ ctx, config, log }) {
           content: { type: 'string' },
         }),
       }, ['ok', 'message', 'action']),
-      render: (_args, value) => text(value?.message),
+      render: (_args, value) => text(
+        value?.ok === false && typeof value?.code === 'string' && value.code !== ''
+          ? `${value?.message ?? ''}（${value.code}）`
+          : value?.message,
+      ),
     },
     execute: wrap('meta_memory_settings', { action: 'get' }, async (args, _root, exec) => {
       const action = typeof args?.action === 'string' ? args.action : 'get'

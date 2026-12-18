@@ -2,6 +2,10 @@
 
 本项目采用里程碑式版本管理：只在有明确发布内容时更新版本号，不为每个小修复单独递增。
 
+## 1.0.5
+
+- `meta_memory_settings` 的失败文本末尾附带错误码（如 `USER_CONSENT_DENIED`、`INVALID_ARGUMENT`、`CONSENT_UNAVAILABLE`），方便模型和用户直接看到失败原因分类；成功提示不变。
+
 ## 1.0.4
 
 - 修复设置工具在「完全权限」（`approval=never`）会话下被自动拒绝的问题：确认环节从 DSH 系统审批（`tools/pre-execute → ask`）改为元记忆自己的用户确认卡片（`userQuestions.ask`，`intent.kind = "approval"`，选项为“允许一次”/“拒绝”）。现在无论会话权限预设是「完全权限」还是「工作区内修改」，每次调用 `meta_memory_settings` 都会先询问用户；只有选择“允许一次”才读取或修改设置，拒绝、关闭、取消、超时、无确认界面或子智能体调用都不会执行，且不记住授权。
