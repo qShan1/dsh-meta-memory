@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto'
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { sha1 } from './format.js'
 
 export const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
@@ -39,7 +39,14 @@ export function rollbackFiles(backups) {
 }
 
 function alive(pid) {
-  try { process.kill(pid, 0); return true } catch { return false }
+  try { process.kill(pid, 0); return true } catch (error) { return error?.code === 'EPERM' }
+}
+
+/** 同一项目目录的不同写法（相对路径、尾斜杠、Windows 大小写）共用一把锁。 */
+export function lockPathOf(root) {
+  const full = resolve(String(root ?? ''))
+  const key = process.platform === 'win32' ? full.toLowerCase() : full
+  return join(tmpdir(), `dsh-memory-${sha1(key)}.lock`)
 }
 
 const LOCK_STALE_MS = 200
@@ -62,7 +69,7 @@ function staleUnwrittenLock(lock) {
 
 /** 跨进程锁：临时目录里的独占锁文件，持有者已退出或残留空锁/损坏锁过宽限期后回收；超时直接失败。 */
 export async function withLock(root, fn) {
-  const lock = join(tmpdir(), `dsh-memory-${sha1(String(root))}.lock`)
+  const lock = lockPathOf(root)
   const token = `${process.pid}:${Date.now()}:${randomBytes(6).toString('hex')}`
   const deadline = Date.now() + 1500
   let acquired = false

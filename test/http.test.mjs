@@ -207,5 +207,11 @@ test('安全：POST 拒绝；未知 workspace 拒绝；非 owner peer 拒绝', a
     assert.equal(guest.status, 403)
     assert.equal(guest.json.ok, false)
     assert.equal(guest.json.code, 'FORBIDDEN')
+    const anonymous = await callRoute(overview, { url: '/x', peer: null })
+    assert.equal(anonymous.status, 403)
+    assert.equal(anonymous.json.code, 'FORBIDDEN')
+    const malformed = await callRoute(overview, { url: '/x', peer: {} })
+    assert.equal(malformed.status, 403)
+    assert.equal(malformed.json.code, 'FORBIDDEN')
   } finally { s.cleanup() }
 })

@@ -1,0 +1,99 @@
+// 安装/卸载/doctor 脚本回归：只在临时 profile 里操作，不碰真实 DSH profile 与项目记忆。
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+function runScript(name, args = []) {
+  return spawnSync(process.execPath, [join(root, 'scripts', name), ...args], {
+    encoding: 'utf8',
+    timeout: 30000,
+  })
+}
+
+function cleanup(sandbox) {
+  const link = join(sandbox, 'profile', 'node_modules', 'dsh-meta-memory')
+  try {
+    if (lstatSync(link).isSymbolicLink()) rmSync(link)
+  } catch { /* 链接不存在 */ }
+  rmSync(sandbox, { recursive: true, force: true })
+}
+
+test('安装/卸载/doctor：临时 profile 可安装、自检并卸载，保留其它配置与项目记忆', () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-scripts-'))
+  const profile = join(sandbox, 'profile')
+  const memory = join(sandbox, 'workspace', 'PROJECT_MEMORY.md')
+  mkdirSync(profile, { recursive: true })
+  mkdirSync(dirname(memory), { recursive: true })
+  const profileFile = join(profile, 'package.json')
+  const original = {
+    name: 'temp-dsh-profile',
+    dependencies: { keep: 'link:../keep' },
+    dsh: { profile: { bundles: ['keep'] } },
+  }
+  writeFileSync(profileFile, JSON.stringify(original, null, 2) + '\n', 'utf8')
+  writeFileSync(memory, '# 项目记忆\n\n## 接手\n- 目标 不被卸载脚本影响\n', 'utf8')
+  const memoryBefore = readFileSync(memory, 'utf8')
+  try {
+    const dry = runScript('install.mjs', ['--profile', profile, '--dry-run'])
+    assert.equal(dry.status, 0, dry.stderr + dry.stdout)
+    assert.equal(readFileSync(profileFile, 'utf8'), JSON.stringify(original, null, 2) + '\n', 'dry-run 不应改动 profile')
+    assert.equal(existsSync(join(profile, 'node_modules', 'dsh-meta-memory')), false)
+
+    const install = runScript('install.mjs', ['--profile', profile])
+    assert.equal(install.status, 0, install.stderr + install.stdout)
+    const installed = JSON.parse(readFileSync(profileFile, 'utf8'))
+    assert.equal(installed.dependencies.keep, 'link:../keep')
+    assert.equal(installed.dependencies['dsh-meta-memory'], `link:${root.replace(/\\/g, '/')}`)
+    assert.deepEqual(installed.dsh.profile.bundles, ['keep', 'dsh-meta-memory'])
+    assert.ok(existsSync(join(profile, 'node_modules', 'dsh-meta-memory', 'package.json')))
+    const backups = readdirSync(profile).filter((name) => name.startsWith('package.json.bak-'))
+    assert.equal(backups.length, 1)
+
+    const again = runScript('install.mjs', ['--profile', profile])
+    assert.equal(again.status, 0, again.stderr + again.stdout)
+    assert.equal(readdirSync(profile).filter((name) => name.startsWith('package.json.bak-')).length, backups.length, '重复安装应幂等')
+    const afterAgain = JSON.parse(readFileSync(profileFile, 'utf8'))
+    assert.deepEqual(afterAgain.dsh.profile.bundles, ['keep', 'dsh-meta-memory'])
+
+    const doctor = runScript('doctor.mjs', ['--profile', profile])
+    assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr)
+    assert.ok(doctor.stdout.includes('全部通过'))
+
+    const uninstall = runScript('uninstall.mjs', ['--profile', profile])
+    assert.equal(uninstall.status, 0, uninstall.stderr + uninstall.stdout)
+    const removed = JSON.parse(readFileSync(profileFile, 'utf8'))
+    assert.equal(removed.dependencies.keep, 'link:../keep')
+    assert.equal(removed.dependencies['dsh-meta-memory'], undefined)
+    assert.deepEqual(removed.dsh.profile.bundles, ['keep'])
+    assert.equal(existsSync(join(profile, 'node_modules', 'dsh-meta-memory')), false)
+    assert.equal(readFileSync(memory, 'utf8'), memoryBefore, '卸载不应碰任何项目记忆')
+  } finally {
+    cleanup(sandbox)
+  }
+})
+
+test('安装/卸载：profile JSON 损坏时返回可读错误，不改动原文件', () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-scripts-bad-'))
+  const profile = join(sandbox, 'profile')
+  mkdirSync(profile, { recursive: true })
+  const profileFile = join(profile, 'package.json')
+  writeFileSync(profileFile, '{ broken json\n', 'utf8')
+  try {
+    for (const name of ['install.mjs', 'uninstall.mjs']) {
+      const result = runScript(name, ['--profile', profile])
+      assert.notEqual(result.status, 0, `${name} 应失败`)
+      assert.ok(`${result.stdout}${result.stderr}`.includes('不是合法 JSON'), `${name} 应给出可读错误`)
+      assert.equal(readFileSync(profileFile, 'utf8'), '{ broken json\n')
+    }
+    assert.deepEqual(readdirSync(profile), ['package.json'], '解析失败时不应留下备份或目录')
+  } finally {
+    cleanup(sandbox)
+  }
+})

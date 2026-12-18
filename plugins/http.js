@@ -155,7 +155,7 @@ export function apply({ ctx, config, log }) {
           fail(res, 403, 'DISABLED', '元记忆已停用。')
           return
         }
-        if (peer?.principal?.kind !== undefined && peer.principal.kind !== 'owner') {
+        if (peer?.principal?.kind !== 'owner') {
           fail(res, 403, 'FORBIDDEN', '只允许当前用户访问。')
           return
         }

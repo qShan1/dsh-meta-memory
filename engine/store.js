@@ -272,7 +272,7 @@ export async function saveMemory(root, input) {
   if (mode !== 'upsert' && mode !== 'append' && mode !== 'delete') {
     return { ok: false, message: 'mode 只能是 upsert、append 或 delete。', title, mode: 'upsert' }
   }
-  if (title === '' || title.includes('\n')) return { ok: false, message: '标题不能为空，也不能换行。', title, mode }
+  if (title === '' || /[\r\n]/.test(title)) return { ok: false, message: '标题不能为空，也不能换行。', title, mode }
   const body = nl(input?.body).trim()
   if (mode === 'append' && body === '') {
     return { ok: false, message: '追加内容不能为空；要覆盖整条请用 mode: "upsert"。', title, mode }

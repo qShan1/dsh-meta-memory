@@ -56,7 +56,7 @@ let linkOk = false
 try {
   const st = lstatSync(linkPath)
   const target = st.isSymbolicLink() ? resolve(dirname(linkPath), readlinkSync(linkPath)) : linkPath
-  linkOk = target.toLowerCase() === pluginDir.toLowerCase()
+  linkOk = process.platform === 'win32' ? target.toLowerCase() === pluginDir.toLowerCase() : target === pluginDir
 } catch { /* 没有链接 */ }
 check('node_modules 链接指向本插件', linkOk, linkPath)
 // 宿主按 cordis.patch.yml 里的 name 解析插件模块；写错名字会让后端整块不加载、接口全 404。

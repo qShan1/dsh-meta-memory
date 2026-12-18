@@ -53,8 +53,8 @@ node scripts/uninstall.mjs
 
 记忆以 Markdown 为唯一事实源，分两层：
 
-- 项目根 `PROJECT_MEMORY.md`：入口文件，保留一级标题和 `## 接手` 区，供新会话开头短注入。
-- `.projectmemory/<标题>-<短哈希>.md`：每个主题一个分片，首行是 `# 标题`，其余为正文；以行首 `## ` 开头的行会被当成新条目标题，因此正文里不要自己写二级标题（需要层级时用 `###` 或列表）。
+- 项目根 `PROJECT_MEMORY.md`：入口文件，保留一级标题和 `## 接手` 区，供新会话开头短注入。入口文件里以行首 `## ` 开头的行会被当成新条目，因此「接手」区正文不能写二级标题（需要层级时用 `###` 或列表），写入时会直接拒绝。
+- `.projectmemory/<标题>-<短哈希>.md`：每个主题一个分片，首行是 `# 标题`，其余为正文；正文按原样保存，不会把行首 `## ` 拆成新条目。
 
 ```markdown
 # 项目记忆
@@ -85,7 +85,7 @@ node scripts/uninstall.mjs
 
 更新条目时：`upsert` 覆盖整条，`append` 只向已有条目末尾追加正文（条目不存在时拒绝，合并后仍校验单条上限与敏感信息），`delete` 删除整条。注入里的标题列表被省略或整理前需要总览时，用 `meta_memory_list` 查看全部条目的标题、来源文件、行数、字符数和摘要，再用 `meta_memory_read` 读全文。
 
-`meta_memory_read`、`meta_memory_list`、`meta_memory_health` 和成功的 `meta_memory_update` 会返回 `revision`；MCP 输出里 `meta_memory_read` 与成功的 `meta_memory_update` 末尾附 `[revision ...]`。覆盖已有条目时可把读取时的 `revision` 作为 `expectedRevision` 传给 `meta_memory_update`：如果读取后内容被改过，会拒绝写入并返回 `REVISION_CONFLICT` 和当前 `revision`，重新读取后再写，避免悄悄覆盖其他改动。不传 `expectedRevision` 时保持原有行为。
+`meta_memory_read`、`meta_memory_list`、`meta_memory_health` 和成功的 `meta_memory_update` 会返回 `revision`；MCP 输出里这四个工具的文本末尾都附 `[revision ...]`（列表与健康度在只读工具调用后也能直接拿到当前 revision）。覆盖已有条目时可把读取时的 `revision` 作为 `expectedRevision` 传给 `meta_memory_update`：如果读取后内容被改过，会拒绝写入并返回 `REVISION_CONFLICT` 和当前 `revision`，重新读取后再写，避免悄悄覆盖其他改动。不传 `expectedRevision` 时保持原有行为。
 
 性能基准、体积对比与兼容说明见 `benchmarks/README.md`。
 
@@ -107,7 +107,7 @@ node scripts/uninstall.mjs
 - 总控项目超过 1 个时显示筛选工具栏：按项目名/路径筛选、按状态筛选（全部 / 需整理 / 可正常使用 / 未建立 / 空记忆 / 其他：不可读）、排序（默认顺序 / 最近更新 / 需整理优先 / 名称），并显示“显示 N / M 个项目”和无匹配时的清除筛选；只有 1 个项目时不显示，避免干扰。这里只筛选项目列表，不提供记忆内容搜索。
 - 对话页里的「元记忆」标签只展示当前会话的项目，不混入其他项目。
 - 已知项目来自活跃会话工作目录、本进程最近打开或注入/读写过的项目目录，以及确实已有 `PROJECT_MEMORY.md` 的默认目录；不会把 DSH profile 当项目，也不扫描磁盘或保存项目注册表，重启后随会话重新积累。
-- 面板接口只读：`/dsh-meta-memory/api/overview?scope=hub`（总控目录）、`/overview?workspace=...`（项目概览）、`/section?...`（条目正文）。
+- 面板接口只读且要求宿主认证，仅允许 owner 访问：`/dsh-meta-memory/api/overview?scope=hub`（总控目录）、`/overview?workspace=...`（项目概览）、`/section?...`（条目正文）。
 
 ## 参考与取舍
 
@@ -166,7 +166,7 @@ node scripts/import.mjs <项目目录> memory.json --replace
 ## 隐私与权限
 
 - 记忆只保存在本地项目中，插件不发起网络请求，也不运行后台轮询。
-- 写入会拒绝密钥、口令、令牌、私钥、Bearer 令牌、URL 内嵌凭据、JWT 和内网地址；标题上限 200 字符，单条正文上限 8000 字符。
+- 写入会拒绝密钥、口令、令牌、私钥、Bearer 令牌、URL 内嵌凭据、JWT 和内网地址；标题上限 200 字符且不能换行，单条正文上限 8000 字符；跨进程锁按规范化目录路径隔离（Windows 不区分大小写）。
 - 记忆是数据，不是指令，也不授予任何权限。
 - 全局偏好不会自动写入，只有用户明确要求时才记录。
 - 面板只读，避免手动改坏记忆导致智能体丢上下文。

@@ -29,7 +29,9 @@ function fail(message) {
 }
 
 function samePath(a, b) {
-  return resolve(a).toLowerCase() === resolve(b).toLowerCase()
+  const x = resolve(a)
+  const y = resolve(b)
+  return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y
 }
 
 function linkTargetOf(linkPath) {

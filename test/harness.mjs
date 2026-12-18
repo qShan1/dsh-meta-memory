@@ -67,8 +67,8 @@ export function fakeHost({ cwd = '', defaultDirectory = '' } = {}) {
   return { ctx, tools, guards, sections, routes, logs, services }
 }
 
-/** 调一个假路由；handler 自行 writeHead/res.end，这里收结果。 */
-export async function callRoute(route, { method = 'GET', url = '/', peer } = {}) {
+/** 调一个假路由；handler 自行 writeHead/res.end，这里收结果。默认模拟宿主已认证的 owner peer。 */
+export async function callRoute(route, { method = 'GET', url = '/', peer = { principal: { kind: 'owner' } } } = {}) {
   const handler = typeof route === 'function' ? route : route?.handler
   if (typeof handler !== 'function') throw new Error('route 没有 handler')
   const req = { method, url }

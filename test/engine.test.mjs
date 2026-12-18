@@ -5,10 +5,10 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, unlinkSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHash } from 'node:crypto'
 import {
-  MEMORY_FILE, readMemory, getSection, parseSections, upsertSection, deleteSection, saveMemory, scanSecrets, redactLocalPaths,
+  MEMORY_FILE, readMemory, getSection, parseSections, upsertSection, deleteSection, saveMemory, scanSecrets, redactLocalPaths, shardNameOf,
 } from '../engine/store.js'
+import { lockPathOf } from '../engine/fsutil.js'
 import { searchMemory, termsOf } from '../engine/search.js'
 import { assessMemory } from '../engine/health.js'
 import { resolveConfig } from '../engine/config.js'
@@ -164,7 +164,7 @@ test('并发写：两笔不同条目的写入同时完成，不互相覆盖', as
 
 test('锁超时：不抢活跃锁，返回稍后重试而不是并发覆盖', async () => {
   const s = sandbox()
-  const lock = join(tmpdir(), `dsh-memory-${createHash('sha1').update(String(s.workspace)).digest('hex').slice(0, 12)}.lock`)
+  const lock = lockPathOf(s.workspace)
   try {
     writeFileSync(lock, `${process.pid}:${Date.now()}:test`, 'utf8')
     const result = await saveMemory(s.workspace, { title: '甲', body: '第一条' })
@@ -176,6 +176,51 @@ test('锁超时：不抢活跃锁，返回稍后重试而不是并发覆盖', as
     try { unlinkSync(lock) } catch { /* 忽略 */ }
     s.cleanup()
   }
+})
+
+test('锁路径：同一目录的不同写法共用一把锁', async () => {
+  const s = sandbox()
+  const lock = lockPathOf(s.workspace)
+  try {
+    assert.equal(lockPathOf(`${s.workspace}/`), lock)
+    assert.equal(lockPathOf(join(s.workspace, '.', 'sub', '..')), lock)
+    if (process.platform === 'win32') assert.equal(lockPathOf(s.workspace.toUpperCase()), lock)
+    writeFileSync(lock, `${process.pid}:${Date.now()}:test`, 'utf8')
+    const result = await saveMemory(s.workspace, { title: '甲', body: '第一条' })
+    assert.equal(result.ok, false)
+    assert.ok(result.message.includes('稍后重试'))
+  } finally {
+    try { unlinkSync(lock) } catch { /* 忽略 */ }
+    s.cleanup()
+  }
+})
+
+test('写入校验：接手区禁止行首二级标题，主题分片原样保存；标题拒绝回车与 emoji 截断安全', async () => {
+  const s = sandbox()
+  try {
+    const handoff = await saveMemory(s.workspace, { title: '接手', body: '- 目标\n## 小节\n- 内容' })
+    assert.equal(handoff.ok, false)
+    assert.ok(handoff.message.includes('"## "'))
+    assert.equal(readMemory(s.workspace).exists, false)
+
+    const topicBody = '- 总述\n## 小节\n- 细节'
+    const topic = await saveMemory(s.workspace, { title: '设计', body: topicBody })
+    assert.equal(topic.ok, true, topic.message)
+    assert.equal(getSection(s.workspace, '设计')?.body, topicBody)
+    assert.equal(readMemory(s.workspace).layout, 'multi')
+
+    const cr = await saveMemory(s.workspace, { title: '标\r题', body: '- x' })
+    assert.equal(cr.ok, false)
+    assert.ok(cr.message.includes('换行'))
+
+    const longTitle = '🚀'.repeat(60)
+    const saved = await saveMemory(s.workspace, { title: longTitle, body: '- 长标题' })
+    assert.equal(saved.ok, true, saved.message)
+    assert.ok(readMemory(s.workspace).sections.some((section) => section.title === longTitle))
+    const name = shardNameOf(longTitle)
+    assert.equal(name.isWellFormed(), true)
+    assert.equal(Array.from(name.replace(/-[0-9a-f]{8}\.md$/, '')).length <= 48, true)
+  } finally { s.cleanup() }
 })
 
 test('检索：中文与英文标识符命中，标题优先，返回摘要', () => {
@@ -218,7 +263,7 @@ test('检索：没有记忆文件时返回 exists:false 与空列表', () => {
 
 test('锁回收：崩溃留下的空锁或损坏锁超过宽限期后被回收，不永久卡住写入', async () => {
   const s = sandbox()
-  const lock = join(tmpdir(), `dsh-memory-${createHash('sha1').update(String(s.workspace)).digest('hex').slice(0, 12)}.lock`)
+  const lock = lockPathOf(s.workspace)
   try {
     for (const content of ['', 'not-a-valid-lock']) {
       writeFileSync(lock, content, 'utf8')

@@ -82,7 +82,8 @@ export function parseShard(text, name = '') {
 
 /** 主题标题 → 稳定、无路径穿越的分片文件名（标题 + 短哈希）。 */
 export function shardNameOf(title) {
-  let base = String(title).replace(/[\\/:*?"<>|\x00-\x1f\s]+/g, '-').replace(/^[. -]+|[. -]+$/g, '').slice(0, 48)
+  const clean = String(title).replace(/[\\/:*?"<>|\x00-\x1f\s]+/g, '-').replace(/^[. -]+|[. -]+$/g, '')
+  let base = Array.from(clean).slice(0, 48).join('')
   if (base === '') base = 'topic'
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) base = `t-${base}`
   return `${base}-${sha1(title, 8)}.md`
@@ -153,9 +154,12 @@ export function deleteSection(text, title) {
 export function validateEntry(title, body) {
   const cleanTitle = String(title ?? '').trim()
   const cleanBody = nl(body).trim()
-  if (cleanTitle === '' || cleanTitle.includes('\n')) return '标题不能为空，也不能换行。'
+  if (cleanTitle === '' || /[\r\n]/.test(cleanTitle)) return '标题不能为空，也不能换行。'
   if (charCount(cleanTitle) > MAX_TITLE_CHARS) return `标题有 ${charCount(cleanTitle)} 个字符，超过上限 ${MAX_TITLE_CHARS}；请缩短。`
   if (cleanBody === '') return '正文不能为空；要删除请传 mode: "delete"。'
+  if (cleanTitle === HANDOFF_TITLE && cleanBody.split('\n').some((line) => /^##\s+/.test(line))) {
+    return '「接手」区正文不能有以 "## " 开头的行，否则会被当成新条目拆出去；小标题请改用 "###" 或列表。'
+  }
   if (charCount(cleanBody) > MAX_BODY_CHARS) return `这一条有 ${charCount(cleanBody)} 个字符，超过单条上限 ${MAX_BODY_CHARS}；请精简或拆成多条。`
   const secrets = scanSecrets(`${cleanTitle}\n${cleanBody}`)
   if (secrets.length > 0) return `内容里有${secrets.join('、')}，记忆里不保存这类信息；删掉后重写。`

@@ -59,6 +59,7 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
     const catalog = await request('tools/call', { name: 'meta_memory_list', arguments: {} })
     assert.equal(catalog.result.isError, undefined)
     assert.ok(catalog.result.content[0].text.includes('目录（共 2 条）'))
+    assert.match(catalog.result.content[0].text, /\[revision [0-9a-f]+\]/, 'MCP 目录结果应附 revision')
     const search = await request('tools/call', { name: 'meta_memory_search', arguments: { query: 'Markdown' } })
     assert.equal(search.result.isError, undefined)
     assert.ok(search.result.content[0].text.includes('决定'))
@@ -67,6 +68,7 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
     assert.match(read.result.content[0].text, /\[revision [0-9a-f]+\]/, 'MCP 读取结果应附 revision 供 expectedRevision 使用')
     const health = await request('tools/call', { name: 'meta_memory_health', arguments: {} })
     assert.ok(health.result.content[0].text.includes('状态：'))
+    assert.match(health.result.content[0].text, /\[revision [0-9a-f]+\]/, 'MCP 健康度结果应附 revision')
 
     const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', body: '- 使用 MCP 共享记忆' } })
     assert.equal(update.result.isError, undefined, JSON.stringify(update))
