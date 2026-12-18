@@ -1,12 +1,13 @@
 // 最小宿主桩：按 DSH 官方公开契约（tools / systemPrompt / webServer / workingDirectory / agents）
 // 给一套假服务并记录注册内容。不依赖宿主、不碰真实 DSH profile。
 
-export function fakeHost({ cwd = '', defaultDirectory = '' } = {}) {
+export function fakeHost({ cwd = '', defaultDirectory = '', workspaces = [] } = {}) {
   const tools = new Map()
   const guards = []
   const sections = []
   const routes = new Map()
   const logs = []
+  const settingsUpdates = []
   const agents = cwd === '' ? [] : [{ session: { id: 's1', header: { cwd } } }]
 
   const services = {
@@ -50,6 +51,15 @@ export function fakeHost({ cwd = '', defaultDirectory = '' } = {}) {
       list: () => agents,
       get: (sessionId) => agents.find((agent) => agent.session.id === sessionId),
     },
+    workspaceRegistry: {
+      list: () => workspaces.map((path) => (typeof path === 'string' ? { path } : path)),
+    },
+    settings: {
+      async update(namespace, patch) {
+        settingsUpdates.push({ namespace, patch })
+        return { ...patch }
+      },
+    },
   }
 
   const ctx = {
@@ -64,14 +74,20 @@ export function fakeHost({ cwd = '', defaultDirectory = '' } = {}) {
       error: (m) => logs.push(`error ${ns} ${m}`),
     }),
   }
-  return { ctx, tools, guards, sections, routes, logs, services }
+  return { ctx, tools, guards, sections, routes, logs, services, settingsUpdates }
 }
 
 /** 调一个假路由；handler 自行 writeHead/res.end，这里收结果。默认模拟宿主已认证的 owner peer。 */
-export async function callRoute(route, { method = 'GET', url = '/', peer = { principal: { kind: 'owner' } } } = {}) {
+export async function callRoute(route, { method = 'GET', url = '/', peer = { principal: { kind: 'owner' } }, body } = {}) {
   const handler = typeof route === 'function' ? route : route?.handler
   if (typeof handler !== 'function') throw new Error('route 没有 handler')
-  const req = { method, url }
+  const req = {
+    method,
+    url,
+    async *[Symbol.asyncIterator]() {
+      if (body !== undefined) yield Buffer.from(typeof body === 'string' ? body : JSON.stringify(body), 'utf8')
+    },
+  }
   const res = {
     status: 0,
     headers: {},

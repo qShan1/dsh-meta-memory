@@ -9,11 +9,15 @@ export const name = 'dsh-meta-memory'
 // 缺这三个会导致 webServer 不可用、面板路由不注册（宿主表现为 404）。
 export const inject = ['webServer', 'tools', 'systemPrompt', 'workingDirectory', 'agents']
 
-import { DEFAULTS, resolveConfig } from './engine/config.js'
+import { DEFAULTS, resolveConfig, resolveLiveConfig } from './engine/config.js'
+import { Config } from './engine/config-schema.js'
 import { makeLog } from './engine/host.js'
 import * as promptInject from './plugins/inject.js'
 import * as tools from './plugins/tools.js'
 import * as http from './plugins/http.js'
+
+export { Config }
+export { DEFAULTS, resolveConfig }
 
 /**
  * @param {any} ctx - Cordis 上下文
@@ -22,7 +26,7 @@ import * as http from './plugins/http.js'
  */
 export function apply(ctx, rawConfig) {
   const log = makeLog(ctx?.logger)
-  const config = resolveConfig(rawConfig, { warn: (message) => log.warn(message) })
+  const config = resolveLiveConfig(rawConfig, { warn: (message) => log.warn(message) })
   if (!config.enabled) {
     log.info('dsh-meta-memory 已停用（config.enabled = false）')
     return () => {}
@@ -48,5 +52,3 @@ export function apply(ctx, rawConfig) {
     disposers.length = 0
   }
 }
-
-export { DEFAULTS, resolveConfig }

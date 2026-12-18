@@ -40,6 +40,11 @@ window.__ModuleLoader__.load({
       motion: 'full',
       accent: 'theme',
       autoRefresh: true,
+      motionCards: true,
+      motionTabs: true,
+      motionButtons: true,
+      motionLoading: true,
+      motionToast: true,
     })
 
     // 目录自动分类：按标题关键词归到固定主题，未命中的进「其他」。
@@ -97,7 +102,7 @@ window.__ModuleLoader__.load({
       'hub.clearFilters': '清除筛选',
       'hub.back': '返回总控',
       'hub.empty': '还没有已知项目。',
-      'hub.emptyHint': '在对话里打开一个项目会话，智能体读一次元记忆后，这个项目就会出现在这里。',
+      'hub.emptyHint': 'DSH 侧栏里的工作区会自动列在这里，重启后仍然保留；还没有工作区时，在 DSH 中添加或打开一个项目即可。',
       'action.refresh': '刷新',
       'action.retry': '重试',
       'action.copy': '复制',
@@ -177,8 +182,9 @@ window.__ModuleLoader__.load({
       'toast.refreshedSame': '已刷新：暂无变化',
       'toast.preferencesSaved': '界面偏好已保存',
       'toast.preferencesReset': '已恢复默认设置',
+      'toast.settingsSaved': '插件设置已保存并立即生效',
       'settings.title': '设置',
-      'settings.subtitle': '界面偏好保存在当前浏览器，修改后立即生效。',
+      'settings.subtitle': '界面偏好保存在当前浏览器并立即生效；插件开关与注入预算会保存到 DSH 配置。',
       'settings.appearance': '界面与交互',
       'settings.defaultTab': '默认打开页',
       'settings.defaultTabHint': '打开项目记忆时先显示哪一页。',
@@ -188,25 +194,51 @@ window.__ModuleLoader__.load({
       'settings.motion': '动效',
       'settings.motionFull': '标准',
       'settings.motionReduced': '减弱',
-      'settings.motionHint': '减弱会关闭过渡与入场动画。',
+      'settings.motionHint': '选「减弱」会暂停全部过渡与动画；选「标准」后按下面的细项生效。',
+      'settings.motionDisabledHint': '总动效为「减弱」时此项暂停。',
+      'settings.motionCards': '页面与卡片入场',
+      'settings.motionTabs': '标签切换滑动',
+      'settings.motionButtons': '悬停与按下反馈',
+      'settings.motionLoading': '刷新旋转与骨架加载',
+      'settings.motionToast': '提示条弹出',
       'settings.accent': '强调色',
       'settings.accentTheme': '主题蓝',
       'settings.accentViolet': '靛紫',
       'settings.accentAmber': '暖橙',
       'settings.autoRefresh': '回到页面时自动刷新',
       'settings.autoRefreshHint': '切回 DSH 时静默检查记忆变化，不轮询。',
-      'settings.plugin': '插件状态',
-      'settings.pluginHint': '插件级开关在 DSH 插件设置中修改；界面偏好保存在当前浏览器。',
-      'settings.enabled': '插件',
+      'settings.plugin': '插件设置',
+      'settings.pluginHint': '以下开关和预算写入 DSH 插件配置并立即生效；插件总开关仍在 DSH 插件设置里修改。',
+      'settings.saving': '保存中…',
+      'settings.enabled': '插件总开关',
+      'settings.enabledHint': '插件总开关只能在 DSH 插件设置中修改；其余项修改后无需重载。',
       'settings.inject': '记忆注入',
+      'settings.injectHint': '向新会话注入接手区和元记忆用法提示；关闭后不占上下文。',
       'settings.tools': '智能体工具',
+      'settings.toolsHint': '允许智能体检索、读写和检查项目记忆；关闭后工具调用会返回停用提示。',
       'settings.budget': '注入预算',
+      'settings.budgetHint': '200–4000 字符；越大注入越完整，建议 400–800。回车或失焦保存。',
+      'settings.charsUnit': '字符',
       'settings.on': '已开启',
       'settings.off': '已关闭',
+      'settings.habits': '习惯与自进化',
+      'settings.habitsHint': '可选能力，默认关闭；只通过注入指令与工具工作，不运行后台任务。',
+      'settings.autoHabits': '自动累积用户习惯',
+      'settings.autoHabitsHint': '开启后，每次注入会附上跨项目的用户习惯，并提示智能体用 meta_memory_habit 记录稳定偏好和明确纠正；不记一次性要求、项目细节、密钥或隐私。',
+      'settings.autoEvolve': '自进化整理记忆',
+      'settings.autoEvolveHint': '开启后，提示智能体在发现过时结论、矛盾或健康整理项时，主动更新、合并或清理记忆并复查；只改记忆文件。',
+      'settings.habitsStore': '用户习惯库',
+      'settings.habitsStoreOn': '已开启 · {chars} 字符',
+      'settings.habitsStoreEmpty': '已开启 · 暂无记录',
+      'settings.habitsStoreOff': '未开启',
+      'settings.habitsPathHint': '用户习惯单独保存在 ~/.dsh/meta-memory/USER_HABITS.md，与项目记忆分开。',
       'settings.project': '当前项目',
       'settings.projectFile': '记忆入口',
       'settings.projectDir': '项目目录',
       'settings.reset': '恢复默认设置',
+      'settings.back': '返回',
+      'settings.backToMemory': '返回记忆',
+      'settings.backToProjects': '返回项目',
       'empty.noMemory': '这个项目还没有 PROJECT_MEMORY.md。',
       'empty.noMemoryHint': '在对话里告诉智能体要记住的内容，它会通过 meta_memory_update 写入；面板只读。',
       'empty.copyPrompt': '复制写入指令',
@@ -216,12 +248,13 @@ window.__ModuleLoader__.load({
       'error.auth': '登录状态已失效（{status}）：重新打开 DSH 或刷新页面。',
       'error.route': '接口未加载（404）：确认插件已启用并完全重启 DSH。',
       'error.disabled': '元记忆插件已停用：在 DSH 插件设置里开启后重试。',
+      'error.settingsUnavailable': '无法保存设置：当前 DSH 环境没有开放插件设置写入服务。',
       'error.forbidden': '没有权限访问这个项目的元记忆（仅限本人会话）。',
       'error.unreadable': '记忆文件存在，但当前读不出来：检查文件权限、占用情况后重试。',
       'error.network': '网络请求失败：确认 DSH 仍在运行后重试。',
       'error.timeout': '请求超时：稍后重试。',
       'loading': '加载中…',
-      'hint.readonly': '面板只读：写入、检索和健康检查由智能体通过工具完成。',
+      'hint.readonly': '面板只读查看记忆；写入、检索和健康检查由智能体通过工具完成；插件设置可在本页调整。',
       'time.never': '还没有',
     }
 
@@ -269,7 +302,7 @@ window.__ModuleLoader__.load({
       'hub.clearFilters': 'Clear filters',
       'hub.back': 'Back to hub',
       'hub.empty': 'No known projects yet.',
-      'hub.emptyHint': 'Open a project conversation and let the agent read Meta Memory once; the project will show up here.',
+      'hub.emptyHint': 'Workspaces in the DSH sidebar are listed here automatically and stay after restart; add or open a project in DSH to get started.',
       'action.refresh': 'Refresh',
       'action.retry': 'Retry',
       'action.copy': 'Copy',
@@ -349,8 +382,9 @@ window.__ModuleLoader__.load({
       'toast.refreshedSame': 'Refreshed: no changes',
       'toast.preferencesSaved': 'Interface preferences saved',
       'toast.preferencesReset': 'Preferences reset',
+      'toast.settingsSaved': 'Plugin settings saved and applied',
       'settings.title': 'Settings',
-      'settings.subtitle': 'Interface preferences are saved in this browser and apply immediately.',
+      'settings.subtitle': 'Interface preferences are saved in this browser and apply immediately; plugin switches and budget are saved to DSH config.',
       'settings.appearance': 'Appearance & interaction',
       'settings.defaultTab': 'Default tab',
       'settings.defaultTabHint': 'Which tab opens first for a project.',
@@ -360,25 +394,51 @@ window.__ModuleLoader__.load({
       'settings.motion': 'Motion',
       'settings.motionFull': 'Standard',
       'settings.motionReduced': 'Reduced',
-      'settings.motionHint': 'Reduced disables transitions and entrance animations.',
+      'settings.motionHint': 'Reduced pauses all transitions and animations; Standard applies the detail toggles below.',
+      'settings.motionDisabledHint': 'Paused while motion is set to Reduced.',
+      'settings.motionCards': 'Page and card entrance',
+      'settings.motionTabs': 'Tab indicator slide',
+      'settings.motionButtons': 'Hover and press feedback',
+      'settings.motionLoading': 'Refresh spin and skeleton loading',
+      'settings.motionToast': 'Toast pop-in',
       'settings.accent': 'Accent color',
       'settings.accentTheme': 'Theme blue',
       'settings.accentViolet': 'Indigo',
       'settings.accentAmber': 'Amber',
       'settings.autoRefresh': 'Refresh when returning to the page',
       'settings.autoRefreshHint': 'Silently check for changes when returning to DSH; no polling.',
-      'settings.plugin': 'Plugin status',
-      'settings.pluginHint': 'Plugin-level switches live in DSH plugin settings; UI preferences are saved in this browser.',
-      'settings.enabled': 'Plugin',
+      'settings.plugin': 'Plugin settings',
+      'settings.pluginHint': 'These switches and the budget are written to DSH plugin config and apply immediately; the master switch stays in DSH plugin settings.',
+      'settings.saving': 'Saving…',
+      'settings.enabled': 'Master switch',
+      'settings.enabledHint': 'The master switch only lives in DSH plugin settings; everything else applies without reloading.',
       'settings.inject': 'Memory injection',
+      'settings.injectHint': 'Injects the handoff and Meta Memory usage hints into new conversations; off uses no context.',
       'settings.tools': 'Agent tools',
+      'settings.toolsHint': 'Lets the agent search, read/write and check project memory; when off, tool calls return a disabled notice.',
       'settings.budget': 'Injection budget',
+      'settings.budgetHint': '200–4000 chars; larger injects more, recommended 400–800. Press Enter or blur to save.',
+      'settings.charsUnit': 'chars',
       'settings.on': 'On',
       'settings.off': 'Off',
+      'settings.habits': 'Habits & self-evolution',
+      'settings.habitsHint': 'Optional, off by default; uses injected instructions and tools only, with no background tasks.',
+      'settings.autoHabits': 'Auto-accumulate user habits',
+      'settings.autoHabitsHint': 'When on, injection includes cross-project user habits and asks the agent to record stable preferences and explicit corrections via meta_memory_habit; skips one-off requests, project details, secrets and private data.',
+      'settings.autoEvolve': 'Self-evolving memory tidy-up',
+      'settings.autoEvolveHint': 'When on, the agent is prompted to update, merge or prune stale/conflicting memory after a health check and re-verify; memory files only.',
+      'settings.habitsStore': 'Habit store',
+      'settings.habitsStoreOn': 'On · {chars} chars',
+      'settings.habitsStoreEmpty': 'On · no entries yet',
+      'settings.habitsStoreOff': 'Off',
+      'settings.habitsPathHint': 'User habits live separately in ~/.dsh/meta-memory/USER_HABITS.md.',
       'settings.project': 'Current project',
       'settings.projectFile': 'Memory entry',
       'settings.projectDir': 'Project directory',
       'settings.reset': 'Reset preferences',
+      'settings.back': 'Back',
+      'settings.backToMemory': 'Back to memory',
+      'settings.backToProjects': 'Back to projects',
       'empty.noMemory': 'This project has no PROJECT_MEMORY.md yet.',
       'empty.noMemoryHint': 'Tell the agent what to remember in chat; it writes via meta_memory_update. This panel is read-only.',
       'empty.copyPrompt': 'Copy write prompt',
@@ -388,12 +448,13 @@ window.__ModuleLoader__.load({
       'error.auth': 'Session expired ({status}): reopen DSH or refresh the page.',
       'error.route': 'API not loaded (404): make sure the plugin is enabled and DSH was fully restarted.',
       'error.disabled': 'Meta Memory is disabled: enable the plugin in DSH settings and try again.',
+      'error.settingsUnavailable': 'Cannot save settings: this DSH environment has no plugin settings write service.',
       'error.forbidden': 'You do not have access to this project\'s Meta Memory (owner session only).',
       'error.unreadable': 'The memory file exists but cannot be read: check file permissions or locks and try again.',
       'error.network': 'Network request failed: make sure DSH is still running and try again.',
       'error.timeout': 'Request timed out: try again later.',
       'loading': 'Loading…',
-      'hint.readonly': 'Read-only panel: writing, search and health checks are done by the agent via tools.',
+      'hint.readonly': 'Read-only memory view: writing, search and health checks are done by the agent via tools; plugin settings can be changed on this page.',
       'time.never': 'Never',
     }
 
@@ -419,7 +480,12 @@ window.__ModuleLoader__.load({
       const motion = value.motion === 'reduced' ? 'reduced' : 'full'
       const accent = ['theme', 'violet', 'amber'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
       const autoRefresh = value.autoRefresh !== false
-      return { defaultTab, density, motion, accent, autoRefresh }
+      const motionCards = value.motionCards !== false
+      const motionTabs = value.motionTabs !== false
+      const motionButtons = value.motionButtons !== false
+      const motionLoading = value.motionLoading !== false
+      const motionToast = value.motionToast !== false
+      return { defaultTab, density, motion, accent, autoRefresh, motionCards, motionTabs, motionButtons, motionLoading, motionToast }
     }
 
     function readPrefs() {
@@ -531,9 +597,10 @@ window.__ModuleLoader__.load({
 .fm-hero-actions{display:flex;align-items:center;gap:6px;flex:none}
 .fm-title{margin:0;font-size:17px;font-weight:650;letter-spacing:.2px;line-height:1.35}
 .fm-sub{margin:2px 0 0;color:var(--dsw-alias-label-secondary,#57606a);font-size:12px;line-height:1.5;word-break:break-word}
-.fm-hero-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}
-.fm-refresh-note{display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px}
-.fm-refresh-note .fm-icon{color:var(--fm-accent)}
+.fm-hero-meta{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:7px;min-height:22px;min-width:0}
+.fm-refresh-note{display:inline-flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px}
+.fm-refresh-note .fm-icon{color:var(--fm-accent);flex:none}
+.fm-refresh-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fm-chip-status{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;
   border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-1,#fff);
   color:var(--dsw-alias-label-primary,#1f2328);font-size:11px;font-weight:600;white-space:nowrap}
@@ -552,6 +619,13 @@ window.__ModuleLoader__.load({
   border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.22));transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,.07)}
 .fm-btn:active:not(:disabled){transform:translateY(0) scale(.97);box-shadow:none}
 .fm-btn:disabled{opacity:.58;cursor:default}
+.fm-btn.fm-refresh{transform:none;transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+.fm-btn.fm-refresh:hover:not(:disabled),.fm-btn.fm-refresh:active:not(:disabled){transform:none;box-shadow:none}
+.fm-btn.fm-refresh:hover:not(:disabled) .fm-icon-btn{transform:none}
+.fm-btn.fm-refresh:disabled{opacity:1;cursor:progress}
+.fm-btn-stack{display:inline-grid;align-items:center;justify-items:center;min-width:0}
+.fm-btn-stack>span{grid-area:1/1;white-space:nowrap}
+.fm-btn-stack>span.off{visibility:hidden}
 .fm-btn.primary{border-color:transparent;background:var(--fm-accent);color:var(--dsw-alias-label-primary-foreground,#fff)}
 .fm-btn.primary:hover:not(:disabled){background:var(--fm-accent);opacity:.9;border-color:transparent}
 .fm-btn.ghost{border-color:transparent;background:transparent;min-height:26px;padding:2px 7px;font-size:12px;
@@ -697,7 +771,8 @@ window.__ModuleLoader__.load({
 .fm-cat-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .fm-cat-name{font-size:12.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fm-cat-count{flex:none;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px;font-variant-numeric:tabular-nums}
-.fm-cat-titles{margin-top:2px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-cat-titles{margin-top:2px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px;line-height:1.5;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .fm-project .fm-item-main{gap:8px;min-width:0}
 .fm-project .fm-item-title{flex:1;font-weight:650}
 .fm-project .fm-item-side{gap:4px}
@@ -765,6 +840,25 @@ window.__ModuleLoader__.load({
   box-shadow:0 1px 2px rgba(0,0,0,.12);transition:transform .2s var(--fm-ease),background-color .18s ease}
 .fm-switch[aria-checked="true"]{background:var(--fm-accent);border-color:var(--fm-accent)}
 .fm-switch[aria-checked="true"]::after{transform:translateX(16px);border-color:transparent}
+.fm-switch:disabled{opacity:.45;cursor:not-allowed}
+.fm-switch:disabled::after{opacity:.8}
+.fm-budget{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+.fm-num{width:84px;text-align:right;font-variant-numeric:tabular-nums}
+.fm-budget-unit{color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
+.fm-preset-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.fm-preset{height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));
+  background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11px;cursor:pointer;
+  font-variant-numeric:tabular-nums;transition:border-color .16s ease,background-color .16s ease,color .16s ease}
+.fm-preset:hover:not(:disabled){color:var(--dsw-alias-label-primary,#1f2328);border-color:var(--fm-accent-line)}
+.fm-preset.on{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent);font-weight:600}
+.fm-preset:disabled,.fm-num:disabled{opacity:.55;cursor:not-allowed}
+.fm-set-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:2px 0 6px}
+.fm-setting-msg{font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8b949e);line-height:1.5;margin-top:4px}
+.fm-setting-msg.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
+.fm-habit-line{display:flex;align-items:center;gap:7px;margin-top:8px;padding:7px 9px;border-radius:9px;
+  background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));
+  color:var(--dsw-alias-label-secondary,#57606a);font-size:11.5px;line-height:1.5}
+.fm-habit-line .fm-icon{color:var(--fm-accent);flex:none}
 .fm-swatches{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .fm-swatch{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:9px;box-sizing:border-box;
   border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:var(--dsw-alias-bg-layer-1,#fff);
@@ -803,6 +897,16 @@ window.__ModuleLoader__.load({
 @keyframes fm-spin{to{transform:rotate(360deg)}}
 @keyframes fm-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
 .fm-root[data-motion="reduced"] *,.fm-root[data-motion="reduced"] *::before,.fm-root[data-motion="reduced"] *::after{animation:none!important;transition:none!important}
+.fm-root[data-motion-cards="off"] .fm-anim,.fm-root[data-motion-cards="off"] .fm-hero,.fm-root[data-motion-cards="off"] .fm-stat{animation:none!important}
+.fm-root[data-motion-tabs="off"] .fm-tab-ind{transition:none!important}
+.fm-root[data-motion-buttons="off"] .fm-btn,.fm-root[data-motion-buttons="off"] .fm-tab,.fm-root[data-motion-buttons="off"] .fm-item,
+.fm-root[data-motion-buttons="off"] .fm-chip,.fm-root[data-motion-buttons="off"] .fm-cat,.fm-root[data-motion-buttons="off"] .fm-seg button,
+.fm-root[data-motion-buttons="off"] .fm-switch,.fm-root[data-motion-buttons="off"] .fm-switch::after,.fm-root[data-motion-buttons="off"] .fm-swatch,
+.fm-root[data-motion-buttons="off"] .fm-icon-btn,.fm-root[data-motion-buttons="off"] .fm-item-arrow,.fm-root[data-motion-buttons="off"] .fm-group-chevron{transition:none!important}
+.fm-root[data-motion-buttons="off"] .fm-btn:hover:not(:disabled),.fm-root[data-motion-buttons="off"] .fm-item:hover,
+.fm-root[data-motion-buttons="off"] .fm-cat:hover,.fm-root[data-motion-buttons="off"] .fm-btn:active:not(:disabled){transform:none!important}
+.fm-root[data-motion-loading="off"] .fm-spinning .fm-icon-btn,.fm-root[data-motion-loading="off"] .fm-skeleton{animation:none!important}
+.fm-root[data-motion-toast="off"] .fm-toast{animation:none!important}
 @media (prefers-reduced-motion:reduce){.fm-root *,.fm-hbtn,.fm-hbtn *{animation:none!important;transition:none!important}}
 @container fm (max-width:720px){
   .fm-wrap{padding:0 14px}
@@ -828,6 +932,9 @@ window.__ModuleLoader__.load({
   .fm-seg button{flex:1}
   .fm-swatches{justify-content:flex-start}
   .fm-status-grid{grid-template-columns:minmax(0,1fr)}
+  .fm-budget{justify-content:flex-start;align-self:stretch}
+  .fm-num{flex:1;min-width:0;width:auto}
+  .fm-set-actions{justify-content:flex-start}
 }
 @container fm (max-width:420px){
   .fm-wrap{padding:0 12px}
@@ -852,14 +959,15 @@ window.__ModuleLoader__.load({
 }
 `
 
-    async function request(url, timeout = 15000) {
+    async function request(url, timeout = 15000, init = {}) {
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), timeout)
       try {
         const response = await fetch(url, {
           cache: 'no-store',
           credentials: 'same-origin',
-          headers: { accept: 'application/json' },
+          ...init,
+          headers: { accept: 'application/json', ...(init.headers ?? {}) },
           signal: controller.signal,
         })
         let data = null
@@ -887,6 +995,7 @@ window.__ModuleLoader__.load({
       const status = Number(failure?.status ?? 0)
       if (failure?.code === 'DISABLED') return t('error.disabled')
       if (failure?.code === 'FORBIDDEN') return t('error.forbidden')
+      if (failure?.code === 'SETTINGS_UNAVAILABLE') return t('error.settingsUnavailable')
       if (failure?.code === 'TIMEOUT') return t('error.timeout')
       if (failure?.code === 'NETWORK') return t('error.network')
       if (status === 401 || status === 403) return t('error.auth', { status })
@@ -1045,7 +1154,10 @@ window.__ModuleLoader__.load({
       const t = props.t
       const prefs = normalizePrefs(props.prefs)
       const update = typeof props.updatePrefs === 'function' ? props.updatePrefs : () => {}
+      const saveSettings = typeof props.onSaveSettings === 'function' ? props.onSaveSettings : () => {}
+      const busy = props.settingsBusy === true
       const status = props.status ?? {}
+      const habits = props.habits ?? {}
       const on = (value) => value === true
       function row(key, label, hint, control) {
         return h('div', { className: 'fm-set-row', key },
@@ -1055,6 +1167,17 @@ window.__ModuleLoader__.load({
           ),
           control,
         )
+      }
+      function toggleRow(key, label, hint, checked, onChange, disabled = false) {
+        return row(key, label, hint, h('button', {
+          type: 'button',
+          role: 'switch',
+          className: 'fm-switch',
+          'aria-checked': checked ? 'true' : 'false',
+          'aria-label': label,
+          disabled: disabled || busy,
+          onClick: () => { if (!disabled && !busy) onChange(!checked) },
+        }))
       }
       function statusItem(key, label, enabled, textOn, textOff) {
         return h('div', { className: 'fm-status-item', key },
@@ -1070,6 +1193,21 @@ window.__ModuleLoader__.load({
         ['violet', 'settings.accentViolet'],
         ['amber', 'settings.accentAmber'],
       ]
+      const motionDetail = prefs.motion === 'full'
+      const motionRows = [
+        ['motionCards', 'settings.motionCards'],
+        ['motionTabs', 'settings.motionTabs'],
+        ['motionButtons', 'settings.motionButtons'],
+        ['motionLoading', 'settings.motionLoading'],
+        ['motionToast', 'settings.motionToast'],
+      ]
+      const budget = Number.isFinite(status.maxInjectChars) ? status.maxInjectChars : 600
+      const budgetPresets = [400, 600, 800, 1200, 2000]
+      const habitState = on(status.autoHabits)
+        ? (habits.exists === true && habits.chars > 0
+          ? t('settings.habitsStoreOn', { chars: habits.chars })
+          : t('settings.habitsStoreEmpty'))
+        : t('settings.habitsStoreOff')
       const projectCard = typeof props.workspace === 'string' && props.workspace !== ''
         ? h('div', { className: 'fm-card fm-anim' },
           h('div', { className: 'fm-card-head' },
@@ -1089,6 +1227,43 @@ window.__ModuleLoader__.load({
           ),
         )
         : null
+      const budgetRow = h('div', { className: 'fm-set-row', key: 'budget' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.budget')),
+          h('div', { className: 'fm-set-hint' }, t('settings.budgetHint')),
+          h('div', { className: 'fm-preset-row' },
+            ...budgetPresets.map((value) => h('button', {
+              key: value,
+              type: 'button',
+              className: `fm-preset${budget === value ? ' on' : ''}`,
+              disabled: busy,
+              onClick: () => { if (!busy && budget !== value) saveSettings({ maxInjectChars: value }) },
+            }, String(value))),
+          ),
+        ),
+        h('div', { className: 'fm-budget' },
+          h('input', {
+            key: `budget-${budget}`,
+            type: 'number',
+            className: 'fm-input fm-num',
+            min: 200,
+            max: 4000,
+            step: 50,
+            defaultValue: String(budget),
+            disabled: busy,
+            'aria-label': t('settings.budget'),
+            onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+            onBlur: (event) => {
+              if (busy) return
+              const raw = Number(event?.target?.value)
+              const next = Number.isFinite(raw) ? Math.max(200, Math.min(4000, Math.round(raw))) : budget
+              if (next !== budget) saveSettings({ maxInjectChars: next })
+              else if (event?.target) event.target.value = String(next)
+            },
+          }),
+          h('span', { className: 'fm-budget-unit' }, t('settings.charsUnit')),
+        ),
+      )
       return h('div', { className: 'fm-settings' },
         h('div', { className: 'fm-card fm-anim' },
           h('div', { className: 'fm-card-head' },
@@ -1131,6 +1306,14 @@ window.__ModuleLoader__.load({
               onChange: (value) => update({ motion: value }),
             }),
           ),
+          ...motionRows.map(([key, labelKey]) => toggleRow(
+            key,
+            t(labelKey),
+            motionDetail ? '' : t('settings.motionDisabledHint'),
+            prefs[key],
+            (value) => update({ [key]: value }),
+            !motionDetail,
+          )),
           row('accent', t('settings.accent'), '',
             h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
               ...accentOptions.map(([value, key]) => h('button', {
@@ -1161,19 +1344,49 @@ window.__ModuleLoader__.load({
               h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.plugin')),
               h('p', { className: 'fm-card-sub' }, t('settings.pluginHint')),
             ),
+            busy ? h('span', { className: 'fm-badge' }, t('settings.saving')) : null,
           ),
-          h('div', { className: 'fm-status-grid' },
-            statusItem('enabled', t('settings.enabled'), status.enabled !== false, t('settings.on'), t('settings.off')),
-            statusItem('inject', t('settings.inject'), on(status.inject), t('status.injectOn'), t('status.injectOff')),
-            statusItem('tools', t('settings.tools'), on(status.tools), t('status.toolsOn'), t('status.toolsOff')),
-            h('div', { className: 'fm-status-item' },
-              h('span', null, t('settings.budget')),
-              h('span', { className: 'fm-status-value' }, status.maxInjectChars !== undefined ? `≤ ${status.maxInjectChars}` : '—'),
+          toggleRow('inject', t('settings.inject'), t('settings.injectHint'),
+            on(status.inject),
+            (value) => saveSettings({ inject: value }),
+          ),
+          toggleRow('tools', t('settings.tools'), t('settings.toolsHint'),
+            on(status.tools),
+            (value) => saveSettings({ tools: value }),
+          ),
+          budgetRow,
+          h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
+        ),
+        h('div', { className: 'fm-card fm-anim' },
+          h('div', { className: 'fm-card-head' },
+            h('div', null,
+              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits')),
+              h('p', { className: 'fm-card-sub' }, t('settings.habitsHint')),
             ),
+            h('span', { className: 'fm-badge' }, habitState),
+          ),
+          toggleRow('autoHabits', t('settings.autoHabits'), t('settings.autoHabitsHint'),
+            on(status.autoHabits),
+            (value) => saveSettings({ autoHabits: value }),
+          ),
+          toggleRow('autoEvolve', t('settings.autoEvolve'), t('settings.autoEvolveHint'),
+            on(status.autoEvolve),
+            (value) => saveSettings({ autoEvolve: value }),
+          ),
+          h('div', { className: 'fm-habit-line' },
+            h(Icon, { name: 'book', size: 13 }),
+            h('span', null, t('settings.habitsPathHint')),
           ),
         ),
         projectCard,
-        h('div', { className: 'fm-settings-foot' },
+        h('div', { className: 'fm-set-actions' },
+          typeof props.onBack === 'function'
+            ? h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              onClick: props.onBack,
+            }, h(Icon, { name: 'back', size: 12 }), props.backLabel || t('settings.back'))
+            : null,
           h('button', {
             type: 'button',
             className: 'fm-btn ghost',
@@ -1209,6 +1422,8 @@ window.__ModuleLoader__.load({
       const [catFilter, setCatFilter] = useState('all')
       const [dirQuery, setDirQuery] = useState('')
       const [collapsed, setCollapsed] = useState({})
+      const [settingsBusy, setSettingsBusy] = useState(false)
+      const lastTabRef = useRef(readPrefs().defaultTab)
       const seq = useRef(0)
       const detailSeq = useRef(0)
       const toastTimer = useRef(null)
@@ -1240,6 +1455,31 @@ window.__ModuleLoader__.load({
       }, [])
 
       const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
+
+      const saveSettings = useCallback(async (patch) => {
+        if (settingsBusy) return false
+        setSettingsBusy(true)
+        try {
+          const data = await request(`${API}/settings`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(patch),
+          })
+          setOverview((prev) => prev === null
+            ? prev
+            : { ...prev, status: { ...(prev.status ?? {}), ...(data.status ?? patch) }, habits: data.habits ?? prev.habits })
+          showToast(t('toast.settingsSaved'))
+          return true
+        } catch (failure) {
+          const message = failure?.code === 'SETTINGS_UNAVAILABLE'
+            ? t('error.settingsUnavailable')
+            : (failure?.message || t('error.network'))
+          showToast(message, true)
+          return false
+        } finally {
+          setSettingsBusy(false)
+        }
+      }, [settingsBusy, showToast, t])
 
       const load = useCallback(async (silent = false, announce = false) => {
         const mine = ++seq.current
@@ -1311,6 +1551,7 @@ window.__ModuleLoader__.load({
       }, [showToast, t])
 
       const selectTab = useCallback((id, focus = false) => {
+        if (id !== 'settings') lastTabRef.current = id
         setTab(id)
         if (focus && typeof document !== 'undefined') {
           setTimeout(() => {
@@ -1746,6 +1987,11 @@ window.__ModuleLoader__.load({
             prefs,
             updatePrefs,
             status: overview?.status ?? {},
+            habits: overview?.habits ?? {},
+            settingsBusy,
+            onSaveSettings: saveSettings,
+            onBack: () => selectTab(lastTabRef.current === 'settings' ? 'overview' : lastTabRef.current),
+            backLabel: t('settings.backToMemory'),
             workspace: workspace || overview?.workspace || '',
             file: overview?.file ?? 'PROJECT_MEMORY.md',
             copiedKey,
@@ -1798,6 +2044,11 @@ window.__ModuleLoader__.load({
         'data-state': fileState,
         'data-density': prefs.density,
         'data-motion': prefs.motion,
+        'data-motion-cards': prefs.motionCards ? 'on' : 'off',
+        'data-motion-tabs': prefs.motionTabs ? 'on' : 'off',
+        'data-motion-buttons': prefs.motionButtons ? 'on' : 'off',
+        'data-motion-loading': prefs.motionLoading ? 'on' : 'off',
+        'data-motion-toast': prefs.motionToast ? 'on' : 'off',
         'data-accent': prefs.accent,
       },
       h('div', { className: 'fm-wrap' },
@@ -1809,7 +2060,7 @@ window.__ModuleLoader__.load({
             overview !== null
               ? h('div', { className: 'fm-hero-meta' },
                 h('span', { className: 'fm-chip-status' }, h('span', { className: 'fm-orb', 'aria-hidden': 'true' }), stateLabel),
-                noteText !== '' ? h('span', { className: 'fm-refresh-note' }, h(Icon, { name: 'check', size: 12 }), noteText) : null,
+                noteText !== '' ? h('span', { className: 'fm-refresh-note' }, h(Icon, { name: 'check', size: 12 }), h('span', { className: 'fm-refresh-text' }, noteText)) : null,
               )
               : null,
           ),
@@ -1826,21 +2077,27 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: `fm-btn${tab === 'settings' ? ' on' : ''}`,
-              title: t('action.settings'),
-              'aria-label': t('action.settings'),
+              title: tab === 'settings' ? t('settings.backToMemory') : t('action.settings'),
+              'aria-label': tab === 'settings' ? t('settings.backToMemory') : t('action.settings'),
               'aria-pressed': tab === 'settings' ? 'true' : 'false',
-              onClick: () => selectTab('settings'),
+              onClick: () => {
+                if (tab === 'settings') selectTab(lastTabRef.current === 'settings' ? 'overview' : lastTabRef.current)
+                else selectTab('settings')
+              },
             }, h(Icon, { name: 'settings', size: 14 }), h('span', { className: 'fm-btn-label' }, t('action.settings'))),
             h('button', {
               type: 'button',
-              className: `fm-btn${busy ? ' fm-spinning' : ''}`,
+              className: `fm-btn fm-refresh${busy ? ' fm-spinning' : ''}`,
               disabled: busy,
               'aria-busy': busy ? 'true' : 'false',
               'aria-label': t('action.refresh'),
               title: t('action.refresh'),
               onClick: () => load(true, true),
             }, h('span', { className: 'fm-icon-btn' }, h(Icon, { name: 'refresh', size: 14 })),
-            h('span', { className: 'fm-btn-label' }, busy && refreshing ? t('refresh.refreshing') : t('action.refresh'))),
+            h('span', { className: 'fm-btn-label fm-btn-stack' },
+              h('span', { className: busy && refreshing ? 'on' : 'off' }, t('refresh.refreshing')),
+              h('span', { className: busy && refreshing ? 'off' : 'on' }, t('action.refresh')),
+            )),
           ),
         ),
 
@@ -1906,6 +2163,7 @@ window.__ModuleLoader__.load({
       const [refreshNote, setRefreshNote] = useState(null)
       const [prefs, updatePrefs, resetPrefs] = useUiPrefs()
       const [hubView, setHubView] = useState('projects')
+      const [settingsBusy, setSettingsBusy] = useState(false)
       const [toast, setToast] = useState(null)
       const seq = useRef(0)
       const toastTimer = useRef(null)
@@ -1939,6 +2197,31 @@ window.__ModuleLoader__.load({
           }, 1800)
         }
       }, [showToast, t])
+
+      const saveSettings = useCallback(async (patch) => {
+        if (settingsBusy) return false
+        setSettingsBusy(true)
+        try {
+          const data = await request(`${API}/settings`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(patch),
+          })
+          setCatalog((prev) => prev === null
+            ? prev
+            : { ...prev, status: { ...(prev.status ?? {}), ...(data.status ?? patch) }, habits: data.habits ?? prev.habits })
+          showToast(t('toast.settingsSaved'))
+          return true
+        } catch (failure) {
+          const message = failure?.code === 'SETTINGS_UNAVAILABLE'
+            ? t('error.settingsUnavailable')
+            : (failure?.message || t('error.network'))
+          showToast(message, true)
+          return false
+        } finally {
+          setSettingsBusy(false)
+        }
+      }, [settingsBusy, showToast, t])
 
       const load = useCallback(async (silent = false, announce = false) => {
         const mine = ++seq.current
@@ -2228,7 +2511,7 @@ window.__ModuleLoader__.load({
 
       const noteText = refreshMeta(t, refreshNote)
       const noteNode = noteText !== ''
-        ? h('span', { className: 'fm-refresh-note' }, h(Icon, { name: 'check', size: 12 }), noteText)
+        ? h('span', { className: 'fm-refresh-note' }, h(Icon, { name: 'check', size: 12 }), h('span', { className: 'fm-refresh-text' }, noteText))
         : null
 
       return h('div', {
@@ -2238,6 +2521,11 @@ window.__ModuleLoader__.load({
         'data-state': hubState,
         'data-density': prefs.density,
         'data-motion': prefs.motion,
+        'data-motion-cards': prefs.motionCards ? 'on' : 'off',
+        'data-motion-tabs': prefs.motionTabs ? 'on' : 'off',
+        'data-motion-buttons': prefs.motionButtons ? 'on' : 'off',
+        'data-motion-loading': prefs.motionLoading ? 'on' : 'off',
+        'data-motion-toast': prefs.motionToast ? 'on' : 'off',
         'data-accent': prefs.accent,
       },
       h('div', { className: 'fm-wrap' },
@@ -2266,14 +2554,17 @@ window.__ModuleLoader__.load({
             }, h(Icon, { name: 'settings', size: 14 }), h('span', { className: 'fm-btn-label' }, t('action.settings'))),
             h('button', {
               type: 'button',
-              className: `fm-btn${busy ? ' fm-spinning' : ''}`,
+              className: `fm-btn fm-refresh${busy ? ' fm-spinning' : ''}`,
               disabled: busy,
               'aria-busy': busy ? 'true' : 'false',
               'aria-label': t('action.refresh'),
               title: t('action.refresh'),
               onClick: () => load(true, true),
             }, h('span', { className: 'fm-icon-btn' }, h(Icon, { name: 'refresh', size: 14 })),
-            h('span', { className: 'fm-btn-label' }, busy && refreshing ? t('refresh.refreshing') : t('action.refresh'))),
+            h('span', { className: 'fm-btn-label fm-btn-stack' },
+              h('span', { className: busy && refreshing ? 'on' : 'off' }, t('refresh.refreshing')),
+              h('span', { className: busy && refreshing ? 'off' : 'on' }, t('action.refresh')),
+            )),
           ),
         ),
 
@@ -2291,6 +2582,11 @@ window.__ModuleLoader__.load({
               prefs,
               updatePrefs,
               status,
+              habits: catalog?.habits ?? {},
+              settingsBusy,
+              onSaveSettings: saveSettings,
+              onBack: () => setHubView('projects'),
+              backLabel: t('settings.backToProjects'),
               copiedKey,
               onReset: () => {
                 resetPrefs()

@@ -9,7 +9,11 @@
         # 注入：只注入一段很短的提示（用法 + 接手区 + 其余标题）；项目里没有 PROJECT_MEMORY.md 时不注入。
         inject: true
         maxInjectChars: 600
-        # 模型工具：meta_memory_search / meta_memory_read / meta_memory_health / meta_memory_update。
+        # 模型工具：meta_memory_search / read / list / health / update / habit。
         tools: true
-        # 面板只读接口：/dsh-meta-memory/api/*。
+        # 面板接口：/dsh-meta-memory/api/*（含插件设置保存）。
         httpApi: true
+        # 可选：自动累积跨项目用户习惯（写入 ~/.dsh/meta-memory/USER_HABITS.md）。
+        autoHabits: false
+        # 可选：自进化，提示智能体在合适时机按健康检查自动整理记忆。
+        autoEvolve: false

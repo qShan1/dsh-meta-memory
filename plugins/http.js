@@ -10,13 +10,16 @@
 
 import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, redactLocalPaths } from '../engine/store.js'
 import { assessMemory } from '../engine/health.js'
+import { configSnapshot } from '../engine/config.js'
+import { habitsRoot, readHabits } from '../engine/habits.js'
 import {
   service, bindEffect, listWorkspaces, knownWorkspaces, rememberWorkspace,
   resolveRequestWorkspace, defaultWorkspace, workspaceKey,
 } from '../engine/host.js'
 
 export const API_PREFIX = '/dsh-meta-memory/api'
-export const ROUTES = Object.freeze(['/overview', '/section'])
+export const ROUTES = Object.freeze(['/overview', '/section', '/settings'])
+const SETTINGS_NS = 'dsh-meta-memory'
 
 function previewOf(body) {
   const flat = String(body ?? '').replace(/\s+/g, ' ').trim()
@@ -35,11 +38,64 @@ function fail(res, status, code, message, extraHeaders = {}) {
 }
 
 function statusOf(config) {
-  return {
-    enabled: config.enabled !== false,
-    inject: config.inject === true,
-    tools: config.tools === true,
-    maxInjectChars: config.maxInjectChars,
+  return configSnapshot(config)
+}
+
+function habitsInfo(config) {
+  try {
+    const habits = readHabits(habitsRoot())
+    return { enabled: config.autoHabits === true, exists: habits.exists, chars: habits.chars }
+  } catch {
+    return { enabled: config.autoHabits === true, exists: false, chars: 0 }
+  }
+}
+
+const EDITABLE = {
+  inject: 'boolean',
+  tools: 'boolean',
+  maxInjectChars: 'budget',
+  autoHabits: 'boolean',
+  autoEvolve: 'boolean',
+}
+
+/** 校验设置写入：只允许白名单字段与合法范围，返回 { patch } 或 { error }。 */
+function parseSettingsPatch(input) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    return { error: '设置内容必须是 JSON 对象。' }
+  }
+  const patch = {}
+  for (const [key, value] of Object.entries(input)) {
+    const kind = EDITABLE[key]
+    if (kind === undefined) return { error: `不支持修改配置项 ${key}。` }
+    if (kind === 'boolean') {
+      if (typeof value !== 'boolean') return { error: `${key} 必须是布尔值。` }
+      patch[key] = value
+    } else {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return { error: 'maxInjectChars 必须是 200–4000 的数字。' }
+      const rounded = Math.round(value)
+      if (rounded < 200 || rounded > 4000) return { error: 'maxInjectChars 必须在 200–4000 之间。' }
+      patch[key] = rounded
+    }
+  }
+  if (Object.keys(patch).length === 0) return { error: '没有要保存的设置。' }
+  return { patch }
+}
+
+async function readJsonBody(req) {
+  let raw = ''
+  if (req !== null && typeof req === 'object' && typeof req[Symbol.asyncIterator] === 'function') {
+    for await (const chunk of req) {
+      raw += Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk)
+      if (raw.length > 16384) return { error: '设置内容过大。' }
+    }
+  } else if (typeof req?.body === 'string') {
+    raw = req.body
+  }
+  if (raw.trim() === '') return { error: '请求体为空。' }
+  try {
+    return { value: JSON.parse(raw) }
+  } catch {
+    return { error: '设置内容不是合法的 JSON。' }
   }
 }
 
@@ -72,7 +128,7 @@ function hubPayload(ctx, config) {
       healthSummary: health.summary,
     }
   })
-  return { ok: true, scope: 'hub', status: statusOf(config), projects }
+  return { ok: true, scope: 'hub', status: statusOf(config), habits: habitsInfo(config), projects }
 }
 
 /** 路由处理函数表：path → ({ ctx, config, query, root }) => [status, payload] */
@@ -113,6 +169,7 @@ function table(ctx, config) {
           })),
         },
         status: statusOf(config),
+        habits: habitsInfo(config),
       }]
     },
 
@@ -158,6 +215,33 @@ export function apply({ ctx, config, log }) {
         if (peer?.principal?.kind !== 'owner') {
           fail(res, 403, 'FORBIDDEN', '只允许当前用户访问。')
           return
+        }
+        if (path === '/settings') {
+          if (req.method !== 'POST') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 POST。', { allow: 'POST' })
+            return
+          }
+          const body = await readJsonBody(req)
+          if (body.error !== undefined) return fail(res, 400, 'BAD_REQUEST', body.error)
+          const parsed = parseSettingsPatch(body.value)
+          if (parsed.error !== undefined) return fail(res, 400, 'BAD_REQUEST', parsed.error)
+          const settings = service(ctx, 'settings')
+          if (settings === undefined || typeof settings.update !== 'function') {
+            return fail(res, 503, 'SETTINGS_UNAVAILABLE', '当前环境没有可用的 DSH 设置服务，无法保存插件配置。')
+          }
+          try {
+            await settings.update(SETTINGS_NS, parsed.patch)
+          } catch (failure) {
+            const reason = failure instanceof Error ? failure.message : String(failure)
+            return fail(res, 409, 'SETTINGS_UPDATE_FAILED', `设置没能保存：${redactLocalPaths(reason)}`)
+          }
+          const nextConfig = { ...configSnapshot(config), ...parsed.patch }
+          return send(res, 200, {
+            ok: true,
+            status: nextConfig,
+            habits: habitsInfo(nextConfig),
+            applied: parsed.patch,
+          })
         }
         if (req.method !== 'GET') {
           fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 GET。', { allow: 'GET' })

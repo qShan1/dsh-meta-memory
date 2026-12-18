@@ -154,9 +154,24 @@ function activeWorkspaces(ctx) {
   return dedupeWorkspaces(activeAgents(ctx).map((agent) => workspaceOfSession(ctx, agent?.session)))
 }
 
-/** 总控目录：活跃会话项目在前，最近接触过的项目在后；不含只有默认目录的 profile 占位。 */
+/** DSH 持久工作区登记表（侧栏项目）：重启后仍然保留，用来展示所有已知项目。 */
+function registryWorkspaces(ctx) {
+  try {
+    const registry = service(ctx, 'workspaceRegistry')
+    if (typeof registry?.list !== 'function') return []
+    const entries = registry.list()
+    if (!Array.isArray(entries)) return []
+    return dedupeWorkspaces(entries
+      .map((entry) => clean(entry?.path ?? entry?.directory ?? ''))
+      .filter((path) => path !== '' && !isDshProfileDir(path)))
+  } catch {
+    return []
+  }
+}
+
+/** 总控目录：活跃会话项目在前，其次是 DSH 持久工作区，再是最近接触过的项目；不含 profile 占位。 */
 export function knownWorkspaces(ctx) {
-  return dedupeWorkspaces([...activeWorkspaces(ctx), ...recentWorkspaces(ctx)])
+  return dedupeWorkspaces([...activeWorkspaces(ctx), ...registryWorkspaces(ctx), ...recentWorkspaces(ctx)])
 }
 
 /** 已知项目目录：活跃会话 + 最近使用；一个都没有时才退回默认目录。 */

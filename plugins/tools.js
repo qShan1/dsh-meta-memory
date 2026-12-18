@@ -3,9 +3,10 @@
 
 import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, redactLocalPaths } from '../engine/store.js'
 import { toolSearch, toolList, toolRead, toolHealth, toolUpdate } from '../engine/actions.js'
+import { habitsRoot, saveHabits, USER_HABITS_TITLE, USER_HABITS_LIMIT } from '../engine/habits.js'
 import { service, bindEffect, workspaceOfAgent, rememberWorkspace } from '../engine/host.js'
 
-export const TOOL_NAMES = ['meta_memory_search', 'meta_memory_list', 'meta_memory_read', 'meta_memory_health', 'meta_memory_update']
+export const TOOL_NAMES = ['meta_memory_search', 'meta_memory_list', 'meta_memory_read', 'meta_memory_health', 'meta_memory_update', 'meta_memory_habit']
 
 const text = (value) => [{ type: 'text', text: String(value ?? '') }]
 const obj = (properties, required = []) => ({ type: 'object', additionalProperties: false, properties, required })
@@ -14,10 +15,6 @@ export function apply({ ctx, config, log }) {
   const registry = service(ctx, 'tools')
   if (registry === undefined || typeof registry.register !== 'function') {
     log.warn('tools 服务不可用，跳过工具注册')
-    return []
-  }
-  if (!config.tools) {
-    log.info('模型工具已关闭')
     return []
   }
   const disposers = []
@@ -166,6 +163,39 @@ export function apply({ ctx, config, log }) {
     },
     execute: wrap('meta_memory_update', { title: '', mode: 'upsert', lines: 0 }, async (args, root) => toolUpdate(root, args)),
   }, 'dsh-meta-memory: update tool')
+
+  register({
+    name: 'meta_memory_habit',
+    description:
+      `维护跨项目的「${USER_HABITS_TITLE}」（单独保存在用户目录的 Markdown，不属于某个项目；≤${USER_HABITS_LIMIT} 字符）。`
+      + '仅在设置里开启「自动累积用户习惯」后可用。只记录用户明确表达的长期偏好、称呼、沟通/工作习惯、明确纠正；不记一次性要求、项目细节、密钥、口令、隐私或内网地址。'
+      + '写入前先对照注入里已有的用户习惯，重复的不要重复记；「用户习惯」用简洁的列表正文，稳定后才记。',
+    parameters: obj({
+      body: { type: 'string', description: '用户习惯 Markdown 正文（列表），只写稳定的长期偏好与工作方式。' },
+      mode: { type: 'string', enum: ['upsert', 'append', 'delete'], description: 'upsert（默认）替换；append 追加；delete 清空用户习惯。' },
+      expectedRevision: { type: 'string', description: '可选：读取/注入时的 revision，若习惯已被改过则拒绝覆盖。' },
+    }),
+    output: {
+      schema: obj({
+        ok: { type: 'boolean' },
+        message: { type: 'string' },
+        mode: { type: 'string' },
+        lines: { type: 'integer' },
+        chars: { type: 'integer' },
+        revision: { type: 'string' },
+        code: { type: 'string' },
+        currentRevision: { type: 'string' },
+      }, ['ok', 'message']),
+      render: (_args, value) => text(value?.message),
+    },
+    execute: wrap('meta_memory_habit', { mode: 'upsert', lines: 0 }, async (args) => {
+      if (config.autoHabits !== true) {
+        return { ok: false, message: '自动累积用户习惯未开启：请先在元记忆设置里开启后再记录。', mode: args?.mode ?? 'upsert', lines: 0 }
+      }
+      const result = await saveHabits(habitsRoot(), { body: args?.body, mode: args?.mode, expectedRevision: args?.expectedRevision })
+      return result.ok ? result : { ...result, message: redactLocalPaths(result.message) }
+    }),
+  }, 'dsh-meta-memory: habit tool')
 
   return disposers
 }

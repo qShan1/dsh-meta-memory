@@ -67,15 +67,17 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 五个工具 + 两条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 六个工具 + 三条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
     assert.equal(typeof dispose, 'function', 'apply 返回清理函数')
-    assert.deepEqual([...s.host.tools.keys()].sort(), ['meta_memory_health', 'meta_memory_list', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update'])
+    assert.deepEqual([...s.host.tools.keys()].sort(), [
+      'meta_memory_habit', 'meta_memory_health', 'meta_memory_list', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update',
+    ])
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
     assert.deepEqual([...s.host.routes.keys()].sort(), [
-      '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/section',
+      '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings',
     ])
     assert.equal(s.host.guards.length, 0, '不再拦截直接编辑文件，避免与时间线等插件冲突')
     for (const route of s.host.routes.values()) {
@@ -254,7 +256,10 @@ test('工具：空 query、空 body、密钥、无工作区、关闭开关都返
 
     const off = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(off.ctx, { tools: false })
-    assert.equal(off.tools.size, 0)
+    assert.equal(off.tools.size, 6, '关闭时不注销，保持设置可实时重新开启')
+    const disabled = await off.tools.get('meta_memory_search').execute({ query: 'SQLite' }, exec)
+    assert.equal(disabled.ok, false)
+    assert.ok(disabled.message.includes('已关闭'))
     assert.equal(typeof plugin.apply(fakeHost({ cwd: s.workspace }).ctx, { enabled: false }), 'function')
   } finally { s.cleanup() }
 })
@@ -284,14 +289,76 @@ test('默认目录是 DSH profile：工具不读写 profile，提示无法确定
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('配置关闭：inject/httpApi 关闭时不注册对应部分', () => {
+test('配置关闭：inject 关闭时不注入内容；httpApi 关闭时不注册路由', () => {
   const s = setup()
   try {
     const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     const dispose = plugin.apply(host.ctx, { inject: false, httpApi: false })
-    assert.equal(host.sections.length, 0)
+    assert.equal(host.sections.length, 1, '注入段保留注册，便于设置实时开关')
+    assert.equal(host.sections[0].text({ session: { id: 's', header: { cwd: s.workspace } } }), '')
     assert.equal(host.routes.size, 0)
-    assert.equal(host.tools.size, 5)
+    assert.equal(host.tools.size, 6)
     dispose()
   } finally { s.cleanup() }
+})
+
+test('实时配置：volatile 配置引用变更后，注入/工具/预算立即生效，无需重载', async () => {
+  const s = setup()
+  try {
+    const resolved = plugin.Config['~standard'].validate({ maxInjectChars: 600 }).value
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, resolved)
+    const session = { id: 'live-1', header: { cwd: s.workspace } }
+    const section = host.sections[0]
+    assert.ok(section.text({ session }).includes('完成导出模块'))
+    const WRITE = Symbol.for('cosmokit.volatile.write')
+    resolved.inject[WRITE](false)
+    assert.equal(section.text({ session }), '', '关闭注入应实时生效')
+    resolved.inject[WRITE](true)
+    resolved.maxInjectChars[WRITE](240)
+    assert.ok(section.text({ session }).length <= 240, '预算变更应实时生效')
+    resolved.tools[WRITE](false)
+    const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
+    const off = await host.tools.get('meta_memory_read').execute({}, exec)
+    assert.equal(off.ok, false)
+    assert.ok(off.message.includes('已关闭'))
+  } finally { s.cleanup() }
+})
+
+test('用户习惯与自进化：默认关闭不注入；开启后工具写入全局 Markdown 并注入，自进化附整理指令', async () => {
+  const s = setup()
+  const oldHome = process.env.DSH_META_MEMORY_HOME
+  const home = join(s.root, 'meta-home')
+  process.env.DSH_META_MEMORY_HOME = home
+  try {
+    const offHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(offHost.ctx, {})
+    const offSession = { id: 'habit-off', header: { cwd: s.workspace } }
+    assert.equal(offHost.sections[0].text({ session: offSession }).includes('用户习惯已开'), false)
+    const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
+    const offResult = await offHost.tools.get('meta_memory_habit').execute({ body: '- 偏好简洁回答' }, exec)
+    assert.equal(offResult.ok, false)
+    assert.ok(offResult.message.includes('未开启'))
+
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, { autoHabits: true, autoEvolve: true, maxInjectChars: 1200 })
+    const tool = host.tools.get('meta_memory_habit')
+    const before = await tool.execute({ body: '- 偏好：回复直接给结论\n- 习惯：用简体中文' }, exec)
+    assert.equal(before.ok, true, before.message)
+    assert.equal(existsSync(join(home, 'USER_HABITS.md')), true)
+    const appended = await tool.execute({ mode: 'append', body: '- 工作方式：先检查现有实现再动手' }, exec)
+    assert.equal(appended.ok, true, appended.message)
+    const injected = host.sections[0].text({ session: { id: 'habit-on', header: { cwd: s.workspace } } })
+    assert.ok(injected.includes('用户习惯已开'))
+    assert.ok(injected.includes('偏好：回复直接给结论'))
+    assert.ok(injected.includes('自进化已开'))
+    assert.ok(injected.length <= 1200)
+    const cleared = await tool.execute({ mode: 'delete' }, exec)
+    assert.equal(cleared.ok, true)
+    assert.equal(existsSync(join(home, 'USER_HABITS.md')), false)
+  } finally {
+    if (oldHome === undefined) delete process.env.DSH_META_MEMORY_HOME
+    else process.env.DSH_META_MEMORY_HOME = oldHome
+    s.cleanup()
+  }
 })

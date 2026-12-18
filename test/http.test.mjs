@@ -56,7 +56,7 @@ test('overview：返回单文件概览、接手区与状态', async () => {
     assert.equal(typeof res.json.tree.sections[0].chars, 'number')
     assert.ok(res.json.tree.sections[0].preview.includes('导出模块'))
     assert.equal(res.json.state, 'ready')
-    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600 })
+    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false })
   } finally { s.cleanup() }
 })
 
@@ -97,7 +97,8 @@ test('总控目录：未建立任何项目时不把 profile 当项目；活跃�
     assert.equal(empty.json.ok, true)
     assert.equal(empty.json.scope, 'hub')
     assert.deepEqual(empty.json.projects, [], '没有活跃/最近项目时总控为空，不能把 DSH profile 列为项目')
-    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600 })
+    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false })
+    assert.equal(empty.json.habits.enabled, false)
 
     host.services.agents.list = () => [{ session: { id: 's2', header: { cwd: s.workspace } } }]
     const listed = await callRoute(overview, { url: '/x?scope=hub' })
@@ -161,8 +162,8 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
   } finally { s.cleanup() }
 })
 
-test('human panel API：不提供检索路由，搜索只走 AI 工具 meta_memory_search', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/overview', '/section'])
+test('human panel API：不提供检索路由，搜索只走 AI 工具 meta_memory_search；设置路由只接受 POST', () => {
+  assert.deepEqual([...ROUTES].sort(), ['/overview', '/section', '/settings'])
   assert.equal(ROUTES.includes('/search'), false)
 })
 
@@ -204,6 +205,75 @@ test('默认目录位于 DSH profile：不把 profile 当项目，overview 返�
     const created = await callRoute(host.routes.get(`${API_PREFIX}/section`), { url: '/x' })
     assert.equal(created.status, 409)
   } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('总控目录：读取 DSH 持久工作区登记表，重启后无活跃会话也能列出所有项目', async () => {
+  const s = setup()
+  try {
+    const other = join(s.root, 'second')
+    mkdirSync(other, { recursive: true })
+    writeFileSync(join(other, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 第二个项目。\n', 'utf8')
+    const profile = join(s.root, '.dsh', 'profiles', 'desktop')
+    mkdirSync(profile, { recursive: true })
+    const host = fakeHost({ cwd: '', defaultDirectory: profile, workspaces: [s.workspace, other, profile] })
+    plugin.apply(host.ctx, {})
+    const hub = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x?scope=hub' })
+    assert.equal(hub.status, 200)
+    assert.deepEqual(hub.json.projects.map((project) => project.workspace), [s.workspace, other], '应列出持久工作区并过滤 profile')
+    assert.equal(hub.json.projects[0].state, 'ready')
+    assert.equal(hub.json.projects[1].state, 'ready')
+    const detail = await callRoute(host.routes.get(`${API_PREFIX}/overview`), {
+      url: `/x?workspace=${encodeURIComponent(other)}`,
+    })
+    assert.equal(detail.status, 200)
+    assert.ok(detail.json.handoff.includes('第二个项目'))
+  } finally { s.cleanup() }
+})
+
+test('设置接口：POST 白名单校验并调用 ctx.settings.update；无设置服务返回明确错误', async () => {
+  const s = setup()
+  try {
+    const host = boot(s)
+    const route = host.routes.get(`${API_PREFIX}/settings`)
+    assert.ok(route, '应注册 /settings 路由')
+
+    const get = await callRoute(route, { url: '/x' })
+    assert.equal(get.status, 405)
+    assert.equal(get.headers.allow, 'POST')
+
+    const invalidJson = await callRoute(route, { method: 'POST', body: '{bad' })
+    assert.equal(invalidJson.status, 400)
+    const unknown = await callRoute(route, { method: 'POST', body: { enabled: false } })
+    assert.equal(unknown.status, 400)
+    const outOfRange = await callRoute(route, { method: 'POST', body: { maxInjectChars: 99999 } })
+    assert.equal(outOfRange.status, 400)
+    const wrongType = await callRoute(route, { method: 'POST', body: { inject: 'yes' } })
+    assert.equal(wrongType.status, 400)
+    assert.equal(host.settingsUpdates.length, 0)
+
+    const ok = await callRoute(route, {
+      method: 'POST',
+      body: { inject: false, maxInjectChars: 1200, autoHabits: true, autoEvolve: true },
+    })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.json.ok, true)
+    assert.deepEqual(host.settingsUpdates, [{
+      namespace: 'dsh-meta-memory',
+      patch: { inject: false, maxInjectChars: 1200, autoHabits: true, autoEvolve: true },
+    }])
+    assert.equal(ok.json.status.inject, false)
+    assert.equal(ok.json.status.maxInjectChars, 1200)
+    assert.equal(ok.json.status.autoHabits, true)
+    assert.equal(ok.json.status.autoEvolve, true)
+
+    const guest = await callRoute(route, { method: 'POST', body: { inject: true }, peer: { principal: { kind: 'guest' } } })
+    assert.equal(guest.status, 403)
+
+    delete host.services.settings
+    const missing = await callRoute(route, { method: 'POST', body: { inject: true } })
+    assert.equal(missing.status, 503)
+    assert.equal(missing.json.code, 'SETTINGS_UNAVAILABLE')
+  } finally { s.cleanup() }
 })
 
 test('安全：POST 拒绝；未知 workspace 拒绝；非 owner peer 拒绝', async () => {
