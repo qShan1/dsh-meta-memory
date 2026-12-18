@@ -140,7 +140,14 @@ export function apply({ ctx, config, log }) {
       }, ['ok', 'message', 'status', 'summary', 'issues']),
       render: (_args, value) => text(value?.message),
     },
-    execute: wrap('meta_memory_health', { status: 'error', summary: '', entries: 0, chars: 0, issues: [] }, async (_args, root) => toolHealth(root)),
+    execute: wrap('meta_memory_health', { status: 'error', summary: '', entries: 0, chars: 0, issues: [] }, async (_args, root) => {
+      const result = toolHealth(root)
+      const limit = Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0
+      if (result.ok === true && limit > 0 && result.chars > limit) {
+        result.message += `\n记忆瘦身已开：当前 ${result.chars} 字符，超过上限 ${limit}，请整理后复查。`
+      }
+      return result
+    }),
   }, 'dsh-meta-memory: health tool')
 
   register({
@@ -211,7 +218,7 @@ export function apply({ ctx, config, log }) {
     name: 'meta_memory_settings',
     description:
       '查看或修改元记忆插件自身的设置，并查看当前跨项目用户习惯：'
-      + 'action:"get" 读取当前设置与用户习惯；action:"update" 修改可改字段（inject、tools、maxInjectChars、autoHabits、autoEvolve，至少一项；maxInjectChars 为 200–4000 整数）。'
+      + 'action:"get" 读取当前设置与用户习惯；action:"update" 修改可改字段（inject、tools、maxInjectChars、autoHabits、autoEvolve、memoryLimitChars，至少一项；maxInjectChars 为 200–4000 整数；memoryLimitChars 为 0–100000 整数，0 表示不限制/关闭，超过上限时注入会提示智能体在完成任务后瘦身整理）。'
       + '注意：每次调用（包括 get 和 update）都会先通过 DSH 用户确认卡片明确向用户申请许可（选项为“允许一次”/“拒绝”）；只有用户选择“允许一次”才会执行。用户拒绝、关闭、取消或没有确认界面时调用失败，不会读取或修改任何设置，且每次调用都要重新确认、不会记住授权。'
       + '当用户提到查看或修改元记忆设置、注入预算、自动累积用户习惯或自进化开关时使用；调用前先在回复里说明目的和准备修改的字段；被拒绝后不要重试或假装成功。'
       + '正常的记忆工具（meta_memory_search / list / read / health / update / habit）不需要这层确认，照常调用。'
@@ -223,6 +230,7 @@ export function apply({ ctx, config, log }) {
       maxInjectChars: { type: 'integer', description: 'update 可选：注入预算，200–4000 字符。' },
       autoHabits: { type: 'boolean', description: 'update 可选：是否开启自动累积跨项目用户习惯。' },
       autoEvolve: { type: 'boolean', description: 'update 可选：是否开启自进化整理提示。' },
+      memoryLimitChars: { type: 'integer', description: 'update 可选：记忆瘦身上限（0–100000 字符）；0 表示不限制并关闭瘦身提示（默认 0）；超过该值时提示智能体在完成任务后整理记忆。' },
     }),
     output: {
       schema: obj({
@@ -236,6 +244,7 @@ export function apply({ ctx, config, log }) {
           maxInjectChars: { type: 'integer' },
           autoHabits: { type: 'boolean' },
           autoEvolve: { type: 'boolean' },
+          memoryLimitChars: { type: 'integer' },
         }),
         editable: { type: 'array', items: { type: 'string' } },
         settings: obj({
@@ -245,6 +254,7 @@ export function apply({ ctx, config, log }) {
           maxInjectChars: { type: 'integer' },
           autoHabits: { type: 'boolean' },
           autoEvolve: { type: 'boolean' },
+          memoryLimitChars: { type: 'integer' },
           httpApi: { type: 'boolean' },
         }),
         habits: obj({

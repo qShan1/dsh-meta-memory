@@ -8,11 +8,12 @@ export const DEFAULTS = Object.freeze({
   httpApi: true,
   autoHabits: false,
   autoEvolve: false,
+  memoryLimitChars: 0,
 })
 
 const TYPES = {
   enabled: 'boolean', inject: 'boolean', maxInjectChars: 'number', tools: 'boolean',
-  httpApi: 'boolean', autoHabits: 'boolean', autoEvolve: 'boolean',
+  httpApi: 'boolean', autoHabits: 'boolean', autoEvolve: 'boolean', memoryLimitChars: 'number',
 }
 
 const VOLATILE_WRITE = Symbol.for('cosmokit.volatile.write')
@@ -33,7 +34,9 @@ function normalizeValue(key, value, warn) {
     if (typeof warn === 'function') warn(`配置项 ${key} 的值不合法，使用默认值`)
     return undefined
   }
-  return key === 'maxInjectChars' ? Math.max(200, Math.min(4000, Math.round(value))) : value
+  if (key === 'maxInjectChars') return Math.max(200, Math.min(4000, Math.round(value)))
+  if (key === 'memoryLimitChars') return Math.max(0, Math.min(100000, Math.round(value)))
+  return value
 }
 
 /**
@@ -82,5 +85,6 @@ export function configSnapshot(config) {
     tools: config.tools === true,
     autoHabits: config.autoHabits === true,
     autoEvolve: config.autoEvolve === true,
+    memoryLimitChars: Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0,
   }
 }

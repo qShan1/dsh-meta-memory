@@ -17,3 +17,5 @@
         autoHabits: false
         # 可选：自进化，提示智能体在合适时机按健康检查自动整理记忆。
         autoEvolve: false
+        # 可选：记忆瘦身上限（字符）；超过时注入提示智能体整理；0 表示不限制（默认关闭）。
+        memoryLimitChars: 0

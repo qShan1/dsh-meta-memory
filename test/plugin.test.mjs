@@ -364,6 +364,35 @@ test('用户习惯与自进化：默认关闭不注入；开启后工具写入�
   }
 })
 
+test('记忆瘦身：默认不限制不提示；设置上限后超过阈值才在注入和健康检查里提示整理', async () => {
+  const s = setup()
+  try {
+    const offHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(offHost.ctx, {})
+    const offSession = { id: 'slim-off', header: { cwd: s.workspace } }
+    assert.equal(offHost.sections[0].text({ session: offSession }).includes('记忆瘦身'), false)
+    const offExec = { agent: { session: { id: 'slim-off', header: { cwd: s.workspace } } } }
+    assert.equal((await offHost.tools.get('meta_memory_health').execute({}, offExec)).message.includes('记忆瘦身'), false)
+
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, { memoryLimitChars: 10, maxInjectChars: 1200 })
+    const session = { id: 'slim-on', header: { cwd: s.workspace } }
+    const injected = host.sections[0].text({ session })
+    assert.ok(injected.includes('记忆瘦身已开'))
+    assert.ok(injected.includes('超过上限 10'))
+    assert.ok(injected.length <= 1200)
+    const exec = { agent: { session: { id: 'slim-on', header: { cwd: s.workspace } } } }
+    const health = await host.tools.get('meta_memory_health').execute({}, exec)
+    assert.equal(health.ok, true)
+    assert.ok(health.message.includes('记忆瘦身已开'))
+    assert.ok(health.message.includes('超过上限 10'))
+
+    const highHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(highHost.ctx, { memoryLimitChars: 100000 })
+    assert.equal(highHost.sections[0].text({ session: { id: 'slim-high', header: { cwd: s.workspace } } }).includes('记忆瘦身'), false)
+  } finally { s.cleanup() }
+})
+
 test('设置工具确认卡：每次有效调用先向用户申请，拒绝时不读不写；非法参数不弹卡', async () => {
   const s = setup()
   try {
@@ -502,24 +531,33 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     assert.equal(got.settings.maxInjectChars, 600)
     assert.equal(got.settings.autoHabits, true)
     assert.equal(got.settings.autoEvolve, false)
-    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve'])
+    assert.equal(got.settings.memoryLimitChars, 0)
+    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars'])
     assert.equal(got.habits.enabled, true)
     assert.equal(got.habits.exists, true)
     assert.equal(got.habits.content.includes('偏好简洁回答'), true)
     assert.ok(got.message.includes('maxInjectChars'))
+    assert.ok(got.message.includes('memoryLimitChars'))
+    assert.ok(got.message.includes('0（不限制）'))
     assert.ok(got.message.includes('用户习惯'))
     assert.ok(got.message.includes('偏好简洁回答'))
     assert.equal(host.settingsUpdates.length, 0, 'get 不写设置')
 
-    const updated = await tool.execute({ action: 'update', maxInjectChars: 800, autoEvolve: true }, exec)
+    const updated = await tool.execute({ action: 'update', maxInjectChars: 800, autoEvolve: true, memoryLimitChars: 8000 }, exec)
     assert.equal(updated.ok, true)
     assert.equal(updated.action, 'update')
-    assert.deepEqual(host.settingsUpdates, [{ namespace: 'dsh-meta-memory', patch: { maxInjectChars: 800, autoEvolve: true } }])
+    assert.deepEqual(host.settingsUpdates, [{
+      namespace: 'dsh-meta-memory',
+      patch: { maxInjectChars: 800, autoEvolve: true, memoryLimitChars: 8000 },
+    }])
     assert.equal(updated.applied.maxInjectChars, 800)
     assert.equal(updated.settings.maxInjectChars, 800)
     assert.equal(updated.settings.autoEvolve, true)
+    assert.equal(updated.applied.memoryLimitChars, 8000)
+    assert.equal(updated.settings.memoryLimitChars, 8000)
     assert.ok(updated.message.includes('600 → 800'))
     assert.ok(updated.message.includes('关 → 开'))
+    assert.ok(updated.message.includes('记忆瘦身上限（memoryLimitChars）0 → 8000'))
 
     const unknown = await tool.execute({ action: 'update', enabled: false }, exec)
     assert.equal(unknown.ok, false)
@@ -527,6 +565,14 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     const outOfRange = await tool.execute({ action: 'update', maxInjectChars: 9999 }, exec)
     assert.equal(outOfRange.ok, false)
     assert.ok(outOfRange.message.includes('200–4000'))
+    const limitTooLarge = await tool.execute({ action: 'update', memoryLimitChars: 100001 }, exec)
+    assert.equal(limitTooLarge.ok, false)
+    assert.equal(limitTooLarge.code, 'INVALID_ARGUMENT')
+    assert.ok(limitTooLarge.message.includes('0–100000'))
+    const limitNegative = await tool.execute({ action: 'update', memoryLimitChars: -1 }, exec)
+    assert.equal(limitNegative.ok, false)
+    const limitWrongType = await tool.execute({ action: 'update', memoryLimitChars: '8000' }, exec)
+    assert.equal(limitWrongType.ok, false)
     const empty = await tool.execute({ action: 'update' }, exec)
     assert.equal(empty.ok, false)
     const badGet = await tool.execute({ action: 'get', inject: false }, exec)

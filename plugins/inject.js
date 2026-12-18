@@ -59,6 +59,7 @@ export function buildBlock(workspace, options = {}) {
   const hasProject = memory.exists && memory.sections.length > 0
   const autoHabits = options.autoHabits === true
   const autoEvolve = options.autoEvolve === true
+  const memoryLimitChars = Number.isFinite(options.memoryLimitChars) ? options.memoryLimitChars : 0
   const habitBody = typeof options.habits === 'string' ? options.habits.trim() : ''
   if (!hasProject && !autoHabits && !autoEvolve) return ''
   const budget = options.maxInjectChars
@@ -80,6 +81,9 @@ export function buildBlock(workspace, options = {}) {
   }
   if (autoHabits) {
     lines.push(`用户习惯已开：用户表达跨项目的稳定偏好、习惯或明确纠正时，用 meta_memory_habit 记录（≤${USER_HABITS_LIMIT} 字符）；只记长期偏好，不记一次性要求、项目细节、密钥或隐私。`)
+  }
+  if (hasProject && memoryLimitChars > 0 && memory.chars > memoryLimitChars) {
+    lines.push(`记忆瘦身已开：当前记忆 ${memory.chars} 字符，超过上限 ${memoryLimitChars}；完成主任务后整理：合并重复、删掉汇报/流水账/过时内容、拆分大条目，保留有效结论、约束和下一步，整理后用 meta_memory_health 复查。`)
   }
   const otherBudget = Math.max(0, budget - lines.join('\n').length - 8)
   if (autoHabits && habitBody !== '' && otherBudget > 40) {
@@ -130,7 +134,8 @@ export function apply({ ctx, config, log }) {
       const key = id === '' ? workspace : id
       const autoHabits = config.autoHabits === true
       const autoEvolve = config.autoEvolve === true
-      const signature = `${config.maxInjectChars}|${autoHabits ? 1 : 0}|${autoEvolve ? 1 : 0}`
+      const memoryLimitChars = Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0
+      const signature = `${config.maxInjectChars}|${autoHabits ? 1 : 0}|${autoEvolve ? 1 : 0}|${memoryLimitChars}`
       const cached = frozen.get(key)
       if (cached !== undefined && cached.workspace === workspace && cached.signature === signature) return cached.text
       let text = ''
@@ -139,7 +144,7 @@ export function apply({ ctx, config, log }) {
         if (autoHabits) {
           try { habits = readHabits().body } catch { /* 习惯文件不可读时仍注入指令 */ }
         }
-        text = buildBlock(workspace, { maxInjectChars: config.maxInjectChars, autoHabits, autoEvolve, habits })
+        text = buildBlock(workspace, { maxInjectChars: config.maxInjectChars, autoHabits, autoEvolve, memoryLimitChars, habits })
       } catch (error) {
         log.warn(`构建记忆提示失败：${error instanceof Error ? error.message : String(error)}`)
       }

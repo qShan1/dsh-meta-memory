@@ -227,6 +227,9 @@ window.__ModuleLoader__.load({
       'settings.autoHabitsHint': '开启后，每次注入会附上跨项目的用户习惯，并提示智能体用 meta_memory_habit 记录稳定偏好和明确纠正；不记一次性要求、项目细节、密钥或隐私。',
       'settings.autoEvolve': '自进化整理记忆',
       'settings.autoEvolveHint': '开启后，提示智能体在发现过时结论、矛盾或健康整理项时，主动更新、合并或清理记忆并复查；只改记忆文件。',
+      'settings.memoryLimit': '记忆瘦身上限',
+      'settings.memoryLimitHint': '记忆总字符超过此值时，注入会提示智能体在完成主任务后压缩整理；0 或不限表示不限制（默认关闭）。',
+      'settings.unlimited': '不限',
       'settings.habitsStore': '用户习惯库',
       'settings.habitsStoreOn': '已开启 · {chars} 字符',
       'settings.habitsStoreEmpty': '已开启 · 暂无记录',
@@ -427,6 +430,9 @@ window.__ModuleLoader__.load({
       'settings.autoHabitsHint': 'When on, injection includes cross-project user habits and asks the agent to record stable preferences and explicit corrections via meta_memory_habit; skips one-off requests, project details, secrets and private data.',
       'settings.autoEvolve': 'Self-evolving memory tidy-up',
       'settings.autoEvolveHint': 'When on, the agent is prompted to update, merge or prune stale/conflicting memory after a health check and re-verify; memory files only.',
+      'settings.memoryLimit': 'Memory slimming limit',
+      'settings.memoryLimitHint': 'When total memory chars exceed this value, injection prompts the agent to compact memory after the current task; 0 or Unlimited means no limit (off by default).',
+      'settings.unlimited': 'Unlimited',
       'settings.habitsStore': 'Habit store',
       'settings.habitsStoreOn': 'On · {chars} chars',
       'settings.habitsStoreEmpty': 'On · no entries yet',
@@ -1203,6 +1209,8 @@ window.__ModuleLoader__.load({
       ]
       const budget = Number.isFinite(status.maxInjectChars) ? status.maxInjectChars : 600
       const budgetPresets = [400, 600, 800, 1200, 2000]
+      const memoryLimit = Number.isFinite(status.memoryLimitChars) ? status.memoryLimitChars : 0
+      const memoryLimitPresets = [0, 4000, 8000, 16000]
       const habitState = on(status.autoHabits)
         ? (habits.exists === true && habits.chars > 0
           ? t('settings.habitsStoreOn', { chars: habits.chars })
@@ -1372,6 +1380,43 @@ window.__ModuleLoader__.load({
           toggleRow('autoEvolve', t('settings.autoEvolve'), t('settings.autoEvolveHint'),
             on(status.autoEvolve),
             (value) => saveSettings({ autoEvolve: value }),
+          ),
+          h('div', { className: 'fm-set-row', key: 'memoryLimit' },
+            h('div', { className: 'fm-set-info' },
+              h('div', { className: 'fm-set-label' }, t('settings.memoryLimit')),
+              h('div', { className: 'fm-set-hint' }, t('settings.memoryLimitHint')),
+              h('div', { className: 'fm-preset-row' },
+                ...memoryLimitPresets.map((value) => h('button', {
+                  key: value,
+                  type: 'button',
+                  className: `fm-preset${memoryLimit === value ? ' on' : ''}`,
+                  disabled: busy,
+                  onClick: () => { if (!busy && memoryLimit !== value) saveSettings({ memoryLimitChars: value }) },
+                }, value === 0 ? t('settings.unlimited') : String(value))),
+              ),
+            ),
+            h('div', { className: 'fm-budget' },
+              h('input', {
+                key: `memory-limit-${memoryLimit}`,
+                type: 'number',
+                className: 'fm-input fm-num',
+                min: 0,
+                max: 100000,
+                step: 1000,
+                defaultValue: String(memoryLimit),
+                disabled: busy,
+                'aria-label': t('settings.memoryLimit'),
+                onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+                onBlur: (event) => {
+                  if (busy) return
+                  const raw = Number(event?.target?.value)
+                  const next = Number.isFinite(raw) ? Math.max(0, Math.min(100000, Math.round(raw))) : memoryLimit
+                  if (next !== memoryLimit) saveSettings({ memoryLimitChars: next })
+                  else if (event?.target) event.target.value = String(next)
+                },
+              }),
+              h('span', { className: 'fm-budget-unit' }, t('settings.charsUnit')),
+            ),
           ),
           h('div', { className: 'fm-habit-line' },
             h(Icon, { name: 'book', size: 13 }),

@@ -56,6 +56,16 @@ const FIELD_SPECS = [
     volatile: true,
     description: '自进化：提示智能体在合适时机按健康检查建议自动整理与更新记忆',
   },
+  {
+    key: 'memoryLimitChars',
+    type: 'number',
+    default: 0,
+    min: 0,
+    max: 100000,
+    step: 1000,
+    volatile: true,
+    description: '记忆瘦身上限（字符）：超过时提示智能体在任务结束后压缩整理；0 表示不限制（默认关闭）',
+  },
 ]
 
 function snapshot(value) {
