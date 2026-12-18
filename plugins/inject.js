@@ -6,7 +6,7 @@
 
 import { readMemory, HANDOFF_TITLE } from '../engine/store.js'
 import { assessMemory } from '../engine/health.js'
-import { workspaceOfSession, service, bindEffect } from '../engine/host.js'
+import { workspaceOfSession, service, bindEffect, rememberWorkspace } from '../engine/host.js'
 
 export const SECTION_ORDER = 3200
 
@@ -88,6 +88,7 @@ export function apply({ ctx, config, log }) {
       if (session === undefined || session === null) return ''
       const workspace = workspaceOfSession(ctx, session)
       if (workspace === '') return ''
+      rememberWorkspace(ctx, workspace)
       const id = String(session.id ?? session.sessionId ?? workspace)
       const cached = frozen.get(id)
       if (cached !== undefined && cached.workspace === workspace) return cached.text

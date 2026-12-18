@@ -277,3 +277,84 @@ test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可�
     assert.equal(tree.props['data-state'], states[1]?.state ?? 'missing')
   }
 })
+
+test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入项目详情，会话视图保持单项目', () => {
+  const OVERVIEW = {
+    ok: true,
+    revision: 'abc123',
+    workspace: 'E:/demo/project',
+    file: 'PROJECT_MEMORY.md',
+    state: 'ready',
+    handoff: '- 目标　跑通导出',
+    tree: {
+      exists: true,
+      unreadable: false,
+      entries: 2,
+      chars: 120,
+      totalLines: 7,
+      updatedAt: Date.now(),
+      sections: [
+        { title: '接手', lines: 2, chars: 40, preview: '目标 跑通导出' },
+        { title: '决定', lines: 1, chars: 20, preview: '用 SQLite' },
+      ],
+    },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600 },
+  }
+  const CATALOG = {
+    ok: true,
+    scope: 'hub',
+    projects: [
+      { workspace: 'E:/demo/project', state: 'attention', exists: true, entries: 2, chars: 120, totalLines: 7, updatedAt: Date.now(), issues: ['handoff_missing'] },
+    ],
+    status: OVERVIEW.status,
+  }
+
+  function makeRenderer(states) {
+    let stateIndex = 0
+    const createElement = (type, props, ...children) => {
+      if (typeof type === 'function') return type({ ...(props ?? {}), children })
+      return { type, props: props ?? {}, children }
+    }
+    const react = {
+      createElement,
+      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+      useRef: (initial) => ({ current: initial }),
+    }
+    return { react }
+  }
+
+  const cases = [
+    ['加载中', [null, true, false, '', ''], (tree) => tree.props['data-view'] === 'hub' && tree.props['data-state'] === 'missing'],
+    ['空目录', [{ ok: true, scope: 'hub', projects: [], status: OVERVIEW.status }, false, false, '', ''], (tree) => JSON.stringify(tree).includes('hub.empty')],
+    ['项目列表', [CATALOG, false, false, '', ''], (tree) => tree.props['data-state'] === 'attention' && JSON.stringify(tree).includes('E:/demo/project')],
+    ['进入项目详情', [CATALOG, false, false, '', 'E:/demo/project', 'handoff', OVERVIEW, false, false, '', null, null, null], (tree) => tree.props['data-state'] === 'ready' && JSON.stringify(tree).includes('hub.back')],
+  ]
+  for (const [label, states, verify] of cases) {
+    const mod = loadClient()
+    const renderer = makeRenderer(states)
+    const plugin = mod.factory(() => renderer.react)
+    const { ctx, registrations } = makeCtx()
+    plugin.apply(ctx)
+    const main = registrations.find((entry) => entry.options.name === 'main').component
+    const tree = main({ t: (key) => key })
+    assert.ok(tree && tree.type === 'div', `${label} 应渲染出根节点`)
+    assert.equal(verify(tree), true, `${label} 渲染结果不符合预期`)
+  }
+
+  // 对话内视图带 sessionId，仍然直接渲染当前项目的单项目视图。
+  const mod = loadClient()
+  const renderer = makeRenderer(['handoff', OVERVIEW, false, false, '', null, null, null])
+  const plugin = mod.factory(() => renderer.react)
+  const { ctx, registrations } = makeCtx()
+  plugin.apply(ctx)
+  const view = registrations.find((entry) => entry.options.name === 'conversation.view').component
+  const tree = view({ t: (key) => key, sessionId: 'sess-1' })
+  assert.equal(tree.props['data-view'], undefined)
+  assert.equal(tree.props['data-state'], 'ready')
+  assert.equal(JSON.stringify(tree).includes('hub.title'), false)
+
+  assert.ok(source.includes('overview?scope=hub'))
+  assert.ok(source.includes("params.set('workspace', workspace)"), '总控进入项目详情后请求要带 workspace 参数')
+})

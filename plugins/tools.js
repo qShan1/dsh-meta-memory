@@ -3,7 +3,7 @@
 
 import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE } from '../engine/store.js'
 import { toolSearch, toolRead, toolHealth, toolUpdate } from '../engine/actions.js'
-import { service, bindEffect, workspaceOfAgent } from '../engine/host.js'
+import { service, bindEffect, workspaceOfAgent, rememberWorkspace } from '../engine/host.js'
 
 export const TOOL_NAMES = ['meta_memory_search', 'meta_memory_read', 'meta_memory_health', 'meta_memory_update']
 
@@ -26,6 +26,7 @@ export function apply({ ctx, config, log }) {
       if (config.enabled === false || config.tools === false) return { ...fallback, ok: false, message: '元记忆工具已关闭。' }
       const root = workspaceOfAgent(ctx, exec?.agent)
       if (root === '') return { ...fallback, ok: false, message: '无法确定当前项目目录。' }
+      rememberWorkspace(ctx, root)
       return await body(args ?? {}, root)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

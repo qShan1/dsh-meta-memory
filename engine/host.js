@@ -49,6 +49,30 @@ function clean(path) {
   return typeof path === 'string' && path.trim() !== '' ? path.trim() : ''
 }
 
+function workspaceKey(path) {
+  return clean(path).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+}
+
+// 每个插件实例（ctx）记住最近真正接触过的项目目录：活跃会话退出后，总控仍能列出刚用过的项目。
+const recentByCtx = new WeakMap()
+
+/** 记住一个项目目录（按 ctx 隔离，最多 12 个，最近使用在前）。 */
+export function rememberWorkspace(ctx, path) {
+  const value = clean(path)
+  if (value === '') return
+  if (ctx === null || (typeof ctx !== 'object' && typeof ctx !== 'function')) return
+  const key = workspaceKey(value)
+  const list = recentByCtx.get(ctx) ?? []
+  const next = [value, ...list.filter((item) => workspaceKey(item) !== key)]
+  if (next.length > 12) next.length = 12
+  recentByCtx.set(ctx, next)
+}
+
+export function recentWorkspaces(ctx) {
+  if (ctx === null || (typeof ctx !== 'object' && typeof ctx !== 'function')) return []
+  return [...(recentByCtx.get(ctx) ?? [])]
+}
+
 /** 一个 Session 的工作目录：workingDirectory 投影优先，会话头 cwd 兜底。 */
 export function workspaceOfSession(ctx, session) {
   if (session === undefined || session === null) return ''
@@ -105,36 +129,39 @@ export function agentById(ctx, sessionId) {
   return undefined
 }
 
-/** 已知项目目录：活跃会话的工作目录去重，默认目录殿后。 */
-export function listWorkspaces(ctx) {
+function dedupeWorkspaces(paths) {
   const seen = new Map()
-  const add = (path) => {
+  for (const path of paths) {
     const value = clean(path)
-    if (value === '') return
-    const key = value.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+    if (value === '') continue
+    const key = workspaceKey(value)
     if (!seen.has(key)) seen.set(key, value)
   }
-  for (const agent of activeAgents(ctx)) add(workspaceOfSession(ctx, agent?.session))
-  add(defaultWorkspace(ctx))
   return [...seen.values()]
 }
 
 function activeWorkspaces(ctx) {
-  const seen = new Set()
-  const out = []
-  for (const agent of activeAgents(ctx)) {
-    const path = workspaceOfSession(ctx, agent?.session)
-    const key = path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
-    if (path !== '' && !seen.has(key)) { seen.add(key); out.push(path) }
-  }
-  return out
+  return dedupeWorkspaces(activeAgents(ctx).map((agent) => workspaceOfSession(ctx, agent?.session)))
+}
+
+/** 总控目录：活跃会话项目在前，最近接触过的项目在后；不含只有默认目录的 profile 占位。 */
+export function knownWorkspaces(ctx) {
+  return dedupeWorkspaces([...activeWorkspaces(ctx), ...recentWorkspaces(ctx)])
+}
+
+/** 已知项目目录：活跃会话 + 最近使用；一个都没有时才退回默认目录。 */
+export function listWorkspaces(ctx) {
+  const known = knownWorkspaces(ctx)
+  if (known.length > 0) return known
+  const fallback = defaultWorkspace(ctx)
+  return fallback === '' ? [] : [fallback]
 }
 
 /**
  * 面板请求对应的项目目录：
  *   1. `session` 参数且能解析到活跃会话 → 该会话的工作目录；
  *   2. `workspace` 参数且等于某个已知目录 → 该目录；
- *   3. 都没给 → 活跃会话目录优先（多个时取第一个），没有活跃会话才退回默认目录。
+ *   3. 都没给 → 活跃会话目录优先，其次最近使用的项目，最后才退回默认目录。
  * @returns {string | null} 空串表示暂无可用目录；null 表示参数指向未知目录。
  */
 export function resolveRequestWorkspace(ctx, { session, workspace }) {
@@ -149,10 +176,12 @@ export function resolveRequestWorkspace(ctx, { session, workspace }) {
   const known = listWorkspaces(ctx)
   const requested = clean(workspace)
   if (requested !== '') {
-    const key = requested.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
-    return known.find((path) => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase() === key) ?? null
+    const key = workspaceKey(requested)
+    return known.find((path) => workspaceKey(path) === key) ?? null
   }
   const active = activeWorkspaces(ctx)
   if (active.length > 0) return active[0]
+  const recent = recentWorkspaces(ctx)
+  if (recent.length > 0) return recent[0]
   return defaultWorkspace(ctx) || known[0] || ''
 }

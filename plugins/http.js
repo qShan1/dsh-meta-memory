@@ -10,7 +10,10 @@
 
 import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR } from '../engine/store.js'
 import { assessMemory } from '../engine/health.js'
-import { service, bindEffect, listWorkspaces, resolveRequestWorkspace } from '../engine/host.js'
+import {
+  service, bindEffect, listWorkspaces, knownWorkspaces, rememberWorkspace,
+  resolveRequestWorkspace, defaultWorkspace,
+} from '../engine/host.js'
 
 export const API_PREFIX = '/dsh-meta-memory/api'
 export const ROUTES = Object.freeze(['/overview', '/section'])
@@ -31,15 +34,48 @@ function fail(res, status, code, message, extraHeaders = {}) {
   return send(res, status, { ok: false, code, message }, extraHeaders)
 }
 
-/** 路由处理函数表：path → ({ ctx, config, query, root }) => [status, payload] */
-function table(ctx, config) {
-  const statusOf = () => ({
+function statusOf(config) {
+  return {
     enabled: config.enabled !== false,
     inject: config.inject === true,
     tools: config.tools === true,
     maxInjectChars: config.maxInjectChars,
-  })
+  }
+}
 
+function sameWorkspace(a, b) {
+  const key = (value) => String(value ?? '').trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+  return key(a) !== '' && key(a) === key(b)
+}
+
+/** 总控台目录：活跃会话项目 + 最近用过的项目；默认目录只有在确实已有记忆时才列入，避免把 DSH profile 当项目。 */
+function hubPayload(ctx, config) {
+  const roots = knownWorkspaces(ctx)
+  const fallback = defaultWorkspace(ctx)
+  if (fallback !== '' && !roots.some((root) => sameWorkspace(root, fallback)) && readMemory(fallback).exists) {
+    roots.push(fallback)
+  }
+  const projects = roots.map((root) => {
+    rememberWorkspace(ctx, root)
+    const memory = readMemory(root)
+    const health = assessMemory(memory)
+    return {
+      workspace: root,
+      state: config.enabled === false ? 'disabled' : health.status,
+      exists: memory.exists,
+      layout: memory.layout,
+      entries: memory.sections.length,
+      chars: memory.chars,
+      totalLines: memory.totalLines,
+      updatedAt: memory.updatedAt,
+      issues: health.issues.map((issue) => issue.code),
+    }
+  })
+  return { ok: true, scope: 'hub', status: statusOf(config), projects }
+}
+
+/** 路由处理函数表：path → ({ ctx, config, query, root }) => [status, payload] */
+function table(ctx, config) {
   return {
     '/overview': ({ root }) => {
       const memory = readMemory(root)
@@ -70,7 +106,7 @@ function table(ctx, config) {
             preview: previewOf(section.body),
           })),
         },
-        status: statusOf(),
+        status: statusOf(config),
       }]
     },
 
@@ -123,9 +159,13 @@ export function apply({ ctx, config, log }) {
         }
         const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')
         const query = url.searchParams
+        if (path === '/overview' && query.get('scope') === 'hub') {
+          return send(res, 200, hubPayload(ctx, config))
+        }
         const root = resolveRequestWorkspace(ctx, { session: query.get('session'), workspace: query.get('workspace') })
         if (root === null) return fail(res, 409, 'WORKSPACE_UNKNOWN', '该项目不在当前会话列表里，请从会话或设置里重新打开面板。')
         if (root === '') return fail(res, 409, 'WORKSPACE_UNRESOLVED', '无法确定项目目录：还没有活跃会话，也没有默认工作目录。')
+        rememberWorkspace(ctx, root)
 
         const handler = routes[path]
         if (handler === undefined) return fail(res, 404, 'NOT_FOUND', '没有这个接口。')

@@ -78,8 +78,86 @@ test('overview：带 session 参数按会话解析；无参数时优先活跃会
     const auto = await callRoute(host2.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
     assert.equal(auto.status, 200)
     assert.equal(auto.json.workspace, s.workspace)
-    assert.deepEqual(auto.json.projects, [s.workspace, profile])
+    assert.deepEqual(auto.json.projects, [s.workspace], '默认 profile 不能算作已知项目')
     assert.equal(auto.json.state, 'ready')
+  } finally { s.cleanup() }
+})
+
+test('总控目录：未建立任何项目时不把 profile 当项目；活跃项目按健康摘要列出并可进入详情', async () => {
+  const s = setup()
+  try {
+    const profile = join(s.root, 'profile')
+    mkdirSync(profile, { recursive: true })
+    const host = fakeHost({ cwd: '', defaultDirectory: profile })
+    plugin.apply(host.ctx, {})
+    const overview = host.routes.get(`${API_PREFIX}/overview`)
+
+    const empty = await callRoute(overview, { url: '/x?scope=hub' })
+    assert.equal(empty.status, 200)
+    assert.equal(empty.json.ok, true)
+    assert.equal(empty.json.scope, 'hub')
+    assert.deepEqual(empty.json.projects, [], '没有活跃/最近项目时总控为空，不能把 DSH profile 列为项目')
+    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600 })
+
+    host.services.agents.list = () => [{ session: { id: 's2', header: { cwd: s.workspace } } }]
+    const listed = await callRoute(overview, { url: '/x?scope=hub' })
+    assert.equal(listed.status, 200)
+    assert.equal(listed.json.projects.length, 1)
+    const project = listed.json.projects[0]
+    assert.equal(project.workspace, s.workspace)
+    assert.equal(project.state, 'ready')
+    assert.equal(project.exists, true)
+    assert.equal(project.entries, 2)
+    assert.equal(project.chars > 0, true)
+    assert.equal(project.totalLines, 2)
+    assert.ok(project.updatedAt > 0)
+    assert.deepEqual(project.issues, [])
+
+    const selected = await callRoute(overview, { url: `/x?workspace=${encodeURIComponent(s.workspace)}` })
+    assert.equal(selected.status, 200)
+    assert.equal(selected.json.workspace, s.workspace)
+    assert.ok(selected.json.handoff.includes('导出模块'))
+    const section = await callRoute(host.routes.get(`${API_PREFIX}/section`), {
+      url: `/x?workspace=${encodeURIComponent(s.workspace)}&title=${encodeURIComponent('决定')}`,
+    })
+    assert.equal(section.status, 200)
+    assert.ok(section.json.content.includes('SQLite'))
+  } finally { s.cleanup() }
+})
+
+test('总控目录：活跃会话关闭后记住最近项目；默认目录只有确实有记忆时才列入', async () => {
+  const s = setup()
+  try {
+    const profile = join(s.root, 'profile')
+    mkdirSync(profile, { recursive: true })
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: profile })
+    plugin.apply(host.ctx, {})
+    const overview = host.routes.get(`${API_PREFIX}/overview`)
+
+    // 打开一次项目（inject/tool/面板任一入口都会记住），随后关闭活跃会话。
+    const first = await callRoute(overview, { url: `/x?session=s1` })
+    assert.equal(first.status, 200)
+    host.services.agents.list = () => []
+    host.services.agents.get = () => undefined
+
+    const hub = await callRoute(overview, { url: '/x?scope=hub' })
+    assert.equal(hub.status, 200)
+    assert.deepEqual(hub.json.projects.map((project) => project.workspace), [s.workspace], '最近项目保留，profile 仍被排除')
+    const auto = await callRoute(overview, { url: '/x' })
+    assert.equal(auto.status, 200)
+    assert.equal(auto.json.workspace, s.workspace, '无活跃会话时优先最近项目，而不是默认 profile 目录')
+    const selected = await callRoute(overview, { url: `/x?workspace=${encodeURIComponent(s.workspace)}` })
+    assert.equal(selected.status, 200)
+
+    // 默认目录本身有 PROJECT_MEMORY.md 时，允许作为真实项目列入。
+    const defaultProject = join(s.root, 'default-project')
+    mkdirSync(defaultProject, { recursive: true })
+    writeFileSync(join(defaultProject, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 默认目录项目。\n', 'utf8')
+    const host2 = fakeHost({ cwd: '', defaultDirectory: defaultProject })
+    plugin.apply(host2.ctx, {})
+    const hub2 = await callRoute(host2.routes.get(`${API_PREFIX}/overview`), { url: '/x?scope=hub' })
+    assert.equal(hub2.status, 200)
+    assert.deepEqual(hub2.json.projects.map((project) => project.workspace), [defaultProject])
   } finally { s.cleanup() }
 })
 

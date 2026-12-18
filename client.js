@@ -8,8 +8,8 @@
  *
  * 座位：
  *   - plugins.bundle.config（插件详情）
- *   - sidebar.panellist + main（侧栏入口与主面板）
- *   - conversation.view（当前对话页标签页）
+ *   - sidebar.panellist + main（侧栏入口与主面板：项目级总控台）
+ *   - conversation.view（当前对话页标签页：单项目只读视图）
  *   - conversation.session.header.utilities（当前对话页右上角「元记忆」按钮，点开主面板）
  */
 
@@ -45,6 +45,17 @@ window.__ModuleLoader__.load({
       'tab.listLabel': '元记忆视图',
       'panel.title': '元记忆',
       'panel.subtitle': '当前项目的 PROJECT_MEMORY.md 入口与 .projectmemory/ 主题分片；智能体读写的同一份 Markdown。',
+      'hub.title': '元记忆总控',
+      'hub.subtitle': '查看所有已知项目的元记忆状态；选一个项目打开只读详情。',
+      'hub.projects': '项目',
+      'hub.projectCount': '{count} 个项目',
+      'hub.statReady': '已建立',
+      'hub.statAttention': '需整理',
+      'hub.statBudget': '注入预算',
+      'hub.projectEntries': '{count} 条',
+      'hub.back': '返回总控',
+      'hub.empty': '还没有已知项目。',
+      'hub.emptyHint': '在对话里打开一个项目会话，智能体读一次元记忆后，这个项目就会出现在这里。',
       'action.refresh': '刷新',
       'action.retry': '重试',
       'action.copy': '复制',
@@ -98,6 +109,17 @@ window.__ModuleLoader__.load({
       'tab.listLabel': 'Meta Memory views',
       'panel.title': 'Meta Memory',
       'panel.subtitle': 'PROJECT_MEMORY.md entry and .projectmemory/ topic shards of this project; the same Markdown the agent reads and writes.',
+      'hub.title': 'Meta Memory Hub',
+      'hub.subtitle': 'See memory status across known projects; open a project for read-only details.',
+      'hub.projects': 'Projects',
+      'hub.projectCount': '{count} projects',
+      'hub.statReady': 'Created',
+      'hub.statAttention': 'Needs tidy',
+      'hub.statBudget': 'Inject budget',
+      'hub.projectEntries': '{count} entries',
+      'hub.back': 'Back to hub',
+      'hub.empty': 'No known projects yet.',
+      'hub.emptyHint': 'Open a project conversation and let the agent read Meta Memory once; the project will show up here.',
       'action.refresh': 'Refresh',
       'action.retry': 'Retry',
       'action.copy': 'Copy',
@@ -172,6 +194,7 @@ window.__ModuleLoader__.load({
 [data-state="attention"] .fm-flow::after{animation-duration:1.5s;opacity:.65}
 [data-state="error"] .fm-flow::after{background:linear-gradient(90deg,transparent,var(--dsw-alias-state-error-primary,#cf222e),transparent);animation-duration:1.1s}
 .fm-grow{flex:1;min-width:0}
+.fm-hero-actions{display:flex;align-items:center;gap:6px;flex:none}
 .fm-title{margin:0;font-size:16px;font-weight:650;letter-spacing:.1px}
 .fm-sub{margin:3px 0 0;color:var(--dsw-alias-label-secondary,#57606a);font-size:12px;word-break:break-word}
 .fm-status-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px}
@@ -271,6 +294,10 @@ window.__ModuleLoader__.load({
 .fm-item-arrow{display:inline-flex;transition:transform .18s var(--fm-ease)}
 .fm-item:hover .fm-item-arrow{transform:translateX(2px)}
 .fm-excerpt{color:var(--dsw-alias-label-secondary,#57606a);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:28px}
+.fm-project .fm-item-main{gap:9px}
+.fm-project .fm-orb{width:8px;height:8px;margin:0}
+.fm-project .fm-item-title{font-weight:600}
+.fm-project-path{padding-left:27px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px}
 .fm-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:30px 16px;text-align:center;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-empty-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;margin-bottom:2px;
   background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));
@@ -322,6 +349,7 @@ window.__ModuleLoader__.load({
   .fm-layout.split{grid-template-columns:minmax(0,1fr)}
   .fm-side{position:static;max-height:none}
   .fm-hero{flex-wrap:wrap}
+  .fm-hero-actions{width:100%;justify-content:flex-end}
   .fm-pill-path span{max-width:70vw}
 }
 `
@@ -415,6 +443,9 @@ window.__ModuleLoader__.load({
         case 'chevron':
           body = [h('path', { key: 'a', d: 'M9 6l6 6-6 6' })]
           break
+        case 'back':
+          body = [h('path', { key: 'a', d: 'M15 6l-6 6 6 6' })]
+          break
         case 'inbox':
           body = [h('path', { key: 'a', d: 'M4 13l2.5-7h11L20 13v6H4z' }), h('path', { key: 'b', d: 'M4 13h5l1 2h4l1-2h5' })]
           break
@@ -435,6 +466,8 @@ window.__ModuleLoader__.load({
 
     function Panel(props) {
       const sessionId = props?.sessionId
+      const workspace = typeof props?.workspace === 'string' ? props.workspace : ''
+      const onBack = typeof props?.onBack === 'function' ? props.onBack : null
       // 用 ref 固定 t：宿主每次渲染可能传入新的 props.t，直接进依赖会让 load 反复重建并无限请求。
       const tRef = useRef(fallbackT)
       tRef.current = typeof props?.t === 'function' ? props.t : fallbackT
@@ -461,12 +494,13 @@ window.__ModuleLoader__.load({
       const withParams = useCallback((extra = {}) => {
         const params = new URLSearchParams()
         if (typeof sessionId === 'string' && sessionId !== '') params.set('session', sessionId)
+        else if (workspace !== '') params.set('workspace', workspace)
         for (const [key, value] of Object.entries(extra)) {
           if (value !== undefined && value !== null && value !== '') params.set(key, value)
         }
         const text = params.toString()
         return text === '' ? '' : `?${text}`
-      }, [sessionId])
+      }, [sessionId, workspace])
 
       const showToast = useCallback((text, bad = false) => {
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
@@ -746,15 +780,26 @@ window.__ModuleLoader__.load({
                 )
                 : null,
             ),
-            h('button', {
-              type: 'button',
-              className: `fm-btn${busy ? ' fm-spinning' : ''}`,
-              disabled: busy,
-              'aria-busy': busy ? 'true' : 'false',
-              'aria-label': t('action.refresh'),
-              title: t('action.refresh'),
-              onClick: () => load(true),
-            }, h('span', { className: 'fm-icon-btn' }, h(Icon, { name: 'refresh', size: 14 })), t('action.refresh')),
+            h('div', { className: 'fm-hero-actions' },
+              onBack !== null
+                ? h('button', {
+                  type: 'button',
+                  className: 'fm-btn',
+                  title: t('hub.back'),
+                  'aria-label': t('hub.back'),
+                  onClick: onBack,
+                }, h(Icon, { name: 'back', size: 14 }), t('hub.back'))
+                : null,
+              h('button', {
+                type: 'button',
+                className: `fm-btn${busy ? ' fm-spinning' : ''}`,
+                disabled: busy,
+                'aria-busy': busy ? 'true' : 'false',
+                'aria-label': t('action.refresh'),
+                title: t('action.refresh'),
+                onClick: () => load(true),
+              }, h('span', { className: 'fm-icon-btn' }, h(Icon, { name: 'refresh', size: 14 })), t('action.refresh')),
+            ),
             h('span', { className: 'fm-flow', 'aria-hidden': 'true' }),
           ),
 
@@ -840,8 +885,233 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function projectName(path) {
+      const parts = String(path ?? '').split(/[\\/]+/).filter((part) => part !== '')
+      return parts.length > 0 ? parts[parts.length - 1] : String(path ?? '')
+    }
+
+    /** 左侧栏主面板：项目级总控台（不是某一个会话的单项目视图）。 */
+    function HubPanel(props) {
+      const tRef = useRef(fallbackT)
+      tRef.current = typeof props?.t === 'function' ? props.t : fallbackT
+      const t = useCallback((key, params) => tRef.current(key, params), [])
+
+      const [catalog, setCatalog] = useState(null)
+      const catalogRef = useRef(null)
+      catalogRef.current = catalog
+      const [loading, setLoading] = useState(true)
+      const [refreshing, setRefreshing] = useState(false)
+      const [error, setError] = useState('')
+      const [selected, setSelected] = useState('')
+      const seq = useRef(0)
+
+      const errorText = useCallback((failure) => {
+        const status = Number(failure?.status ?? 0)
+        if (status === 401 || status === 403) return t('error.auth', { status })
+        if (status === 404 && !failure?.code) return t('error.route')
+        return t('error.load', { message: failure?.message ?? String(failure) })
+      }, [t])
+
+      const load = useCallback(async (silent = false) => {
+        const mine = ++seq.current
+        const hasData = catalogRef.current !== null
+        if (silent && hasData) setRefreshing(true)
+        else setLoading(true)
+        setError('')
+        try {
+          const data = await request(`${API}/overview?scope=hub`)
+          if (mine !== seq.current) return
+          setCatalog(data)
+        } catch (failure) {
+          if (mine === seq.current) setError(errorText(failure))
+        } finally {
+          if (mine === seq.current) { setLoading(false); setRefreshing(false) }
+        }
+      }, [errorText])
+
+      useEffect(() => { load() }, [load])
+
+      useEffect(() => {
+        if (typeof document === 'undefined') return undefined
+        const onVisible = () => {
+          if (document.visibilityState === 'visible' && catalogRef.current !== null && selected === '') load(true)
+        }
+        document.addEventListener('visibilitychange', onVisible)
+        return () => document.removeEventListener('visibilitychange', onVisible)
+      }, [load, selected])
+
+      if (selected !== '') {
+        return h(Panel, {
+          ...(props ?? {}),
+          workspace: selected,
+          onBack: () => {
+            setSelected('')
+            load(true)
+          },
+        })
+      }
+
+      const projects = Array.isArray(catalog?.projects) ? catalog.projects : []
+      const status = catalog?.status ?? {}
+      const busy = loading || refreshing
+      const firstLoad = loading && catalog === null
+      const attentionCount = projects.filter((project) => project.state === 'attention' || project.state === 'error').length
+      const createdCount = projects.filter((project) => project.exists === true).length
+      const hubState = catalog === null || projects.length === 0
+        ? 'missing'
+        : attentionCount > 0
+          ? 'attention'
+          : projects.some((project) => project.state === 'ready')
+            ? 'ready'
+            : projects.some((project) => project.state === 'empty')
+              ? 'empty'
+              : (projects[0].state ?? 'missing')
+
+      function pill(key, on, onText, offText) {
+        return h('span', { className: `fm-pill${on ? ' live' : ''}`, key },
+          h('span', { className: 'fm-orb', 'aria-hidden': 'true' }),
+          on ? onText : offText,
+        )
+      }
+
+      function statCard(opts) {
+        const value = firstLoad ? null : opts.value
+        return h('div', { className: 'fm-stat', style: { '--fm-i': opts.index }, title: opts.title },
+          h('div', { className: 'fm-stat-top' },
+            h('span', null, opts.label),
+            h(Icon, { name: opts.icon, size: 14 }),
+          ),
+          firstLoad
+            ? h('div', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
+            : h('div', { className: `n${opts.small ? ' small' : ''}` }, value),
+        )
+      }
+
+      function projectsCard() {
+        const head = h('div', { className: 'fm-card-head' },
+          h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('hub.projects')),
+          h('span', { className: 'fm-badge' }, t('hub.projectCount', { count: projects.length })),
+        )
+        if (projects.length === 0) {
+          return h('div', { className: 'fm-card fm-anim' }, head,
+            h('div', { className: 'fm-empty' },
+              h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'inbox', size: 18 })),
+              h('div', { className: 'fm-empty-title' }, t('hub.empty')),
+              h('div', { className: 'fm-empty-hint' }, t('hub.emptyHint')),
+            ),
+          )
+        }
+        return h('div', { className: 'fm-card fm-anim' }, head,
+          h('div', { className: 'fm-list fm-outline-list' },
+            ...projects.map((project, index) => {
+              const path = project.workspace ?? ''
+              const rowState = project.state ?? 'missing'
+              const updated = project.updatedAt > 0 ? formatTime(project.updatedAt) : ''
+              return h('button', {
+                key: path || String(index),
+                type: 'button',
+                className: 'fm-item fm-project',
+                'data-state': rowState,
+                style: { '--fm-i': Math.min(index, 12) },
+                title: path,
+                onClick: () => setSelected(path),
+              },
+              h('span', { className: 'fm-item-row' },
+                h('span', { className: 'fm-item-main' },
+                  h('span', { className: 'fm-orb', 'aria-hidden': 'true' }),
+                  h('span', { className: 'fm-item-title' }, projectName(path) || path),
+                ),
+                h('span', { className: 'fm-item-side' },
+                  h('span', { className: 'fm-badge' }, t(STATES[rowState] ?? 'state.missing')),
+                  h('span', { className: 'fm-badge' }, t('hub.projectEntries', { count: project.entries ?? 0 })),
+                  h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
+                ),
+              ),
+              h('span', { className: 'fm-excerpt fm-project-path' }, updated === '' ? path : `${path} · ${updated}`),
+              )
+            }),
+          ),
+        )
+      }
+
+      return h('div', {
+        className: 'fm-root',
+        'data-dsh-meta-memory': '1',
+        'data-view': 'hub',
+        'data-state': hubState,
+      },
+      h('div', { className: 'fm-wrap' },
+        h('div', { className: 'fm-hero' },
+          h('div', { className: 'fm-hero-icon' }, h(Icon, { name: 'book', size: 20 })),
+          h('div', { className: 'fm-grow' },
+            h('h2', { className: 'fm-title' }, t('hub.title')),
+            h('p', { className: 'fm-sub' }, t('hub.subtitle')),
+            catalog !== null
+              ? h('div', { className: 'fm-status-chips' },
+                h('span', { className: 'fm-pill' }, t('hub.projectCount', { count: projects.length })),
+                pill('inject', status.inject, t('status.injectOn'), t('status.injectOff')),
+                pill('tools', status.tools, t('status.toolsOn'), t('status.toolsOff')),
+                status.maxInjectChars !== undefined
+                  ? h('span', { className: 'fm-pill' }, t('status.budget', { count: status.maxInjectChars }))
+                  : null,
+              )
+              : null,
+          ),
+          h('div', { className: 'fm-hero-actions' },
+            h('button', {
+              type: 'button',
+              className: `fm-btn${busy ? ' fm-spinning' : ''}`,
+              disabled: busy,
+              'aria-busy': busy ? 'true' : 'false',
+              'aria-label': t('action.refresh'),
+              title: t('action.refresh'),
+              onClick: () => load(true),
+            }, h('span', { className: 'fm-icon-btn' }, h(Icon, { name: 'refresh', size: 14 })), t('action.refresh')),
+          ),
+          h('span', { className: 'fm-flow', 'aria-hidden': 'true' }),
+        ),
+
+        error !== ''
+          ? h('div', { className: 'fm-card fm-error fm-anim', role: 'alert' },
+            h('span', { className: 'fm-error-text' }, h(Icon, { name: 'alert', size: 15 }), error),
+            h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => load(catalogRef.current !== null) }, t('action.retry')),
+          )
+          : null,
+
+        catalog !== null || firstLoad
+          ? h('div', { className: 'fm-stats' },
+            statCard({ index: 0, icon: 'layers', label: t('hub.projects'), value: projects.length }),
+            statCard({ index: 1, icon: 'file', label: t('hub.statReady'), value: createdCount }),
+            statCard({ index: 2, icon: 'alert', label: t('hub.statAttention'), value: attentionCount }),
+            statCard({
+              index: 3,
+              icon: 'text',
+              label: t('hub.statBudget'),
+              value: status.maxInjectChars !== undefined ? `≤ ${status.maxInjectChars}` : '—',
+              small: true,
+            }),
+          )
+          : null,
+
+        firstLoad
+          ? h('div', null,
+            h('div', { className: 'fm-card fm-anim' }, h('div', { className: 'fm-skeleton block' }), h('div', { className: 'fm-skel-lines' },
+              h('span', { className: 'fm-skeleton', style: { width: '72%' } }),
+              h('span', { className: 'fm-skeleton', style: { width: '58%' } }),
+            )),
+          )
+          : catalog !== null
+            ? h('div', { className: 'fm-main fm-anim' }, projectsCard())
+            : null,
+
+        h('div', { className: 'fm-foot' }, t('hint.readonly')),
+      ))
+    }
+
     function MemoryView(props) {
-      return h(Panel, props ?? {})
+      const sessionId = props?.sessionId
+      if (typeof sessionId === 'string' && sessionId !== '') return h(Panel, props ?? {})
+      return h(HubPanel, props ?? {})
     }
 
     /** 当前对话页右上角的「元记忆」按钮：点击切到主面板。 */
