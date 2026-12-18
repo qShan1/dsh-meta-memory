@@ -179,7 +179,7 @@ node scripts/import.mjs <项目目录> memory.json --replace
 - 向后兼容的新功能：`1.x.0`
 - 不兼容的大改：`2.0.0`
 
-首个公开版本为 `1.0.0`；开发过程中不预支大版本号。当前版本见 `package.json` 与 `CHANGELOG.md`。
+当前版本为 `1.0.1`；开发过程中不预支大版本号，具体版本见 `package.json` 与 `CHANGELOG.md`。
 
 ## 许可
 

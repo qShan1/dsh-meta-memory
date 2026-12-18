@@ -11,6 +11,7 @@ import { MEMORY_FILE, getSection } from '../engine/store.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const mcpPath = join(root, 'bin', 'meta-memory-mcp.mjs')
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
 function startMcp(workspace, extra = []) {
   const child = spawn(process.execPath, [mcpPath, '--workspace', workspace, ...extra], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -49,6 +50,7 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
   try {
     const init = await request('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
     assert.equal(init.result.serverInfo.name, 'meta-memory')
+    assert.equal(init.result.serverInfo.version, pkg.version)
     assert.equal(init.result.capabilities.tools.listChanged, false)
     notify('notifications/initialized', {})
     const list = await request('tools/list', {})

@@ -1,6 +1,6 @@
 {
   "name": "dsh-meta-memory",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": false,
   "type": "module",
   "description": "元记忆：DeepSeek Harness 的项目记忆插件。多文件 Markdown、短提示注入、智能体工具、只读面板、MCP 桥与可移植导出。",

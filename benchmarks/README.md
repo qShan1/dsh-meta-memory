@@ -1,4 +1,4 @@
-# 重构基准与兼容记录（1.0.0 → 多文件内核，未发版）
+# 重构基准与兼容记录（1.0.0 → 1.0.1 多文件内核）
 
 所有数据均为本机实测（Windows，Node v22.23.2），可由 `scripts/bench.mjs` 复现：
 
@@ -57,4 +57,4 @@ fixture 40 条 = 9673 字符，200 条 = 52173 字符。基线文件 `baseline-1
 - 存储：Markdown 是唯一事实源。根 `PROJECT_MEMORY.md` 保留入口与「接手」区；其余主题在 `.projectmemory/<标题>-<hash>.md`。旧单文件仍可读（`layout: 'legacy'`），首次写入自动迁移，也可调用 `migrateLegacyMemory(root)`；迁移中目标分片冲突或 journal 写入失败会中止且不改原文件。索引与快照只在进程内，可随时重建（`rebuildIndex(root)` / `clearMemoryCache()`），不落盘。
 - 敏感信息拦截、单条 8000 字符上限、跨进程锁超时文案、导出/导入 `meta-memory/v2` 格式保持。
 - 测试：`node --test test/*.test.mjs` 共 84 项全过，`node scripts/doctor.mjs` 全 PASS；覆盖多文件迁移与重复标题合并、BOM/标题兜底、敏感信息、expectedRevision、快照外部改动即时失效、锁残留回收、临时文件清理、自然排序、导入查重、MCP 只读参数与 revision/错误脱敏、客户端失败路径与错误口径、临时 profile 安装/卸载/doctor 回归，以及 CI 中的 doctor 冒烟。
-- 版本：保持 `1.0.0`，未升版本、未发 Release。
+- 版本：`1.0.1`。
