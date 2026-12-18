@@ -90,7 +90,6 @@ test('注册：一段注入 + 七个工具 + 三条路由，不注册直写守�
     assert.equal(s.host.routes.size, 0)
     assert.equal(s.host.tools.size, 0)
     assert.equal(s.host.sections.length, 0)
-    assert.equal((s.host.listeners.get('tools/pre-execute') ?? []).length, 0, '清理后审批监听应移除')
   } finally { s.cleanup() }
 })
 
@@ -365,55 +364,109 @@ test('用户习惯与自进化：默认关闭不注入；开启后工具写入�
   }
 })
 
-test('设置工具审批门：查看与修改都返回 ask，普通工具放行；无审批监听时不注册设置工具', async () => {
+test('设置工具确认卡：每次有效调用先向用户申请，拒绝时不读不写；非法参数不弹卡', async () => {
   const s = setup()
   try {
     const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
-    plugin.apply(host.ctx, {})
+    let reply = ['拒绝']
+    const seen = []
+    host.services.userQuestions = {
+      ask: async (request) => {
+        seen.push(request)
+        return { answers: [{ id: request.questions[0].id, selected: reply }] }
+      },
+    }
+    plugin.apply(host.ctx, { maxInjectChars: 600 })
+    const tool = host.tools.get('meta_memory_settings')
     const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
 
-    const getGate = await host.preExecute({ name: 'meta_memory_settings', arguments: { action: 'get' }, agent: exec.agent })
-    assert.equal(getGate.kind, 'ask')
-    assert.ok(getGate.reason.includes('查看元记忆设置'))
-    assert.equal(getGate.displayReason.zh, getGate.reason)
-    assert.ok(getGate.displayReason.en.includes('view'))
+    const deniedGet = await tool.execute({ action: 'get' }, exec)
+    assert.equal(deniedGet.ok, false)
+    assert.equal(deniedGet.code, 'USER_CONSENT_DENIED')
+    assert.equal(deniedGet.settings, undefined)
+    assert.equal(deniedGet.habits, undefined)
+    assert.equal(seen.length, 1)
+    const question = seen[0].questions[0]
+    assert.equal(seen[0].agent, exec.agent)
+    assert.equal(question.intent.kind, 'approval')
+    assert.deepEqual(question.options.map((item) => item.label), ['允许一次', '拒绝'])
+    assert.equal(question.intent.approve, '允许一次')
+    assert.equal(question.intent.reject, '拒绝')
+    assert.ok(question.question.includes('查看元记忆设置'))
+    assert.equal(typeof question.detail, 'string')
 
-    const updateGate = await host.preExecute({
-      name: 'meta_memory_settings',
-      arguments: { action: 'update', maxInjectChars: 800, autoHabits: true },
-      agent: exec.agent,
-    })
-    assert.equal(updateGate.kind, 'ask')
-    assert.ok(updateGate.reason.includes('注入预算（maxInjectChars）600 → 800'))
-    assert.ok(updateGate.reason.includes('自动累积用户习惯（autoHabits）关 → 开'))
-    assert.ok(updateGate.displayReason.en.includes('600 -> 800'))
+    reply = ['允许一次']
+    const got = await tool.execute({ action: 'get' }, exec)
+    assert.equal(got.ok, true)
+    assert.equal(seen.length, 2, '每次调用都要重新确认')
+    assert.equal(seen[1].questions[0].question, question.question)
 
-    const normalGate = await host.preExecute({ name: 'meta_memory_search', arguments: { query: 'SQLite' }, agent: exec.agent })
-    assert.deepEqual(normalGate, { kind: 'allow' }, '普通记忆工具不弹审批')
+    reply = ['拒绝']
+    const deniedUpdate = await tool.execute({ action: 'update', maxInjectChars: 800 }, exec)
+    assert.equal(deniedUpdate.ok, false)
+    assert.equal(deniedUpdate.code, 'USER_CONSENT_DENIED')
+    assert.ok(deniedUpdate.message.includes('未读取或修改'))
+    assert.equal(seen.length, 3)
+    assert.ok(seen[2].questions[0].question.includes('注入预算（maxInjectChars）600 → 800'))
+    assert.equal(host.settingsUpdates.length, 0, '拒绝后不能写入')
 
-    const invalidGate = await host.preExecute({
-      name: 'meta_memory_settings', arguments: { action: 'update', maxInjectChars: 99999 }, agent: exec.agent,
-    })
-    assert.deepEqual(invalidGate, { kind: 'allow' }, '参数非法不弹审批，交给工具返回校验错误')
-    const invalidGetGate = await host.preExecute({
-      name: 'meta_memory_settings', arguments: { action: 'get', inject: false }, agent: exec.agent,
-    })
-    assert.deepEqual(invalidGetGate, { kind: 'allow' })
+    reply = ['允许一次']
+    const updated = await tool.execute({ action: 'update', maxInjectChars: 800 }, exec)
+    assert.equal(updated.ok, true)
+    assert.equal(seen.length, 4)
+    assert.equal(host.settingsUpdates.length, 1)
 
+    const invalidRange = await tool.execute({ action: 'update', maxInjectChars: 99999 }, exec)
+    assert.equal(invalidRange.ok, false)
+    assert.equal(invalidRange.code, 'INVALID_ARGUMENT')
+    assert.ok(invalidRange.message.includes('200–4000'))
+    const invalidReadOnly = await tool.execute({ action: 'update', enabled: false }, exec)
+    assert.equal(invalidReadOnly.ok, false)
+    assert.equal(invalidReadOnly.code, 'INVALID_ARGUMENT')
+    const invalidGet = await tool.execute({ action: 'get', inject: false }, exec)
+    assert.equal(invalidGet.ok, false)
+    const invalidAction = await tool.execute({ action: 'remove' }, exec)
+    assert.equal(invalidAction.ok, false)
+    assert.equal(seen.length, 4, '非法参数不弹确认卡、不读不写')
+
+    delete host.services.userQuestions
+    const unavailable = await tool.execute({ action: 'get' }, exec)
+    assert.equal(unavailable.ok, false)
+    assert.equal(unavailable.code, 'CONSENT_UNAVAILABLE')
+    assert.equal(unavailable.settings, undefined)
+
+    host.services.userQuestions = {
+      async ask() {
+        const error = new Error('delegated')
+        error.code = 'DELEGATED_CALLER'
+        throw error
+      },
+    }
+    const delegated = await tool.execute({ action: 'update', inject: false }, exec)
+    assert.equal(delegated.ok, false)
+    assert.equal(delegated.code, 'CONSENT_DELEGATED')
+    assert.equal(host.settingsUpdates.length, 1)
+
+    host.services.userQuestions = {
+      async ask() {
+        const error = new Error('aborted')
+        error.code = 'ASK_ABORTED'
+        throw error
+      },
+    }
+    const cancelled = await tool.execute({ action: 'get' }, exec)
+    assert.equal(cancelled.ok, false)
+    assert.equal(cancelled.code, 'CONSENT_CANCELLED')
+
+    // 关闭工具时不弹确认卡，直接返回停用提示。
     const offHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    let asked = 0
+    offHost.services.userQuestions = { async ask() { asked += 1; return { answers: [] } } }
     plugin.apply(offHost.ctx, { tools: false })
-    const offGate = await offHost.preExecute({ name: 'meta_memory_settings', arguments: { action: 'get' }, agent: exec.agent })
-    assert.deepEqual(offGate, { kind: 'allow' }, '工具关闭时直接由工具体返回停用提示')
     const offResult = await offHost.tools.get('meta_memory_settings').execute({ action: 'get' }, exec)
     assert.equal(offResult.ok, false)
     assert.ok(offResult.message.includes('已关闭'))
-
-    const noEvents = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
-    delete noEvents.ctx.on
-    plugin.apply(noEvents.ctx, {})
-    assert.equal(noEvents.tools.has('meta_memory_settings'), false, '无法挂审批门时不注册设置工具，失败闭合')
-    assert.equal(noEvents.tools.has('meta_memory_search'), true, '普通工具仍正常注册')
-    assert.ok(noEvents.logs.some((line) => line.includes('meta_memory_settings')))
+    assert.equal(asked, 0)
   } finally { s.cleanup() }
 })
 
@@ -426,10 +479,15 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
   process.env.DSH_META_MEMORY_HOME = home
   try {
     const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    host.services.userQuestions = {
+      async ask(request) {
+        return { answers: [{ id: request.questions[0].id, selected: ['允许一次'] }] }
+      },
+    }
     plugin.apply(host.ctx, { maxInjectChars: 600, autoHabits: true })
     const tool = host.tools.get('meta_memory_settings')
     assert.ok(tool, '应注册 meta_memory_settings')
-    assert.ok(tool.description.includes('审批') && tool.description.includes('不会读取或修改'))
+    assert.ok(tool.description.includes('允许一次') && tool.description.includes('不会读取或修改'))
 
     const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
     const got = await tool.execute({ action: 'get' }, exec)
@@ -477,10 +535,19 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
 
     // 没有项目目录也能查看设置（设置是全局的）。
     const emptyHost = fakeHost({ cwd: '', defaultDirectory: '' })
+    emptyHost.services.userQuestions = {
+      async ask(request) {
+        return { answers: [{ id: request.questions[0].id, selected: ['允许一次'] }] }
+      },
+    }
     plugin.apply(emptyHost.ctx, {})
     const fromNowhere = await emptyHost.tools.get('meta_memory_settings').execute({ action: 'get' }, {})
-    assert.equal(fromNowhere.ok, true)
-    assert.equal(fromNowhere.settings.httpApi, true)
+    assert.equal(fromNowhere.ok, false, '没有关联会话时不能跳过确认')
+    assert.equal(fromNowhere.code, 'CONSENT_UNAVAILABLE')
+    const emptyExec = { agent: { session: { id: 's', header: {} } } }
+    const withAgent = await emptyHost.tools.get('meta_memory_settings').execute({ action: 'get' }, emptyExec)
+    assert.equal(withAgent.ok, true)
+    assert.equal(withAgent.settings.httpApi, true)
 
     delete host.services.settings
     const missing = await tool.execute({ action: 'update', inject: false }, exec)

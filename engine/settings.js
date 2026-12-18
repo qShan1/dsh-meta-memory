@@ -143,6 +143,77 @@ export function settingsApprovalReason(config, args, lang = 'zh') {
     : `允许智能体修改元记忆设置吗？将调整：${changes}。`
 }
 
+export const SETTINGS_CONSENT_ALLOW = '允许一次'
+export const SETTINGS_CONSENT_DENY = '拒绝'
+const SETTINGS_CONSENT_ID = 'meta_memory_settings_consent'
+
+/**
+ * 通过 DSH userQuestions 向用户发起一次显式确认。
+ * 必须等用户在卡片上选择“允许一次”才返回 allowed；拒绝、取消、超时、无确认界面
+ * 或子智能体调用都失败闭合，且发生在读取设置或写入设置之前。
+ */
+export async function requestSettingsConsent(ctx, exec, args, config) {
+  const parsed = parseSettingsArgs(args)
+  if (parsed.error !== undefined) return { allowed: false, code: 'INVALID_ARGUMENT', message: parsed.error }
+  const reasonZh = settingsApprovalReason(config ?? {}, args, 'zh') ?? '允许智能体执行元记忆设置操作吗？'
+  const reasonEn = settingsApprovalReason(config ?? {}, args, 'en') ?? reasonZh
+  const questions = service(ctx, 'userQuestions')
+  if (questions === undefined || typeof questions.ask !== 'function') {
+    return { allowed: false, code: 'CONSENT_UNAVAILABLE', message: '当前环境无法发起用户确认（缺少用户提问服务），未读取或修改设置。' }
+  }
+  if (exec === null || exec === undefined || exec.agent === undefined || exec.agent === null) {
+    return { allowed: false, code: 'CONSENT_UNAVAILABLE', message: '当前调用没有关联会话，无法向用户申请确认，未读取或修改设置。' }
+  }
+  const detailZh = '本次确认只对当前调用生效，不会记住授权；拒绝后不会读取或修改任何元记忆设置。'
+  const detailEn = 'This confirmation applies only to this call and is not remembered; declining leaves meta-memory settings untouched.'
+  let result
+  try {
+    result = await questions.ask({
+      agent: exec.agent,
+      ...(exec.signal === undefined ? {} : { signal: exec.signal }),
+      questions: [{
+        id: SETTINGS_CONSENT_ID,
+        header: '元记忆设置',
+        question: reasonZh,
+        detail: detailZh,
+        options: [
+          { label: SETTINGS_CONSENT_ALLOW, description: '仅本次调用允许智能体执行该操作。' },
+          { label: SETTINGS_CONSENT_DENY, description: '不读取、不修改任何设置。' },
+        ],
+        intent: {
+          kind: 'approval',
+          approve: SETTINGS_CONSENT_ALLOW,
+          reject: SETTINGS_CONSENT_DENY,
+          display: {
+            question: { zh: reasonZh, en: reasonEn },
+            detail: { zh: detailZh, en: detailEn },
+            approve: { zh: SETTINGS_CONSENT_ALLOW, en: 'Allow once' },
+          },
+        },
+      }],
+    })
+  } catch (error) {
+    const code = typeof error?.code === 'string' ? error.code : ''
+    if (code === 'DELEGATED_CALLER') {
+      return { allowed: false, code: 'CONSENT_DELEGATED', message: '子智能体不能调整元记忆设置，请由主会话向用户确认。' }
+    }
+    if (code === 'ASK_ABORTED' || code === 'ASK_TIMED_OUT' || code === 'ASK_CANCELLED') {
+      return { allowed: false, code: 'CONSENT_CANCELLED', message: '用户确认已取消或超时，未读取或修改设置。' }
+    }
+    if (code === 'NO_PROVIDER' || code === 'PROVIDER_ERROR') {
+      return { allowed: false, code: 'CONSENT_UNAVAILABLE', message: '当前环境没有可用的用户确认界面，未读取或修改设置。' }
+    }
+    const reason = error instanceof Error && error.message !== '' ? `（${redactLocalPaths(error.message)}）` : ''
+    return { allowed: false, code: 'CONSENT_UNAVAILABLE', message: `未能获得用户确认${reason}，未读取或修改设置。` }
+  }
+  const answer = Array.isArray(result?.answers) ? result.answers.find((item) => item?.id === SETTINGS_CONSENT_ID) : undefined
+  const selected = Array.isArray(answer?.selected) ? answer.selected : []
+  const custom = typeof answer?.custom === 'string' ? answer.custom.trim() : ''
+  const allowed = selected.length === 1 && selected[0] === SETTINGS_CONSENT_ALLOW && custom === ''
+  if (!allowed) return { allowed: false, code: 'USER_CONSENT_DENIED', message: '用户未同意本次操作，未读取或修改元记忆设置。' }
+  return { allowed: true }
+}
+
 /** 调 DSH 设置服务保存 patch；错误统一成可读 code/message。 */
 export async function updateSettings(ctx, patch) {
   const settings = service(ctx, 'settings')

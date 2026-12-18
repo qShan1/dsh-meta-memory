@@ -2,6 +2,11 @@
 
 本项目采用里程碑式版本管理：只在有明确发布内容时更新版本号，不为每个小修复单独递增。
 
+## 1.0.4
+
+- 修复设置工具在「完全权限」（`approval=never`）会话下被自动拒绝的问题：确认环节从 DSH 系统审批（`tools/pre-execute → ask`）改为元记忆自己的用户确认卡片（`userQuestions.ask`，`intent.kind = "approval"`，选项为“允许一次”/“拒绝”）。现在无论会话权限预设是「完全权限」还是「工作区内修改」，每次调用 `meta_memory_settings` 都会先询问用户；只有选择“允许一次”才读取或修改设置，拒绝、关闭、取消、超时、无确认界面或子智能体调用都不会执行，且不记住授权。
+- 非法参数（越界预算、修改只读字段 `enabled`/`httpApi`、未知 action）在发起确认前直接返回 `INVALID_ARGUMENT`，不弹确认卡、不读不写；工具关闭时直接返回停用提示。
+
 ## 1.0.3
 
 - 新增智能体设置工具 `meta_memory_settings`：`action:"get"` 读取当前插件设置（含只读 `enabled`、`httpApi`）与跨项目用户习惯预览；`action:"update"` 修改 `inject`、`tools`、`maxInjectChars`（200–4000）、`autoHabits`、`autoEvolve`。仅 `autoHabits`、`autoEvolve` 和预算等可改字段写入 DSH 设置服务，非法参数直接返回校验错误。
