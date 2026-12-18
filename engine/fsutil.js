@@ -2,7 +2,7 @@
 // 锁文件放在系统临时目录，按记忆根路径哈希隔离；不抢占活跃锁，超时直接报错。
 
 import { randomBytes } from 'node:crypto'
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { sha1 } from './format.js'
@@ -42,7 +42,25 @@ function alive(pid) {
   try { process.kill(pid, 0); return true } catch { return false }
 }
 
-/** 跨进程锁：临时目录里的独占锁文件，持有者已退出则回收；超时直接失败，不抢活跃锁。 */
+const LOCK_STALE_MS = 200
+
+function lockPid(content) {
+  const m = /^(\d+):\d+:.+$/.exec(String(content ?? '').trim())
+  if (m === null) return null
+  const pid = Number(m[1])
+  return Number.isFinite(pid) && pid > 0 ? pid : null
+}
+
+function staleUnwrittenLock(lock) {
+  try {
+    const st = statSync(lock, { throwIfNoEntry: false })
+    return st !== undefined && Date.now() - st.mtimeMs > LOCK_STALE_MS
+  } catch {
+    return false
+  }
+}
+
+/** 跨进程锁：临时目录里的独占锁文件，持有者已退出或残留空锁/损坏锁过宽限期后回收；超时直接失败。 */
 export async function withLock(root, fn) {
   const lock = join(tmpdir(), `dsh-memory-${sha1(String(root))}.lock`)
   const token = `${process.pid}:${Date.now()}:${randomBytes(6).toString('hex')}`
@@ -57,10 +75,17 @@ export async function withLock(root, fn) {
     } catch (error) {
       if (error?.code !== 'EEXIST') throw error
       try {
-        const content = readFileSync(lock, 'utf8')
-        const pid = Number.parseInt(content.split(':')[0], 10)
-        if (Number.isFinite(pid) && pid > 0 && !alive(pid)) { unlinkSync(lock); continue }
-      } catch { /* 锁刚好被释放或不可读，重试 */ }
+        const pid = lockPid(readFileSync(lock, 'utf8'))
+        if (pid !== null) {
+          if (!alive(pid)) { unlinkSync(lock); continue }
+        } else if (staleUnwrittenLock(lock)) {
+          unlinkSync(lock)
+          continue
+        }
+      } catch (error2) {
+        if (error2?.code === 'ENOENT') continue
+        /* 锁刚好被释放或暂时不可读，重试 */
+      }
       if (Date.now() > deadline) {
         const busy = new Error('另一个窗口正在写入记忆，请稍后重试。')
         busy.code = 'LOCK_TIMEOUT'

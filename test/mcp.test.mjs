@@ -70,11 +70,47 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
 
     const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', body: '- 使用 MCP 共享记忆' } })
     assert.equal(update.result.isError, undefined, JSON.stringify(update))
+    assert.match(update.result.content[0].text, /\[revision [0-9a-f]+\]/, 'MCP 写入成功应返回新 revision')
     assert.ok(getSection(workspace, '约定')?.body.includes('使用 MCP 共享记忆'), '非接手条目应写入 .projectmemory 分片并可读回')
     const append = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', mode: 'append', body: '- 追加一条约定' } })
     assert.equal(append.result.isError, undefined, JSON.stringify(append))
     assert.ok(getSection(workspace, '约定')?.body.includes('使用 MCP 共享记忆'))
     assert.ok(getSection(workspace, '约定')?.body.includes('追加一条约定'))
+  } finally {
+    child.kill()
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+})
+
+test('MCP：--read-only=true 也生效，不暴露写入工具', async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-mcp-ro-eq-'))
+  const workspace = join(sandbox, 'ws')
+  mkdirSync(workspace, { recursive: true })
+  writeFileSync(join(workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 目标\n', 'utf8')
+  const { child, request } = startMcp(workspace, ['--read-only=true'])
+  try {
+    const list = await request('tools/list', {})
+    assert.equal(list.result.tools.some((t) => t.name === 'meta_memory_update'), false)
+    const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: 'x', body: 'y' } })
+    assert.equal(update.result.isError, true)
+    assert.equal(readFileSync(join(workspace, MEMORY_FILE), 'utf8').includes('## x'), false)
+  } finally {
+    child.kill()
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+})
+
+test('MCP：错误消息不泄露本机绝对路径', async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-mcp-missing-'))
+  const workspace = join(sandbox, 'missing-ws')
+  const { child, request } = startMcp(workspace)
+  try {
+    const result = await request('tools/call', { name: 'meta_memory_list', arguments: {} })
+    assert.equal(result.result.isError, true)
+    const message = result.result.content[0].text
+    assert.ok(message.includes('工作区不存在或不可读'))
+    assert.equal(message.includes(sandbox), false, '不应回传本机临时目录路径')
+    assert.equal(message.includes(workspace), false)
   } finally {
     child.kill()
     rmSync(sandbox, { recursive: true, force: true })

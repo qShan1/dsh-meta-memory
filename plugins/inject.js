@@ -1,8 +1,8 @@
 // 系统提示注入：只注入一段很短的项目元记忆提示（用法 + 接手区 + 其余标题 + 异常健康提示）。
 //
 // 走 dsh-system-prompt 的公开契约：ctx.systemPrompt.section({ name, order, interpolate, text })
-// text 收到 AssembleContext（{ session?, scope?, signal? }）。同一会话内结果冻结，避免提示词抖动；
-// 项目里还没有 PROJECT_MEMORY.md 时返回空串，不占上下文。
+// text 收到 AssembleContext（{ session?, scope?, signal? }）。同一会话内非空结果冻结，避免提示词抖动；
+// 项目里还没有 PROJECT_MEMORY.md 时返回空串，不占上下文（且不冻结，便于本会话新建记忆后立即生效）。
 
 import { readMemory, HANDOFF_TITLE } from '../engine/store.js'
 import { assessMemory } from '../engine/health.js'
@@ -10,10 +10,20 @@ import { workspaceOfSession, service, bindEffect, rememberWorkspace } from '../e
 
 export const SECTION_ORDER = 3200
 
+/** 按 UTF-16 预算截断，但不把代理对切成孤立高/低代理。 */
+function safeSlice(text, max) {
+  if (max <= 0) return ''
+  if (text.length <= max) return text
+  let cut = max
+  const code = text.charCodeAt(cut - 1)
+  if (code >= 0xD800 && code <= 0xDBFF) cut -= 1
+  return text.slice(0, cut)
+}
+
 function clip(text, max) {
   if (max <= 0) return ''
   if (text.length <= max) return text
-  return `${text.slice(0, Math.max(0, max - 1))}…`
+  return `${safeSlice(text, Math.max(0, max - 1))}…`
 }
 
 function titleListing(others, limit) {
@@ -38,7 +48,7 @@ const HANDOFF_HINT = '…（接手区超长，整理时保留关键结论，勿�
 function clipHandoff(text, room) {
   if (room <= 0) return ''
   if (text.length <= room) return text
-  if (room >= HANDOFF_HINT.length + 20) return `${text.slice(0, room - HANDOFF_HINT.length).trimEnd()}${HANDOFF_HINT}`
+  if (room >= HANDOFF_HINT.length + 20) return `${safeSlice(text, room - HANDOFF_HINT.length).trimEnd()}${HANDOFF_HINT}`
   return clip(text, room)
 }
 

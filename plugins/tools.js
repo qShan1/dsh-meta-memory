@@ -1,7 +1,7 @@
 // 模型工具：meta_memory_search / meta_memory_read / meta_memory_health / meta_memory_update。
 // 走 dsh-tools 的公开契约：ctx.tools.register({ name, description, parameters, output: { schema, render }, execute })。
 
-import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE } from '../engine/store.js'
+import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, redactLocalPaths } from '../engine/store.js'
 import { toolSearch, toolList, toolRead, toolHealth, toolUpdate } from '../engine/actions.js'
 import { service, bindEffect, workspaceOfAgent, rememberWorkspace } from '../engine/host.js'
 
@@ -27,11 +27,13 @@ export function apply({ ctx, config, log }) {
       const root = workspaceOfAgent(ctx, exec?.agent)
       if (root === '') return { ...fallback, ok: false, message: '无法确定当前项目目录。' }
       rememberWorkspace(ctx, root)
-      return await body(args ?? {}, root)
+      const value = await body(args ?? {}, root)
+      if (value?.ok === false && typeof value.message === 'string') return { ...value, message: redactLocalPaths(value.message) }
+      return value
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       log.warn(`${name} 失败：${message}`)
-      return { ...fallback, ok: false, message }
+      return { ...fallback, ok: false, message: redactLocalPaths(message) }
     }
   }
   const register = (definition, label) => disposers.push(bindEffect(ctx, () => registry.register(definition), label))

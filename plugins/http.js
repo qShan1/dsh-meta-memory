@@ -8,7 +8,7 @@
 // 架构：路由表 + 统一错误码；每次请求从 store 的不可变快照取数据，响应带 revision 供面板判断是否变化。
 // 只服务人看的面板概览与分段正文；检索与健康度是 AI 工具（meta_memory_search / meta_memory_health），不暴露给人操作。
 
-import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR } from '../engine/store.js'
+import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, redactLocalPaths } from '../engine/store.js'
 import { assessMemory } from '../engine/health.js'
 import {
   service, bindEffect, listWorkspaces, knownWorkspaces, rememberWorkspace,
@@ -61,7 +61,7 @@ function hubPayload(ctx, config) {
     const health = assessMemory(memory)
     return {
       workspace: root,
-      state: config.enabled === false ? 'disabled' : health.status,
+      state: health.status,
       exists: memory.exists,
       layout: memory.layout,
       entries: memory.sections.length,
@@ -90,7 +90,7 @@ function table(ctx, config) {
         file: MEMORY_FILE,
         layout: memory.layout,
         shardDir: SHARD_DIR,
-        state: config.enabled === false ? 'disabled' : health.status,
+        state: health.status,
         handoff,
         health: {
           status: health.status,
@@ -180,7 +180,7 @@ export function apply({ ctx, config, log }) {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         log.warn(`面板接口 ${path} 出错：${message}`)
-        try { fail(res, 500, 'INTERNAL', `这个操作没能完成：${message}`) } catch { /* 响应已发出 */ }
+        try { fail(res, 500, 'INTERNAL', `这个操作没能完成：${redactLocalPaths(message)}`) } catch { /* 响应已发出 */ }
       }
     }
   }

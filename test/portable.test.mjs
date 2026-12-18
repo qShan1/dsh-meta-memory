@@ -50,6 +50,18 @@ test('导入：默认合并，replace 模式整份替换，非法格式拒绝', 
     assert.equal(replaced.ok, true, replaced.message)
     assert.deepEqual(readMemory(s.workspace).sections.map((x) => x.title), ['只留一条'])
 
+    const dup = await importMemory(s.workspace, {
+      format: FORMAT_ID,
+      sections: [
+        { title: '重复', body: '- 第一份' },
+        { title: '重复', body: '- 第二份' },
+      ],
+    })
+    assert.equal(dup.ok, false)
+    assert.equal(dup.imported, 0)
+    assert.match(dup.message, /重复标题/)
+    assert.equal(readMemory(s.workspace).sections.some((x) => x.title === '重复'), false, '重复导入被拒时不写入任何条目')
+
     const bad = await importMemory(s.workspace, { format: 'other/v1', sections: [] })
     assert.equal(bad.ok, false)
     const secret = await importMemory(s.workspace, {

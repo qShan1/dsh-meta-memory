@@ -418,7 +418,7 @@ test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入�
     ok: true,
     scope: 'hub',
     projects: [
-      { workspace: 'E:/demo/project', state: 'attention', exists: true, entries: 2, chars: 120, totalLines: 7, updatedAt: Date.now(), issues: ['handoff_missing'] },
+      { workspace: 'E:/demo/project', state: 'attention', exists: true, entries: 2, chars: 120, totalLines: 7, updatedAt: Date.now(), issues: ['no_handoff'] },
     ],
     status: OVERVIEW.status,
   }
@@ -471,4 +471,81 @@ test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入�
 
   assert.ok(source.includes('overview?scope=hub'))
   assert.ok(source.includes("params.set('workspace', workspace)"), '总控进入项目详情后请求要带 workspace 参数')
+})
+
+test('失败路径与口径：错误码文案统一、不可读不误报 404、需整理与不可读分开统计', () => {
+  assert.equal((source.match(/function errorTextFor/g) ?? []).length, 1, 'Panel 与总控共用一份错误文案转换')
+  for (const code of ["'DISABLED'", "'FORBIDDEN'", "'TIMEOUT'", "'NETWORK'"]) {
+    assert.ok(source.includes(code), `错误文案应区分 ${code}`)
+  }
+  assert.ok(source.includes("t('error.disabled')"))
+  assert.ok(source.includes("t('error.forbidden')"))
+  assert.ok(source.includes("t('error.unreadable')"))
+  assert.ok(source.includes("const attentionCount = projects.filter((project) => project.state === 'attention').length"))
+
+  const status = { enabled: true, inject: true, tools: true, maxInjectChars: 600 }
+  const base = {
+    ok: true,
+    revision: 'abc123',
+    workspace: 'E:/demo/project',
+    file: 'PROJECT_MEMORY.md',
+    state: 'error',
+    handoff: '',
+    tree: { exists: true, unreadable: true, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] },
+    status,
+  }
+  function mount(states, props) {
+    let stateIndex = 0
+    const createElement = (type, props2, ...children) => (typeof type === 'function'
+      ? type({ ...(props2 ?? {}), children })
+      : { type, props: props2 ?? {}, children })
+    const react = {
+      createElement,
+      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+      useRef: (initial) => ({ current: initial }),
+    }
+    const mod = loadClient()
+    const plugin = mod.factory(() => react)
+    const { ctx, registrations } = makeCtx()
+    plugin.apply(ctx)
+    const main = registrations.find((entry) => entry.options.name === 'main').component
+    return main({ t: (key) => key, ...(props ?? {}) })
+  }
+  function walk(node, visit) {
+    if (node === null || typeof node !== 'object') return
+    visit(node)
+    for (const child of node.children ?? []) walk(child, visit)
+  }
+
+  const unreadable = JSON.stringify(mount(['handoff', base, false, false, '', null, null, null], { sessionId: 's1' }))
+  assert.ok(unreadable.includes('error.unreadable'))
+  assert.equal(unreadable.includes('error.route'), false, '记忆不可读不应提示接口 404')
+
+  const errorProject = { workspace: 'E:/work/bad', state: 'error', exists: true, entries: 0, chars: 0, totalLines: 0, updatedAt: 1, issues: [] }
+  const attentionProject = { workspace: 'E:/work/todo', state: 'attention', exists: true, entries: 2, chars: 30, totalLines: 2, updatedAt: 2, issues: ['handoff_too_long'] }
+  const catalog = { ok: true, scope: 'hub', status, projects: [attentionProject, errorProject] }
+  const hub = mount([catalog, false, false, '', '', { query: '', filter: 'attention', sort: 'default' }])
+  assert.equal(hub.props['data-state'], 'attention')
+  const hubJson = JSON.stringify(hub)
+  assert.ok(hubJson.includes('E:/work/todo'))
+  assert.equal(hubJson.includes('E:/work/bad'), false, '需整理筛选不应混入不可读项目')
+  assert.ok(hubJson.includes('hub.projectChars'))
+
+  let attentionValue = null
+  walk(hub, (node) => {
+    if (node.props?.className === 'fm-stat' && JSON.stringify(node).includes('hub.statAttention')) {
+      walk(node, (inner) => {
+        if (inner.props?.className === 'n') attentionValue = inner.children[0]
+      })
+    }
+  })
+  assert.equal(attentionValue, 1, '需整理统计只计算 attention，不把 error 算进去')
+
+  const errorOnly = mount([{ ...catalog, projects: [errorProject] }, false, false, '', '', null])
+  assert.equal(errorOnly.props['data-state'], 'error')
+  const errorFiltered = JSON.stringify(mount([catalog, false, false, '', '', { query: '', filter: 'other', sort: 'default' }]))
+  assert.ok(errorFiltered.includes('E:/work/bad'))
+  assert.equal(errorFiltered.includes('E:/work/todo'), false)
 })

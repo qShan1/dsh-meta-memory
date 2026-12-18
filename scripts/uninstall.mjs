@@ -2,7 +2,7 @@
 // 不改 profile 的其它内容；不碰任何项目里的 PROJECT_MEMORY.md。
 // 用法：node scripts/uninstall.mjs [--profile <dir>]
 
-import { copyFileSync, existsSync, lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -17,7 +17,13 @@ if (!existsSync(profileFile)) {
   console.error(`[meta-memory] 找不到 profile：${profileFile}`)
   process.exit(1)
 }
-const pkg = JSON.parse(readFileSync(profileFile, 'utf8'))
+let pkg
+try {
+  pkg = JSON.parse(readFileSync(profileFile, 'utf8'))
+} catch (error) {
+  console.error(`[meta-memory] profile/package.json 不是合法 JSON：${error.message}`)
+  process.exit(1)
+}
 const stamp = new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)
 copyFileSync(profileFile, join(profileDir, `package.json.bak-${stamp}`))
 if (pkg.dependencies) delete pkg.dependencies[PACKAGE_NAME]
@@ -25,8 +31,14 @@ if (Array.isArray(pkg.dsh?.profile?.bundles)) {
   pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((entry) => entry !== PACKAGE_NAME)
 }
 const temp = `${profileFile}.tmp-${process.pid}`
-writeFileSync(temp, JSON.stringify(pkg, null, 2) + '\n', 'utf8')
-renameSync(temp, profileFile)
+try {
+  writeFileSync(temp, JSON.stringify(pkg, null, 2) + '\n', 'utf8')
+  renameSync(temp, profileFile)
+} catch (error) {
+  try { unlinkSync(temp) } catch { /* 临时文件可能未创建 */ }
+  console.error(`[meta-memory] 写入 profile/package.json 失败：${error.message}`)
+  process.exit(1)
+}
 const linkPath = join(profileDir, 'node_modules', ...PACKAGE_NAME.split('/'))
 try {
   const st = lstatSync(linkPath)

@@ -32,7 +32,6 @@ window.__ModuleLoader__.load({
       empty: 'state.empty',
       ready: 'state.ready',
       attention: 'state.attention',
-      disabled: 'state.disabled',
       error: 'state.error',
     }
 
@@ -54,13 +53,14 @@ window.__ModuleLoader__.load({
       'hub.statBudget': '注入预算',
       'hub.issuePrefix': '待整理：',
       'hub.projectEntries': '{count} 条',
+      'hub.projectChars': '{count} 字符',
       'hub.filterLabel': '筛选项目',
       'hub.filterPlaceholder': '按项目名或路径筛选',
       'hub.filterAll': '全部状态',
       'hub.filterAttention': '需整理',
       'hub.filterReady': '可正常使用',
       'hub.filterMissing': '未建立 / 空记忆',
-      'hub.filterOther': '其他（停用 / 不可读）',
+      'hub.filterOther': '其他（不可读）',
       'hub.sortLabel': '排序',
       'hub.sortDefault': '默认顺序',
       'hub.sortRecent': '最近更新',
@@ -76,28 +76,22 @@ window.__ModuleLoader__.load({
       'action.refresh': '刷新',
       'action.retry': '重试',
       'action.copy': '复制',
-      'action.open': '打开',
       'status.project': '项目',
       'status.entries': '条目',
       'status.chars': '字符',
       'status.lines': '正文行数',
       'status.updatedAt': '最近更新',
-      'status.inject': '注入',
       'status.injectOn': '注入已开',
       'status.injectOff': '注入已关',
-      'status.tools': '工具',
       'status.toolsOn': '工具已开',
       'status.toolsOff': '工具已关',
       'status.budget': '注入预算 ≤ {count} 字符',
-      'status.disabled': '插件已停用',
       'state.missing': '未建立',
       'state.empty': '空记忆',
       'state.ready': '可正常使用',
       'state.attention': '需整理',
       'state.attentionCount': '需整理 · {count} 项',
-      'state.disabled': '已停用',
       'state.error': '不可读',
-      'health.title': '状态检查',
       'health.ready': '可以正常使用',
       'health.readyHint': '接手区在，未发现偏长、重复、汇报式内容或敏感信息。',
       'health.attention': '有 {count} 项待整理',
@@ -122,6 +116,11 @@ window.__ModuleLoader__.load({
       'error.load': '加载失败：{message}',
       'error.auth': '登录状态已失效（{status}）：重新打开 DSH 或刷新页面。',
       'error.route': '接口未加载（404）：确认插件已启用并完全重启 DSH。',
+      'error.disabled': '元记忆插件已停用：在 DSH 插件设置里开启后重试。',
+      'error.forbidden': '没有权限访问这个项目的元记忆（仅限本人会话）。',
+      'error.unreadable': '记忆文件存在，但当前读不出来：检查文件权限、占用情况后重试。',
+      'error.network': '网络请求失败：确认 DSH 仍在运行后重试。',
+      'error.timeout': '请求超时：稍后重试。',
       'loading': '加载中…',
       'empty.noMemory': '这个项目还没有 PROJECT_MEMORY.md。',
       'empty.noMemoryHint': '在对话里告诉智能体要记住的内容，它会通过 meta_memory_update 写入；面板只读。',
@@ -151,13 +150,14 @@ window.__ModuleLoader__.load({
       'hub.statBudget': 'Inject budget',
       'hub.issuePrefix': 'To tidy: ',
       'hub.projectEntries': '{count} entries',
+      'hub.projectChars': '{count} chars',
       'hub.filterLabel': 'Filter projects',
       'hub.filterPlaceholder': 'Filter by project name or path',
       'hub.filterAll': 'All states',
       'hub.filterAttention': 'Needs tidy',
       'hub.filterReady': 'Ready to use',
       'hub.filterMissing': 'Not created / empty',
-      'hub.filterOther': 'Other (disabled / unreadable)',
+      'hub.filterOther': 'Other (unreadable)',
       'hub.sortLabel': 'Sort',
       'hub.sortDefault': 'Default order',
       'hub.sortRecent': 'Recently updated',
@@ -173,28 +173,22 @@ window.__ModuleLoader__.load({
       'action.refresh': 'Refresh',
       'action.retry': 'Retry',
       'action.copy': 'Copy',
-      'action.open': 'Open',
       'status.project': 'Project',
       'status.entries': 'Entries',
       'status.chars': 'Chars',
       'status.lines': 'Body lines',
       'status.updatedAt': 'Updated',
-      'status.inject': 'Injection',
       'status.injectOn': 'Injection on',
       'status.injectOff': 'Injection off',
-      'status.tools': 'Tools',
       'status.toolsOn': 'Tools on',
       'status.toolsOff': 'Tools off',
       'status.budget': 'Inject ≤ {count} chars',
-      'status.disabled': 'Plugin disabled',
       'state.missing': 'Not created',
       'state.empty': 'Empty',
       'state.ready': 'Ready to use',
       'state.attention': 'Needs tidy',
       'state.attentionCount': 'Needs tidy · {count}',
-      'state.disabled': 'Disabled',
       'state.error': 'Unreadable',
-      'health.title': 'Status check',
       'health.ready': 'Ready to use',
       'health.readyHint': 'Handoff exists and no length, duplicate, report-like or sensitive-content issues were found.',
       'health.attention': '{count} item(s) to tidy',
@@ -219,6 +213,11 @@ window.__ModuleLoader__.load({
       'error.load': 'Failed to load: {message}',
       'error.auth': 'Session expired ({status}): reopen DSH or refresh the page.',
       'error.route': 'API not loaded (404): make sure the plugin is enabled and DSH was fully restarted.',
+      'error.disabled': 'Meta Memory is disabled: enable the plugin in DSH settings and try again.',
+      'error.forbidden': 'You do not have access to this project\'s Meta Memory (owner session only).',
+      'error.unreadable': 'The memory file exists but cannot be read: check file permissions or locks and try again.',
+      'error.network': 'Network request failed: make sure DSH is still running and try again.',
+      'error.timeout': 'Request timed out: try again later.',
       'loading': 'Loading…',
       'empty.noMemory': 'This project has no PROJECT_MEMORY.md yet.',
       'empty.noMemoryHint': 'Tell the agent what to remember in chat; it writes via meta_memory_update. This panel is read-only.',
@@ -263,7 +262,7 @@ window.__ModuleLoader__.load({
   background:linear-gradient(90deg,transparent,var(--dsw-alias-state-business-primary,#4f6bed),transparent);
   animation:fm-flow 2.2s linear infinite;opacity:.55}
 [data-state="ready"] .fm-flow::after{animation-duration:4.6s;opacity:.32}
-[data-state="missing"] .fm-flow::after,[data-state="disabled"] .fm-flow::after{animation:none;opacity:0}
+[data-state="missing"] .fm-flow::after{animation:none;opacity:0}
 [data-state="empty"] .fm-flow::after{animation-duration:3.2s;opacity:.4}
 [data-state="attention"] .fm-flow::after{animation-duration:1.5s;opacity:.65}
 [data-state="error"] .fm-flow::after{background:linear-gradient(90deg,transparent,var(--dsw-alias-state-error-primary,#cf222e),transparent);animation-duration:1.1s}
@@ -288,7 +287,6 @@ window.__ModuleLoader__.load({
 [data-state="missing"] .fm-orb{background:transparent;border:1.5px dashed var(--dsw-alias-label-secondary,#57606a);animation:fm-orbit 4s linear infinite}
 [data-state="empty"] .fm-orb{background:transparent;border:1.5px solid var(--dsw-alias-label-secondary,#57606a);animation:fm-blink 1.8s ease-in-out infinite}
 [data-state="attention"] .fm-orb{animation:fm-pulse 1.5s ease-in-out infinite}
-[data-state="disabled"] .fm-orb{opacity:.35;animation:none}
 [data-state="error"] .fm-orb{background:var(--dsw-alias-state-error-primary,#cf222e);animation:fm-shake .9s ease-in-out infinite}
 .fm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;box-sizing:border-box;
   padding:5px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));
@@ -469,9 +467,26 @@ window.__ModuleLoader__.load({
           throw error
         }
         return data
+      } catch (error) {
+        if (error instanceof Error && error.status !== undefined) throw error
+        const wrapped = new Error(error instanceof Error ? error.message : String(error))
+        wrapped.status = 0
+        wrapped.code = error?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK'
+        throw wrapped
       } finally {
         clearTimeout(timer)
       }
+    }
+
+    function errorTextFor(t, failure) {
+      const status = Number(failure?.status ?? 0)
+      if (failure?.code === 'DISABLED') return t('error.disabled')
+      if (failure?.code === 'FORBIDDEN') return t('error.forbidden')
+      if (failure?.code === 'TIMEOUT') return t('error.timeout')
+      if (failure?.code === 'NETWORK') return t('error.network')
+      if (status === 401 || status === 403) return t('error.auth', { status })
+      if (status === 404 && !failure?.code) return t('error.route')
+      return t('error.load', { message: failure?.message ?? String(failure) })
     }
 
     async function copyText(value) {
@@ -609,12 +624,7 @@ window.__ModuleLoader__.load({
         }, 1600)
       }, [])
 
-      const errorText = useCallback((failure) => {
-        const status = Number(failure?.status ?? 0)
-        if (status === 401 || status === 403) return t('error.auth', { status })
-        if (status === 404 && !failure?.code) return t('error.route')
-        return t('error.load', { message: failure?.message ?? String(failure) })
-      }, [t])
+      const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
 
       const load = useCallback(async (silent = false) => {
         const mine = ++seq.current
@@ -769,7 +779,7 @@ window.__ModuleLoader__.load({
 
       function handoffTab() {
         if (overview === null) return null
-        if (tree.unreadable) return emptyCard('alert', t('state.error'), t('error.route'))
+        if (tree.unreadable) return emptyCard('alert', t('state.error'), t('error.unreadable'))
         const handoff = overview.handoff ?? ''
         if (handoff.trim() === '') {
           return tree.entries > 0
@@ -788,7 +798,7 @@ window.__ModuleLoader__.load({
 
       function outlineTab() {
         const sections = tree.sections ?? []
-        if (tree.unreadable) return emptyCard('alert', t('state.error'), t('error.route'))
+        if (tree.unreadable) return emptyCard('alert', t('state.error'), t('error.unreadable'))
         if (sections.length === 0) return missingGuide()
         return h('div', { className: 'fm-card' },
           h('div', { className: 'fm-card-head' },
@@ -1043,12 +1053,7 @@ window.__ModuleLoader__.load({
       const [viewPrefs, setViewPrefs] = useState(null)
       const seq = useRef(0)
 
-      const errorText = useCallback((failure) => {
-        const status = Number(failure?.status ?? 0)
-        if (status === 401 || status === 403) return t('error.auth', { status })
-        if (status === 404 && !failure?.code) return t('error.route')
-        return t('error.load', { message: failure?.message ?? String(failure) })
-      }, [t])
+      const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
 
       const load = useCallback(async (silent = false) => {
         const mine = ++seq.current
@@ -1113,7 +1118,7 @@ window.__ModuleLoader__.load({
         if (prefs.filter === 'other') return !['attention', 'ready', 'missing', 'empty'].includes(rowState)
         return true
       })
-      const stateRank = { attention: 0, error: 1, missing: 2, empty: 3, ready: 4, disabled: 5 }
+      const stateRank = { attention: 0, error: 1, missing: 2, empty: 3, ready: 4 }
       const sortedProjects = [...filteredProjects].sort((a, b) => {
         if (prefs.sort === 'recent') return (b.updatedAt ?? 0) - (a.updatedAt ?? 0)
         if (prefs.sort === 'name') {
@@ -1131,17 +1136,19 @@ window.__ModuleLoader__.load({
       const hasActiveFilter = query !== '' || prefs.filter !== 'all'
       const busy = loading || refreshing
       const firstLoad = loading && catalog === null
-      const attentionCount = projects.filter((project) => project.state === 'attention' || project.state === 'error').length
+      const attentionCount = projects.filter((project) => project.state === 'attention').length
       const createdCount = projects.filter((project) => project.exists === true).length
       const hubState = catalog === null || projects.length === 0
         ? 'missing'
         : attentionCount > 0
           ? 'attention'
-          : projects.some((project) => project.state === 'ready')
-            ? 'ready'
-            : projects.some((project) => project.state === 'empty')
-              ? 'empty'
-              : (projects[0].state ?? 'missing')
+          : projects.some((project) => project.state === 'error')
+            ? 'error'
+            : projects.some((project) => project.state === 'ready')
+              ? 'ready'
+              : projects.some((project) => project.state === 'empty')
+                ? 'empty'
+                : (projects[0].state ?? 'missing')
 
       function pill(key, on, onText, offText) {
         return h('span', { className: `fm-pill${on ? ' live' : ''}`, key },
@@ -1262,6 +1269,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'fm-item-side' },
                   h('span', { className: 'fm-badge' }, t(STATES[rowState] ?? 'state.missing')),
                   h('span', { className: 'fm-badge' }, t('hub.projectEntries', { count: project.entries ?? 0 })),
+                  h('span', { className: 'fm-badge' }, t('hub.projectChars', { count: project.chars ?? 0 })),
                   h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
                 ),
               ),

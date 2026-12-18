@@ -18,6 +18,13 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Run tests
         run: npm test
+      - name: Smoke doctor
+        run: |
+          PROFILE="$RUNNER_TEMP/dsh-profile"
+          mkdir -p "$PROFILE/node_modules"
+          printf '{"dependencies":{"dsh-meta-memory":"link:%s"},"dsh":{"profile":{"bundles":["dsh-meta-memory"]}}}\n' "$PWD" > "$PROFILE/package.json"
+          ln -s "$PWD" "$PROFILE/node_modules/dsh-meta-memory"
+          node scripts/doctor.mjs --profile "$PROFILE"
       - name: Smoke MCP server
         run: |
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}' \

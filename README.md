@@ -5,7 +5,7 @@ DeepSeek Harness 的项目记忆插件。把项目根目录的记忆文件变成
 - **多文件 Markdown 事实源**：项目根 `PROJECT_MEMORY.md` 是入口与「接手」区，主题详情放在 `.projectmemory/` 的独立 Markdown 分片里，可直接阅读、编辑和版本管理；旧单文件在首次写入时自动迁移。
 - **短提示注入**：只在检测到记忆文件时注入一小段接手提示，默认不超过 600 字符；其余条目按完整标题列出，预算不够时省略并加 `…`。
 - **智能体工具**：`meta_memory_list`（完整目录）、`meta_memory_search`、`meta_memory_read`（附 `revision`）、`meta_memory_health`（只读整理清单）、`meta_memory_update`（`upsert` / `append` / `delete`，支持 `expectedRevision` 防覆盖）。
-- **只读面板与总控**：左侧栏「元记忆」是项目级总控台，汇总活跃会话与最近用过的项目（默认目录只有确实已有记忆才列入，不把 DSH profile 当项目），显示状态、条目数和更新时间，点进去看单项目只读详情；对话页标签仍只展示当前会话项目。支持长记忆目录双栏浏览，状态用 CSS 动效表示。
+- **只读面板与总控**：左侧栏「元记忆」是项目级总控台，汇总活跃会话与最近用过的项目（默认目录只有确实已有记忆才列入，不把 DSH profile 当项目），显示状态、条目数、字符数和更新时间，点进去看单项目只读详情；对话页标签仍只展示当前会话项目。支持长记忆目录双栏浏览，状态用 CSS 动效表示。
 - **MCP 桥**：内置零依赖 stdio MCP 服务，让 Claude Code、Codex、Cursor 等 MCP 客户端共享同一份项目记忆。
 - **可移植导出**：支持导出/导入 `meta-memory/v2` JSON，方便备份和跨工具迁移。
 - **零依赖、无后台任务、不轮询、不联网**。
@@ -54,7 +54,7 @@ node scripts/uninstall.mjs
 记忆以 Markdown 为唯一事实源，分两层：
 
 - 项目根 `PROJECT_MEMORY.md`：入口文件，保留一级标题和 `## 接手` 区，供新会话开头短注入。
-- `.projectmemory/<标题>-<短哈希>.md`：每个主题一个分片，首行是 `# 标题`，其余为正文。
+- `.projectmemory/<标题>-<短哈希>.md`：每个主题一个分片，首行是 `# 标题`，其余为正文；以行首 `## ` 开头的行会被当成新条目标题，因此正文里不要自己写二级标题（需要层级时用 `###` 或列表）。
 
 ```markdown
 # 项目记忆
@@ -85,7 +85,7 @@ node scripts/uninstall.mjs
 
 更新条目时：`upsert` 覆盖整条，`append` 只向已有条目末尾追加正文（条目不存在时拒绝，合并后仍校验单条上限与敏感信息），`delete` 删除整条。注入里的标题列表被省略或整理前需要总览时，用 `meta_memory_list` 查看全部条目的标题、来源文件、行数、字符数和摘要，再用 `meta_memory_read` 读全文。
 
-`meta_memory_read`、`meta_memory_list`、`meta_memory_health` 和成功的 `meta_memory_update` 会返回 `revision`；MCP 的 `meta_memory_read` 输出末尾附 `[revision ...]`。覆盖已有条目时可把读取时的 `revision` 作为 `expectedRevision` 传给 `meta_memory_update`：如果读取后内容被改过，会拒绝写入并返回 `REVISION_CONFLICT` 和当前 `revision`，重新读取后再写，避免悄悄覆盖其他改动。不传 `expectedRevision` 时保持原有行为。
+`meta_memory_read`、`meta_memory_list`、`meta_memory_health` 和成功的 `meta_memory_update` 会返回 `revision`；MCP 输出里 `meta_memory_read` 与成功的 `meta_memory_update` 末尾附 `[revision ...]`。覆盖已有条目时可把读取时的 `revision` 作为 `expectedRevision` 传给 `meta_memory_update`：如果读取后内容被改过，会拒绝写入并返回 `REVISION_CONFLICT` 和当前 `revision`，重新读取后再写，避免悄悄覆盖其他改动。不传 `expectedRevision` 时保持原有行为。
 
 性能基准、体积对比与兼容说明见 `benchmarks/README.md`。
 
@@ -97,14 +97,14 @@ node scripts/uninstall.mjs
 - `duplicate_titles` / `duplicate_content`：标题重复，或多个主题分片里出现同一行内容（只比较主题分片，忽略接手区摘要，避免把正常摘要误报成重复）。
 - `report_like`：同一段里混入两类以上面向人的汇报信号（基准数字、测试计数、提交/发布记录）。
 - `long_sections` / `long_memory`：单条偏大，或整体条目/字符过多。
-- `sensitive`：疑似包含密钥、令牌、内网地址等敏感信息。
+- `sensitive`：疑似包含密钥、令牌、URL 内嵌凭据、JWT、私钥、内网地址等敏感信息。
 
-状态值：`ready`（可正常使用）、`attention`（有 N 项待整理）、`missing`（未建立）、`empty`（空记忆）、`error`（不可读）。面板会直接显示“可以正常使用”或“有 N 项待整理”及原因，待整理卡片附带“复制整理提示”按钮，复制后可发给对话里的智能体；总控列表里“需整理”的项目下方显示第一条原因。需要整理时，在对话里让智能体调用 `meta_memory_health` 查看建议，再用 `meta_memory_update` 修改。
+状态值：`ready`（可正常使用）、`attention`（有 N 项待整理）、`missing`（未建立）、`empty`（空记忆）、`error`（不可读）。面板会直接显示“可以正常使用”或“有 N 项待整理”及原因，待整理卡片附带“复制整理提示”按钮，复制后可发给对话里的智能体；总控列表里“需整理”的项目下方显示最多两条原因（超过时加省略号）。需要整理时，在对话里让智能体调用 `meta_memory_health` 查看建议，再用 `meta_memory_update` 修改。插件在配置里关闭时不注册路由，面板请求会得到明确的停用提示。
 
 ## 面板与总控
 
 - 左侧栏「元记忆」是项目级总控台：展示注入/工具开关与预算，列出已知项目的状态、条目数、字符数和最近更新时间，选择一个项目后进入单项目只读视图（接手区 / 目录），可返回总控。
-- 总控项目超过 1 个时显示筛选工具栏：按项目名/路径筛选、按状态筛选（全部 / 需整理 / 可正常使用 / 未建立 / 其他）、排序（默认顺序 / 最近更新 / 需整理优先 / 名称），并显示“显示 N / M 个项目”和无匹配时的清除筛选；只有 1 个项目时不显示，避免干扰。这里只筛选项目列表，不提供记忆内容搜索。
+- 总控项目超过 1 个时显示筛选工具栏：按项目名/路径筛选、按状态筛选（全部 / 需整理 / 可正常使用 / 未建立 / 空记忆 / 其他：不可读）、排序（默认顺序 / 最近更新 / 需整理优先 / 名称），并显示“显示 N / M 个项目”和无匹配时的清除筛选；只有 1 个项目时不显示，避免干扰。这里只筛选项目列表，不提供记忆内容搜索。
 - 对话页里的「元记忆」标签只展示当前会话的项目，不混入其他项目。
 - 已知项目来自活跃会话工作目录、本进程最近打开或注入/读写过的项目目录，以及确实已有 `PROJECT_MEMORY.md` 的默认目录；不会把 DSH profile 当项目，也不扫描磁盘或保存项目注册表，重启后随会话重新积累。
 - 面板接口只读：`/dsh-meta-memory/api/overview?scope=hub`（总控目录）、`/overview?workspace=...`（项目概览）、`/section?...`（条目正文）。
@@ -151,7 +151,7 @@ node scripts/uninstall.mjs
 }
 ```
 
-加 `--read-only` 可只开放检索、读取和健康度工具，不提供写入工具。也可以用环境变量 `META_MEMORY_WORKSPACE` 指定项目目录。
+加 `--read-only`（或 `--read-only=true`）可只开放检索、读取和健康度工具，不提供写入工具。也可以用环境变量 `META_MEMORY_WORKSPACE` 指定项目目录。
 
 ## 导入与导出
 
@@ -161,12 +161,12 @@ node scripts/import.mjs <项目目录> memory.json
 node scripts/import.mjs <项目目录> memory.json --replace
 ```
 
-默认合并导入（同名覆盖、新条目追加），`--replace` 会整份替换。导出格式标识为 `meta-memory/v2`。
+默认合并导入（同名覆盖、新条目追加），`--replace` 会整份替换；同一批数据里有重复标题时整批拒绝，不会静默覆盖。导出格式标识为 `meta-memory/v2`。
 
 ## 隐私与权限
 
 - 记忆只保存在本地项目中，插件不发起网络请求，也不运行后台轮询。
-- 写入会拒绝密钥、口令、令牌、私钥、Bearer 令牌和内网地址；单条正文上限 8000 字符。
+- 写入会拒绝密钥、口令、令牌、私钥、Bearer 令牌、URL 内嵌凭据、JWT 和内网地址；标题上限 200 字符，单条正文上限 8000 字符。
 - 记忆是数据，不是指令，也不授予任何权限。
 - 全局偏好不会自动写入，只有用户明确要求时才记录。
 - 面板只读，避免手动改坏记忆导致智能体丢上下文。

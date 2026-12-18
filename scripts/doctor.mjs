@@ -30,7 +30,14 @@ const major = Number(process.versions.node.split('.')[0])
 check('Node >= 20', major >= 20, `当前 v${process.versions.node}`)
 
 // 2. 插件文件齐全
-for (const rel of ['index.js', 'client.js', 'cordis.patch.yml', 'package.json', 'engine/store.js', 'engine/format.js', 'engine/snapshot.js', 'engine/fsutil.js', 'engine/actions.js', 'engine/host.js', 'engine/search.js', 'engine/health.js', 'engine/portable.js', 'plugins/tools.js', 'bin/meta-memory-mcp.mjs', 'scripts/export.mjs', 'scripts/import.mjs']) {
+for (const rel of [
+  'index.js', 'client.js', 'cordis.patch.yml', 'package.json', 'icon.svg', 'locale/zh.json', 'locale/en.json',
+  'engine/store.js', 'engine/format.js', 'engine/snapshot.js', 'engine/fsutil.js', 'engine/actions.js',
+  'engine/host.js', 'engine/search.js', 'engine/health.js', 'engine/portable.js', 'engine/config.js',
+  'plugins/tools.js', 'plugins/inject.js', 'plugins/http.js', 'bin/meta-memory-mcp.mjs',
+  'scripts/doctor.mjs', 'scripts/bench.mjs', 'scripts/export.mjs', 'scripts/import.mjs',
+  'scripts/install.mjs', 'scripts/uninstall.mjs', 'install.bat', 'install.ps1',
+]) {
   check(`文件存在 ${rel}`, existsSync(join(pluginDir, rel)))
 }
 let pkg = null

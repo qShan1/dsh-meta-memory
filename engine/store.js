@@ -35,8 +35,24 @@ function buildMigratedRoot(rootText, sections) {
   return parts.join('\n\n').trimEnd() + '\n'
 }
 
+function cleanTempArtifacts(root) {
+  const patterns = [/\.tmp-\d+-[0-9a-f]+$/, /\.stale-[0-9a-f]+$/]
+  const sweep = (dirPath, prefix = '') => {
+    let names = []
+    try { names = readdirSync(dirPath) } catch { return }
+    for (const name of names) {
+      if (prefix !== '' && !name.startsWith(prefix)) continue
+      if (!patterns.some((re) => re.test(name))) continue
+      try { unlinkSync(join(dirPath, name)) } catch { /* 忽略清理失败 */ }
+    }
+  }
+  sweep(root, MEMORY_FILE)
+  sweep(join(root, SHARD_DIR))
+}
+
 /** 锁内迁移：把入口文件里的非「接手」条目搬到 .projectmemory/，失败回滚并保留原文件。 */
 function migrateUnderLock(root) {
+  cleanTempArtifacts(root)
   const rootPath = join(root, MEMORY_FILE)
   let raw
   try {
@@ -120,6 +136,7 @@ export async function migrateLegacyMemory(root) {
 }
 
 async function saveUnderLock(root, title, mode, inputBody, expectedRevision = '') {
+  cleanTempArtifacts(root)
   const rootPath = join(root, MEMORY_FILE)
   let memory = readMemory(root)
   if (expectedRevision !== '' && memory.revision !== expectedRevision) {
@@ -172,7 +189,10 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     return { ok: true, message: `已删除「${title}」。`, title, mode, lines: 0, created: false, removed: true, revision }
   }
 
-  const old = memory.sections.find((section) => section.title === title)
+  const matches = memory.sections.filter((section) => section.title === title)
+  const shardName = shardNameOf(title)
+  const baseSource = `${SHARD_DIR}/${shardName}`
+  const old = matches.find((section) => section.source === baseSource) ?? matches[0]
   let body = inputBody
   if (mode === 'append') {
     if (old === undefined) {
@@ -196,31 +216,44 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
   }
 
   const rootMissing = statOf(rootPath) === undefined
-  const shardName = shardNameOf(title)
   const shardPath = join(root, SHARD_DIR, shardName)
   const nextShard = renderShard(title, body)
+  const duplicateNames = [...new Set(matches
+    .filter((section) => section.source.startsWith(`${SHARD_DIR}/`))
+    .map((section) => section.source.slice(SHARD_DIR.length + 1))
+    .filter((name) => name !== shardName))]
   let existing = null
   try { existing = readFileSync(shardPath, 'utf8') } catch { /* 新建 */ }
-  let createdShard = false
-  let createdRoot = false
+  const backups = []
+  const changedShards = []
   try {
     if (existing !== nextShard) {
-      if (existing === null) createdShard = true
+      backups.push({ path: shardPath, text: existing })
       atomicWrite(shardPath, nextShard)
+      changedShards.push({ name: shardName, text: nextShard })
+    }
+    for (const name of duplicateNames) {
+      const path = join(root, SHARD_DIR, name)
+      let oldText = null
+      try { oldText = readFileSync(path, 'utf8') } catch (error) {
+        if (error?.code !== 'ENOENT') throw error
+      }
+      if (oldText === null) continue
+      backups.push({ path, text: oldText })
+      unlinkSync(path)
+      changedShards.push({ name, text: null })
     }
     if (rootMissing) {
+      backups.push({ path: rootPath, text: null })
       atomicWrite(rootPath, '# 项目记忆\n')
-      createdRoot = true
     }
   } catch (error) {
-    if (createdRoot) { try { unlinkSync(rootPath) } catch { /* 忽略 */ } }
-    if (createdShard) { try { unlinkSync(shardPath) } catch { /* 忽略 */ } }
-    if (existing !== null && existing !== nextShard) { try { atomicWrite(shardPath, existing) } catch { /* 忽略 */ } }
+    rollbackFiles(backups)
     return { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}`, title, mode }
   }
   const revision = revisionAfterWrite(root, {
     rootText: rootMissing ? '# 项目记忆\n' : undefined,
-    shards: [{ name: shardName, text: nextShard }],
+    shards: changedShards,
   })
   const lines = body === '' ? 0 : body.split('\n').length
   return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, revision }
@@ -275,6 +308,7 @@ export async function replaceAllMemory(root, sections) {
   }
   try {
     return await withLock(root, async () => {
+      cleanTempArtifacts(root)
       const rootPath = join(root, MEMORY_FILE)
       const dirPath = join(root, SHARD_DIR)
       invalidateMemory(root)

@@ -8,8 +8,6 @@ import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, sha1, parseSections, parseShard,
 
 // rootEntryPath → { rootMeta, dirMeta, memory, fileStats, hadDir, rootText, shards }。
 const memoryCache = new Map()
-let sweepCounter = 0
-const SWEEP_EVERY = 256
 const JOURNAL = '.journal.json'
 
 export function clearMemoryCache() {
@@ -24,6 +22,8 @@ export function invalidateMemory(root) {
 }
 
 const metaOf = (stat) => (stat === undefined ? null : { size: stat.size, mtimeMs: stat.mtimeMs, ctimeMs: stat.ctimeMs })
+const collator = new Intl.Collator('zh-Hans-CN', { numeric: true, sensitivity: 'base' })
+const byShardName = (a, b) => collator.compare(a, b)
 const sameMeta = (stat, meta) => (stat === undefined
   ? meta === null
   : meta !== null && stat.size === meta.size && stat.mtimeMs === meta.mtimeMs && stat.ctimeMs === meta.ctimeMs)
@@ -94,7 +94,7 @@ function buildMemory(root, rootPath, dirPath, rootStat, dirStat) {
       shardNames = readdirSync(dirPath, { withFileTypes: true })
         .filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !entry.name.startsWith('.'))
         .map((entry) => entry.name)
-        .sort()
+        .sort(byShardName)
     } catch {
       unreadable = true
     }
@@ -136,7 +136,7 @@ export function refreshAfterWrite(root, change) {
       shards.set(item.name, { text: item.text, stat: stat ?? { size: item.text.length, mtimeMs: Date.now(), ctimeMs: Date.now() } })
     }
   }
-  const files = [...shards.entries()].map(([name, value]) => ({ name, text: value.text, stat: value.stat })).sort((a, b) => a.name.localeCompare(b.name))
+  const files = [...shards.entries()].map(([name, value]) => ({ name, text: value.text, stat: value.stat })).sort((a, b) => byShardName(a.name, b.name))
   const rootStat = statOf(rootPath)
   const dirStat = statOf(dirPath)
   try {
@@ -159,13 +159,12 @@ function currentSnapshot(rootPath, dirPath) {
   if (cached === undefined) return null
   const rootStat = statOf(rootPath)
   if (!sameMeta(rootStat, cached.rootMeta)) return null
-  if (!cached.hadDir) {
-    if (++sweepCounter % SWEEP_EVERY !== 0) return cached.memory
-    return statOf(dirPath) === undefined ? cached.memory : null
-  }
   const dirStat = statOf(dirPath)
+  if (!cached.hadDir) {
+    return dirStat === undefined ? cached.memory : null
+  }
   if (!sameMeta(dirStat, cached.dirMeta)) return null
-  if (cached.fileStats !== null && ++sweepCounter % SWEEP_EVERY === 0 && !verifyShardStats(dirPath, cached.fileStats)) return null
+  if (cached.fileStats !== null && !verifyShardStats(dirPath, cached.fileStats)) return null
   return cached.memory
 }
 

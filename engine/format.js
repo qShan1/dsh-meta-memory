@@ -8,21 +8,32 @@ export const MEMORY_FILE = 'PROJECT_MEMORY.md'
 export const SHARD_DIR = '.projectmemory'
 export const HANDOFF_TITLE = '接手'
 export const MAX_BODY_CHARS = 8000
+export const MAX_TITLE_CHARS = 200
 
 const H2 = /^##\s+(.+?)\s*$/
 const H1 = /^#\s+(.+?)\s*$/
 
 export const sha1 = (text, len = 12) => createHash('sha1').update(String(text)).digest('hex').slice(0, len)
-export const nl = (text) => String(text ?? '').replace(/\r\n/g, '\n')
+export const nl = (text) => String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
+const charCount = (text) => Array.from(String(text ?? '')).length
 
 const SECRET_PATTERNS = [
-  { name: '密钥/令牌', re: /\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[bap]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{12,})\b/ },
+  { name: '密钥/令牌', re: /\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[bap]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{12,})\b/i },
   { name: '口令/密钥', re: /(?:password|passwd|pwd|secret|token|api[_-]?key)\s*[:=]\s*['"]?[^\s'"]{4,}/i },
   { name: '口令/密钥', re: /(?:密码|口令|密钥|令牌)\s*[:：=]\s*\S{3,}/ },
   { name: '私钥', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { name: 'Bearer 令牌', re: /\bAuthorization\s*:\s*Bearer\s+[A-Za-z0-9._~+/=-]{12,}/i },
+  { name: 'JWT 令牌', re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/ },
+  { name: 'URL 内嵌凭据', re: /\bhttps?:\/\/[^\s/@:]+:[^\s/@]+@/i },
   { name: '内网地址', re: /\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/ },
 ]
+
+/** 抹掉错误消息里的本机绝对路径，避免返回给模型或面板时泄露本机目录结构。 */
+export function redactLocalPaths(text) {
+  return String(text ?? '')
+    .replace(/[A-Za-z]:\\[^'"\r\n，。；]*/g, '<本机路径>')
+    .replace(/(^|[\s'"（(\[=:])\/(?:Users|home|tmp|var|private|mnt|opt|etc|root)\/[^\s'"\r\n，。；)）]*/g, '$1<本机路径>')
+}
 
 /** 扫敏感信息，返回命中类别（空数组=干净）。 */
 export function scanSecrets(text) {
@@ -44,7 +55,7 @@ export function parseSections(text) {
     out.push({ title: current.title, body, lines: body === '' ? 0 : body.split('\n').length, chars: body.length })
     current = null
   }
-  for (const line of String(text ?? '').split(/\r?\n/)) {
+  for (const line of nl(text).split('\n')) {
     const m = H2.exec(line)
     if (m !== null) {
       flush()
@@ -64,7 +75,9 @@ export function parseShard(text, name = '') {
   while (index < lines.length && lines[index].trim() === '') index += 1
   const m = index < lines.length ? H1.exec(lines[index]) : null
   if (m !== null) return { title: m[1].trim(), body: lines.slice(index + 1).join('\n').trim() }
-  return { title: String(name).replace(/\.md$/i, ''), body: lines.join('\n').trim() }
+  const base = String(name).replace(/\.md$/i, '')
+  const fallback = base.replace(/-[0-9a-f]{8}$/i, '')
+  return { title: fallback.trim() === '' ? base : fallback, body: lines.join('\n').trim() }
 }
 
 /** 主题标题 → 稳定、无路径穿越的分片文件名（标题 + 短哈希）。 */
@@ -141,8 +154,9 @@ export function validateEntry(title, body) {
   const cleanTitle = String(title ?? '').trim()
   const cleanBody = nl(body).trim()
   if (cleanTitle === '' || cleanTitle.includes('\n')) return '标题不能为空，也不能换行。'
+  if (charCount(cleanTitle) > MAX_TITLE_CHARS) return `标题有 ${charCount(cleanTitle)} 个字符，超过上限 ${MAX_TITLE_CHARS}；请缩短。`
   if (cleanBody === '') return '正文不能为空；要删除请传 mode: "delete"。'
-  if (cleanBody.length > MAX_BODY_CHARS) return `这一条有 ${cleanBody.length} 个字符，超过单条上限 ${MAX_BODY_CHARS}；请精简或拆成多条。`
+  if (charCount(cleanBody) > MAX_BODY_CHARS) return `这一条有 ${charCount(cleanBody)} 个字符，超过单条上限 ${MAX_BODY_CHARS}；请精简或拆成多条。`
   const secrets = scanSecrets(`${cleanTitle}\n${cleanBody}`)
   if (secrets.length > 0) return `内容里有${secrets.join('、')}，记忆里不保存这类信息；删掉后重写。`
   return null

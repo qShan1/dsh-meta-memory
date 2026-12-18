@@ -7,7 +7,7 @@
 // 修改前备份 profile 的 package.json；幂等。
 // 用法：node scripts/install.mjs [--profile <dir>] [--dry-run]
 
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -85,9 +85,11 @@ const existingTarget = linkTargetOf(linkPath)
 if (existingTarget !== null && !samePath(existingTarget, pluginDir)) {
   fail(`${linkPath} 已存在且不指向本插件（${existingTarget}），请先手动处理`)
 }
+let createdLink = false
 if (existingTarget === null) {
   try {
     symlinkSync(pluginDir, linkPath, process.platform === 'win32' ? 'junction' : 'dir')
+    createdLink = true
     console.log(`[meta-memory] 已创建链接 ${linkPath} → ${pluginDir}`)
   } catch (error) {
     fail(`创建目录链接失败：${error.message}。可手动把 ${pluginDir} 链接到 ${linkPath}`)
@@ -95,7 +97,13 @@ if (existingTarget === null) {
 }
 
 const temp = `${profileFile}.tmp-${process.pid}`
-writeFileSync(temp, after + '\n', 'utf8')
-renameSync(temp, profileFile)
+try {
+  writeFileSync(temp, after + '\n', 'utf8')
+  renameSync(temp, profileFile)
+} catch (error) {
+  try { unlinkSync(temp) } catch { /* 临时文件可能未创建 */ }
+  if (createdLink) { try { rmSync(linkPath, { force: true }) } catch { /* 尽力回滚 */ } }
+  fail(`写入 profile/package.json 失败：${error.message}${createdLink ? '（已回滚新建的目录链接）' : ''}`)
+}
 console.log(`[meta-memory] 已写入 ${profileFile}`)
 console.log('[meta-memory] 下一步：完全退出并重新打开 DSH 桌面端（宿主会缓存模块与前端清单），然后运行：node scripts/doctor.mjs')

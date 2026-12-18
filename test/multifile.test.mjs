@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
-  MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, MAX_BODY_CHARS, readMemory, getSection, saveMemory,
+  MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, MAX_BODY_CHARS, MAX_TITLE_CHARS, readMemory, getSection, saveMemory,
   migrateLegacyMemory, clearMemoryCache, scanSecrets, shardNameOf, shardPathOf, replaceAllMemory,
 } from '../engine/store.js'
 import { searchMemory, rebuildIndex } from '../engine/search.js'
@@ -38,6 +38,102 @@ const readRoot = (ws) => readFileSync(join(ws, MEMORY_FILE), 'utf8')
 const shardNames = (ws) => {
   try { return readdirSync(join(ws, SHARD_DIR)).filter((name) => name.endsWith('.md')).sort() } catch { return [] }
 }
+
+test('迁移重复标题：append/upsert 合并到规范分片并清理多余的 -2.md', async () => {
+  const legacyDup = '# 项目记忆\n\n## 接手\n\n- 目标　重复标题迁移\n\n## 重复\n\n- 基础正文\n\n## 重复\n\n- 第二份正文\n'
+  const s1 = sandbox()
+  try {
+    writeFileSync(join(s1.workspace, MEMORY_FILE), legacyDup, 'utf8')
+    assert.equal((await migrateLegacyMemory(s1.workspace)).ok, true)
+    assert.equal(readMemory(s1.workspace).sections.filter((x) => x.title === '重复').length, 2)
+    assert.equal(shardNames(s1.workspace).length, 2)
+    const appended = await saveMemory(s1.workspace, { title: '重复', mode: 'append', body: '- 追加一行' })
+    assert.equal(appended.ok, true, appended.message)
+    const sections = readMemory(s1.workspace).sections.filter((x) => x.title === '重复')
+    assert.equal(sections.length, 1)
+    assert.equal(sections[0].body, '- 基础正文\n- 追加一行')
+    assert.deepEqual(shardNames(s1.workspace), [shardNameOf('重复')])
+  } finally { s1.cleanup() }
+
+  const s2 = sandbox()
+  try {
+    writeFileSync(join(s2.workspace, MEMORY_FILE), legacyDup, 'utf8')
+    assert.equal((await migrateLegacyMemory(s2.workspace)).ok, true)
+    const updated = await saveMemory(s2.workspace, { title: '重复', body: '- 换成新正文' })
+    assert.equal(updated.ok, true, updated.message)
+    const sections = readMemory(s2.workspace).sections.filter((x) => x.title === '重复')
+    assert.equal(sections.length, 1)
+    assert.equal(sections[0].body, '- 换成新正文')
+    assert.deepEqual(shardNames(s2.workspace), [shardNameOf('重复')])
+  } finally { s2.cleanup() }
+})
+
+test('快照：外部新建 .projectmemory 目录与分片在下一次读取立即生效', async () => {
+  const s = sandbox()
+  try {
+    assert.equal((await saveMemory(s.workspace, { title: '接手', body: '- 目标　只有入口' })).ok, true)
+    assert.equal(existsSync(join(s.workspace, SHARD_DIR)), false)
+    const first = readMemory(s.workspace)
+    assert.equal(first.sections.length, 1)
+
+    mkdirSync(join(s.workspace, SHARD_DIR), { recursive: true })
+    writeFileSync(join(s.workspace, SHARD_DIR, shardNameOf('外部新增')), '# 外部新增\n\n- 外部落盘分片\n', 'utf8')
+    const second = readMemory(s.workspace)
+    assert.ok(second.sections.some((x) => x.title === '外部新增'))
+    assert.ok(searchMemory(s.workspace, '外部落盘', 5).items.some((x) => x.title === '外部新增'))
+  } finally { s.cleanup() }
+})
+
+test('分片 BOM 与标题兜底：剥掉 BOM 后解析 H1，缺标题文件名去掉哈希后缀', async () => {
+  const s = sandbox()
+  try {
+    assert.equal((await saveMemory(s.workspace, { title: '接手', body: '- 目标　BOM' })).ok, true)
+    const dir = join(s.workspace, SHARD_DIR)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, '带bom.md'), '\uFEFF# 带BOM标题\n\n- 正文', 'utf8')
+    writeFileSync(join(dir, '文件主题-1234abcd.md'), '\uFEFF- 没有标题的正文\n', 'utf8')
+    const memory = readMemory(s.workspace)
+    const withBom = memory.sections.find((x) => x.title === '带BOM标题')
+    assert.ok(withBom, JSON.stringify(memory.sections.map((x) => x.title)))
+    assert.equal(withBom.body, '- 正文')
+    assert.equal(withBom.body.includes('\uFEFF'), false)
+    const fallback = memory.sections.find((x) => x.title === '文件主题')
+    assert.ok(fallback, JSON.stringify(memory.sections.map((x) => x.title)))
+    assert.equal(fallback.body, '- 没有标题的正文')
+    assert.equal(memory.sections.some((x) => x.title.includes('1234abcd')), false)
+  } finally { s.cleanup() }
+})
+
+test('清理：写入时回收崩溃残留的 .tmp 与 .stale 文件，不碰正式记忆', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　清理残留' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 保留正式分片' })
+    const leftovers = [
+      join(s.workspace, `${MEMORY_FILE}.tmp-99999-deadbeef`),
+      join(s.workspace, SHARD_DIR, '决定-12345678.md.tmp-99999-deadbeef'),
+      join(s.workspace, SHARD_DIR, '决定-12345678.md.stale-deadbeef'),
+    ]
+    for (const path of leftovers) writeFileSync(path, '崩溃残留', 'utf8')
+    assert.equal((await saveMemory(s.workspace, { title: '决定', body: '- 更新后清理残留' })).ok, true)
+    for (const path of leftovers) assert.equal(existsSync(path), false, path)
+    assert.equal(getSection(s.workspace, '决定').body, '- 更新后清理残留')
+  } finally { s.cleanup() }
+})
+
+test('排序：主题分片按自然数字顺序排列（主题2 在 主题10 前），缓存与重建一致', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　排序' })
+    await saveMemory(s.workspace, { title: '主题10', body: '- 十' })
+    await saveMemory(s.workspace, { title: '主题2', body: '- 二' })
+    const cachedOrder = readMemory(s.workspace).sections.filter((x) => x.title !== '接手').map((x) => x.title)
+    assert.deepEqual(cachedOrder, ['主题2', '主题10'])
+    clearMemoryCache()
+    const coldOrder = readMemory(s.workspace).sections.filter((x) => x.title !== '接手').map((x) => x.title)
+    assert.deepEqual(coldOrder, ['主题2', '主题10'])
+  } finally { s.cleanup() }
+})
 
 test('迁移：旧单文件转为入口 + 分片，内容完整且幂等', async () => {
   const s = sandbox()
@@ -175,11 +271,8 @@ test('跨文件：外部改动分片、新增分片或修改入口后快照自�
 
     const shardPath = shardPathOf(s.workspace, '决定')
     writeFileSync(shardPath, '# 决定\n\n- 外部写入的新结论，长度不同\n', 'utf8')
-    // 原地改写不改变目录 mtime，最迟在第 256 次读取的兜底校验时被发现。
-    let second = readMemory(s.workspace)
-    for (let i = 0; i < 256 && !/外部写入/.test(second.sections.find((x) => x.title === '决定').body); i += 1) {
-      second = readMemory(s.workspace)
-    }
+    // 原地改写不改目录 mtime，下一次读取就应立即校验并发现变化。
+    const second = readMemory(s.workspace)
     assert.notEqual(second.revision, first.revision)
     assert.match(second.sections.find((x) => x.title === '决定').body, /外部写入/)
 
@@ -288,6 +381,16 @@ test('边界：8000 字符可写、8001 拒绝、CRLF 归一化、标题换行�
     assert.equal((await saveMemory(s.workspace, { title: '坏\n标题', body: 'x' })).ok, false)
     assert.equal((await saveMemory(s.workspace, { title: '   ', body: 'x' })).ok, false)
 
+    const emojiBody = '😀'.repeat(4001)
+    const emojiSaved = await saveMemory(s.workspace, { title: '表情', body: emojiBody })
+    assert.equal(emojiSaved.ok, true, '上限按字符计数，不因 emoji 占两个 UTF-16 单元减半')
+    assert.equal(getSection(s.workspace, '表情').body, emojiBody)
+    const tooManyEmoji = await saveMemory(s.workspace, { title: '表情超限', body: '😀'.repeat(8001) })
+    assert.equal(tooManyEmoji.ok, false)
+    const longTitle = await saveMemory(s.workspace, { title: '题'.repeat(MAX_TITLE_CHARS + 1), body: 'x' })
+    assert.equal(longTitle.ok, false)
+    assert.match(longTitle.message, /标题有 \d+ 个字符，超过上限/)
+
     const evil = '../../evil'
     assert.equal((await saveMemory(s.workspace, { title: evil, body: '- 合法内容' })).ok, true)
     const evilPath = shardPathOf(s.workspace, evil)
@@ -311,7 +414,11 @@ test('敏感信息：各类密钥、令牌、内网地址都被拦截且不落�
     '-----BEGIN RSA PRIVATE KEY-----',
     'Authorization: Bearer abcdefghijklmnop',
     '服务地址 192.168.1.20',
+    'https://alice:hunter2@example.com/foo.git',
+    'SK-ABCDEFGHIJKLMNOP1234567890',
+    'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U',
   ]
+  assert.equal(scanSecrets('仓库地址 https://example.com/foo.git 没有凭据').length, 0)
   for (const content of cases) {
     const s = sandbox()
     try {
@@ -489,6 +596,20 @@ test('注入：其余条目过多时只按完整标题截断并加省略号', as
     const body = line.slice('其余条目：'.length, -1)
     assert.equal((body.match(/「/g) ?? []).length, (body.match(/」/g) ?? []).length)
     assert.ok(body.includes('「很长的主题名称第1号」'))
+  } finally { s.cleanup() }
+})
+
+test('注入截断：emoji 预算截断不产生孤立代理且不超预算', async () => {
+  const s = sandbox()
+  const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: `- 目标　${'😀'.repeat(180)}` })
+    await saveMemory(s.workspace, { title: '表情主题😀', body: '- 细节' })
+    for (const budget of [200, 240, 281, 359, 559, 600]) {
+      const block = buildBlock(s.workspace, { maxInjectChars: budget })
+      assert.ok(block.length <= budget, `预算 ${budget}`)
+      assert.equal(lone.test(block), false, `预算 ${budget} 出现了孤立代理`)
+    }
   } finally { s.cleanup() }
 })
 

@@ -8,23 +8,25 @@ import { readFileSync, statSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
-import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE } from '../engine/store.js'
+import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, redactLocalPaths } from '../engine/store.js'
 import { toolSearch, toolList, toolRead, toolHealth, toolUpdate } from '../engine/actions.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const pkg = JSON.parse(readFileSync(resolve(here, '..', 'package.json'), 'utf8'))
 const args = process.argv.slice(2)
 const workspaceArg = args.indexOf('--workspace')
-const workspace = resolve(workspaceArg >= 0 && args[workspaceArg + 1]
-  ? args[workspaceArg + 1]
+const workspaceNext = workspaceArg >= 0 ? args[workspaceArg + 1] : undefined
+const workspace = resolve(workspaceNext !== undefined && !workspaceNext.startsWith('--')
+  ? workspaceNext
   : (process.env.META_MEMORY_WORKSPACE || process.cwd()))
-const readOnly = args.includes('--read-only')
+const readOnlyArg = args.find((arg) => arg === '--read-only' || arg.startsWith('--read-only='))
+const readOnly = readOnlyArg !== undefined && !/^false$/i.test(readOnlyArg.split('=')[1] ?? '')
 
 function assertWorkspace() {
   try {
     if (!statSync(workspace).isDirectory()) throw new Error('not a directory')
   } catch {
-    throw new Error(`工作区不存在或不可读：${workspace}`)
+    throw new Error('工作区不存在或不可读。')
   }
 }
 
@@ -90,7 +92,9 @@ async function callTool(name, input) {
   if (name === 'meta_memory_update') {
     if (readOnly) return { isError: true, content: text('当前 MCP 服务以 --read-only 启动，不能写入。') }
     const result = await toolUpdate(workspace, a)
-    return result.ok ? { content: text(result.message) } : { isError: true, content: text(result.message) }
+    if (!result.ok) return { isError: true, content: text(result.message) }
+    const footer = result.revision ? `\n\n[revision ${result.revision}]` : ''
+    return { content: text(`${result.message}${footer}`) }
   }
   return { isError: true, content: text(`没有这个工具：${name}`) }
 }
@@ -123,7 +127,7 @@ async function handle(message) {
       const result = await callTool(params?.name, params?.arguments)
       send({ jsonrpc: '2.0', id, result })
     } catch (error) {
-      send({ jsonrpc: '2.0', id, result: { isError: true, content: text(error instanceof Error ? error.message : String(error)) } })
+      send({ jsonrpc: '2.0', id, result: { isError: true, content: text(redactLocalPaths(error instanceof Error ? error.message : String(error))) } })
     }
     return
   }
@@ -143,7 +147,7 @@ rl.on('line', (line) => {
   }
   handle(message).catch((error) => {
     if (message?.id !== undefined && message?.id !== null) {
-      send({ jsonrpc: '2.0', id: message.id, error: { code: -32603, message: error instanceof Error ? error.message : String(error) } })
+      send({ jsonrpc: '2.0', id: message.id, error: { code: -32603, message: redactLocalPaths(error instanceof Error ? error.message : String(error)) } })
     }
   })
 })

@@ -43,9 +43,12 @@ export async function importMemory(root, data, options = {}) {
   const parsed = normalizeImport(data)
   if (!parsed.ok) return parsed
   if (options.replace === true) return replaceAllMemory(root, parsed.sections)
+  const seen = new Set()
   for (const section of parsed.sections) {
     const invalid = validateEntry(section.title, section.body)
     if (invalid !== null) return { ok: false, message: `导入「${section.title || '未命名'}」失败：${invalid}`, imported: 0 }
+    if (seen.has(section.title)) return { ok: false, message: `导入内容里有重复标题「${section.title}」。`, imported: 0 }
+    seen.add(section.title)
   }
   let imported = 0
   for (const section of parsed.sections) {

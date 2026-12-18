@@ -2,12 +2,12 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, unlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, unlinkSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import {
-  MEMORY_FILE, readMemory, parseSections, upsertSection, deleteSection, saveMemory, scanSecrets,
+  MEMORY_FILE, readMemory, getSection, parseSections, upsertSection, deleteSection, saveMemory, scanSecrets, redactLocalPaths,
 } from '../engine/store.js'
 import { searchMemory, termsOf } from '../engine/search.js'
 import { assessMemory } from '../engine/health.js'
@@ -216,6 +216,25 @@ test('检索：没有记忆文件时返回 exists:false 与空列表', () => {
   } finally { s.cleanup() }
 })
 
+test('锁回收：崩溃留下的空锁或损坏锁超过宽限期后被回收，不永久卡住写入', async () => {
+  const s = sandbox()
+  const lock = join(tmpdir(), `dsh-memory-${createHash('sha1').update(String(s.workspace)).digest('hex').slice(0, 12)}.lock`)
+  try {
+    for (const content of ['', 'not-a-valid-lock']) {
+      writeFileSync(lock, content, 'utf8')
+      const past = new Date(Date.now() - 60_000)
+      utimesSync(lock, past, past)
+      const result = await saveMemory(s.workspace, { title: '恢复', body: '- 锁残留后仍能写入' })
+      assert.equal(result.ok, true, `${content}: ${result.message}`)
+      assert.equal(existsSync(lock), false, '回收后锁应随写入结束释放')
+      assert.equal(getSection(s.workspace, '恢复')?.body, '- 锁残留后仍能写入')
+    }
+  } finally {
+    try { unlinkSync(lock) } catch { /* 忽略 */ }
+    s.cleanup()
+  }
+})
+
 test('快照缓存：同版本复用，外部改写后自动失效，revision 随之变化', () => {
   const s = sandbox()
   try {
@@ -233,6 +252,16 @@ test('快照缓存：同版本复用，外部改写后自动失效，revision �
     assert.equal(hit.revision, third.revision)
     assert.ok(hit.items.some((item) => item.title === '决定'))
   } finally { s.cleanup() }
+})
+
+test('错误脱敏：本机绝对路径被替换，普通文本保留', () => {
+  const raw = "EACCES: permission denied, open 'C:\\Users\\alice\\AppData\\Local\\Temp\\dsh-meta-memory-x\\a.md' 和 /tmp/meta-memory/ws/file.md"
+  const safe = redactLocalPaths(raw)
+  assert.equal(safe.includes('C:\\Users\\alice'), false)
+  assert.equal(safe.includes('/tmp/meta-memory'), false)
+  assert.ok(safe.includes('<本机路径>'))
+  assert.ok(safe.includes('permission denied'))
+  assert.equal(redactLocalPaths('普通中文错误：没有找到条目'), '普通中文错误：没有找到条目')
 })
 
 test('配置：未知键被忽略，maxInjectChars 收进 200–4000', () => {

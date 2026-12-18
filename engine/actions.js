@@ -1,6 +1,6 @@
 // 五个元记忆动作的共享实现：宿主工具与 MCP bridge 复用同一套文案与返回形状。
 
-import { readMemory, saveMemory, MEMORY_FILE, HANDOFF_TITLE } from './store.js'
+import { readMemory, saveMemory, MEMORY_FILE, HANDOFF_TITLE, redactLocalPaths } from './store.js'
 import { searchMemory } from './search.js'
 import { assessMemory } from './health.js'
 
@@ -12,6 +12,9 @@ function previewOf(body) {
 export function toolSearch(root, args) {
   const query = typeof args?.query === 'string' ? args.query.trim() : ''
   if (query === '') return { ok: false, message: 'query 不能为空：给出要查的关键词。', items: [] }
+  if (args?.top !== undefined && args?.top !== null && !Number.isInteger(args.top)) {
+    return { ok: false, message: 'top 必须是 1 到 20 的整数。', items: [] }
+  }
   const top = Number.isInteger(args?.top) ? Math.min(Math.max(args.top, 1), 20) : 5
   const result = searchMemory(root, query, top)
   if (!result.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [] }
@@ -102,7 +105,7 @@ export async function toolUpdate(root, args) {
   if (!result.ok) {
     return {
       ok: false,
-      message: result.message,
+      message: redactLocalPaths(result.message),
       title: result.title ?? '',
       mode: result.mode ?? 'upsert',
       lines: 0,
