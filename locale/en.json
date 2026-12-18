@@ -64,6 +64,8 @@
   "health.readyHint": "Handoff exists and no length, duplicate, report-like or sensitive-content issues were found.",
   "health.attention": "{count} item(s) to tidy",
   "health.attentionHint": "These are tidy-up hints only and do not block reading. Ask the agent to run meta_memory_health or say “tidy this project memory”.",
+  "health.copyPrompt": "Copy tidy prompt",
+  "health.promptText": "Use Meta Memory to check this project: call meta_memory_health first, then tidy the listed items; remove only reports, activity logs, duplicates and stale content, keep valid conclusions, and run meta_memory_health again afterwards.",
   "health.code.duplicate_titles": "Duplicate titles",
   "health.code.duplicate_content": "Duplicate content",
   "health.code.no_handoff": "Missing handoff",

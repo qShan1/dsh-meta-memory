@@ -325,6 +325,7 @@ test('状态检查：总控与详情都显示可读的待整理原因', () => {
   assert.ok(JSON.stringify(detailTree).includes('health.attention'), '详情应显示待整理卡片标题')
   assert.ok(JSON.stringify(detailTree).includes('health.code.handoff_too_long'))
   assert.ok(JSON.stringify(detailTree).includes('health.attentionHint'))
+  assert.ok(JSON.stringify(detailTree).includes('health.copyPrompt'), '待整理卡片应提供一键复制整理提示')
 })
 
 test('总控筛选与排序：按名称/路径和状态筛选，支持排序与清除筛选', () => {

@@ -64,6 +64,8 @@
   "health.readyHint": "接手区在，未发现偏长、重复、汇报式内容或敏感信息。",
   "health.attention": "有 {count} 项待整理",
   "health.attentionHint": "只是整理提示，不影响读取；在对话里让智能体调用 meta_memory_health 查看，或说“帮我整理项目记忆”。",
+  "health.copyPrompt": "复制整理提示",
+  "health.promptText": "请用元记忆检查当前项目记忆：先调用 meta_memory_health 看整理清单，再按提示整理待整理项；只删汇报、流水账、重复和无效内容，保留有效结论，整理后复查 meta_memory_health。",
   "health.code.duplicate_titles": "有重复标题",
   "health.code.duplicate_content": "有重复内容",
   "health.code.no_handoff": "缺少接手区",

@@ -102,6 +102,8 @@ window.__ModuleLoader__.load({
       'health.readyHint': '接手区在，未发现偏长、重复、汇报式内容或敏感信息。',
       'health.attention': '有 {count} 项待整理',
       'health.attentionHint': '只是整理提示，不影响读取；在对话里让智能体调用 meta_memory_health 查看，或说“帮我整理项目记忆”。',
+      'health.copyPrompt': '复制整理提示',
+      'health.promptText': '请用元记忆检查当前项目记忆：先调用 meta_memory_health 看整理清单，再按提示整理待整理项；只删汇报、流水账、重复和无效内容，保留有效结论，整理后复查 meta_memory_health。',
       'health.code.duplicate_titles': '有重复标题',
       'health.code.duplicate_content': '有重复内容',
       'health.code.no_handoff': '缺少接手区',
@@ -197,6 +199,8 @@ window.__ModuleLoader__.load({
       'health.readyHint': 'Handoff exists and no length, duplicate, report-like or sensitive-content issues were found.',
       'health.attention': '{count} item(s) to tidy',
       'health.attentionHint': 'These are tidy-up hints only and do not block reading. Ask the agent to run meta_memory_health or say “tidy this project memory”.',
+      'health.copyPrompt': 'Copy tidy prompt',
+      'health.promptText': 'Use Meta Memory to check this project: call meta_memory_health first, then tidy the listed items; remove only reports, activity logs, duplicates and stale content, keep valid conclusions, and run meta_memory_health again afterwards.',
       'health.code.duplicate_titles': 'Duplicate titles',
       'health.code.duplicate_content': 'Duplicate content',
       'health.code.no_handoff': 'Missing handoff',
@@ -325,6 +329,7 @@ window.__ModuleLoader__.load({
 .fm-health-title{font-size:12.5px;font-weight:600;line-height:1.5}
 .fm-health-list{margin:4px 0 0;padding-left:18px;color:var(--dsw-alias-label-secondary,#57606a);font-size:12px;line-height:1.65}
 .fm-health-hint{margin-top:3px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px;line-height:1.55}
+.fm-health .fm-btn{min-height:26px;margin-top:7px;padding:0 9px;font-size:11.5px}
 .fm-tabs{position:relative;display:flex;gap:4px;margin:0 0 12px;padding:4px;border-radius:13px;
   background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
 .fm-tab-ind{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 12px) / 2);box-sizing:border-box;border-radius:9px;
@@ -864,6 +869,11 @@ window.__ModuleLoader__.load({
             h('div', { className: 'fm-health-title' }, t('health.attention', { count: labels.length })),
             h('ul', { className: 'fm-health-list' }, ...labels.map((label, index) => h('li', { key: `${label}-${index}` }, label))),
             h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              onClick: () => handleCopy(t('health.promptText')),
+            }, h(Icon, { name: 'copy', size: 12 }), t('health.copyPrompt')),
           ),
         )
       }

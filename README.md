@@ -99,7 +99,7 @@ node scripts/uninstall.mjs
 - `long_sections` / `long_memory`：单条偏大，或整体条目/字符过多。
 - `sensitive`：疑似包含密钥、令牌、内网地址等敏感信息。
 
-状态值：`ready`（可正常使用）、`attention`（有 N 项待整理）、`missing`（未建立）、`empty`（空记忆）、`error`（不可读）。面板会直接显示“可以正常使用”或“有 N 项待整理”及原因；总控列表里“需整理”的项目下方显示第一条原因。需要整理时，在对话里让智能体调用 `meta_memory_health` 查看建议，再用 `meta_memory_update` 修改。
+状态值：`ready`（可正常使用）、`attention`（有 N 项待整理）、`missing`（未建立）、`empty`（空记忆）、`error`（不可读）。面板会直接显示“可以正常使用”或“有 N 项待整理”及原因，待整理卡片附带“复制整理提示”按钮，复制后可发给对话里的智能体；总控列表里“需整理”的项目下方显示第一条原因。需要整理时，在对话里让智能体调用 `meta_memory_health` 查看建议，再用 `meta_memory_update` 修改。
 
 ## 面板与总控
 
