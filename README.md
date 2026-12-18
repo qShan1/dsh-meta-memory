@@ -6,7 +6,7 @@ DeepSeek Harness 的项目记忆插件。用 Markdown 保存项目上下文，�
 
 - **多文件 Markdown**：`PROJECT_MEMORY.md` 保存入口和「接手」区，主题详情放在 `.projectmemory/` 的独立分片中，可直接阅读和版本管理。
 - **短提示注入**：默认注入不超过 600 字符的接手提示，其余内容由智能体按需检索。
-- **智能体工具**：`meta_memory_list`、`meta_memory_search`、`meta_memory_read`、`meta_memory_health`、`meta_memory_update`，以及可选的 `meta_memory_habit`。
+- **智能体工具**：`meta_memory_list`、`meta_memory_search`、`meta_memory_read`、`meta_memory_health`、`meta_memory_update`，可选的 `meta_memory_habit`，以及需要用户审批的 `meta_memory_settings`（查看或修改插件设置、预览用户习惯）。
 - **面板**：侧栏总控列出 DSH 工作区项目，支持概览、接手区、目录分类浏览和设置；可调整注入、工具、注入预算、动效，以及可选的「自动累积用户习惯」和「自进化」。
 - **其他**：MCP 桥、JSON 导入导出；零依赖、无后台任务、不轮询、不联网。
 
@@ -47,6 +47,7 @@ Windows 也可双击 `install.bat`。安装或升级后需要完全重启 DSH。
 - 新会话会自动看到接手提示；需要细节时，智能体用 `meta_memory_search`、`meta_memory_read` 或 `meta_memory_list` 查找。
 - `meta_memory_update` 支持 `upsert`、`append`、`delete`，可用 `expectedRevision` 避免覆盖别人的修改。
 - `meta_memory_health` 只读检查接手区、重复内容、汇报式内容和敏感信息，不会自动改文件。
+- `meta_memory_settings` 用于查看或修改插件设置和预览用户习惯。每次调用都会通过 DSH 审批界面明确询问用户，展示要修改的字段和前后值；用户拒绝、取消或审批不可用时不会执行。普通记忆工具不需要这层审批。
 - 面板的记忆内容只读查看；设置页保存的插件配置实时生效。
 - 「自动累积用户习惯」开启后，智能体可把稳定的跨项目偏好记录到 `~/.dsh/meta-memory/USER_HABITS.md`；「自进化」开启后，注入会提示智能体在发现过时或矛盾内容时主动整理。两者默认关闭。
 

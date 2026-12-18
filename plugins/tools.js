@@ -4,9 +4,16 @@
 import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, redactLocalPaths } from '../engine/store.js'
 import { toolSearch, toolList, toolRead, toolHealth, toolUpdate } from '../engine/actions.js'
 import { habitsRoot, saveHabits, USER_HABITS_TITLE, USER_HABITS_LIMIT } from '../engine/habits.js'
+import {
+  EDITABLE_KEYS, habitsView, parseSettingsArgs, settingsApprovalReason,
+  settingsReadMessage, settingsUpdateMessage, settingsView, updateSettings,
+} from '../engine/settings.js'
 import { service, bindEffect, workspaceOfAgent, rememberWorkspace } from '../engine/host.js'
 
-export const TOOL_NAMES = ['meta_memory_search', 'meta_memory_list', 'meta_memory_read', 'meta_memory_health', 'meta_memory_update', 'meta_memory_habit']
+export const TOOL_NAMES = [
+  'meta_memory_search', 'meta_memory_list', 'meta_memory_read', 'meta_memory_health',
+  'meta_memory_update', 'meta_memory_habit', 'meta_memory_settings',
+]
 
 const text = (value) => [{ type: 'text', text: String(value ?? '') }]
 const obj = (properties, required = []) => ({ type: 'object', additionalProperties: false, properties, required })
@@ -18,12 +25,15 @@ export function apply({ ctx, config, log }) {
     return []
   }
   const disposers = []
-  const wrap = (name, fallback, body) => async (args, exec) => {
+  const wrap = (name, fallback, body, { needsWorkspace = true } = {}) => async (args, exec) => {
     try {
       if (config.enabled === false || config.tools === false) return { ...fallback, ok: false, message: '元记忆工具已关闭。' }
-      const root = workspaceOfAgent(ctx, exec?.agent)
-      if (root === '') return { ...fallback, ok: false, message: '无法确定当前项目目录。' }
-      rememberWorkspace(ctx, root)
+      let root = ''
+      if (needsWorkspace) {
+        root = workspaceOfAgent(ctx, exec?.agent)
+        if (root === '') return { ...fallback, ok: false, message: '无法确定当前项目目录。' }
+        rememberWorkspace(ctx, root)
+      }
       const value = await body(args ?? {}, root)
       if (value?.ok === false && typeof value.message === 'string') return { ...value, message: redactLocalPaths(value.message) }
       return value
@@ -34,6 +44,28 @@ export function apply({ ctx, config, log }) {
     }
   }
   const register = (definition, label) => disposers.push(bindEffect(ctx, () => registry.register(definition), label))
+
+  // 设置工具每次调用都必须经 DSH 审批（tools/pre-execute → ask），由宿主明确询问用户；
+  // 没有审批通道时管道会自动拒绝，监听注册失败则干脆不注册设置工具（失败闭合）。
+  function registerSettingsApproval() {
+    if (typeof ctx?.on !== 'function') return null
+    try {
+      const off = ctx.on('tools/pre-execute', async (exec, next) => {
+        if (exec?.name !== 'meta_memory_settings') return next()
+        if (config.tools === false) return next()
+        const decision = await next()
+        if (decision?.kind !== 'allow') return decision
+        const zh = settingsApprovalReason(config, exec.arguments, 'zh')
+        if (zh === null) return decision
+        const en = settingsApprovalReason(config, exec.arguments, 'en') ?? zh
+        return { kind: 'ask', reason: zh, displayReason: { zh, en } }
+      })
+      return typeof off === 'function' ? off : () => {}
+    } catch (error) {
+      log.warn(`设置审批监听注册失败：${error instanceof Error ? error.message : String(error)}`)
+      return null
+    }
+  }
 
   register({
     name: 'meta_memory_search',
@@ -196,6 +228,98 @@ export function apply({ ctx, config, log }) {
       return result.ok ? result : { ...result, message: redactLocalPaths(result.message) }
     }),
   }, 'dsh-meta-memory: habit tool')
+
+  const settingsApproval = registerSettingsApproval()
+  if (settingsApproval === null) {
+    log.warn('tools/pre-execute 不可用，跳过注册 meta_memory_settings（无法强制用户确认）')
+  } else {
+    disposers.push(settingsApproval)
+    register({
+      name: 'meta_memory_settings',
+      description:
+        '查看或修改元记忆插件自身的设置，并查看当前跨项目用户习惯：'
+        + 'action:"get" 读取当前设置与用户习惯；action:"update" 修改可改字段（inject、tools、maxInjectChars、autoHabits、autoEvolve，至少一项；maxInjectChars 为 200–4000 整数）。'
+        + '注意：每次调用（包括 get 和 update）都会通过 DSH 审批界面明确向用户申请许可；用户未同意、取消或审批不可用时调用会被拒绝，不会读取或修改任何设置。'
+        + '当用户提到查看或修改元记忆设置、注入预算、自动累积用户习惯或自进化开关时使用；调用前先在回复里说明目的和准备修改的字段，被拒绝后不要重试或假装成功，每次修改都要重新获得批准。'
+        + '正常的记忆工具（meta_memory_search / list / read / health / update / habit）不需要这层审批，照常调用。'
+        + 'enabled 与 httpApi 只读，需用户到 DSH 插件设置中修改并重载；浏览器界面偏好不在本工具范围内。',
+      parameters: obj({
+        action: { type: 'string', enum: ['get', 'update'], description: 'get（默认）查看当前设置与用户习惯；update 修改下面提供的设置字段。' },
+        inject: { type: 'boolean', description: 'update 可选：是否注入项目记忆提示。' },
+        tools: { type: 'boolean', description: 'update 可选：是否启用智能体记忆工具。' },
+        maxInjectChars: { type: 'integer', description: 'update 可选：注入预算，200–4000 字符。' },
+        autoHabits: { type: 'boolean', description: 'update 可选：是否开启自动累积跨项目用户习惯。' },
+        autoEvolve: { type: 'boolean', description: 'update 可选：是否开启自进化整理提示。' },
+      }),
+      output: {
+        schema: obj({
+          ok: { type: 'boolean' },
+          message: { type: 'string' },
+          action: { type: 'string' },
+          code: { type: 'string' },
+          applied: obj({
+            inject: { type: 'boolean' },
+            tools: { type: 'boolean' },
+            maxInjectChars: { type: 'integer' },
+            autoHabits: { type: 'boolean' },
+            autoEvolve: { type: 'boolean' },
+          }),
+          editable: { type: 'array', items: { type: 'string' } },
+          settings: obj({
+            enabled: { type: 'boolean' },
+            inject: { type: 'boolean' },
+            tools: { type: 'boolean' },
+            maxInjectChars: { type: 'integer' },
+            autoHabits: { type: 'boolean' },
+            autoEvolve: { type: 'boolean' },
+            httpApi: { type: 'boolean' },
+          }),
+          habits: obj({
+            enabled: { type: 'boolean' },
+            exists: { type: 'boolean' },
+            chars: { type: 'integer' },
+            limit: { type: 'integer' },
+            revision: { type: 'string' },
+            content: { type: 'string' },
+          }),
+        }, ['ok', 'message', 'action']),
+        render: (_args, value) => text(value?.message),
+      },
+      execute: wrap('meta_memory_settings', { action: 'get' }, async (args) => {
+        const parsed = parseSettingsArgs(args)
+        if (parsed.error !== undefined) {
+          const action = typeof args?.action === 'string' ? args.action : 'get'
+          return { ok: false, action, message: parsed.error }
+        }
+        if (parsed.action === 'get') {
+          const settings = settingsView(config)
+          const habits = habitsView(config)
+          return {
+            ok: true,
+            action: 'get',
+            settings,
+            editable: [...EDITABLE_KEYS],
+            habits,
+            message: settingsReadMessage(settings, habits),
+          }
+        }
+        const before = settingsView(config)
+        const saved = await updateSettings(ctx, parsed.patch)
+        if (!saved.ok) return { ok: false, action: 'update', code: saved.code, message: saved.message }
+        const after = { ...before, ...parsed.patch }
+        const habits = habitsView(after)
+        return {
+          ok: true,
+          action: 'update',
+          applied: parsed.patch,
+          settings: after,
+          editable: [...EDITABLE_KEYS],
+          habits,
+          message: settingsUpdateMessage(parsed.patch, before, after, habits),
+        }
+      }, { needsWorkspace: false }),
+    }, 'dsh-meta-memory: settings tool')
+  }
 
   return disposers
 }

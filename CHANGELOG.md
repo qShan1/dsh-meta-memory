@@ -2,6 +2,12 @@
 
 本项目采用里程碑式版本管理：只在有明确发布内容时更新版本号，不为每个小修复单独递增。
 
+## 1.0.3
+
+- 新增智能体设置工具 `meta_memory_settings`：`action:"get"` 读取当前插件设置（含只读 `enabled`、`httpApi`）与跨项目用户习惯预览；`action:"update"` 修改 `inject`、`tools`、`maxInjectChars`（200–4000）、`autoHabits`、`autoEvolve`。仅 `autoHabits`、`autoEvolve` 和预算等可改字段写入 DSH 设置服务，非法参数直接返回校验错误。
+- 设置工具接入 DSH 宿主审批：每次调用（查看或修改）都通过 `tools/pre-execute` 返回 `ask`，由审批界面明确询问用户并展示修改前后值；用户拒绝、取消或审批不可用时工具不会执行，修改仍需重新批准。审批监听注册失败时不注册该工具。普通记忆工具不经过审批，按原方式调用。
+- 设置校验与写入逻辑抽到 `engine/settings.js`，面板 `POST /settings` 与 `meta_memory_settings` 共用白名单和 `ctx.settings.update` 写入逻辑。
+
 ## 1.0.2
 
 - 设置面板可编辑：新增 `POST /dsh-meta-memory/api/settings` 与零依赖 `Config` schema（兼容 DSH 设置服务的 Schemastery JSON 协议），可实时修改 `inject`、`tools`、`maxInjectChars`（200–4000，预设与数字输入）以及可选的 `autoHabits`、`autoEvolve`；`ctx.settings.update` 写入 DSH 插件配置并立即生效，环境缺少设置服务时返回 `SETTINGS_UNAVAILABLE`；`enabled`/`httpApi` 仍只在 DSH 插件设置中重载生效。

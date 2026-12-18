@@ -1,5 +1,5 @@
 // 插件注册测试：按官方契约验证注入段、工具注册、路由注册与卸载。
-// 重新设计后：只有一个注入段、五个工具、两条只读路由，不再注册直写守卫。
+// 只有一个注入段、七个工具（含需用户审批的设置工具）、三条路由，不注册直写守卫。
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -67,13 +67,14 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 六个工具 + 三条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 七个工具 + 三条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
     assert.equal(typeof dispose, 'function', 'apply 返回清理函数')
     assert.deepEqual([...s.host.tools.keys()].sort(), [
-      'meta_memory_habit', 'meta_memory_health', 'meta_memory_list', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update',
+      'meta_memory_habit', 'meta_memory_health', 'meta_memory_list', 'meta_memory_read',
+      'meta_memory_search', 'meta_memory_settings', 'meta_memory_update',
     ])
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
     assert.deepEqual([...s.host.routes.keys()].sort(), [
@@ -89,6 +90,7 @@ test('注册：一段注入 + 六个工具 + 三条路由，不注册直写守�
     assert.equal(s.host.routes.size, 0)
     assert.equal(s.host.tools.size, 0)
     assert.equal(s.host.sections.length, 0)
+    assert.equal((s.host.listeners.get('tools/pre-execute') ?? []).length, 0, '清理后审批监听应移除')
   } finally { s.cleanup() }
 })
 
@@ -256,7 +258,7 @@ test('工具：空 query、空 body、密钥、无工作区、关闭开关都返
 
     const off = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(off.ctx, { tools: false })
-    assert.equal(off.tools.size, 6, '关闭时不注销，保持设置可实时重新开启')
+    assert.equal(off.tools.size, 7, '关闭时不注销，保持设置可实时重新开启')
     const disabled = await off.tools.get('meta_memory_search').execute({ query: 'SQLite' }, exec)
     assert.equal(disabled.ok, false)
     assert.ok(disabled.message.includes('已关闭'))
@@ -297,7 +299,7 @@ test('配置关闭：inject 关闭时不注入内容；httpApi 关闭时不注�
     assert.equal(host.sections.length, 1, '注入段保留注册，便于设置实时开关')
     assert.equal(host.sections[0].text({ session: { id: 's', header: { cwd: s.workspace } } }), '')
     assert.equal(host.routes.size, 0)
-    assert.equal(host.tools.size, 6)
+    assert.equal(host.tools.size, 7)
     dispose()
   } finally { s.cleanup() }
 })
@@ -356,6 +358,141 @@ test('用户习惯与自进化：默认关闭不注入；开启后工具写入�
     const cleared = await tool.execute({ mode: 'delete' }, exec)
     assert.equal(cleared.ok, true)
     assert.equal(existsSync(join(home, 'USER_HABITS.md')), false)
+  } finally {
+    if (oldHome === undefined) delete process.env.DSH_META_MEMORY_HOME
+    else process.env.DSH_META_MEMORY_HOME = oldHome
+    s.cleanup()
+  }
+})
+
+test('设置工具审批门：查看与修改都返回 ask，普通工具放行；无审批监听时不注册设置工具', async () => {
+  const s = setup()
+  try {
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, {})
+    const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
+
+    const getGate = await host.preExecute({ name: 'meta_memory_settings', arguments: { action: 'get' }, agent: exec.agent })
+    assert.equal(getGate.kind, 'ask')
+    assert.ok(getGate.reason.includes('查看元记忆设置'))
+    assert.equal(getGate.displayReason.zh, getGate.reason)
+    assert.ok(getGate.displayReason.en.includes('view'))
+
+    const updateGate = await host.preExecute({
+      name: 'meta_memory_settings',
+      arguments: { action: 'update', maxInjectChars: 800, autoHabits: true },
+      agent: exec.agent,
+    })
+    assert.equal(updateGate.kind, 'ask')
+    assert.ok(updateGate.reason.includes('注入预算（maxInjectChars）600 → 800'))
+    assert.ok(updateGate.reason.includes('自动累积用户习惯（autoHabits）关 → 开'))
+    assert.ok(updateGate.displayReason.en.includes('600 -> 800'))
+
+    const normalGate = await host.preExecute({ name: 'meta_memory_search', arguments: { query: 'SQLite' }, agent: exec.agent })
+    assert.deepEqual(normalGate, { kind: 'allow' }, '普通记忆工具不弹审批')
+
+    const invalidGate = await host.preExecute({
+      name: 'meta_memory_settings', arguments: { action: 'update', maxInjectChars: 99999 }, agent: exec.agent,
+    })
+    assert.deepEqual(invalidGate, { kind: 'allow' }, '参数非法不弹审批，交给工具返回校验错误')
+    const invalidGetGate = await host.preExecute({
+      name: 'meta_memory_settings', arguments: { action: 'get', inject: false }, agent: exec.agent,
+    })
+    assert.deepEqual(invalidGetGate, { kind: 'allow' })
+
+    const offHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(offHost.ctx, { tools: false })
+    const offGate = await offHost.preExecute({ name: 'meta_memory_settings', arguments: { action: 'get' }, agent: exec.agent })
+    assert.deepEqual(offGate, { kind: 'allow' }, '工具关闭时直接由工具体返回停用提示')
+    const offResult = await offHost.tools.get('meta_memory_settings').execute({ action: 'get' }, exec)
+    assert.equal(offResult.ok, false)
+    assert.ok(offResult.message.includes('已关闭'))
+
+    const noEvents = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    delete noEvents.ctx.on
+    plugin.apply(noEvents.ctx, {})
+    assert.equal(noEvents.tools.has('meta_memory_settings'), false, '无法挂审批门时不注册设置工具，失败闭合')
+    assert.equal(noEvents.tools.has('meta_memory_search'), true, '普通工具仍正常注册')
+    assert.ok(noEvents.logs.some((line) => line.includes('meta_memory_settings')))
+  } finally { s.cleanup() }
+})
+
+test('设置工具：get 返回设置与用户习惯，update 走 settings.update；无工作区可用，缺服务明确失败', async () => {
+  const s = setup()
+  const oldHome = process.env.DSH_META_MEMORY_HOME
+  const home = join(s.root, 'meta-home')
+  mkdirSync(home, { recursive: true })
+  writeFileSync(join(home, 'USER_HABITS.md'), '# 用户习惯\n\n## 用户习惯\n\n- 偏好简洁回答\n', 'utf8')
+  process.env.DSH_META_MEMORY_HOME = home
+  try {
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, { maxInjectChars: 600, autoHabits: true })
+    const tool = host.tools.get('meta_memory_settings')
+    assert.ok(tool, '应注册 meta_memory_settings')
+    assert.ok(tool.description.includes('审批') && tool.description.includes('不会读取或修改'))
+
+    const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
+    const got = await tool.execute({ action: 'get' }, exec)
+    assert.equal(got.ok, true)
+    assert.equal(got.action, 'get')
+    assert.equal(got.settings.enabled, true)
+    assert.equal(got.settings.inject, true)
+    assert.equal(got.settings.tools, true)
+    assert.equal(got.settings.httpApi, true)
+    assert.equal(got.settings.maxInjectChars, 600)
+    assert.equal(got.settings.autoHabits, true)
+    assert.equal(got.settings.autoEvolve, false)
+    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve'])
+    assert.equal(got.habits.enabled, true)
+    assert.equal(got.habits.exists, true)
+    assert.equal(got.habits.content.includes('偏好简洁回答'), true)
+    assert.ok(got.message.includes('maxInjectChars'))
+    assert.ok(got.message.includes('用户习惯'))
+    assert.ok(got.message.includes('偏好简洁回答'))
+    assert.equal(host.settingsUpdates.length, 0, 'get 不写设置')
+
+    const updated = await tool.execute({ action: 'update', maxInjectChars: 800, autoEvolve: true }, exec)
+    assert.equal(updated.ok, true)
+    assert.equal(updated.action, 'update')
+    assert.deepEqual(host.settingsUpdates, [{ namespace: 'dsh-meta-memory', patch: { maxInjectChars: 800, autoEvolve: true } }])
+    assert.equal(updated.applied.maxInjectChars, 800)
+    assert.equal(updated.settings.maxInjectChars, 800)
+    assert.equal(updated.settings.autoEvolve, true)
+    assert.ok(updated.message.includes('600 → 800'))
+    assert.ok(updated.message.includes('关 → 开'))
+
+    const unknown = await tool.execute({ action: 'update', enabled: false }, exec)
+    assert.equal(unknown.ok, false)
+    assert.ok(unknown.message.includes('不支持修改'))
+    const outOfRange = await tool.execute({ action: 'update', maxInjectChars: 9999 }, exec)
+    assert.equal(outOfRange.ok, false)
+    assert.ok(outOfRange.message.includes('200–4000'))
+    const empty = await tool.execute({ action: 'update' }, exec)
+    assert.equal(empty.ok, false)
+    const badGet = await tool.execute({ action: 'get', inject: false }, exec)
+    assert.equal(badGet.ok, false)
+    const badAction = await tool.execute({ action: 'remove' }, exec)
+    assert.equal(badAction.ok, false)
+    assert.equal(host.settingsUpdates.length, 1, '非法参数不会写设置')
+
+    // 没有项目目录也能查看设置（设置是全局的）。
+    const emptyHost = fakeHost({ cwd: '', defaultDirectory: '' })
+    plugin.apply(emptyHost.ctx, {})
+    const fromNowhere = await emptyHost.tools.get('meta_memory_settings').execute({ action: 'get' }, {})
+    assert.equal(fromNowhere.ok, true)
+    assert.equal(fromNowhere.settings.httpApi, true)
+
+    delete host.services.settings
+    const missing = await tool.execute({ action: 'update', inject: false }, exec)
+    assert.equal(missing.ok, false)
+    assert.equal(missing.code, 'SETTINGS_UNAVAILABLE')
+    assert.ok(missing.message.includes('设置服务'))
+
+    host.services.settings = { async update() { throw new Error('磁盘不可写') } }
+    const failed = await tool.execute({ action: 'update', inject: false }, exec)
+    assert.equal(failed.ok, false)
+    assert.equal(failed.code, 'SETTINGS_UPDATE_FAILED')
+    assert.ok(failed.message.includes('没能保存'))
   } finally {
     if (oldHome === undefined) delete process.env.DSH_META_MEMORY_HOME
     else process.env.DSH_META_MEMORY_HOME = oldHome

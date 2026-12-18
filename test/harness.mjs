@@ -8,6 +8,7 @@ export function fakeHost({ cwd = '', defaultDirectory = '', workspaces = [] } = 
   const routes = new Map()
   const logs = []
   const settingsUpdates = []
+  const listeners = new Map()
   const agents = cwd === '' ? [] : [{ session: { id: 's1', header: { cwd } } }]
 
   const services = {
@@ -68,13 +69,33 @@ export function fakeHost({ cwd = '', defaultDirectory = '', workspaces = [] } = 
       const result = fn()
       return typeof result === 'function' ? result : () => {}
     },
+    on(name, listener) {
+      const list = listeners.get(name) ?? []
+      list.push(listener)
+      listeners.set(name, list)
+      return () => {
+        const index = list.indexOf(listener)
+        if (index >= 0) list.splice(index, 1)
+      }
+    },
     logger: (ns) => ({
       info: (m) => logs.push(`info ${ns} ${m}`),
       warn: (m) => logs.push(`warn ${ns} ${m}`),
       error: (m) => logs.push(`error ${ns} ${m}`),
     }),
   }
-  return { ctx, tools, guards, sections, routes, logs, services, settingsUpdates }
+
+  /** 按 Cordis waterfall 约定跑 tools/pre-execute；测试里只验证我们注册的审批门。 */
+  async function preExecute(exec) {
+    let next = async () => ({ kind: 'allow' })
+    for (const listener of [...(listeners.get('tools/pre-execute') ?? [])].reverse()) {
+      const inner = next
+      next = () => listener(exec, inner)
+    }
+    return next()
+  }
+
+  return { ctx, tools, guards, sections, routes, logs, services, settingsUpdates, listeners, preExecute }
 }
 
 /** 调一个假路由；handler 自行 writeHead/res.end，这里收结果。默认模拟宿主已认证的 owner peer。 */
