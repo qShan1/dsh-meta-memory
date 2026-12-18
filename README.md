@@ -94,6 +94,17 @@ node scripts/uninstall.mjs
 - 已知项目来自活跃会话工作目录、本进程最近打开或注入/读写过的项目目录，以及确实已有 `PROJECT_MEMORY.md` 的默认目录；不会把 DSH profile 当项目，也不扫描磁盘或保存项目注册表，重启后随会话重新积累。
 - 面板接口只读：`/dsh-meta-memory/api/overview?scope=hub`（总控目录）、`/overview?workspace=...`（项目概览）、`/section?...`（条目正文）。
 
+## 参考与取舍
+
+功能、交互和视觉先看成熟实现，只借适合本项目约束的部分，不整套照搬。
+
+- **Letta / MemGPT（核心记忆 + 外部记忆分层）**：常驻上下文的小块核心记忆有字符上限，大量细节放外部按需检索。本项目对应「接手」区 ≤400 字符 + 主题分片 + `list/search/read`；不引入 Letta runtime、向量库或额外服务。<https://docs.letta.com/v1-sdk/memory/context-hierarchy>
+- **Mem0（memory-triage 整理规则）**：写前先查重，相同内容跳过，只有实质变化才更新，零散条目合并，临时约束不覆盖长期决策。这组规则写进 `meta_memory_update` 说明；不引入它的托管 API 或自动抽取流水线。<http://raw.githubusercontent.com/mem0ai/mem0/main/integrations/openclaw/skills/memory-triage/SKILL.md>
+- **Basic Memory（Markdown 事实源 + 派生索引）**：文件可读可改，索引只是副产物，写入要防互相覆盖。本项目已是 Markdown 唯一事实源 + 进程内派生快照/索引，并有跨进程锁与原子写；暂不引入 SQLite、全文/向量混合检索和 wiki-link 图谱，写入版本号冲突校验留作后续候选。<https://docs.basicmemory.com/reference/technical-information/>
+- **Claude-Mem（渐进披露）**：先给短索引，再按需读取全文；不把全部内容塞进上下文。本项目用注入标题 + `meta_memory_list` + `search` + `read` 实现；不采纳自动抓取会话、AI 压缩、worker 常驻、SQLite 存储。<https://docs.claude-mem.ai/introduction>
+- **Cline Memory Bank（按用途拆分）**：把“当前焦点/长期模式/技术约束/进度”分开。本项目把当前焦点收敛到「接手」，长期细节写主题分片，进度汇报明确不进记忆；不照搬六文件模板。<https://docs.cline.bot/features/memory-bank>
+- **界面（Linear 设计刷新 + shadcn/dashboard 常见模式）**：借用统计卡、空态、骨架屏、状态徽标和“非交互元素不要有假交互、次要信息退后”的克制原则；已去掉不可点击统计卡的悬停位移/阴影与标题图标旋转。不引入 Tailwind/shadcn 依赖，也不复制大型仪表盘的图表、图谱和搜索管理台，因为本面板只读且只覆盖活跃与最近项目。<https://linear.app/now/behind-the-latest-design-refresh>
+
 ## 配置
 
 `cordis.patch.yml` 提供默认值，可在 DSH profile 配置中覆盖：

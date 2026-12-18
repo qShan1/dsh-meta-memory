@@ -106,6 +106,9 @@ test('工具定义符合官方契约：name/description/parameters/output.schema
       assert.equal(definition.output.schema.type, 'object')
       assert.ok(Array.isArray(definition.output.schema.required))
     }
+    const update = s.host.tools.get('meta_memory_update').description
+    assert.ok(update.includes('先') && update.includes('查重'), '写入工具应提示先查重')
+    assert.ok(update.includes('临时约束'), '写入工具应说明临时约束与长期决策的区别')
   } finally { s.cleanup() }
 })
 
