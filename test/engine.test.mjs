@@ -269,6 +269,36 @@ test('检索：中文长词不拆单字误命中，单字查询仍可用', () =>
   } finally { s.cleanup() }
 })
 
+test('检索：长条目不会因字数多压过短条目，命中片段落在命中词附近', () => {
+  const s = sandbox()
+  try {
+    const longBody = `- ${'通用说明'.repeat(120)} robocopy EPERM 处理方式`
+    const text = [
+      '# 项目记忆', '', '## 长流水账', '', longBody, '',
+      '## 排错结论', '', '- robocopy 跨盘复制失败时先关闭目标句柄。', '',
+    ].join('\n')
+    writeFileSync(join(s.workspace, MEMORY_FILE), text, 'utf8')
+    const hit = searchMemory(s.workspace, 'robocopy', 3)
+    assert.equal(hit.items[0].title, '排错结论')
+    assert.ok(hit.items[0].excerpt.includes('robocopy'))
+  } finally { s.cleanup() }
+})
+
+test('检索：技术标识符按完整边界匹配，缺失实体时不被泛词带偏', () => {
+  const s = sandbox()
+  try {
+    const text = [
+      '# 项目记忆', '',
+      '## 旧版', '', '- 使用 foo_bar 处理导出队列。', '',
+      '## 新版', '', '- 使用 foo_bar_v2 处理导出队列。', '',
+    ].join('\n')
+    writeFileSync(join(s.workspace, MEMORY_FILE), text, 'utf8')
+    assert.deepEqual(searchMemory(s.workspace, 'foo_bar', 5).items.map((item) => item.title), ['旧版'])
+    assert.deepEqual(searchMemory(s.workspace, 'foo_bar_v2', 5).items.map((item) => item.title), ['新版'])
+    assert.deepEqual(searchMemory(s.workspace, '不存在的_标识符', 5).items, [])
+  } finally { s.cleanup() }
+})
+
 test('检索：没有记忆文件时返回 exists:false 与空列表', () => {
   const s = sandbox()
   try {

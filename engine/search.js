@@ -1,12 +1,19 @@
-// 轻量词面检索：标题命中优先，正文按词频计分，返回命中片段。
-// 快照内维护派生倒排索引（中文单字/二元组）与查询结果缓存；索引可丢弃重建，不落盘、不是事实源。
+// 轻量词面检索：BM25 排序（标题加权、稀有词优先、长度归一），返回命中片段。
+// 快照内维护派生索引与查询结果缓存；索引可丢弃重建，不落盘、不是事实源。
+// 评分内核复用 @chenhw7/dsh-memory 的零依赖 BM25（MIT）；标识符边界与锚点预览思路参考 @jipika/dsh-memory（MIT），见 THIRD_PARTY_NOTICES.md。
 
 import { clearMemoryCache, readMemory } from './store.js'
+import { Bm25Index, idfOf, tokenizeForSearch } from './bm25.js'
 
 const indexCache = new WeakMap()
-const indexPlanned = new WeakSet()
 const resultCache = new WeakMap()
 const MAX_RESULTS = 32
+const CJK_RUN = /^[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]+$/
+const HYPHEN_MODIFIERS = new Set([
+  'read-only', 'write-only', 'real-time', 'built-in', 'end-to-end', 'cross-platform',
+  'long-term', 'short-term', 'full-text', 'well-known', 'on-demand', 'open-source', 'non-blocking',
+])
+const patternCache = new Map()
 
 /** 拆检索词：英文按词，中文按相邻二元组；单字词保留单字。 */
 export function termsOf(query) {
@@ -25,34 +32,72 @@ export function termsOf(query) {
   return [...terms]
 }
 
-function occurrences(haystack, needle) {
-  if (needle === '') return 0
-  let count = 0
-  let index = 0
-  for (;;) {
-    index = haystack.indexOf(needle, index)
-    if (index === -1) break
-    count += 1
-    index += needle.length
-    if (count >= 6) break
-  }
-  return count
+function normalizeSearch(value) {
+  return String(value ?? '').normalize('NFKC').toLowerCase()
 }
 
-function excerpt(doc, needles) {
+// 标识符（带下划线、扩展名、驼峰、字母数字混排等）按边界匹配；
+// 避免 foo_bar 命中 foo_bar_v2，也避免缺失实体时被泛词带回无关条目。
+function identifierParts(value) {
+  return normalizeSearch(String(value)
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2'))
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+}
+
+function queryIdentifiers(raw) {
+  const words = String(raw).normalize('NFKC').match(/[A-Za-z][A-Za-z0-9_.-]*/g) ?? []
+  return [...new Set(words.filter((word) => !HYPHEN_MODIFIERS.has(word.toLowerCase())
+    && /[_-][A-Za-z0-9]|\.[A-Za-z]{1,8}$|[a-z][A-Z]|[A-Za-z]\d|\d[A-Za-z]/.test(word)))]
+}
+
+function identifierHay(text) {
+  return normalizeSearch(String(text)
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2'))
+    .replace(/(^|[^a-z0-9_.-])--(?=[a-z])/g, '$1')
+}
+
+function identifierPattern(identifier) {
+  if (patternCache.has(identifier)) return patternCache.get(identifier)
+  const parts = identifierParts(identifier)
+  if (parts.length === 0) return null
+  const escaped = parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const pattern = new RegExp(`(?<![a-z0-9_.-])${escaped.join('[\\s_.:/\\\\-]*')}(?![a-z0-9_.-])`, 'u')
+  if (patternCache.size >= 256) patternCache.delete(patternCache.keys().next().value)
+  patternCache.set(identifier, pattern)
+  return pattern
+}
+
+function queryTokensOf(normalized) {
+  const tokens = tokenizeForSearch(normalized)
+  const hasCjkBigram = tokens.some((token) => token.length >= 2 && CJK_RUN.test(token))
+  const unique = new Set()
+  for (const token of tokens) {
+    if (hasCjkBigram && token.length === 1 && CJK_RUN.test(token)) continue
+    unique.add(token)
+  }
+  return [...unique]
+}
+
+function excerpt(doc, anchors) {
   if (doc.flat === undefined) {
     doc.flat = doc.section.body.replace(/\s+/g, ' ').trim()
-    doc.flatLower = doc.flat.toLowerCase()
+    doc.flatLower = normalizeSearch(doc.flat)
   }
   const flat = doc.flat
   if (flat === '') return ''
   if (flat.length <= 140) return flat
   const lower = doc.flatLower
   let at = -1
-  for (const needle of needles) {
+  for (const needle of anchors) {
     if (needle === '') continue
     const found = lower.indexOf(needle)
-    if (found !== -1 && (at === -1 || found < at)) at = found
+    if (found !== -1) {
+      at = found
+      break
+    }
   }
   if (at === -1) return `${flat.slice(0, 139)}…`
   const start = Math.max(0, at - 50)
@@ -60,35 +105,22 @@ function excerpt(doc, needles) {
   return `${start > 0 ? '…' : ''}${flat.slice(start, end)}${end < flat.length ? '…' : ''}`
 }
 
-const pairKey = (term) => term.charCodeAt(0) * 65536 + term.charCodeAt(1)
-
-/** 构建派生索引：预计算小写文本，中文二元组（整数键）倒排到条目下标；摘要压平延迟到真正命中时。 */
+/** 构建派生索引：BM25 语料统计与词频；标题重复两次以保留标题优先，不落盘。 */
 function buildIndex(memory) {
-  const docs = []
-  const chinese = new Map()
-  for (let id = 0; id < memory.sections.length; id += 1) {
-    const section = memory.sections[id]
-    const tl = section.title.toLowerCase()
-    const bl = section.body.toLowerCase()
-    docs.push({ section, tl, bl, flat: undefined, flatLower: undefined })
-    const blob = `${tl}\n${bl}`
-    let prev = -1
-    for (let i = 0; i < blob.length; i += 1) {
-      const code = blob.charCodeAt(i)
-      if (code >= 0x4e00 && code <= 0x9fff) {
-        if (prev !== -1) {
-          const key = prev * 65536 + code
-          const list = chinese.get(key)
-          if (list === undefined) chinese.set(key, [id])
-          else if (list[list.length - 1] !== id) list.push(id)
-        }
-        prev = code
-      } else {
-        prev = -1
-      }
-    }
-  }
-  const index = { docs, chinese }
+  const docs = memory.sections.map((section) => ({
+    section,
+    normTitle: normalizeSearch(section.title),
+    normBody: normalizeSearch(section.body),
+    flat: undefined,
+    flatLower: undefined,
+    idHay: undefined,
+  }))
+  const docsTokens = docs.map((doc) => {
+    const titleTokens = tokenizeForSearch(doc.normTitle)
+    const bodyTokens = tokenizeForSearch(doc.normBody)
+    return [...bodyTokens, ...titleTokens, ...titleTokens]
+  })
+  const index = { docs, bm25: new Bm25Index(docsTokens) }
   indexCache.set(memory, index)
   return index
 }
@@ -100,7 +132,9 @@ function buildIndex(memory) {
  * @param {number} [top]
  */
 export function searchMemory(root, query, top = 5) {
-  const raw = String(query ?? '').trim().toLowerCase()
+  const queryText = String(query ?? '').trim()
+  const raw = queryText.toLowerCase()
+  const normalized = normalizeSearch(queryText)
   const memory = readMemory(root)
   if (raw === '' || memory.sections.length === 0) {
     return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: [] }
@@ -112,48 +146,45 @@ export function searchMemory(root, query, top = 5) {
   const cached = cache.get(cacheKey)
   if (cached !== undefined) return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: cached.slice() }
 
-  const terms = termsOf(raw)
-  const needles = [raw, ...terms]
-  const matches = []
-  let docs
-  let index = indexCache.get(memory)
-  // 冷快照的第一次查询直接线性扫描，避免为一次性查询构建整份中文倒排；第二次不同查询再建索引。
-  if (index === undefined && indexPlanned.has(memory)) index = buildIndex(memory)
-  if (index !== undefined) {
-    docs = index.docs
-  } else {
-    indexPlanned.add(memory)
-    docs = memory.sections.map((section) => ({ section, tl: section.title.toLowerCase(), bl: section.body.toLowerCase(), flat: undefined, flatLower: undefined }))
+  const index = indexCache.get(memory) ?? buildIndex(memory)
+  const docs = index.docs
+  const terms = queryTokensOf(normalized)
+  const identifiers = queryIdentifiers(queryText).slice(0, 32)
+  const baseScores = index.bm25.scores(terms)
+  const candidates = []
+  for (let i = 0; i < docs.length; i += 1) candidates.push({ doc: docs[i], base: baseScores[i] })
+
+  let pool = candidates
+  if (identifiers.length > 0) {
+    pool = candidates.filter(({ doc }) => {
+      if (doc.idHay === undefined) doc.idHay = identifierHay(`${doc.section.title}\n${doc.section.body}`)
+      return identifiers.every((identifier) => identifierPattern(identifier)?.test(doc.idHay) ?? false)
+    })
+    if (pool.length === 0) {
+      if (cache.size >= MAX_RESULTS) cache.delete(cache.keys().next().value)
+      cache.set(cacheKey, [])
+      return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: [] }
+    }
   }
-  const evaluate = (doc) => {
-    let score = 0
-    if (doc.tl.includes(raw)) score += 10
-    if (doc.bl.includes(raw)) score += 4
-    for (const term of terms) {
-      const weight = term.length >= 2 ? 1.5 : 0.6
-      if (doc.tl.includes(term)) score += 3 * weight
-      score += occurrences(doc.bl, term) * weight
+
+  const phraseWeight = Math.log(1 + docs.length)
+  const matches = []
+  for (const { doc, base } of pool) {
+    let score = base
+    if (normalized !== '') {
+      if (doc.normTitle.includes(normalized)) score += phraseWeight * 2
+      else if (doc.normBody.includes(normalized)) score += phraseWeight
     }
     if (score > 0) matches.push({ doc, score })
   }
-  const usePostings = index !== undefined && terms.length > 0 && terms.every((term) => term.length === 2 && /^[\u4e00-\u9fff]{2}$/.test(term))
-  if (usePostings) {
-    const seen = new Set()
-    for (const term of terms) {
-      const list = index.chinese.get(pairKey(term))
-      if (list === undefined) continue
-      for (const id of list) {
-        if (!seen.has(id)) { seen.add(id); evaluate(docs[id]) }
-      }
-    }
-  } else {
-    for (const doc of docs) evaluate(doc)
-  }
   matches.sort((a, b) => b.score - a.score || a.doc.section.title.localeCompare(b.doc.section.title))
+
+  const idf = new Map(terms.map((term) => [term, idfOf(index.bm25.stats, term)]))
+  const anchors = [...new Set([normalized, ...terms.slice().sort((a, b) => (idf.get(b) ?? 0) - (idf.get(a) ?? 0))])]
   const items = matches.slice(0, limit).map((match) => ({
     title: match.doc.section.title,
     score: Number(match.score.toFixed(2)),
-    excerpt: excerpt(match.doc, needles),
+    excerpt: excerpt(match.doc, anchors),
     lines: match.doc.section.lines,
   }))
   if (cache.size >= MAX_RESULTS) cache.delete(cache.keys().next().value)
@@ -167,5 +198,5 @@ export function rebuildIndex(root) {
   const memory = readMemory(root)
   resultCache.delete(memory)
   const index = buildIndex(memory)
-  return { revision: memory.revision, sections: memory.sections.length, terms: index.chinese.size }
+  return { revision: memory.revision, sections: memory.sections.length, terms: index.bm25.stats.df.size }
 }

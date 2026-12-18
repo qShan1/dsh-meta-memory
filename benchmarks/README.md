@@ -46,7 +46,7 @@ fixture 40 条 = 9673 字符，200 条 = 52173 字符。基线文件 `baseline-1
 | 有效代码行 | 1175 | 1534 | +30.6% |
 | 字节 | 57,271 | 76,738 | +34.0% |
 
-上表是首次多文件重构时的记录。后续 `store.js` 已拆分为 `engine/format.js`（格式/校验/敏感信息）、`engine/fsutil.js`（锁与原子写）、`engine/snapshot.js`（快照与读取）和 `engine/store.js`（迁移与写入），`store.js` 从 689 行降到 317 行（后续加固增至 362 行）；叠加总控目录、`meta_memory_list`、`append` 模式后，当前服务端核心 15 个文件（`index.js`、`engine/` 9 个模块、`plugins/` 3 个模块、`bin/meta-memory-mcp.mjs`，不含 `client.js` 与脚本）合计 raw 2248 行 / 99,748 字节。项目不设“核心源码砍半”指标，体积只作结构记录；验收看职责边界、失败路径测试和行为不回退。
+上表是首次多文件重构时的记录。后续 `store.js` 已拆分为 `engine/format.js`（格式/校验/敏感信息）、`engine/fsutil.js`（锁与原子写）、`engine/snapshot.js`（快照与读取）和 `engine/store.js`（迁移与写入），`store.js` 从 689 行降到 317 行（后续加固增至 362 行）；叠加总控目录、`meta_memory_list`、`append` 模式后，当前服务端核心 16 个文件（`index.js`、`engine/` 11 个模块、`plugins/` 3 个模块、`bin/meta-memory-mcp.mjs`，不含 `client.js` 与脚本）合计 raw 2540 行 / 113,661 字节。检索升级 BM25 后实测（200 条 multi）：searchHot 1.07ms、readHot 1.06ms、healthHot 1.07ms、searchCold 19.79ms、readCold 0.084ms、healthCold 12.19ms、writeUpsert 3.20ms、heap 5.68MB；热快照下新查询（不复用查询缓存）中位数约 1.37ms，均在绝对预算内。项目不设“核心源码砍半”指标，体积只作结构记录；验收看职责边界、失败路径测试和行为不回退。
 
 多文件存储、迁移日志与回滚、跨进程锁、快照校验、增量刷新、中文倒排索引都是新增代码。本轮完成 `format`/`fsutil`/`snapshot`/`store` 拆分，保留原导出与全部功能/测试；后续整理代码应合并重复辅助逻辑，而不是删功能、错误处理或测试来凑数。
 

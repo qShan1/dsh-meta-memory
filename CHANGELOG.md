@@ -4,6 +4,7 @@
 
 ## 未发布（开发中）
 
+- 检索升级：复用 `@chenhw7/dsh-memory`（Cairn）的零依赖 BM25 模块 `engine/bm25.js`（MIT），加入中文单字/二元组与英文词形分词、非负 IDF、词频饱和和长度归一，长条目不再压过短条目；同时参考 `@jipika/dsh-memory`（MIT）补上技术标识符完整边界匹配（`foo_bar` 不误命中 `foo_bar_v2`）和按稀有词选择命中最多的片段。原有 Markdown 事实源、进程内派生索引、查询缓存与工具接口不变，第三方声明已补入 `THIRD_PARTY_NOTICES.md`。
 - 默认工作目录若指向 DSH profile（`.dsh/profiles/<name>`）不再作为项目兜底：工具会提示无法确定项目目录，面板返回 `WORKSPACE_UNRESOLVED`，总控不把 profile 列为项目；活跃会话显式指定的目录仍照常工作。
 - 工作目录键与锁路径口径统一：Windows 忽略大小写并归一化斜杠，POSIX 保留大小写与反斜杠字符；总控去重、面板 `workspace` 匹配与 HTTP 校验共用同一 `workspaceKey`。
 

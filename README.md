@@ -118,6 +118,8 @@ node scripts/uninstall.mjs
 - **Basic Memory（Markdown 事实源 + 派生索引）**：文件可读可改，索引只是副产物，写入要防互相覆盖。本项目已是 Markdown 唯一事实源 + 进程内派生快照/索引，并有跨进程锁与原子写；已借它的写入保护思路给 `meta_memory_update` 加上可选的 `expectedRevision` 冲突校验；暂不引入 SQLite、全文/向量混合检索和 wiki-link 图谱。<https://docs.basicmemory.com/reference/technical-information/>
 - **Claude-Mem（渐进披露）**：先给短索引，再按需读取全文；不把全部内容塞进上下文。本项目用注入标题 + `meta_memory_list` + `search` + `read` 实现；不采纳自动抓取会话、AI 压缩、worker 常驻、SQLite 存储。<https://docs.claude-mem.ai/introduction>
 - **Cline Memory Bank（按用途拆分）**：把“当前焦点/长期模式/技术约束/进度”分开。本项目把当前焦点收敛到「接手」，长期细节写主题分片，进度汇报明确不进记忆；不照搬六文件模板。<https://docs.cline.bot/features/memory-bank>
+- **@chenhw7/dsh-memory（Cairn，BM25 检索内核）**：它的 `lib/store/bm25.js` 是零依赖的纯计算模块，提供中英文分词（中文单字+二元组）、非负 IDF、BM25 词频饱和与长度归一。本项目直接复用这段 MIT 实现为 `engine/bm25.js`，替换原先“命中次数累加”的排序；不引入它的 KV/SQLite 存储、自动抽取、衰减或后台任务。<https://github.com/chenhw7/dsh-memory>
+- **@jipika/dsh-memory（标识符边界与检索排序经验）**：它的记忆同样走分片 Markdown + 短注入，并针对规模检索修过排序（稀有词权重、长度归一、标识符完整匹配、命中词附近预览）。本项目参考其标识符边界与锚点预览思路，补上 `foo_bar` 不误命中 `foo_bar_v2`、缺失标识符时不返回泛词结果；不引入它的独立全局记忆目录、工具钩子或自动召回。<https://github.com/jipika/dsh-memory>
 - **界面（Linear 设计刷新 + shadcn/dashboard 常见模式）**：借用统计卡、空态、骨架屏、状态徽标和“非交互元素不要有假交互、次要信息退后”的克制原则；已去掉不可点击统计卡的悬停位移/阴影与标题图标旋转。不引入 Tailwind/shadcn 依赖，也不复制大型仪表盘的图表、图谱和搜索管理台，因为本面板只读且只覆盖活跃与最近项目。<https://linear.app/now/behind-the-latest-design-refresh>
 
 ## 配置
