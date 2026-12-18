@@ -12,6 +12,7 @@ import { lockPathOf } from '../engine/fsutil.js'
 import { searchMemory, termsOf } from '../engine/search.js'
 import { assessMemory } from '../engine/health.js'
 import { resolveConfig } from '../engine/config.js'
+import { workspaceKey, isDshProfileDir } from '../engine/host.js'
 
 function sandbox() {
   const root = mkdtempSync(join(tmpdir(), 'dfm-engine-'))
@@ -221,6 +222,22 @@ test('写入校验：接手区禁止行首二级标题，主题分片原样保�
     assert.equal(name.isWellFormed(), true)
     assert.equal(Array.from(name.replace(/-[0-9a-f]{8}\.md$/, '')).length <= 48, true)
   } finally { s.cleanup() }
+})
+
+test('工作目录键：尾斜杠归一，Windows 忽略大小写，POSIX 保留大小写；profile 路径识别', () => {
+  assert.equal(workspaceKey('/tmp/a//'), workspaceKey('/tmp/a'))
+  assert.equal(workspaceKey(''), '')
+  if (process.platform === 'win32') {
+    assert.equal(workspaceKey('E:\\Work\\App\\'), workspaceKey('e:/work/app'))
+  } else {
+    assert.notEqual(workspaceKey('/tmp/App'), workspaceKey('/tmp/app'))
+    assert.notEqual(workspaceKey('/tmp/a\\b'), workspaceKey('/tmp/a/b'))
+  }
+  assert.equal(isDshProfileDir('C:\\Users\\21115\\.dsh\\profiles\\desktop'), true)
+  assert.equal(isDshProfileDir('/home/u/.dsh/profiles/desktop/'), true)
+  assert.equal(isDshProfileDir('/home/u/.dsh/profiles'), false)
+  assert.equal(isDshProfileDir('/home/u/work/.dsh/profiles-notes'), false)
+  assert.equal(isDshProfileDir('/home/u/work/project'), false)
 })
 
 test('检索：中文与英文标识符命中，标题优先，返回摘要', () => {

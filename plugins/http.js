@@ -12,7 +12,7 @@ import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, redactLocalPaths } f
 import { assessMemory } from '../engine/health.js'
 import {
   service, bindEffect, listWorkspaces, knownWorkspaces, rememberWorkspace,
-  resolveRequestWorkspace, defaultWorkspace,
+  resolveRequestWorkspace, defaultWorkspace, workspaceKey,
 } from '../engine/host.js'
 
 export const API_PREFIX = '/dsh-meta-memory/api'
@@ -44,8 +44,8 @@ function statusOf(config) {
 }
 
 function sameWorkspace(a, b) {
-  const key = (value) => String(value ?? '').trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
-  return key(a) !== '' && key(a) === key(b)
+  const left = workspaceKey(a)
+  return left !== '' && left === workspaceKey(b)
 }
 
 /** 总控台目录：活跃会话项目 + 最近用过的项目；默认目录只有在确实已有记忆时才列入，避免把 DSH profile 当项目。 */

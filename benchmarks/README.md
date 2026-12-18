@@ -46,7 +46,7 @@ fixture 40 条 = 9673 字符，200 条 = 52173 字符。基线文件 `baseline-1
 | 有效代码行 | 1175 | 1534 | +30.6% |
 | 字节 | 57,271 | 76,738 | +34.0% |
 
-上表是首次多文件重构时的记录。后续 `store.js` 已拆分为 `engine/format.js`（格式/校验/敏感信息）、`engine/fsutil.js`（锁与原子写）、`engine/snapshot.js`（快照与读取）和 `engine/store.js`（迁移与写入），`store.js` 从 689 行降到 317 行（后续加固增至 362 行）；叠加总控目录、`meta_memory_list`、`append` 模式后，当前服务端核心 15 个文件（`index.js`、`engine/` 9 个模块、`plugins/` 3 个模块、`bin/meta-memory-mcp.mjs`，不含 `client.js` 与脚本）合计 raw 2238 行 / 99,203 字节。项目不设“核心源码砍半”指标，体积只作结构记录；验收看职责边界、失败路径测试和行为不回退。
+上表是首次多文件重构时的记录。后续 `store.js` 已拆分为 `engine/format.js`（格式/校验/敏感信息）、`engine/fsutil.js`（锁与原子写）、`engine/snapshot.js`（快照与读取）和 `engine/store.js`（迁移与写入），`store.js` 从 689 行降到 317 行（后续加固增至 362 行）；叠加总控目录、`meta_memory_list`、`append` 模式后，当前服务端核心 15 个文件（`index.js`、`engine/` 9 个模块、`plugins/` 3 个模块、`bin/meta-memory-mcp.mjs`，不含 `client.js` 与脚本）合计 raw 2248 行 / 99,748 字节。项目不设“核心源码砍半”指标，体积只作结构记录；验收看职责边界、失败路径测试和行为不回退。
 
 多文件存储、迁移日志与回滚、跨进程锁、快照校验、增量刷新、中文倒排索引都是新增代码。本轮完成 `format`/`fsutil`/`snapshot`/`store` 拆分，保留原导出与全部功能/测试；后续整理代码应合并重复辅助逻辑，而不是删功能、错误处理或测试来凑数。
 
@@ -56,5 +56,5 @@ fixture 40 条 = 9673 字符，200 条 = 52173 字符。基线文件 `baseline-1
 - 宿主：DSH Cordis 插件 `apply` 生命周期、注入（接手优先、默认 ≤600 字符）、只读面板路由 `/dsh-meta-memory/api/overview|section` 保持；面板额外返回 `layout`、`shardDir` 与条目的 `file` 字段，供前端显示来源文件。`overview?scope=hub` 返回项目级总控目录（活跃会话与进程内最近项目，默认目录仅已有记忆时列入），`overview?workspace=...` / `section?workspace=...` 进入单项目详情；不新增路由、不扫描磁盘。注入的其余条目标题按完整标题截断；接手区超过 400 字符时健康度报 `handoff_too_long`，注入会截断并提示“整理时保留关键结论，勿直接删”，同时注入与工具说明要求只记面向智能体的执行信息，不写汇报式数据或流水账。混入基准数字、测试计数、提交记录等汇报式内容时健康度报 `report_like`。
 - 存储：Markdown 是唯一事实源。根 `PROJECT_MEMORY.md` 保留入口与「接手」区；其余主题在 `.projectmemory/<标题>-<hash>.md`。旧单文件仍可读（`layout: 'legacy'`），首次写入自动迁移，也可调用 `migrateLegacyMemory(root)`；迁移中目标分片冲突或 journal 写入失败会中止且不改原文件。索引与快照只在进程内，可随时重建（`rebuildIndex(root)` / `clearMemoryCache()`），不落盘。
 - 敏感信息拦截、单条 8000 字符上限、跨进程锁超时文案、导出/导入 `meta-memory/v2` 格式保持。
-- 测试：`node --test test/*.test.mjs` 共 84 项全过，`node scripts/doctor.mjs` 全 PASS；覆盖多文件迁移与重复标题合并、BOM/标题兜底、敏感信息、expectedRevision、快照外部改动即时失效、锁残留回收、临时文件清理、自然排序、导入查重、MCP 只读参数与 revision/错误脱敏、客户端失败路径与错误口径、临时 profile 安装/卸载/doctor 回归，以及 CI 中的 doctor 冒烟。
+- 测试：`node --test test/*.test.mjs` 共 87 项全过，`node scripts/doctor.mjs` 全 PASS；覆盖多文件迁移与重复标题合并、BOM/标题兜底、敏感信息、expectedRevision、快照外部改动即时失效、锁残留回收、临时文件清理、自然排序、导入查重、MCP 只读参数与 revision/错误脱敏、客户端失败路径与错误口径、DSH profile 默认目录隔离与跨平台工作目录键、临时 profile 安装/卸载/doctor 回归，以及 CI 中的 doctor 冒烟。
 - 版本：`1.0.1`。

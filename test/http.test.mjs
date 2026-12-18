@@ -188,6 +188,24 @@ test('section：默认读接手区；指定 title 读命中段；不存在返回
   } finally { s.cleanup() }
 })
 
+test('默认目录位于 DSH profile：不把 profile 当项目，overview 返回无法确定目录', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dfm-http-profile-'))
+  const profile = join(root, '.dsh', 'profiles', 'desktop')
+  mkdirSync(profile, { recursive: true })
+  try {
+    const host = fakeHost({ cwd: '', defaultDirectory: profile })
+    plugin.apply(host.ctx, {})
+    const overview = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.equal(overview.status, 409)
+    assert.equal(overview.json.code, 'WORKSPACE_UNRESOLVED')
+    const hub = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x?scope=hub' })
+    assert.equal(hub.status, 200)
+    assert.deepEqual(hub.json.projects, [])
+    const created = await callRoute(host.routes.get(`${API_PREFIX}/section`), { url: '/x' })
+    assert.equal(created.status, 409)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('安全：POST 拒绝；未知 workspace 拒绝；非 owner peer 拒绝', async () => {
   const s = setup()
   try {

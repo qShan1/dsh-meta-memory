@@ -49,8 +49,18 @@ function clean(path) {
   return typeof path === 'string' && path.trim() !== '' ? path.trim() : ''
 }
 
-function workspaceKey(path) {
-  return clean(path).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+/** 规范化工作目录键：Windows 不区分大小写和斜杠方向；POSIX 保留大小写与反斜杠字符。 */
+export function workspaceKey(path) {
+  let value = clean(path).replace(/\/+/g, '/')
+  if (process.platform === 'win32') value = value.replace(/\\/g, '/').toLowerCase()
+  if (value.length > 1) value = value.replace(/\/+$/, '')
+  return value
+}
+
+/** DSH profile 目录不是用户项目；避免把默认目录兜底到 profile 后读写或展示其中内容。 */
+export function isDshProfileDir(path) {
+  const value = clean(path).replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase()
+  return /(?:^|\/)\.dsh\/profiles\/[^/]+(?:\/|$)/.test(value)
 }
 
 // 每个插件实例（ctx）记住最近真正接触过的项目目录：活跃会话退出后，总控仍能列出刚用过的项目。
@@ -102,7 +112,7 @@ export function defaultWorkspace(ctx) {
   try {
     const wd = service(ctx, 'workingDirectory')
     const found = clean(wd?.defaultDirectory)
-    if (found !== '') return found
+    if (found !== '' && !isDshProfileDir(found)) return found
   } catch { /* 忽略 */ }
   return ''
 }

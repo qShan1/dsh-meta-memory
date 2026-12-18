@@ -259,6 +259,31 @@ test('工具：空 query、空 body、密钥、无工作区、关闭开关都返
   } finally { s.cleanup() }
 })
 
+test('默认目录是 DSH profile：工具不读写 profile，提示无法确定项目目录', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dfm-plugin-profile-'))
+  const profile = join(root, '.dsh', 'profiles', 'desktop')
+  mkdirSync(profile, { recursive: true })
+  try {
+    const host = fakeHost({ cwd: '', defaultDirectory: profile })
+    plugin.apply(host.ctx, {})
+    const exec = { agent: { session: { id: 's1', header: {} } } }
+    const update = await host.tools.get('meta_memory_update').execute({ title: '纪要', body: '- 不应写进 profile' }, exec)
+    assert.equal(update.ok, false)
+    assert.ok(update.message.includes('无法确定当前项目目录'))
+    assert.equal(existsSync(join(profile, MEMORY_FILE)), false)
+    const read = await host.tools.get('meta_memory_read').execute({}, exec)
+    assert.equal(read.ok, false)
+    assert.ok(read.message.includes('无法确定当前项目目录'))
+    // 显式会话目录即使在 .dsh/profiles 下也照常可用，不靠启发式封死。
+    const explicit = fakeHost({ cwd: profile, defaultDirectory: profile })
+    plugin.apply(explicit.ctx, {})
+    const explicitExec = { agent: { session: { id: 's2', header: { cwd: profile } } } }
+    const saved = await explicit.tools.get('meta_memory_update').execute({ title: '纪要', body: '- 显式目录可用' }, explicitExec)
+    assert.equal(saved.ok, true, saved.message)
+    assert.equal(existsSync(join(profile, MEMORY_FILE)), true)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('配置关闭：inject/httpApi 关闭时不注册对应部分', () => {
   const s = setup()
   try {

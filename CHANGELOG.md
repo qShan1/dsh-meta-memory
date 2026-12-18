@@ -4,7 +4,8 @@
 
 ## 未发布（开发中）
 
-暂无。
+- 默认工作目录若指向 DSH profile（`.dsh/profiles/<name>`）不再作为项目兜底：工具会提示无法确定项目目录，面板返回 `WORKSPACE_UNRESOLVED`，总控不把 profile 列为项目；活跃会话显式指定的目录仍照常工作。
+- 工作目录键与锁路径口径统一：Windows 忽略大小写并归一化斜杠，POSIX 保留大小写与反斜杠字符；总控去重、面板 `workspace` 匹配与 HTTP 校验共用同一 `workspaceKey`。
 
 ## 1.0.1
 
