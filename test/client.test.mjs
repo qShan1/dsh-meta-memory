@@ -153,7 +153,7 @@ test('防死循环：t 固定为稳定引用，不用每次渲染都变的 props
   assert.ok(source.includes('visibilitychange'), '回到页面时静默刷新一次')
 })
 
-test('样式：官方主题令牌；状态不使用成功/警告色块，改用动效 orb 与流动线', () => {
+test('样式：官方主题令牌；状态用静态符号表示，不保留持续循环装饰动画', () => {
   assert.equal(source.includes('--dsw-alias-border-primary'), false)
   assert.equal(source.includes('--dsw-alias-label-danger'), false)
   assert.equal(source.includes('--dsw-alias-state-success-primary'), false, '状态不再用成功色块')
@@ -171,19 +171,20 @@ test('样式：官方主题令牌；状态不使用成功/警告色块，改用�
   plugin.apply(ctx)
   assert.equal(insertedStyles.length, 1, '应注入一份样式表')
   const css = insertedStyles[0].textContent
-  for (const marker of ['.fm-root', '.fm-stats', '.fm-tabs', '.fm-layout.split', '.fm-skeleton', '.fm-toast', '.fm-outline-list', '.fm-hbtn', '@media']) {
+  for (const marker of [
+    '.fm-root', '.fm-stats', '.fm-tabs', '.fm-layout.split', '.fm-skeleton', '.fm-toast', '.fm-outline-list', '.fm-hbtn', '@media',
+    '@container fm', '.fm-settings', '.fm-cat-grid', '.fm-switch', '[data-accent="violet"]', '[data-density="compact"]',
+    '[data-state="missing"] .fm-orb', '[data-state="attention"] .fm-orb', '.fm-spinning .fm-icon-btn',
+  ]) {
     assert.ok(css.includes(marker), `样式应包含 ${marker}`)
   }
-  for (const marker of [
-    '@keyframes fm-breathe', '@keyframes fm-flow', '@keyframes fm-pulse', '@keyframes fm-orbit', '@keyframes fm-blink', '@keyframes fm-shake',
-    '[data-state="ready"] .fm-orb', '[data-state="missing"] .fm-orb', '[data-state="attention"] .fm-orb', '.fm-flow::after',
-  ]) {
-    assert.ok(css.includes(marker), `状态动效应包含 ${marker}`)
+  for (const forbidden of ['@keyframes fm-flow', '@keyframes fm-breathe', '@keyframes fm-orbit', 'animation:fm-flow', 'animation:fm-breathe']) {
+    assert.equal(css.includes(forbidden), false, `不应保留持续循环装饰动画 ${forbidden}`)
   }
   assert.equal(insertedStyles[0].dataset.plugin, 'dsh-meta-memory')
 })
 
-test('交互动画：入场、滑轨 tab、骨架屏、悬停、按下、刷新旋转、头部按钮与减少动效偏好', () => {
+test('交互动画：入场、滑轨 tab、骨架屏、悬停、按下、刷新旋转、设置动效偏好与减少动效偏好', () => {
   const mod = loadClient()
   const plugin = mod.factory(() => fakeReact())
   const { ctx } = makeCtx()
@@ -192,7 +193,7 @@ test('交互动画：入场、滑轨 tab、骨架屏、悬停、按下、刷新�
   for (const marker of [
     '@keyframes fm-rise', '@keyframes fm-pop', '@keyframes fm-spin', '@keyframes fm-shimmer',
     'cubic-bezier', ':hover', ':active', ':focus-visible', 'transition:', 'transform:', 'prefers-reduced-motion',
-    '.fm-tab-ind', '.fm-spinning .fm-icon-btn', '.fm-anim',
+    '.fm-tab-ind', '.fm-spinning .fm-icon-btn', '.fm-anim', '[data-motion="reduced"]', '.fm-switch::after',
   ]) {
     assert.ok(css.includes(marker), `样式应包含 ${marker}`)
   }
@@ -321,11 +322,16 @@ test('状态检查：总控与详情都显示可读的待整理原因', () => {
   assert.ok(JSON.stringify(hubTree).includes('hub.issuePrefix'), '总控行应说明待整理原因')
   assert.ok(JSON.stringify(hubTree).includes('health.code.handoff_too_long'))
 
-  const detailTree = renderWith([CATALOG, false, false, '', 'E:/demo/project', null, 'handoff', OVERVIEW, false, false, '', null, null, null])
-  assert.ok(JSON.stringify(detailTree).includes('health.attention'), '详情应显示待整理卡片标题')
-  assert.ok(JSON.stringify(detailTree).includes('health.code.handoff_too_long'))
-  assert.ok(JSON.stringify(detailTree).includes('health.attentionHint'))
-  assert.ok(JSON.stringify(detailTree).includes('health.copyPrompt'), '待整理卡片应提供一键复制整理提示')
+  const detailTree = renderWith(['overview', OVERVIEW, false, false, '', null, null, null], { sessionId: 'sess-1' })
+  const detailJson = JSON.stringify(detailTree)
+  assert.ok(detailJson.includes('health.attention'), '详情应显示待整理卡片标题')
+  assert.ok(detailJson.includes('health.code.handoff_too_long'))
+  assert.ok(detailJson.includes('health.attentionHint'))
+  assert.ok(detailJson.includes('health.copyPrompt'), '待整理卡片应提供一键复制整理提示')
+  assert.ok(detailJson.includes('health.recipient'), '待整理卡片应说明整理指令发给谁')
+  assert.ok(detailJson.includes('health.copyHint'), '待整理卡片应说明复制后粘贴到哪里')
+  assert.ok(source.includes('tidyPrompt'), '整理提示应带项目名和待整理项')
+  assert.ok(source.includes('toast.promptCopied'), '复制整理提示后应有明确反馈')
 })
 
 test('总控筛选与排序：按名称/路径和状态筛选，支持排序与清除筛选', () => {
@@ -443,7 +449,7 @@ test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入�
     ['加载中', [null, true, false, '', '', null], (tree) => tree.props['data-view'] === 'hub' && tree.props['data-state'] === 'missing'],
     ['空目录', [{ ok: true, scope: 'hub', projects: [], status: OVERVIEW.status }, false, false, '', '', null], (tree) => JSON.stringify(tree).includes('hub.empty')],
     ['项目列表', [CATALOG, false, false, '', '', null], (tree) => tree.props['data-state'] === 'attention' && JSON.stringify(tree).includes('E:/demo/project')],
-    ['进入项目详情', [CATALOG, false, false, '', 'E:/demo/project', null, 'handoff', OVERVIEW, false, false, '', null, null, null], (tree) => tree.props['data-state'] === 'ready' && JSON.stringify(tree).includes('hub.back')],
+    ['进入项目详情', [CATALOG, false, false, '', 'E:/demo/project', null, '', null, null, 'projects', null, 'overview', OVERVIEW, false, false, '', null, null, null], (tree) => tree.props['data-state'] === 'ready' && JSON.stringify(tree).includes('hub.back')],
   ]
   for (const [label, states, verify] of cases) {
     const mod = loadClient()
