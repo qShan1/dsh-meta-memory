@@ -3,7 +3,7 @@
  *
  * 加载契约：window.__ModuleLoader__.load({ id, factory })；exports = { name, inject, apply }。
  * 展示：接手区 + 长记忆目录（左侧大纲 + 右侧正文）；状态用 CSS 动效表示，不用绿黄红状态色。
- * 定位：人只读；写入、检索、健康度检查都由智能体通过工具完成，面板不提供搜索与编辑入口。
+ * 定位：人只读；写入、检索、健康度检查都由智能体通过工具完成，面板不提供记忆内容搜索与编辑入口（总控可按项目名/路径筛选、按状态筛选和排序）。
  * 数据来自 /dsh-meta-memory/api/*，只读、不轮询、不驻留后台任务。
  *
  * 座位：
@@ -54,6 +54,22 @@ window.__ModuleLoader__.load({
       'hub.statBudget': '注入预算',
       'hub.issuePrefix': '待整理：',
       'hub.projectEntries': '{count} 条',
+      'hub.filterLabel': '筛选项目',
+      'hub.filterPlaceholder': '按项目名或路径筛选',
+      'hub.filterAll': '全部状态',
+      'hub.filterAttention': '需整理',
+      'hub.filterReady': '可正常使用',
+      'hub.filterMissing': '未建立 / 空记忆',
+      'hub.filterOther': '其他（停用 / 不可读）',
+      'hub.sortLabel': '排序',
+      'hub.sortDefault': '默认顺序',
+      'hub.sortRecent': '最近更新',
+      'hub.sortAttention': '需整理优先',
+      'hub.sortName': '名称排序',
+      'hub.showingCount': '显示 {shown} / {total} 个项目',
+      'hub.noMatch': '没有匹配的项目',
+      'hub.noMatchHint': '换个关键词或筛选条件，或清除后查看全部项目。',
+      'hub.clearFilters': '清除筛选',
       'hub.back': '返回总控',
       'hub.empty': '还没有已知项目。',
       'hub.emptyHint': '在对话里打开一个项目会话，智能体读一次元记忆后，这个项目就会出现在这里。',
@@ -133,6 +149,22 @@ window.__ModuleLoader__.load({
       'hub.statBudget': 'Inject budget',
       'hub.issuePrefix': 'To tidy: ',
       'hub.projectEntries': '{count} entries',
+      'hub.filterLabel': 'Filter projects',
+      'hub.filterPlaceholder': 'Filter by project name or path',
+      'hub.filterAll': 'All states',
+      'hub.filterAttention': 'Needs tidy',
+      'hub.filterReady': 'Ready to use',
+      'hub.filterMissing': 'Not created / empty',
+      'hub.filterOther': 'Other (disabled / unreadable)',
+      'hub.sortLabel': 'Sort',
+      'hub.sortDefault': 'Default order',
+      'hub.sortRecent': 'Recently updated',
+      'hub.sortAttention': 'Needs tidy first',
+      'hub.sortName': 'Name',
+      'hub.showingCount': 'Showing {shown} / {total} projects',
+      'hub.noMatch': 'No matching projects',
+      'hub.noMatchHint': 'Try another keyword or filter, or clear filters to see all projects.',
+      'hub.clearFilters': 'Clear filters',
       'hub.back': 'Back to hub',
       'hub.empty': 'No known projects yet.',
       'hub.emptyHint': 'Open a project conversation and let the agent read Meta Memory once; the project will show up here.',
@@ -318,6 +350,18 @@ window.__ModuleLoader__.load({
 .fm-badge{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;box-sizing:border-box;
   background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-tertiary,#8b949e);
   font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fm-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 10px}
+.fm-filter{flex:1 1 150px;min-width:110px}
+.fm-sel{flex:0 1 auto;max-width:100%}
+.fm-input,.fm-select{height:30px;box-sizing:border-box;border-radius:9px;padding:0 9px;
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));
+  background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328);
+  font:inherit;font-size:12px;outline:none;transition:border-color .16s ease}
+.fm-input{width:100%}
+.fm-select{max-width:190px;padding-right:6px;cursor:pointer}
+.fm-input::placeholder{color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-input:focus,.fm-select:focus{border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.22))}
+.fm-empty .fm-btn{margin-top:10px}
 .fm-meta{display:flex;flex-wrap:wrap;gap:6px 10px;margin-bottom:8px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
 .fm-pre{margin:0;padding:12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));
   background:var(--dsw-alias-bg-layer-2,#f6f8fa);white-space:pre-wrap;word-break:break-word;
@@ -497,6 +541,9 @@ window.__ModuleLoader__.load({
           break
         case 'alert':
           body = [h('circle', { key: 'a', cx: 12, cy: 12, r: 8.5 }), h('path', { key: 'b', d: 'M12 8v5M12 16.5h.01' })]
+          break
+        case 'search':
+          body = [h('circle', { key: 'a', cx: 11, cy: 11, r: 6.5 }), h('path', { key: 'b', d: 'M16 16l4 4' })]
           break
         case 'book':
         case 'file':
@@ -983,6 +1030,7 @@ window.__ModuleLoader__.load({
       const [refreshing, setRefreshing] = useState(false)
       const [error, setError] = useState('')
       const [selected, setSelected] = useState('')
+      const [viewPrefs, setViewPrefs] = useState(null)
       const seq = useRef(0)
 
       const errorText = useCallback((failure) => {
@@ -1033,6 +1081,44 @@ window.__ModuleLoader__.load({
 
       const projects = Array.isArray(catalog?.projects) ? catalog.projects : []
       const status = catalog?.status ?? {}
+      const prefs = viewPrefs !== null && typeof viewPrefs === 'object'
+        ? {
+          query: typeof viewPrefs.query === 'string' ? viewPrefs.query : '',
+          filter: typeof viewPrefs.filter === 'string' ? viewPrefs.filter : 'all',
+          sort: typeof viewPrefs.sort === 'string' ? viewPrefs.sort : 'default',
+        }
+        : { query: '', filter: 'all', sort: 'default' }
+      const updatePrefs = (patch) => setViewPrefs({ ...prefs, ...patch })
+      const query = prefs.query.trim().toLowerCase()
+      const filteredProjects = projects.filter((project) => {
+        if (query !== '') {
+          const path = String(project.workspace ?? '').toLowerCase()
+          const name = projectName(project.workspace ?? '').toLowerCase()
+          if (!path.includes(query) && !name.includes(query)) return false
+        }
+        const rowState = project.state ?? 'missing'
+        if (prefs.filter === 'attention') return rowState === 'attention'
+        if (prefs.filter === 'ready') return rowState === 'ready'
+        if (prefs.filter === 'missing') return rowState === 'missing' || rowState === 'empty'
+        if (prefs.filter === 'other') return !['attention', 'ready', 'missing', 'empty'].includes(rowState)
+        return true
+      })
+      const stateRank = { attention: 0, error: 1, missing: 2, empty: 3, ready: 4, disabled: 5 }
+      const sortedProjects = [...filteredProjects].sort((a, b) => {
+        if (prefs.sort === 'recent') return (b.updatedAt ?? 0) - (a.updatedAt ?? 0)
+        if (prefs.sort === 'name') {
+          const an = projectName(a.workspace ?? '') || a.workspace || ''
+          const bn = projectName(b.workspace ?? '') || b.workspace || ''
+          return an.localeCompare(bn, 'zh-Hans-CN')
+        }
+        if (prefs.sort === 'attention') {
+          const ar = stateRank[a.state ?? 'missing'] ?? 9
+          const br = stateRank[b.state ?? 'missing'] ?? 9
+          return ar - br || (b.updatedAt ?? 0) - (a.updatedAt ?? 0)
+        }
+        return 0
+      })
+      const hasActiveFilter = query !== '' || prefs.filter !== 'all'
       const busy = loading || refreshing
       const firstLoad = loading && catalog === null
       const attentionCount = projects.filter((project) => project.state === 'attention' || project.state === 'error').length
@@ -1070,7 +1156,9 @@ window.__ModuleLoader__.load({
       function projectsCard() {
         const head = h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('hub.projects')),
-          h('span', { className: 'fm-badge' }, t('hub.projectCount', { count: projects.length })),
+          h('span', { className: 'fm-badge' }, hasActiveFilter
+            ? t('hub.showingCount', { shown: sortedProjects.length, total: projects.length })
+            : t('hub.projectCount', { count: projects.length })),
         )
         if (projects.length === 0) {
           return h('div', { className: 'fm-card fm-anim' }, head,
@@ -1081,9 +1169,64 @@ window.__ModuleLoader__.load({
             ),
           )
         }
-        return h('div', { className: 'fm-card fm-anim' }, head,
+        const stateOptions = [
+          ['all', 'hub.filterAll'],
+          ['attention', 'hub.filterAttention'],
+          ['ready', 'hub.filterReady'],
+          ['missing', 'hub.filterMissing'],
+          ['other', 'hub.filterOther'],
+        ]
+        const sortOptions = [
+          ['default', 'hub.sortDefault'],
+          ['recent', 'hub.sortRecent'],
+          ['attention', 'hub.sortAttention'],
+          ['name', 'hub.sortName'],
+        ]
+        const toolbar = projects.length > 1 || hasActiveFilter
+          ? h('div', { className: 'fm-toolbar' },
+            h('div', { className: 'fm-filter' },
+              h('input', {
+                type: 'text',
+                className: 'fm-input',
+                value: prefs.query,
+                placeholder: t('hub.filterPlaceholder'),
+                'aria-label': t('hub.filterPlaceholder'),
+                onChange: (event) => updatePrefs({ query: String(event?.target?.value ?? '') }),
+              }),
+            ),
+            h('select', {
+              className: 'fm-select fm-sel',
+              'aria-label': t('hub.filterLabel'),
+              title: t('hub.filterLabel'),
+              value: prefs.filter,
+              onChange: (event) => updatePrefs({ filter: String(event?.target?.value ?? 'all') }),
+            }, ...stateOptions.map(([value, key]) => h('option', { key: value, value }, t(key)))),
+            h('select', {
+              className: 'fm-select fm-sel',
+              'aria-label': t('hub.sortLabel'),
+              title: t('hub.sortLabel'),
+              value: prefs.sort,
+              onChange: (event) => updatePrefs({ sort: String(event?.target?.value ?? 'default') }),
+            }, ...sortOptions.map(([value, key]) => h('option', { key: value, value }, t(key)))),
+          )
+          : null
+        if (sortedProjects.length === 0) {
+          return h('div', { className: 'fm-card fm-anim' }, head, toolbar,
+            h('div', { className: 'fm-empty' },
+              h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
+              h('div', { className: 'fm-empty-title' }, t('hub.noMatch')),
+              h('div', { className: 'fm-empty-hint' }, t('hub.noMatchHint')),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost',
+                onClick: () => updatePrefs({ query: '', filter: 'all' }),
+              }, t('hub.clearFilters')),
+            ),
+          )
+        }
+        return h('div', { className: 'fm-card fm-anim' }, head, toolbar,
           h('div', { className: 'fm-list fm-outline-list' },
-            ...projects.map((project, index) => {
+            ...sortedProjects.map((project, index) => {
               const path = project.workspace ?? ''
               const rowState = project.state ?? 'missing'
               const updated = project.updatedAt > 0 ? formatTime(project.updatedAt) : ''

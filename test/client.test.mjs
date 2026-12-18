@@ -317,14 +317,78 @@ test('状态检查：总控与详情都显示可读的待整理原因', () => {
     return component({ t: (key) => key, ...opts })
   }
 
-  const hubTree = renderWith([CATALOG, false, false, '', ''])
+  const hubTree = renderWith([CATALOG, false, false, '', '', null])
   assert.ok(JSON.stringify(hubTree).includes('hub.issuePrefix'), '总控行应说明待整理原因')
   assert.ok(JSON.stringify(hubTree).includes('health.code.handoff_too_long'))
 
-  const detailTree = renderWith([CATALOG, false, false, '', 'E:/demo/project', 'handoff', OVERVIEW, false, false, '', null, null, null])
+  const detailTree = renderWith([CATALOG, false, false, '', 'E:/demo/project', null, 'handoff', OVERVIEW, false, false, '', null, null, null])
   assert.ok(JSON.stringify(detailTree).includes('health.attention'), '详情应显示待整理卡片标题')
   assert.ok(JSON.stringify(detailTree).includes('health.code.handoff_too_long'))
   assert.ok(JSON.stringify(detailTree).includes('health.attentionHint'))
+})
+
+test('总控筛选与排序：按名称/路径和状态筛选，支持排序与清除筛选', () => {
+  const status = { enabled: true, inject: true, tools: true, maxInjectChars: 600 }
+  const catalog = {
+    ok: true,
+    scope: 'hub',
+    status,
+    projects: [
+      { workspace: 'E:/work/zeta', state: 'ready', exists: true, entries: 1, chars: 10, totalLines: 1, updatedAt: 100, issues: [] },
+      { workspace: 'E:/work/alpha', state: 'attention', exists: true, entries: 2, chars: 20, totalLines: 2, updatedAt: 300, issues: ['handoff_too_long'] },
+      { workspace: 'E:/work/beta', state: 'missing', exists: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 200, issues: [] },
+    ],
+  }
+  function renderHub(prefs) {
+    const states = [catalog, false, false, '', '', prefs]
+    let stateIndex = 0
+    const createElement = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
+    const react = {
+      createElement,
+      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+      useRef: (initial) => ({ current: initial }),
+    }
+    const mod = loadClient()
+    const plugin = mod.factory(() => react)
+    const { ctx, registrations } = makeCtx()
+    plugin.apply(ctx)
+    const main = registrations.find((entry) => entry.options.name === 'main').component
+    return main({ t: (key) => key })
+  }
+
+  const defaultJson = JSON.stringify(renderHub(null))
+  assert.ok(defaultJson.includes('hub.filterLabel'), '多个项目时显示筛选工具栏')
+  assert.ok(defaultJson.includes('hub.sortLabel'))
+  assert.ok(defaultJson.indexOf('E:/work/zeta') < defaultJson.indexOf('E:/work/alpha'), '默认顺序保持后端顺序')
+
+  const byQuery = JSON.stringify(renderHub({ query: 'alpha', filter: 'all', sort: 'default' }))
+  assert.ok(byQuery.includes('E:/work/alpha'))
+  assert.equal(byQuery.includes('E:/work/zeta'), false)
+  assert.equal(byQuery.includes('E:/work/beta'), false)
+  assert.ok(byQuery.includes('hub.showingCount'))
+
+  const byState = JSON.stringify(renderHub({ query: '', filter: 'attention', sort: 'default' }))
+  assert.ok(byState.includes('E:/work/alpha'))
+  assert.equal(byState.includes('E:/work/beta'), false)
+
+  const byRecent = JSON.stringify(renderHub({ query: '', filter: 'all', sort: 'recent' }))
+  assert.ok(byRecent.indexOf('E:/work/alpha') < byRecent.indexOf('E:/work/beta'))
+  assert.ok(byRecent.indexOf('E:/work/beta') < byRecent.indexOf('E:/work/zeta'))
+
+  const byAttention = JSON.stringify(renderHub({ query: '', filter: 'all', sort: 'attention' }))
+  assert.ok(byAttention.indexOf('E:/work/alpha') < byAttention.indexOf('E:/work/beta'))
+  assert.ok(byAttention.indexOf('E:/work/beta') < byAttention.indexOf('E:/work/zeta'))
+
+  const byName = JSON.stringify(renderHub({ query: '', filter: 'all', sort: 'name' }))
+  assert.ok(byName.indexOf('E:/work/alpha') < byName.indexOf('E:/work/beta'))
+  assert.ok(byName.indexOf('E:/work/beta') < byName.indexOf('E:/work/zeta'))
+
+  const noMatch = JSON.stringify(renderHub({ query: 'zzz', filter: 'all', sort: 'default' }))
+  assert.ok(noMatch.includes('hub.noMatch'))
+  assert.ok(noMatch.includes('hub.clearFilters'))
+  assert.equal(noMatch.includes('E:/work/alpha'), false)
 })
 
 test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入项目详情，会话视图保持单项目', () => {
@@ -375,10 +439,10 @@ test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入�
   }
 
   const cases = [
-    ['加载中', [null, true, false, '', ''], (tree) => tree.props['data-view'] === 'hub' && tree.props['data-state'] === 'missing'],
-    ['空目录', [{ ok: true, scope: 'hub', projects: [], status: OVERVIEW.status }, false, false, '', ''], (tree) => JSON.stringify(tree).includes('hub.empty')],
-    ['项目列表', [CATALOG, false, false, '', ''], (tree) => tree.props['data-state'] === 'attention' && JSON.stringify(tree).includes('E:/demo/project')],
-    ['进入项目详情', [CATALOG, false, false, '', 'E:/demo/project', 'handoff', OVERVIEW, false, false, '', null, null, null], (tree) => tree.props['data-state'] === 'ready' && JSON.stringify(tree).includes('hub.back')],
+    ['加载中', [null, true, false, '', '', null], (tree) => tree.props['data-view'] === 'hub' && tree.props['data-state'] === 'missing'],
+    ['空目录', [{ ok: true, scope: 'hub', projects: [], status: OVERVIEW.status }, false, false, '', '', null], (tree) => JSON.stringify(tree).includes('hub.empty')],
+    ['项目列表', [CATALOG, false, false, '', '', null], (tree) => tree.props['data-state'] === 'attention' && JSON.stringify(tree).includes('E:/demo/project')],
+    ['进入项目详情', [CATALOG, false, false, '', 'E:/demo/project', null, 'handoff', OVERVIEW, false, false, '', null, null, null], (tree) => tree.props['data-state'] === 'ready' && JSON.stringify(tree).includes('hub.back')],
   ]
   for (const [label, states, verify] of cases) {
     const mod = loadClient()
