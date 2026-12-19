@@ -13,7 +13,6 @@ import { assessMemory } from '../engine/health.js'
 import { configSnapshot } from '../engine/config.js'
 import { habitsRoot, readHabits } from '../engine/habits.js'
 import { parseSettingsPatch, updateSettings } from '../engine/settings.js'
-import { listAgents } from '../engine/agents.js'
 import {
   service, bindEffect, listWorkspaces, knownWorkspaces, rememberWorkspace,
   resolveRequestWorkspace, defaultWorkspace, workspaceKey,
@@ -140,7 +139,6 @@ function table(ctx, config) {
         },
         status: statusOf(config),
         habits: habitsInfo(config),
-        agents: listAgents(root),
       }]
     },
 

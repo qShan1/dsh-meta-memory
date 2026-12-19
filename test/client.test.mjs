@@ -253,21 +253,6 @@ test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可�
     return { react, reset: () => { stateIndex = 0 } }
   }
 
-  const AGENTS = {
-    global: {
-      dir: 'C:/Users/demo/.dsh/agents',
-      agents: [
-        { name: 'code-reviewer', description: '审查代码改动', enabled: true, order: 10, context: 'fresh', overriddenByProject: true },
-        { name: 'translator', description: '翻译文本', enabled: true, order: 110, context: 'fork', overriddenByProject: false },
-      ],
-    },
-    project: {
-      dir: 'E:/demo/project/.dsh/agents',
-      agents: [
-        { name: 'code-reviewer', description: '项目级审查员', enabled: false, order: 5, context: 'fork', overridesGlobal: true },
-      ],
-    },
-  }
   const scenarios = [
     // [tab, overview, loading, refreshing, error, detail, detailLoading, toast]
     ['handoff', OVERVIEW, false, false, '', null, null, null],
@@ -279,10 +264,8 @@ test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可�
     ['handoff', null, true, false, '', null, null, null],
     ['handoff', null, false, false, '加载失败：HTTP 404', null, null, null],
     ['tree', OVERVIEW, false, true, '', null, null, { text: '已复制到剪贴板', bad: false }],
-    ['settings', { ...OVERVIEW, agents: AGENTS }, false, false, '', null, null, null],
   ]
 
-  let settingsJson = ''
   for (const states of scenarios) {
     const mod = loadClient()
     const renderer = makeRenderer(states)
@@ -293,13 +276,7 @@ test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可�
     const tree = view({ t: (fallbackKey, params) => fallbackKey, sessionId: 'sess-1' })
     assert.ok(tree && tree.type === 'div', `场景 ${states[0]} 应渲染出根节点`)
     assert.equal(tree.props['data-state'], states[1]?.state ?? 'missing')
-    if (states[0] === 'settings') settingsJson = JSON.stringify(tree)
   }
-  assert.ok(settingsJson.includes('settings.agents'), '设置页应渲染只读 Agents 卡片')
-  assert.ok(settingsJson.includes('code-reviewer') && settingsJson.includes('translator'))
-  assert.ok(settingsJson.includes('settings.agentsGlobal') && settingsJson.includes('settings.agentsProject'))
-  assert.ok(settingsJson.includes('settings.agentsOverrides') && settingsJson.includes('settings.agentsOverridden'))
-  assert.ok(settingsJson.includes('settings.agentsDisabled'))
 })
 
 test('状态检查：总控与详情都显示可读的待整理原因', () => {

@@ -238,16 +238,6 @@ window.__ModuleLoader__.load({
       'settings.project': '当前项目',
       'settings.projectFile': '记忆入口',
       'settings.projectDir': '项目目录',
-      'settings.agents': 'Agents（只读）',
-      'settings.agentsHint': '系统自动加载的全局与项目级 agents，这里只读取展示，不修改、不新增；项目级同名会覆盖全局。',
-      'settings.agentsGlobal': '全局',
-      'settings.agentsProject': '项目级',
-      'settings.agentsCount': '{count} 个',
-      'settings.agentsEmptyGlobal': '未发现全局 agents',
-      'settings.agentsEmptyProject': '未发现项目级 agents',
-      'settings.agentsDisabled': '已停用',
-      'settings.agentsOverrides': '覆盖全局',
-      'settings.agentsOverridden': '被项目级覆盖',
       'settings.reset': '恢复默认设置',
       'settings.back': '返回',
       'settings.backToMemory': '返回记忆',
@@ -451,16 +441,6 @@ window.__ModuleLoader__.load({
       'settings.project': 'Current project',
       'settings.projectFile': 'Memory entry',
       'settings.projectDir': 'Project directory',
-      'settings.agents': 'Agents (read-only)',
-      'settings.agentsHint': 'Global and project-level agents loaded automatically by DSH; shown read-only here, never edited or added. A project agent with the same name overrides the global one.',
-      'settings.agentsGlobal': 'Global',
-      'settings.agentsProject': 'Project',
-      'settings.agentsCount': '{count}',
-      'settings.agentsEmptyGlobal': 'No global agents found',
-      'settings.agentsEmptyProject': 'No project-level agents found',
-      'settings.agentsDisabled': 'Disabled',
-      'settings.agentsOverrides': 'Overrides global',
-      'settings.agentsOverridden': 'Overridden by project',
       'settings.reset': 'Reset preferences',
       'settings.back': 'Back',
       'settings.backToMemory': 'Back to memory',
@@ -808,19 +788,6 @@ window.__ModuleLoader__.load({
 .fm-project-meta>span+span::before{content:'·';position:absolute;left:-5px;color:var(--dsw-alias-label-tertiary,#8b949e);opacity:.6}
 .fm-project-issue{color:var(--dsw-alias-label-secondary,#57606a);font-weight:500}
 .fm-project-open{color:var(--fm-accent);font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:2px}
-.fm-agent-group{padding:9px 0;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
-.fm-agent-group:first-of-type{border-top:0;padding-top:2px}
-.fm-agent-group-head{display:flex;align-items:center;gap:6px;margin-bottom:5px}
-.fm-agent-group-title{font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-secondary,#57606a)}
-.fm-agent-group-count{font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e)}
-.fm-agent-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.fm-agent{padding:6px 8px;border-radius:8px;background:var(--dsw-alias-bg-l2,transparent);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
-.fm-agent.off{opacity:.62}
-.fm-agent-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.fm-agent-name{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary,#1f2328)}
-.fm-agent-tag{padding:0 5px;border-radius:5px;font-size:10.5px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8b949e);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
-.fm-agent-desc{margin-top:2px;font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-secondary,#57606a);overflow-wrap:anywhere}
-.fm-agent-empty{padding:4px 0;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-queue{border-color:var(--fm-accent-line)}
 .fm-queue-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
 .fm-queue-row:first-of-type{border-top:0;padding-top:2px}
@@ -1268,46 +1235,6 @@ window.__ModuleLoader__.load({
           ),
         )
         : null
-      const agents = props.agents && typeof props.agents === 'object' ? props.agents : null
-      const globalAgents = Array.isArray(agents?.global?.agents) ? agents.global.agents : []
-      const projectAgents = Array.isArray(agents?.project?.agents) ? agents.project.agents : []
-      function agentRow(agent, scope) {
-        const tags = []
-        if (agent.enabled === false) tags.push(h('span', { className: 'fm-agent-tag', key: 'disabled' }, t('settings.agentsDisabled')))
-        if (scope === 'project' && agent.overridesGlobal === true) tags.push(h('span', { className: 'fm-agent-tag', key: 'overrides' }, t('settings.agentsOverrides')))
-        if (scope === 'global' && agent.overriddenByProject === true) tags.push(h('span', { className: 'fm-agent-tag', key: 'overridden' }, t('settings.agentsOverridden')))
-        return h('li', { key: `${scope}-${agent.name}`, className: `fm-agent${agent.enabled === false ? ' off' : ''}` },
-          h('div', { className: 'fm-agent-head' },
-            h('span', { className: 'fm-agent-name' }, agent.name),
-            ...tags,
-          ),
-          agent.description ? h('div', { className: 'fm-agent-desc' }, agent.description) : null,
-        )
-      }
-      function agentGroup(scope, titleKey, emptyKey, list, dir) {
-        return h('div', { className: 'fm-agent-group', key: scope, title: typeof dir === 'string' && dir !== '' ? dir : undefined },
-          h('div', { className: 'fm-agent-group-head' },
-            h('span', { className: 'fm-agent-group-title' }, t(titleKey)),
-            h('span', { className: 'fm-agent-group-count' }, t('settings.agentsCount', { count: list.length })),
-          ),
-          list.length === 0
-            ? h('div', { className: 'fm-agent-empty' }, t(emptyKey))
-            : h('ul', { className: 'fm-agent-list' }, ...list.map((agent) => agentRow(agent, scope))),
-        )
-      }
-      const agentsCard = agents !== null
-        ? h('div', { className: 'fm-card fm-anim fm-agents' },
-          h('div', { className: 'fm-card-head' },
-            h('div', null,
-              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('settings.agents')),
-              h('p', { className: 'fm-card-sub' }, t('settings.agentsHint')),
-            ),
-            h('span', { className: 'fm-badge' }, t('settings.agentsCount', { count: globalAgents.length + projectAgents.length })),
-          ),
-          agentGroup('global', 'settings.agentsGlobal', 'settings.agentsEmptyGlobal', globalAgents, agents?.global?.dir),
-          agentGroup('project', 'settings.agentsProject', 'settings.agentsEmptyProject', projectAgents, agents?.project?.dir),
-        )
-        : null
       const budgetRow = h('div', { className: 'fm-set-row', key: 'budget' },
         h('div', { className: 'fm-set-info' },
           h('div', { className: 'fm-set-label' }, t('settings.budget')),
@@ -1497,7 +1424,6 @@ window.__ModuleLoader__.load({
           ),
         ),
         projectCard,
-        agentsCard,
         h('div', { className: 'fm-set-actions' },
           typeof props.onBack === 'function'
             ? h('button', {
@@ -2113,7 +2039,6 @@ window.__ModuleLoader__.load({
             backLabel: t('settings.backToMemory'),
             workspace: workspace || overview?.workspace || '',
             file: overview?.file ?? 'PROJECT_MEMORY.md',
-            agents: overview?.agents ?? null,
             copiedKey,
             onCopyPath: () => handleCopy(workspace || overview?.workspace || '', 'path', 'toast.pathCopied'),
             onReset: () => {
