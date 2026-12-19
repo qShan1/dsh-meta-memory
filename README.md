@@ -2,6 +2,8 @@
 
 DeepSeek Harness 的项目记忆插件。用 Markdown 保存项目上下文，让新会话的智能体快速接手，并在 DSH 侧栏提供可查看、可配置的面板。
 
+已发布到 npm：[`dsh-meta-memory`](https://www.npmjs.com/package/dsh-meta-memory)。
+
 ## 功能
 
 - **多文件 Markdown**：`PROJECT_MEMORY.md` 保存入口和「接手」区，主题详情放在 `.projectmemory/` 的独立分片中，可直接阅读和版本管理。
@@ -38,6 +40,8 @@ node scripts/doctor.mjs
 ```
 
 Windows 也可双击 `install.bat`。安装或升级后需要完全重启 DSH。本地源码卸载执行 `node scripts/uninstall.mjs`。
+
+> 从本地源码切换到 npm 包：先执行 `node scripts/uninstall.mjs`，并确认 profile 的 `node_modules\dsh-meta-memory` 链接已移除，再到 DSH 插件页按包名安装。如果安装时报 `EPERM ... dsh-meta-memory_tmp_...`，通常就是旧的本地 Junction 残留，删除这个链接（不要删仓库源码）后点重试即可。
 
 ## 记忆格式
 
