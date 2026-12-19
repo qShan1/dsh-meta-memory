@@ -1024,9 +1024,68 @@ test('失败路径与口径：错误码文案统一、不可读不误报 404、�
   assert.ok(errorFiltered.includes('E:/work/bad'))
   assert.equal(errorFiltered.includes('E:/work/todo'), false)
 })
+
+test('外观与动效：全局设置提供状态按钮三档显示、预览和状态圆点图例，并保存到全局本地键', () => {
+  const store = new Map()
+  const localStorage = {
+    getItem(key) { return store.has(key) ? store.get(key) : null },
+    setItem(key, value) { store.set(key, String(value)) },
+    removeItem(key) { store.delete(key) },
+  }
+  const states = [
+    'auto', null, false, false, '', '',
+    { query: '', filter: 'all', sort: 'default', statusDisplay: 'text' },
+    '', null, null, 'settings', null, false, null,
+    '', '', false,
+    null, false, null,
+  ]
+  let stateIndex = 0
+  const createElement = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
+  const react = {
+    createElement,
+    useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
+    useEffect: () => {},
+    useCallback: (fn) => fn,
+    useRef: (initial) => ({ current: initial }),
+  }
+  const mod = loadClient({ AbortController, localStorage })
+  const plugin = mod.factory(() => react)
+  const { ctx, registrations } = makeCtx()
+  plugin.apply(ctx)
+  const hubMain = registrations.find((entry) => entry.options.name === 'main').component
+  const tree = hubMain({ t: (key) => key })
+  const json = JSON.stringify(tree)
+  assert.ok(json.includes('fm-status-card'), '全局设置包含外观与动效卡片')
+  assert.ok(json.includes('fm-status-preview-pill'), '提供状态按钮预览')
+  assert.ok(json.includes('settings.statusDisplayText'))
+  assert.ok(json.includes('settings.statusDisplayKaomoji'))
+  assert.ok(json.includes('settings.statusDisplayStatus'))
+  assert.ok(json.includes('settings.statusLegendWriting'))
+  assert.ok(json.includes('settings.prefsNoProject'))
+  assert.equal(json.includes('fm-swatches'), false, '全局设置不混入按项目的界面偏好控件')
+  assert.ok(json.includes('tab.memory'), '默认状态按钮显示元记忆')
+  const radios = []
+  const walk = (node) => {
+    if (Array.isArray(node)) { node.forEach(walk); return }
+    if (!node || typeof node !== 'object') return
+    if (node.props?.role === 'radio') radios.push(node)
+    if (Array.isArray(node.children)) node.children.forEach(walk)
+  }
+  walk(tree)
+  const kaomojiRadio = radios.find((node) => JSON.stringify(node.children).includes('settings.statusDisplayKaomoji'))
+  assert.ok(kaomojiRadio, '状态按钮显示方式提供动态颜文字选项')
+  kaomojiRadio.props.onClick()
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji' }, '状态按钮显示方式保存到全局偏好')
+  assert.ok(source.includes("const GLOBAL_UI_KEY = 'dsh-meta-memory:ui-global'"))
+  assert.ok(source.includes('function normalizeStatusDisplay'))
+  assert.ok(source.includes('KAOMOJI_CYCLE') && source.includes('KAOMOJI_BY_PHASE'))
+  assert.ok(source.includes("statusDisplay === 'kaomoji'") && source.includes("statusDisplay === 'status'"))
+})
+
 test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主动沉淀与待整理提示词入口', async () => {
   let mod = null
   const storage = new Map()
+  storage.set('dsh-meta-memory:ui-global', JSON.stringify({ statusDisplay: 'status' }))
   const documentListeners = {}
   const winListeners = {}
   const sandboxWindow = {
@@ -1165,6 +1224,9 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.equal(dotOf(lastTree).props['data-state'], 'ready', '已有记忆的圆点显示蓝色可正常使用')
 
   const button = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
+  assert.equal(button.props['data-display'], 'status', '读取全局状态按钮显示偏好')
+  assert.equal(button.props['data-phase'], 'text')
+  assert.equal(button.props['data-label'], 'tab.memory', '状态联动模式空闲时显示元记忆')
   button.props.onClick()
   await new Promise((resolve) => setTimeout(resolve, 30))
   render()
@@ -1185,17 +1247,40 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   sse.onmessage({ data: JSON.stringify({ type: 'write-start', workspace: 'E:/demo', title: '决定', mode: 'replace' }) })
   render()
   assert.equal(dotOf(lastTree).props['data-state'], 'writing', '写入时圆点进入写入中')
+  const writingButton = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
+  assert.equal(writingButton.props['data-phase'], 'writing', '状态联动写入中切换对应颜文字')
+  assert.ok(writingButton.props['data-label'].includes('ω'))
   assert.ok(textOf(lastTree).includes('menu.statusWriting'), '菜单状态行显示正在写入')
   assert.ok(textOf(lastTree).includes('决定'))
 
   sse.onmessage({ data: JSON.stringify({ type: 'write-end', workspace: 'E:/demo', title: '决定', ok: true, revision: 'r2' }) })
   render()
   assert.equal(dotOf(lastTree).props['data-state'], 'success', '写入成功后短暂显示成功态')
+  const successButton = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
+  assert.equal(successButton.props['data-phase'], 'success', '状态联动成功后切换对应颜文字')
+  assert.ok(successButton.props['data-label'].includes('▽'))
   assert.ok(textOf(lastTree).includes('menu.statusSuccess'))
   // 再次写入开始会清掉成功态定时器，避免测试等待 1.6s
   sse.onmessage({ data: JSON.stringify({ type: 'write-start', workspace: 'E:/demo', title: '下一步' }) })
   render()
   assert.equal(dotOf(lastTree).props['data-state'], 'writing')
+
+  // 切换到动态颜文字：自动轮换模式，按钮不再显示固定文字
+  storage.set('dsh-meta-memory:ui-global', JSON.stringify({ statusDisplay: 'kaomoji' }))
+  for (const fn of winListeners['dsh-meta-memory:ui-global-change'] ?? []) fn()
+  render()
+  const kaomojiButton = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
+  assert.equal(kaomojiButton.props['data-display'], 'kaomoji')
+  assert.equal(kaomojiButton.props['data-phase'], 'cycle')
+  assert.notEqual(kaomojiButton.props['data-label'], 'tab.memory')
+  // 切回默认：删除全局偏好后恢复元记忆文字
+  storage.delete('dsh-meta-memory:ui-global')
+  for (const fn of winListeners['dsh-meta-memory:ui-global-change'] ?? []) fn()
+  render()
+  const defaultButton = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
+  assert.equal(defaultButton.props['data-display'], 'text')
+  assert.equal(defaultButton.props['data-label'], 'tab.memory')
+  assert.ok(source.includes('setTimeout') && source.includes('3200'), '动态颜文字用延时自调度轮换，不使用轮询')
 
   sse.onerror()
   assert.equal(sse.closed, true, 'SSE 出错后关闭且不重连')

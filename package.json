@@ -1,9 +1,9 @@
 {
   "name": "dsh-meta-memory",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": false,
   "type": "module",
-  "description": "元记忆：DeepSeek Harness 的项目记忆插件。多文件 Markdown、短提示注入、智能体工具、右上角菜单与状态圆点、待整理提示、记忆个性化、子智能体只读策略、项目级开关与场景、独立插件语言、MCP 桥与可移植导出。",
+  "description": "元记忆：DeepSeek Harness 的项目记忆插件。多文件 Markdown、短提示注入、智能体工具、右上角菜单与状态圆点、状态按钮外观（元记忆/动态颜文字/状态联动）、待整理提示、记忆个性化、子智能体只读策略、项目级开关与场景、独立插件语言、MCP 桥与可移植导出。",
   "author": "qShan1",
   "repository": {
     "type": "git",

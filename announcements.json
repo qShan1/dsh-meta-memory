@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.1",
+      "date": "2026-12-20",
+      "version": "1.2.1",
+      "title": {
+        "zh": "元记忆 1.2.1 已发布",
+        "en": "Meta Memory 1.2.1 released"
+      },
+      "body": {
+        "zh": "界面与动效精修：右上角状态按钮新增元记忆、动态颜文字、状态联动三种显示方式（全局总控 → 设置 → 外观与动效切换）；单项目面板、全局总控与设置页视觉升级，菜单与 Toast 提示加入更顺滑的弹性动效。",
+        "en": "Visual and motion refresh: the header status button now offers Meta Memory, animated kaomoji and state-linked display (Global Hub → Settings → Appearance & motion), plus refined panels, a two-column settings layout, springy menu motion and bouncy toast feedback."
+      }
+    },
+    {
       "id": "1.2.0",
       "date": "2026-12-19",
       "version": "1.2.0",
