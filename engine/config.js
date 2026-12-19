@@ -1,5 +1,7 @@
 // 配置默认值唯一来源。cordis.patch.yml 与 README 里的键都从这里取。
 
+import { DEFAULT_SCENE, SCENES } from './scenes.js'
+
 export const DEFAULTS = Object.freeze({
   enabled: true,
   inject: true,
@@ -9,11 +11,13 @@ export const DEFAULTS = Object.freeze({
   autoHabits: false,
   autoEvolve: false,
   memoryLimitChars: 0,
+  scene: DEFAULT_SCENE,
 })
 
 const TYPES = {
   enabled: 'boolean', inject: 'boolean', maxInjectChars: 'number', tools: 'boolean',
   httpApi: 'boolean', autoHabits: 'boolean', autoEvolve: 'boolean', memoryLimitChars: 'number',
+  scene: 'scene',
 }
 
 const VOLATILE_WRITE = Symbol.for('cosmokit.volatile.write')
@@ -27,6 +31,11 @@ function unwrap(value) {
 
 function normalizeValue(key, value, warn) {
   if (!(key in DEFAULTS) || value === undefined) return undefined
+  if (TYPES[key] === 'scene') {
+    if (SCENES.includes(value)) return value
+    if (typeof warn === 'function') warn(`配置项 ${key} 的值不合法，使用默认值`)
+    return undefined
+  }
   const ok = TYPES[key] === 'number'
     ? typeof value === 'number' && Number.isFinite(value) && value >= 0
     : typeof value === TYPES[key]
@@ -86,5 +95,6 @@ export function configSnapshot(config) {
     autoHabits: config.autoHabits === true,
     autoEvolve: config.autoEvolve === true,
     memoryLimitChars: Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0,
+    scene: SCENES.includes(config.scene) ? config.scene : DEFAULT_SCENE,
   }
 }

@@ -5,10 +5,11 @@ import { configSnapshot } from './config.js'
 import { service } from './host.js'
 import { habitsRoot, readHabits, USER_HABITS_LIMIT } from './habits.js'
 import { redactLocalPaths } from './store.js'
+import { SCENES } from './scenes.js'
 
 export const SETTINGS_NS = 'dsh-meta-memory'
 
-export const EDITABLE_KEYS = Object.freeze(['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars'])
+export const EDITABLE_KEYS = Object.freeze(['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'scene'])
 
 const EDITABLE = {
   inject: 'boolean',
@@ -17,6 +18,7 @@ const EDITABLE = {
   autoHabits: 'boolean',
   autoEvolve: 'boolean',
   memoryLimitChars: 'limit',
+  scene: 'scene',
 }
 
 const LABELS_ZH = {
@@ -27,6 +29,7 @@ const LABELS_ZH = {
   autoHabits: '自动累积用户习惯',
   autoEvolve: '自进化整理',
   memoryLimitChars: '记忆瘦身上限',
+  scene: '记忆场景',
   httpApi: '面板接口',
 }
 
@@ -38,6 +41,7 @@ const LABELS_EN = {
   autoHabits: 'auto-accumulate user habits',
   autoEvolve: 'self-evolving memory tidy-up',
   memoryLimitChars: 'memory slimming limit',
+  scene: 'memory scene',
   httpApi: 'panel API',
 }
 
@@ -52,6 +56,9 @@ export function parseSettingsPatch(input) {
     if (kind === undefined) return { error: `不支持修改配置项 ${key}。` }
     if (kind === 'boolean') {
       if (typeof value !== 'boolean') return { error: `${key} 必须是布尔值。` }
+      patch[key] = value
+    } else if (kind === 'scene') {
+      if (!SCENES.includes(value)) return { error: `scene 只能是 ${SCENES.join(' / ')}。` }
       patch[key] = value
     } else if (kind === 'budget') {
       if (typeof value !== 'number' || !Number.isFinite(value)) return { error: 'maxInjectChars 必须是 200–4000 的数字。' }
@@ -246,10 +253,11 @@ function settingsSummary(settings) {
     `- tools（智能体工具；可改）: ${mark(settings.tools)}`,
     `- maxInjectChars（注入预算，200–4000；可改）: ${settings.maxInjectChars}`,
     `- autoHabits（自动累积用户习惯；可改）: ${mark(settings.autoHabits)}`,
+    `- scene（记忆场景：general 通用 / dev 开发 / chat 聊天；可改）: ${settings.scene}`,
     `- autoEvolve（自进化整理；可改）: ${mark(settings.autoEvolve)}`,
     `- memoryLimitChars（记忆瘦身上限，0=不限制，默认 0；可改）: ${settings.memoryLimitChars === 0 ? '0（不限制）' : settings.memoryLimitChars}`,
     `- httpApi（面板接口；只读，修改需在 DSH 插件设置中操作并重载）: ${mark(settings.httpApi)}`,
-    '说明：浏览器的界面偏好（默认打开页、密度、动效、强调色等）保存在本地浏览器，不在此工具范围内。',
+    '说明：浏览器的界面偏好（默认打开页、密度、动效、强调色等）按项目保存在本地浏览器，不在此工具范围内。',
   ].join('\n')
 }
 

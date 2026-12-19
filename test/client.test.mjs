@@ -24,7 +24,7 @@ function fakeReact() {
 
 const insertedStyles = []
 
-function loadClient() {
+function loadClient(extra = {}) {
   let mod = null
   insertedStyles.length = 0
   const sandbox = {
@@ -36,6 +36,7 @@ function loadClient() {
       createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
       head: { appendChild: (tag) => insertedStyles.push(tag) },
     },
+    ...extra,
   }
   vm.runInNewContext(source, sandbox, { filename: 'client.js' })
   assert.ok(mod !== null, '应当调用 window.__ModuleLoader__.load')
@@ -212,6 +213,112 @@ test('交互与架构：深链复制、tab 键盘切换、长记忆目录双栏�
   assert.ok(source.includes('fm-skeleton'), '首次加载显示骨架屏')
   assert.ok(source.includes("const split = tab === 'tree'"), '目录页固定双栏：左大纲右正文')
   assert.ok(source.includes('empty.copyPrompt'), '空态提供复制写入提示')
+})
+
+test('界面偏好：按项目路径保存与读取，不读全局默认键', () => {
+  const store = new Map()
+  const localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)) },
+    removeItem: (key) => { store.delete(key) },
+  }
+  store.set('dsh-meta-memory:ui-prefs:e:/demo/project', JSON.stringify({ accent: 'violet' }))
+  store.set('dsh-meta-memory:ui-prefs', JSON.stringify({ accent: 'amber' }))
+
+  function mount(workspace) {
+    let index = 0
+    const states = []
+    const createElement = (type, props, ...children) => (typeof type === 'function'
+      ? type({ ...(props ?? {}), children })
+      : { type, props: props ?? {}, children })
+    const react = {
+      createElement,
+      useState: (initial) => {
+        const i = index
+        index += 1
+        if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial
+        return [states[i], () => {}]
+      },
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+      useRef: (initial) => ({ current: typeof initial === 'function' ? initial() : initial }),
+    }
+    const mod = loadClient({ localStorage })
+    const plugin = mod.factory(() => react)
+    const { ctx, registrations } = makeCtx()
+    plugin.apply(ctx)
+    const view = registrations.find((entry) => entry.options.name === 'conversation.view').component
+    return view({ t: (key) => key, sessionId: 'sess-1', workspace })
+  }
+
+  assert.equal(mount('E:/demo/project').props['data-accent'], 'violet', '按项目路径读取对应偏好')
+  assert.equal(mount('F:/other').props['data-accent'], 'theme', '其他项目不继承全局偏好')
+  assert.ok(source.includes("const PREFS_KEY_PREFIX = 'dsh-meta-memory:ui-prefs:'"))
+  assert.ok(source.includes('function prefsStorageKey(workspace)'))
+})
+
+test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好按项目保存并渲染场景预设', () => {
+  const overview = {
+    ok: true,
+    revision: 'abc123',
+    workspace: 'E:/demo/project',
+    file: 'PROJECT_MEMORY.md',
+    state: 'ready',
+    handoff: '',
+    tree: { exists: true, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, scene: 'dev' },
+    habits: { exists: false, chars: 0, updatedAt: 0 },
+    rules: {
+      global: { scope: 'global', path: 'C:/Users/demo/.dsh/AGENTS.md', exists: true, chars: 8, lines: 1, content: '# 全局规则' },
+      project: { scope: 'project', path: 'E:/demo/project/AGENTS.md', exists: false, chars: 0, lines: 0, content: '' },
+    },
+  }
+  const states = ['settings', overview, false, false, '', null, null, null, '', null, null, 'all', '', {}, false]
+  let stateIndex = 0
+  const createElement = (type, props, ...children) => (typeof type === 'function'
+    ? type({ ...(props ?? {}), children })
+    : { type, props: props ?? {}, children })
+  const react = {
+    createElement,
+    useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
+    useEffect: () => {},
+    useCallback: (fn) => fn,
+    useRef: () => ({ current: null }),
+  }
+  const mod = loadClient()
+  const plugin = mod.factory(() => react)
+  const { ctx, registrations } = makeCtx()
+  plugin.apply(ctx)
+  const view = registrations.find((entry) => entry.options.name === 'conversation.view').component
+  const tree = view({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), sessionId: 'sess-1', workspace: 'E:/demo/project' })
+  const json = JSON.stringify(tree)
+  assert.ok(json.includes('settings.rules'))
+  assert.ok(json.includes('C:/Users/demo/.dsh/AGENTS.md'), '应显示全局 AGENTS.md 路径')
+  assert.ok(json.includes('E:/demo/project/AGENTS.md'), '应显示项目级 AGENTS.md 路径')
+  assert.ok(json.includes('settings.rulesPresent'))
+  assert.ok(json.includes('settings.rulesMissing'))
+  assert.ok(json.includes('settings.prefsScope'))
+  assert.ok(json.includes('settings.scene'))
+
+  const catalog = { ok: true, scope: 'hub', projects: [], status: overview.status, habits: overview.habits }
+  const hubStates = [catalog, false, false, '', '', null, '', null, null, 'settings', false, null]
+  let hubIndex = 0
+  const hubReact = {
+    createElement,
+    useState: () => { const value = hubStates[hubIndex]; hubIndex += 1; return [value, () => {}] },
+    useEffect: () => {},
+    useCallback: (fn) => fn,
+    useRef: () => ({ current: null }),
+  }
+  const hubMod = loadClient()
+  const hubPlugin = hubMod.factory(() => hubReact)
+  const hubCtx = makeCtx()
+  hubPlugin.apply(hubCtx.ctx)
+  const hubMain = hubCtx.registrations.find((entry) => entry.options.name === 'main').component
+  const hubTree = hubMain({ t: (key) => key })
+  const hubJson = JSON.stringify(hubTree)
+  assert.ok(hubJson.includes('settings.prefsNoProject'), '总控设置页没有项目路径时不读写全局偏好')
+  assert.equal(hubJson.includes('fm-swatches'), false, '总控设置页不显示按项目的界面偏好控件')
 })
 
 test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可读 / 需整理状态都不抛错', () => {

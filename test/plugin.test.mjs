@@ -532,7 +532,7 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     assert.equal(got.settings.autoHabits, true)
     assert.equal(got.settings.autoEvolve, false)
     assert.equal(got.settings.memoryLimitChars, 0)
-    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars'])
+    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'scene'])
     assert.equal(got.habits.enabled, true)
     assert.equal(got.habits.exists, true)
     assert.equal(got.habits.content.includes('偏好简洁回答'), true)

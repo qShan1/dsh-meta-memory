@@ -56,7 +56,12 @@ test('overview：返回单文件概览、接手区与状态', async () => {
     assert.equal(typeof res.json.tree.sections[0].chars, 'number')
     assert.ok(res.json.tree.sections[0].preview.includes('导出模块'))
     assert.equal(res.json.state, 'ready')
-    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
+    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, scene: 'general' })
+    assert.equal(res.json.rules.global.scope, 'global')
+    assert.ok(res.json.rules.global.path.endsWith('AGENTS.md'))
+    assert.equal(res.json.rules.project.scope, 'project')
+    assert.equal(res.json.rules.project.path, join(s.workspace, 'AGENTS.md'))
+    assert.equal(res.json.rules.project.exists, false)
   } finally { s.cleanup() }
 })
 
@@ -97,7 +102,7 @@ test('总控目录：未建立任何项目时不把 profile 当项目；活跃�
     assert.equal(empty.json.ok, true)
     assert.equal(empty.json.scope, 'hub')
     assert.deepEqual(empty.json.projects, [], '没有活跃/最近项目时总控为空，不能把 DSH profile 列为项目')
-    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
+    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, scene: 'general' })
     assert.equal(empty.json.habits.enabled, false)
 
     host.services.agents.list = () => [{ session: { id: 's2', header: { cwd: s.workspace } } }]
@@ -253,6 +258,8 @@ test('设置接口：POST 白名单校验并调用 ctx.settings.update；无设�
     assert.equal(badLimit.status, 400)
     const badLimitType = await callRoute(route, { method: 'POST', body: { memoryLimitChars: '8000' } })
     assert.equal(badLimitType.status, 400)
+    const badScene = await callRoute(route, { method: 'POST', body: { scene: 'design' } })
+    assert.equal(badScene.status, 400)
     assert.equal(host.settingsUpdates.length, 0)
 
     const ok = await callRoute(route, {
@@ -274,6 +281,9 @@ test('设置接口：POST 白名单校验并调用 ctx.settings.update；无设�
     const unlimited = await callRoute(route, { method: 'POST', body: { memoryLimitChars: 0 } })
     assert.equal(unlimited.status, 200)
     assert.equal(unlimited.json.status.memoryLimitChars, 0)
+    const sceneOk = await callRoute(route, { method: 'POST', body: { scene: 'chat' } })
+    assert.equal(sceneOk.status, 200)
+    assert.equal(sceneOk.json.status.scene, 'chat')
 
     const guest = await callRoute(route, { method: 'POST', body: { inject: true }, peer: { principal: { kind: 'guest' } } })
     assert.equal(guest.status, 403)

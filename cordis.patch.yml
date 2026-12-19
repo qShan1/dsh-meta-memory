@@ -19,3 +19,5 @@
         autoEvolve: false
         # 可选：记忆瘦身上限（字符）；超过时注入提示智能体整理；0 表示不限制（默认关闭）。
         memoryLimitChars: 0
+        # 记忆场景：general 通用 / dev 开发 / chat 聊天（只调整注入提示的记录重点）。
+        scene: general

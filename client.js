@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PREFS_KEY = 'dsh-meta-memory:ui-prefs'
+    const PREFS_KEY_PREFIX = 'dsh-meta-memory:ui-prefs:'
     const TAB_IDS = ['overview', 'handoff', 'tree', 'settings']
     const STATES = {
       missing: 'state.missing',
@@ -184,7 +184,7 @@ window.__ModuleLoader__.load({
       'toast.preferencesReset': '已恢复默认设置',
       'toast.settingsSaved': '插件设置已保存并立即生效',
       'settings.title': '设置',
-      'settings.subtitle': '界面偏好保存在当前浏览器并立即生效；插件开关与注入预算会保存到 DSH 配置。',
+      'settings.subtitle': '界面偏好仅按当前项目保存（不读写全局默认）；插件开关与注入预算会保存到 DSH 配置。',
       'settings.appearance': '界面与交互',
       'settings.defaultTab': '默认打开页',
       'settings.defaultTabHint': '打开项目记忆时先显示哪一页。',
@@ -230,6 +230,21 @@ window.__ModuleLoader__.load({
       'settings.memoryLimit': '记忆瘦身上限',
       'settings.memoryLimitHint': '记忆总字符超过此值时，注入会提示智能体在完成主任务后压缩整理；0 或不限表示不限制（默认关闭）。',
       'settings.unlimited': '不限',
+      'settings.prefsScope': '界面偏好按当前项目保存：',
+      'settings.prefsNoProject': '界面偏好按项目保存；请进入具体项目后在设置页修改（这里不读写全局默认）。',
+      'settings.scene': '记忆场景',
+      'settings.sceneHint': '只调整注入提示的记录重点；记忆文件格式与工具不变。',
+      'settings.sceneGeneral': '通用',
+      'settings.sceneDev': '开发',
+      'settings.sceneChat': '聊天',
+      'settings.rules': '规则文件（AGENTS.md）',
+      'settings.rulesHint': 'DSH 自动读取的全局与项目级规则；这里只读展示，不修改文件。',
+      'settings.rulesGlobal': '全局',
+      'settings.rulesProject': '项目级',
+      'settings.rulesPresent': '已读取',
+      'settings.rulesMissing': '未创建',
+      'settings.rulesChars': '{chars} 字符 · {lines} 行',
+      'settings.rulesShow': '查看内容',
       'settings.habitsStore': '用户习惯库',
       'settings.habitsStoreOn': '已开启 · {chars} 字符',
       'settings.habitsStoreEmpty': '已开启 · 暂无记录',
@@ -387,7 +402,7 @@ window.__ModuleLoader__.load({
       'toast.preferencesReset': 'Preferences reset',
       'toast.settingsSaved': 'Plugin settings saved and applied',
       'settings.title': 'Settings',
-      'settings.subtitle': 'Interface preferences are saved in this browser and apply immediately; plugin switches and budget are saved to DSH config.',
+      'settings.subtitle': 'Interface preferences are saved per current project (no global defaults are read or written); plugin switches and budget are saved to DSH config.',
       'settings.appearance': 'Appearance & interaction',
       'settings.defaultTab': 'Default tab',
       'settings.defaultTabHint': 'Which tab opens first for a project.',
@@ -433,6 +448,21 @@ window.__ModuleLoader__.load({
       'settings.memoryLimit': 'Memory slimming limit',
       'settings.memoryLimitHint': 'When total memory chars exceed this value, injection prompts the agent to compact memory after the current task; 0 or Unlimited means no limit (off by default).',
       'settings.unlimited': 'Unlimited',
+      'settings.prefsScope': 'UI preferences are saved for this project:',
+      'settings.prefsNoProject': 'UI preferences are saved per project; open a project and change them in its settings (no global defaults are read or written here).',
+      'settings.scene': 'Memory scene',
+      'settings.sceneHint': 'Only adjusts what the injection prompt emphasizes; memory files and tools stay the same.',
+      'settings.sceneGeneral': 'General',
+      'settings.sceneDev': 'Dev',
+      'settings.sceneChat': 'Chat',
+      'settings.rules': 'Rule files (AGENTS.md)',
+      'settings.rulesHint': 'Global and project-level rules loaded by DSH; shown read-only here, never edited.',
+      'settings.rulesGlobal': 'Global',
+      'settings.rulesProject': 'Project',
+      'settings.rulesPresent': 'Loaded',
+      'settings.rulesMissing': 'Not created',
+      'settings.rulesChars': '{chars} chars · {lines} lines',
+      'settings.rulesShow': 'View content',
       'settings.habitsStore': 'Habit store',
       'settings.habitsStoreOn': 'On · {chars} chars',
       'settings.habitsStoreEmpty': 'On · no entries yet',
@@ -494,10 +524,20 @@ window.__ModuleLoader__.load({
       return { defaultTab, density, motion, accent, autoRefresh, motionCards, motionTabs, motionButtons, motionLoading, motionToast }
     }
 
-    function readPrefs() {
+    /** 按项目路径生成偏好存储键；没有项目路径时返回空串，只用内存默认值，不读写全局键。 */
+    function prefsStorageKey(workspace) {
+      let path = typeof workspace === 'string' ? workspace.trim().replace(/\\/g, '/') : ''
+      if (path === '') return ''
+      if (path.length > 1) path = path.replace(/\/+$/, '')
+      if (/^[A-Za-z]:\//.test(path)) path = path.toLowerCase()
+      return PREFS_KEY_PREFIX + path
+    }
+
+    function readPrefs(workspace) {
+      const key = prefsStorageKey(workspace)
       try {
-        if (typeof localStorage === 'undefined') return { ...UI_DEFAULTS }
-        const raw = localStorage.getItem(PREFS_KEY)
+        if (key === '' || typeof localStorage === 'undefined') return { ...UI_DEFAULTS }
+        const raw = localStorage.getItem(key)
         if (!raw) return { ...UI_DEFAULTS }
         return normalizePrefs(JSON.parse(raw))
       } catch {
@@ -505,27 +545,40 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function writePrefs(prefs) {
+    function writePrefs(workspace, prefs) {
+      const key = prefsStorageKey(workspace)
       try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+        if (key !== '' && typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(prefs))
       } catch { /* 存储不可用时只在当前会话生效 */ }
     }
 
-    function useUiPrefs() {
-      const [stored, setStored] = useState(readPrefs)
-      const prefs = normalizePrefs(stored)
+    function clearPrefs(workspace) {
+      const key = prefsStorageKey(workspace)
+      try {
+        if (key !== '' && typeof localStorage !== 'undefined') localStorage.removeItem(key)
+      } catch { /* 存储不可用时忽略 */ }
+    }
+
+    function useUiPrefs(workspace) {
+      const key = prefsStorageKey(workspace)
+      const [state, setState] = useState(() => ({ key, prefs: readPrefs(workspace) }))
+      const current = state !== null && typeof state === 'object' && state.key === key ? state.prefs : readPrefs(workspace)
+      useEffect(() => {
+        setState((prev) => (prev !== null && typeof prev === 'object' && prev.key === key ? prev : { key, prefs: readPrefs(workspace) }))
+      }, [key, workspace])
+      const prefs = normalizePrefs(current)
       const updatePrefs = useCallback((patch) => {
-        setStored((prev) => {
-          const next = normalizePrefs({ ...normalizePrefs(prev), ...(patch ?? {}) })
-          writePrefs(next)
-          return next
+        setState((prev) => {
+          const base = prev !== null && typeof prev === 'object' && prev.key === key ? prev.prefs : readPrefs(workspace)
+          const next = normalizePrefs({ ...normalizePrefs(base), ...(patch ?? {}) })
+          writePrefs(workspace, next)
+          return { key, prefs: next }
         })
-      }, [])
+      }, [key, workspace])
       const resetPrefs = useCallback(() => {
-        const next = { ...UI_DEFAULTS }
-        writePrefs(next)
-        setStored(next)
-      }, [])
+        clearPrefs(workspace)
+        setState({ key, prefs: { ...UI_DEFAULTS } })
+      }, [key, workspace])
       return [prefs, updatePrefs, resetPrefs]
     }
 
@@ -788,6 +841,20 @@ window.__ModuleLoader__.load({
 .fm-project-meta>span+span::before{content:'·';position:absolute;left:-5px;color:var(--dsw-alias-label-tertiary,#8b949e);opacity:.6}
 .fm-project-issue{color:var(--dsw-alias-label-secondary,#57606a);font-weight:500}
 .fm-project-open{color:var(--fm-accent);font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:2px}
+.fm-prefs-scope{margin-top:5px;display:flex;flex-wrap:wrap;gap:3px 5px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px;line-height:1.45}
+.fm-prefs-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.fm-rule-group{padding:9px 0;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
+.fm-rule-group:first-of-type{border-top:0;padding-top:2px}
+.fm-rule-head{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.fm-rule-scope{font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-rule-state{font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b949e);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:5px;padding:0 5px;line-height:16px}
+.fm-rule-state.off{opacity:.72}
+.fm-rule-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e);overflow-wrap:anywhere}
+.fm-rule-body{margin-top:5px}
+.fm-rule-meta{font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-rule-details{margin-top:5px}
+.fm-rule-details>summary{cursor:pointer;font-size:11.5px;color:var(--fm-accent);font-weight:600;width:max-content}
+.fm-rule-pre{margin:6px 0 0;padding:8px 9px;max-height:180px;overflow:auto;border-radius:8px;background:var(--dsw-alias-bg-l2,transparent);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-queue{border-color:var(--fm-accent-line)}
 .fm-queue-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
 .fm-queue-row:first-of-type{border-top:0;padding-top:2px}
@@ -1211,6 +1278,12 @@ window.__ModuleLoader__.load({
       const budgetPresets = [400, 600, 800, 1200, 2000]
       const memoryLimit = Number.isFinite(status.memoryLimitChars) ? status.memoryLimitChars : 0
       const memoryLimitPresets = [0, 4000, 8000, 16000]
+      const scenePresets = [
+        ['general', 'settings.sceneGeneral'],
+        ['dev', 'settings.sceneDev'],
+        ['chat', 'settings.sceneChat'],
+      ]
+      const scene = scenePresets.some(([value]) => value === status.scene) ? status.scene : 'general'
       const habitState = on(status.autoHabits)
         ? (habits.exists === true && habits.chars > 0
           ? t('settings.habitsStoreOn', { chars: habits.chars })
@@ -1233,6 +1306,40 @@ window.__ModuleLoader__.load({
             }, h(Icon, { name: props.copiedKey === 'path' ? 'check' : 'copy', size: 12 }),
             props.copiedKey === 'path' ? t('action.copied') : t('action.copy')),
           ),
+        )
+        : null
+      const rules = props.rules && typeof props.rules === 'object' ? props.rules : null
+      function ruleRow(scope, labelKey, item) {
+        const data = item && typeof item === 'object' ? item : {}
+        const path = typeof data.path === 'string' ? data.path : ''
+        const exists = data.exists === true
+        return h('div', { className: 'fm-rule-group', key: scope },
+          h('div', { className: 'fm-rule-head' },
+            h('span', { className: 'fm-rule-scope' }, t(labelKey)),
+            h('span', { className: `fm-rule-state${exists ? '' : ' off'}` }, exists ? t('settings.rulesPresent') : t('settings.rulesMissing')),
+          ),
+          path !== '' ? h('div', { className: 'fm-rule-path', title: path }, path) : null,
+          exists
+            ? h('div', { className: 'fm-rule-body' },
+              h('div', { className: 'fm-rule-meta' }, t('settings.rulesChars', { chars: data.chars ?? 0, lines: data.lines ?? 0 })),
+              h('details', { className: 'fm-rule-details' },
+                h('summary', null, t('settings.rulesShow')),
+                h('pre', { className: 'fm-rule-pre' }, typeof data.content === 'string' ? data.content : ''),
+              ),
+            )
+            : null,
+        )
+      }
+      const rulesCard = rules !== null
+        ? h('div', { className: 'fm-card fm-anim fm-rules' },
+          h('div', { className: 'fm-card-head' },
+            h('div', null,
+              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.rules')),
+              h('p', { className: 'fm-card-sub' }, t('settings.rulesHint')),
+            ),
+          ),
+          ruleRow('global', 'settings.rulesGlobal', rules.global),
+          ruleRow('project', 'settings.rulesProject', rules.project),
         )
         : null
       const budgetRow = h('div', { className: 'fm-set-row', key: 'budget' },
@@ -1272,80 +1379,108 @@ window.__ModuleLoader__.load({
           h('span', { className: 'fm-budget-unit' }, t('settings.charsUnit')),
         ),
       )
-      return h('div', { className: 'fm-settings' },
-        h('div', { className: 'fm-card fm-anim' },
-          h('div', { className: 'fm-card-head' },
-            h('div', null,
-              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
-              h('p', { className: 'fm-card-sub' }, props.subtitle || t('settings.subtitle')),
-            ),
-          ),
-          row('defaultTab', t('settings.defaultTab'), t('settings.defaultTabHint'),
-            h(SettingSegmented, {
-              label: t('settings.defaultTab'),
-              value: prefs.defaultTab,
-              options: [
-                { value: 'overview', label: t('tab.overview') },
-                { value: 'handoff', label: t('tab.handoff') },
-                { value: 'tree', label: t('tab.tree') },
-              ],
-              onChange: (value) => update({ defaultTab: value }),
-            }),
-          ),
-          row('density', t('settings.density'), '',
-            h(SettingSegmented, {
-              label: t('settings.density'),
-              value: prefs.density,
-              options: [
-                { value: 'comfortable', label: t('settings.densityComfortable') },
-                { value: 'compact', label: t('settings.densityCompact') },
-              ],
-              onChange: (value) => update({ density: value }),
-            }),
-          ),
-          row('motion', t('settings.motion'), t('settings.motionHint'),
-            h(SettingSegmented, {
-              label: t('settings.motion'),
-              value: prefs.motion,
-              options: [
-                { value: 'full', label: t('settings.motionFull') },
-                { value: 'reduced', label: t('settings.motionReduced') },
-              ],
-              onChange: (value) => update({ motion: value }),
-            }),
-          ),
-          ...motionRows.map(([key, labelKey]) => toggleRow(
-            key,
-            t(labelKey),
-            motionDetail ? '' : t('settings.motionDisabledHint'),
-            prefs[key],
-            (value) => update({ [key]: value }),
-            !motionDetail,
-          )),
-          row('accent', t('settings.accent'), '',
-            h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
-              ...accentOptions.map(([value, key]) => h('button', {
-                key: value,
-                type: 'button',
-                role: 'radio',
-                'aria-checked': prefs.accent === value ? 'true' : 'false',
-                'data-swatch': value,
-                className: `fm-swatch${prefs.accent === value ? ' on' : ''}`,
-                onClick: () => update({ accent: value }),
-              }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
-            ),
-          ),
-          row('autoRefresh', t('settings.autoRefresh'), t('settings.autoRefreshHint'),
-            h('button', {
+      const sceneRow = h('div', { className: 'fm-set-row', key: 'scene' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.scene')),
+          h('div', { className: 'fm-set-hint' }, t('settings.sceneHint')),
+          h('div', { className: 'fm-preset-row' },
+            ...scenePresets.map(([value, labelKey]) => h('button', {
+              key: value,
               type: 'button',
-              role: 'switch',
-              className: 'fm-switch',
-              'aria-checked': prefs.autoRefresh ? 'true' : 'false',
-              'aria-label': t('settings.autoRefresh'),
-              onClick: () => update({ autoRefresh: !prefs.autoRefresh }),
-            }),
+              className: `fm-preset${scene === value ? ' on' : ''}`,
+              disabled: busy,
+              onClick: () => { if (!busy && scene !== value) saveSettings({ scene: value }) },
+            }, t(labelKey))),
           ),
         ),
+      )
+      const hasWorkspace = typeof props.workspace === 'string' && props.workspace !== ''
+      const appearanceCard = hasWorkspace
+        ? h('div', { className: 'fm-card fm-anim' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
+                h('p', { className: 'fm-card-sub' }, props.subtitle || t('settings.subtitle')),
+                h('div', { className: 'fm-prefs-scope', title: props.workspace }, t('settings.prefsScope'), h('span', { className: 'fm-prefs-path' }, props.workspace)),
+              ),
+            ),
+            row('defaultTab', t('settings.defaultTab'), t('settings.defaultTabHint'),
+              h(SettingSegmented, {
+                label: t('settings.defaultTab'),
+                value: prefs.defaultTab,
+                options: [
+                  { value: 'overview', label: t('tab.overview') },
+                  { value: 'handoff', label: t('tab.handoff') },
+                  { value: 'tree', label: t('tab.tree') },
+                ],
+                onChange: (value) => update({ defaultTab: value }),
+              }),
+            ),
+            row('density', t('settings.density'), '',
+              h(SettingSegmented, {
+                label: t('settings.density'),
+                value: prefs.density,
+                options: [
+                  { value: 'comfortable', label: t('settings.densityComfortable') },
+                  { value: 'compact', label: t('settings.densityCompact') },
+                ],
+                onChange: (value) => update({ density: value }),
+              }),
+            ),
+            row('motion', t('settings.motion'), t('settings.motionHint'),
+              h(SettingSegmented, {
+                label: t('settings.motion'),
+                value: prefs.motion,
+                options: [
+                  { value: 'full', label: t('settings.motionFull') },
+                  { value: 'reduced', label: t('settings.motionReduced') },
+                ],
+                onChange: (value) => update({ motion: value }),
+              }),
+            ),
+            ...motionRows.map(([key, labelKey]) => toggleRow(
+              key,
+              t(labelKey),
+              motionDetail ? '' : t('settings.motionDisabledHint'),
+              prefs[key],
+              (value) => update({ [key]: value }),
+              !motionDetail,
+            )),
+            row('accent', t('settings.accent'), '',
+              h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
+                ...accentOptions.map(([value, key]) => h('button', {
+                  key: value,
+                  type: 'button',
+                  role: 'radio',
+                  'aria-checked': prefs.accent === value ? 'true' : 'false',
+                  'data-swatch': value,
+                  className: `fm-swatch${prefs.accent === value ? ' on' : ''}`,
+                  onClick: () => update({ accent: value }),
+                }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
+              ),
+            ),
+            row('autoRefresh', t('settings.autoRefresh'), t('settings.autoRefreshHint'),
+              h('button', {
+                type: 'button',
+                role: 'switch',
+                className: 'fm-switch',
+                'aria-checked': prefs.autoRefresh ? 'true' : 'false',
+                'aria-label': t('settings.autoRefresh'),
+                onClick: () => update({ autoRefresh: !prefs.autoRefresh }),
+              }),
+            ),
+          )
+        : h('div', { className: 'fm-card fm-anim' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
+                h('p', { className: 'fm-card-sub' }, props.subtitle || t('settings.subtitle')),
+              ),
+            ),
+            h('p', { className: 'fm-card-sub' }, t('settings.prefsNoProject')),
+          )
+      return h('div', { className: 'fm-settings' },
+        appearanceCard,
         h('div', { className: 'fm-card fm-anim' },
           h('div', { className: 'fm-card-head' },
             h('div', null,
@@ -1363,6 +1498,7 @@ window.__ModuleLoader__.load({
             (value) => saveSettings({ tools: value }),
           ),
           budgetRow,
+          sceneRow,
           h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
         ),
         h('div', { className: 'fm-card fm-anim' },
@@ -1424,6 +1560,7 @@ window.__ModuleLoader__.load({
           ),
         ),
         projectCard,
+        rulesCard,
         h('div', { className: 'fm-set-actions' },
           typeof props.onBack === 'function'
             ? h('button', {
@@ -1449,7 +1586,8 @@ window.__ModuleLoader__.load({
       tRef.current = typeof props?.t === 'function' ? props.t : fallbackT
       const t = useCallback((key, params) => tRef.current(key, params), [])
 
-      const [tab, setTab] = useState(() => readPrefs().defaultTab)
+      const [tab, setTab] = useState(() => readPrefs(workspace).defaultTab)
+      const tabTouchedRef = useRef(false)
       const [overview, setOverview] = useState(null)
       const overviewRef = useRef(null)
       overviewRef.current = overview
@@ -1463,12 +1601,13 @@ window.__ModuleLoader__.load({
       const [toast, setToast] = useState(null)
       const [copiedKey, setCopiedKey] = useState('')
       const [refreshNote, setRefreshNote] = useState(null)
-      const [prefs, updatePrefs, resetPrefs] = useUiPrefs()
+      const resolvedWorkspace = workspace || (typeof overview?.workspace === 'string' ? overview.workspace : '')
+      const [prefs, updatePrefs, resetPrefs] = useUiPrefs(resolvedWorkspace)
       const [catFilter, setCatFilter] = useState('all')
       const [dirQuery, setDirQuery] = useState('')
       const [collapsed, setCollapsed] = useState({})
       const [settingsBusy, setSettingsBusy] = useState(false)
-      const lastTabRef = useRef(readPrefs().defaultTab)
+      const lastTabRef = useRef(readPrefs(workspace).defaultTab)
       const seq = useRef(0)
       const detailSeq = useRef(0)
       const toastTimer = useRef(null)
@@ -1568,6 +1707,13 @@ window.__ModuleLoader__.load({
       }, [withParams, errorText, showToast, t])
 
       useEffect(() => {
+        if (tabTouchedRef.current) return
+        const preferred = readPrefs(resolvedWorkspace).defaultTab
+        lastTabRef.current = preferred
+        setTab(preferred)
+      }, [resolvedWorkspace])
+
+      useEffect(() => {
         setDetail(null)
         setDetailLoading(null)
         load()
@@ -1596,6 +1742,7 @@ window.__ModuleLoader__.load({
       }, [showToast, t])
 
       const selectTab = useCallback((id, focus = false) => {
+        tabTouchedRef.current = true
         if (id !== 'settings') lastTabRef.current = id
         setTab(id)
         if (focus && typeof document !== 'undefined') {
@@ -2039,6 +2186,7 @@ window.__ModuleLoader__.load({
             backLabel: t('settings.backToMemory'),
             workspace: workspace || overview?.workspace || '',
             file: overview?.file ?? 'PROJECT_MEMORY.md',
+            rules: overview?.rules ?? null,
             copiedKey,
             onCopyPath: () => handleCopy(workspace || overview?.workspace || '', 'path', 'toast.pathCopied'),
             onReset: () => {
@@ -2206,7 +2354,7 @@ window.__ModuleLoader__.load({
       const [viewPrefs, setViewPrefs] = useState(null)
       const [copiedKey, setCopiedKey] = useState('')
       const [refreshNote, setRefreshNote] = useState(null)
-      const [prefs, updatePrefs, resetPrefs] = useUiPrefs()
+      const [prefs, updatePrefs, resetPrefs] = useUiPrefs(selected)
       const [hubView, setHubView] = useState('projects')
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [toast, setToast] = useState(null)
