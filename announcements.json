@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.2",
+      "date": "2026-12-20",
+      "version": "1.2.2",
+      "title": {
+        "zh": "元记忆 1.2.2 已发布",
+        "en": "Meta Memory 1.2.2 released"
+      },
+      "body": {
+        "zh": "新增未启用状态与创建卡片：没有项目记忆时圆点显示灰色虚线空心，右上角菜单可直接去创建或复制创建提示词，首次打开缺记忆项目会自动提示；颜文字换成更可爱的拟人表情；整理提示词扩充为全面整理、精简瘦身、冲突校对、重写接手区 4 种；移除单项目面板顶部重复的设置按钮。",
+        "en": "Adds a not-active state and setup card when a project has no memory file (dashed dot, one-time onboarding, open or copy setup prompt from the top-right menu), cuter kaomoji, four tidy prompt templates (standard, slim, conflict check, rewrite handoff) and removes the duplicate Settings button in the project panel."
+      }
+    },
+    {
       "id": "1.2.1",
       "date": "2026-12-20",
       "version": "1.2.1",

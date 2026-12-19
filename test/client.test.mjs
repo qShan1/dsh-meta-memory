@@ -49,7 +49,11 @@ function loadClient(extra = {}) {
   let mod = null
   insertedStyles.length = 0
   const sandbox = {
-    window: { __ModuleLoader__: { load(definition) { mod = definition } } },
+    window: {
+      __ModuleLoader__: { load(definition) { mod = definition } },
+      addEventListener() {},
+      removeEventListener() {},
+    },
     console,
     URLSearchParams,
     setTimeout,
@@ -58,6 +62,8 @@ function loadClient(extra = {}) {
     document: {
       createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
       head: { appendChild: (tag) => insertedStyles.push(tag) },
+      addEventListener() {},
+      removeEventListener() {},
     },
     ...extra,
   }
@@ -176,7 +182,7 @@ test('座位：插件页 / 侧栏 / 主页面 / 会话标签 / 会话头部按�
   assert.deepEqual(counts.panels, ['meta-memory'], '按钮点击只展开菜单，不直接打开面板')
 })
 
-test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示；暂不去设置会写入项目级标记且不再重复请求', async () => {
+test('缺记忆引导与未启用状态：空白或已有会话的缺记忆项目都会提示创建；菜单显示未启用圆点与创建入口；暂不后不再重复请求', async () => {
   const rows = { 'sess-1': { blank: true, cwd: 'E:/Demo/Project/' } }
   const makeStore = () => ({
     values: new Map(),
@@ -186,6 +192,7 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
   })
   const makeHeader = ({ store, overview }) => {
     const calls = []
+    const copied = []
     const fetchImpl = async (url) => {
       calls.push(url)
       return { ok: true, status: 200, json: async () => overview }
@@ -236,7 +243,7 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
         return refSlots[i]
       },
     }
-    const mod = loadClient({ localStorage: store, fetch: fetchImpl, AbortController, setTimeout, clearTimeout })
+    const mod = loadClient({ localStorage: store, fetch: fetchImpl, AbortController, setTimeout, clearTimeout, navigator: { clipboard: { writeText: async (text) => { copied.push(String(text)) } } } })
     const plugin = mod.factory(() => react)
     const { ctx, registrations } = makeCtx()
     plugin.apply(ctx)
@@ -257,7 +264,7 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
       for (const fn of effects) fn()
       return tree
     }
-    return { calls, render, openCount: () => openCount }
+    return { calls, copied, render, openCount: () => openCount }
   }
 
   const renderSettled = async (header) => {
@@ -268,13 +275,26 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
     tree = header.render()
     return tree
   }
+  const findByClass = (node, className, out = []) => {
+    if (node === null || typeof node !== 'object') return out
+    if (node.props?.className === className) out.push(node)
+    for (const child of node.children ?? []) findByClass(child, className, out)
+    return out
+  }
+  const findByClassToken = (node, token, out = []) => {
+    if (node === null || typeof node !== 'object') return out
+    if (String(node.props?.className ?? '').split(/\s+/).includes(token)) out.push(node)
+    for (const child of node.children ?? []) findByClassToken(child, token, out)
+    return out
+  }
 
   const store = makeStore()
   const header = makeHeader({ store, overview: { ok: true, tree: { exists: false } } })
   let tree = await renderSettled(header)
   assert.deepEqual(header.calls, [`/dsh-meta-memory/api/overview?session=sess-1&workspace=${encodeURIComponent('E:/Demo/Project/')}`])
+  assert.equal(findByClass(tree, 'fm-hbtn-dot')[0].props['data-state'], 'missing', '没有 PROJECT_MEMORY.md 时状态圆点为未启用（虚线空心）')
   const popup = tree.children.find((child) => child && child.props?.className === 'fm-onboard')
-  assert.ok(popup, '缺记忆的新会话应弹出项目引导')
+  assert.ok(popup, '缺记忆的会话应弹出项目引导')
   assert.equal(popup.type, 'div')
   assert.equal(popup.props.role, 'dialog')
   const actions = popup.children[2]
@@ -288,6 +308,24 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
   assert.equal(store.getItem('dsh-meta-memory:onboarding:e:/demo/project'), '1', '关闭引导按项目路径记录在本地浏览器')
   assert.equal(header.calls.length, 1)
 
+  // 点击右上角状态按钮：菜单显示未启用状态、创建提示和复制创建提示词入口
+  const missingButton = findByClass(tree, 'fm-hbtn')[0]
+  missingButton.props.onClick()
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  tree = header.render()
+  tree = header.render()
+  const missingMenu = findByClass(tree, 'fm-hmenu')[0]
+  assert.ok(missingMenu, '点击状态按钮展开菜单')
+  const missingMenuJson = JSON.stringify(missingMenu)
+  assert.ok(missingMenuJson.includes('menu.statusMissing'), '菜单状态行显示未启用')
+  assert.ok(missingMenuJson.includes('menu.createHint'), '菜单提供创建提示')
+  assert.ok(missingMenuJson.includes('menu.createOpen') && missingMenuJson.includes('menu.createCopy'), '菜单提供去创建与复制创建提示词入口')
+  assert.equal(findByClass(missingMenu, 'fm-hmenu-status-dot')[0].props['data-state'], 'missing', '菜单状态圆点显示未启用')
+  const createCopyButton = findByClassToken(missingMenu, 'fm-hmenu-create-btn').find((node) => JSON.stringify(node.children).includes('menu.createCopy'))
+  assert.ok(createCopyButton, '存在复制创建提示词按钮')
+  await createCopyButton.props.onClick()
+  assert.deepEqual(header.copied, ['menu.createPrompt'], '复制创建提示词到剪贴板')
+
   const again = makeHeader({ store, overview: { ok: true, tree: { exists: false } } })
   const againTree = await renderSettled(again)
   assert.equal(again.calls.length, 1, '已看过的项目只为状态圆点刷新一次概览，不再重复弹引导')
@@ -297,6 +335,12 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
   const existingTree = await renderSettled(existing)
   assert.equal(existing.calls.length, 1)
   assert.equal(existingTree.children.some((child) => child && child.props?.className === 'fm-onboard'), false, '已有记忆的项目不弹引导')
+
+  // 非空白会话同样会提示创建，避免已有对话里看不到创建入口
+  rows['sess-1'] = { blank: false, cwd: 'E:/Demo/Project/' }
+  const active = makeHeader({ store: makeStore(), overview: { ok: true, tree: { exists: false } } })
+  const activeTree = await renderSettled(active)
+  assert.ok(activeTree.children.some((child) => child && child.props?.className === 'fm-onboard'), '已有对话的缺记忆项目也应弹出创建提示')
 
   const disabledStore = makeStore()
   const disabled = makeHeader({ store: disabledStore, overview: { ok: true, tree: { exists: false }, projectSettings: { enabled: false } } })
@@ -497,6 +541,9 @@ test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好与场景
   assert.ok(json.includes('settings.languageAuto'), '设置页提供跟随 DSH 选项')
   assert.ok(json.includes('settings.subagent'), '设置页提供子智能体记忆策略')
   assert.ok(json.includes('settings.tidyPrompt'), '设置页提供待整理提示词复制入口')
+  assert.ok(json.includes('settings.tidyPresetStandard') && json.includes('settings.tidyPresetSlim') && json.includes('settings.tidyPresetConflict') && json.includes('settings.tidyPresetHandoff'), '设置页提供多种整理提示词模板')
+  assert.equal((json.match(/"className":"fm-tidy-row"/g) ?? []).length, 4, '整理提示词卡片列出 4 种整理方式')
+  assert.equal(json.includes('action.settings'), false, '项目面板顶部不再重复设置按钮，设置入口保留在标签页')
   assert.ok(json.includes('settings.memoryPersonalization'), '设置页提供记忆个性化设置')
   assert.ok(json.includes('settings.memoryLanguage'), '设置页提供记忆语言')
   assert.ok(json.includes('settings.extraGuidance'), '设置页提供补充规则')
@@ -1061,6 +1108,9 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.ok(json.includes('settings.statusDisplayKaomoji'))
   assert.ok(json.includes('settings.statusDisplayStatus'))
   assert.ok(json.includes('settings.statusLegendWriting'))
+  assert.ok(json.includes('settings.statusLegendMissing'), '状态圆点图例包含未启用（无文件）状态')
+  assert.ok(json.includes('settings.statusLegendEmpty') && json.includes('settings.statusLegendDisabled'))
+  assert.ok(source.includes('（QvQ）') && source.includes('（=v=）'), '内置颜文字改为可爱的拟人表情')
   assert.ok(json.includes('settings.prefsNoProject'))
   assert.equal(json.includes('fm-swatches'), false, '全局设置不混入按项目的界面偏好控件')
   assert.ok(json.includes('tab.memory'), '默认状态按钮显示元记忆')
@@ -1273,6 +1323,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.equal(kaomojiButton.props['data-display'], 'kaomoji')
   assert.equal(kaomojiButton.props['data-phase'], 'cycle')
   assert.notEqual(kaomojiButton.props['data-label'], 'tab.memory')
+  assert.ok(['（QvQ）', '（=v=）'].includes(kaomojiButton.props['data-label']), '动态颜文字使用 QvQ / =v= 等可爱表情')
   // 切回默认：删除全局偏好后恢复元记忆文字
   storage.delete('dsh-meta-memory:ui-global')
   for (const fn of winListeners['dsh-meta-memory:ui-global-change'] ?? []) fn()
