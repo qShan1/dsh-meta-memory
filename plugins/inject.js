@@ -128,6 +128,9 @@ export function apply({ ctx, config, log }) {
         return ''
       }
       if (session === undefined || session === null) return ''
+      // 子智能体（用户自定义 agents / 委派会话）不继承主会话的项目记忆提示：
+      // 它们的工具白名单通常不含 meta_memory_*，且 agentsMd:false 也不应被这里绕过。
+      if (session.header?.origin === 'subagent') return ''
       const workspace = workspaceOfSession(ctx, session)
       if (workspace === '') return ''
       rememberWorkspace(ctx, workspace)

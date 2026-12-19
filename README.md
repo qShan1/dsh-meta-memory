@@ -5,9 +5,9 @@ DeepSeek Harness 的项目记忆插件。用 Markdown 保存项目上下文，�
 ## 功能
 
 - **多文件 Markdown**：`PROJECT_MEMORY.md` 保存入口和「接手」区，主题详情放在 `.projectmemory/` 的独立分片中，可直接阅读和版本管理。
-- **短提示注入**：默认注入不超过 600 字符的接手提示，其余内容由智能体按需检索。
+- **短提示注入**：默认注入不超过 600 字符的接手提示，其余内容由智能体按需检索；子智能体会话不注入。
 - **智能体工具**：`meta_memory_list`、`meta_memory_search`、`meta_memory_read`、`meta_memory_health`、`meta_memory_update`，可选的 `meta_memory_habit`，以及需要用户审批的 `meta_memory_settings`（查看或修改插件设置、预览用户习惯）。
-- **面板**：侧栏总控列出 DSH 工作区项目，支持概览、接手区、目录分类浏览和设置；可调整注入、工具、注入预算、记忆瘦身上限、动效，以及可选的「自动累积用户习惯」和「自进化」。
+- **面板**：侧栏总控列出 DSH 工作区项目，支持概览、接手区、目录分类浏览和设置；可调整注入、工具、注入预算、记忆瘦身上限、动效，以及可选的「自动累积用户习惯」和「自进化」；设置页只读展示全局与项目级 agents（含同名覆盖关系）。
 - **其他**：MCP 桥、JSON 导入导出；零依赖、无后台任务、不轮询、不联网。
 
 ## 安装
@@ -44,7 +44,7 @@ Windows 也可双击 `install.bat`。安装或升级后需要完全重启 DSH。
 
 ## 使用
 
-- 新会话会自动看到接手提示；需要细节时，智能体用 `meta_memory_search`、`meta_memory_read` 或 `meta_memory_list` 查找。
+- 新会话会自动看到接手提示；需要细节时，智能体用 `meta_memory_search`、`meta_memory_read` 或 `meta_memory_list` 查找。子智能体（用户自定义 agents / 委派会话）不注入项目记忆提示，主会话与 side 会话正常注入。
 - `meta_memory_update` 支持 `upsert`、`append`、`delete`，可用 `expectedRevision` 避免覆盖别人的修改。
 - `meta_memory_health` 只读检查接手区、重复内容、汇报式内容和敏感信息，不会自动改文件。
 - `meta_memory_settings` 用于查看或修改插件设置和预览用户习惯。每次调用都会先通过 DSH 用户确认卡明确询问（选项为「允许一次」/「拒绝」），展示要操作的字段和修改前后值；只有选择「允许一次」才执行，拒绝、关闭、取消或没有确认界面时不会读取或修改设置。普通记忆工具不需要这层确认。
