@@ -7,6 +7,7 @@
 import { readMemory, HANDOFF_TITLE } from '../engine/store.js'
 import { assessMemory } from '../engine/health.js'
 import { readHabits, habitExcerpt, USER_HABITS_TITLE, USER_HABITS_LIMIT } from '../engine/habits.js'
+import { readProjectSettings } from '../engine/project-settings.js'
 import { sceneGuidance } from '../engine/scenes.js'
 import { workspaceOfSession, service, bindEffect, rememberWorkspace } from '../engine/host.js'
 
@@ -56,12 +57,13 @@ function clipHandoff(text, room) {
 
 /** 构建注入块；没有记忆文件且未开启可选习惯/自进化时返回空串。 */
 export function buildBlock(workspace, options = {}) {
+  if (options.projectEnabled === false) return ''
   const memory = readMemory(workspace)
   const hasProject = memory.exists && memory.sections.length > 0
   const autoHabits = options.autoHabits === true
   const autoEvolve = options.autoEvolve === true
   const memoryLimitChars = Number.isFinite(options.memoryLimitChars) ? options.memoryLimitChars : 0
-  const guidance = sceneGuidance(options.scene)
+  const guidance = sceneGuidance(options.scene, options.customGuidance)
   const habitBody = typeof options.habits === 'string' ? options.habits.trim() : ''
   if (!hasProject && !autoHabits && !autoEvolve) return ''
   const budget = options.maxInjectChars
@@ -137,8 +139,12 @@ export function apply({ ctx, config, log }) {
       const autoHabits = config.autoHabits === true
       const autoEvolve = config.autoEvolve === true
       const memoryLimitChars = Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0
-      const scene = config.scene ?? 'general'
-      const signature = `${config.maxInjectChars}|${autoHabits ? 1 : 0}|${autoEvolve ? 1 : 0}|${memoryLimitChars}|${scene}`
+      let projectSettings = { enabled: true, scene: 'general', customGuidance: '' }
+      try { projectSettings = readProjectSettings(workspace) } catch { /* 项目设置不可读时按默认开启 */ }
+      const projectEnabled = projectSettings.enabled !== false
+      const scene = projectSettings.scene
+      const customGuidance = projectSettings.customGuidance
+      const signature = `${config.maxInjectChars}|${autoHabits ? 1 : 0}|${autoEvolve ? 1 : 0}|${memoryLimitChars}|${projectEnabled ? 1 : 0}|${scene}|${customGuidance}`
       const cached = frozen.get(key)
       if (cached !== undefined && cached.workspace === workspace && cached.signature === signature) return cached.text
       let text = ''
@@ -147,7 +153,7 @@ export function apply({ ctx, config, log }) {
         if (autoHabits) {
           try { habits = readHabits().body } catch { /* 习惯文件不可读时仍注入指令 */ }
         }
-        text = buildBlock(workspace, { maxInjectChars: config.maxInjectChars, autoHabits, autoEvolve, memoryLimitChars, scene, habits })
+        text = buildBlock(workspace, { maxInjectChars: config.maxInjectChars, autoHabits, autoEvolve, memoryLimitChars, projectEnabled, scene, customGuidance, habits })
       } catch (error) {
         log.warn(`构建记忆提示失败：${error instanceof Error ? error.message : String(error)}`)
       }

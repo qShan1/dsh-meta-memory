@@ -1,10 +1,19 @@
 {
   "name": "dsh-meta-memory",
-  "version": "1.0.6",
+  "version": "1.1.0",
   "private": false,
   "type": "module",
-  "description": "元记忆：DeepSeek Harness 的项目记忆插件。多文件 Markdown、短提示注入、智能体工具、可编辑设置面板、MCP 桥与可移植导出。",
-  "icon": "icon.svg",
+  "description": "元记忆：DeepSeek Harness 的项目记忆插件。多文件 Markdown、短提示注入、智能体工具、项目级场景与开关、中英文设置面板、MCP 桥与可移植导出。",
+  "author": "qShan1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qShan1/dsh-meta-memory.git"
+  },
+  "homepage": "https://github.com/qShan1/dsh-meta-memory#readme",
+  "bugs": {
+    "url": "https://github.com/qShan1/dsh-meta-memory/issues"
+  },
+  "icon": "./icon.svg",
   "main": "index.js",
   "license": "MIT",
   "bin": {
@@ -29,6 +38,7 @@
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
+    "assets",
     "icon.svg",
     "scripts",
     "install.bat",
@@ -41,6 +51,10 @@
   "engines": {
     "dsh": "^0.3.0-rc.2",
     "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",

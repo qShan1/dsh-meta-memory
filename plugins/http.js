@@ -13,6 +13,7 @@ import { assessMemory } from '../engine/health.js'
 import { configSnapshot } from '../engine/config.js'
 import { habitsRoot, readHabits } from '../engine/habits.js'
 import { parseSettingsPatch, updateSettings } from '../engine/settings.js'
+import { initializeProjectMemory, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
 import { readAgentRules } from '../engine/rules.js'
 import {
   service, bindEffect, listWorkspaces, knownWorkspaces, rememberWorkspace,
@@ -20,7 +21,7 @@ import {
 } from '../engine/host.js'
 
 export const API_PREFIX = '/dsh-meta-memory/api'
-export const ROUTES = Object.freeze(['/overview', '/section', '/settings'])
+export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize'])
 
 function previewOf(body) {
   const flat = String(body ?? '').replace(/\s+/g, ' ').trim()
@@ -96,6 +97,7 @@ function hubPayload(ctx, config) {
       updatedAt: memory.updatedAt,
       issues: health.issues.map((issue) => issue.code),
       healthSummary: health.summary,
+      projectSettings: readProjectSettings(root),
     }
   })
   return { ok: true, scope: 'hub', status: statusOf(config), habits: habitsInfo(config), projects }
@@ -140,6 +142,7 @@ function table(ctx, config) {
         },
         status: statusOf(config),
         habits: habitsInfo(config),
+        projectSettings: readProjectSettings(root),
         rules: readAgentRules(root),
       }]
     },
@@ -186,6 +189,45 @@ export function apply({ ctx, config, log }) {
         if (peer?.principal?.kind !== 'owner') {
           fail(res, 403, 'FORBIDDEN', '只允许当前用户访问。')
           return
+        }
+        if (path === '/project-settings') {
+          if (req.method !== 'POST') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 POST。', { allow: 'POST' })
+            return
+          }
+          const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')
+          const query = url.searchParams
+          const root = resolveRequestWorkspace(ctx, { session: query.get('session'), workspace: query.get('workspace') })
+          if (root === null) return fail(res, 409, 'WORKSPACE_UNKNOWN', '该项目不在当前会话列表里，请从会话或设置里重新打开面板。')
+          if (root === '') return fail(res, 409, 'WORKSPACE_UNRESOLVED', '无法确定项目目录：还没有活跃会话，也没有默认工作目录。')
+          rememberWorkspace(ctx, root)
+          const body = await readJsonBody(req)
+          if (body.error !== undefined) return fail(res, 400, 'BAD_REQUEST', body.error)
+          const saved = await updateProjectSettings(root, body.value)
+          if (!saved.ok) {
+            const status = saved.code === 'INVALID_ARGUMENT' ? 400 : 409
+            return fail(res, status, saved.code, saved.message)
+          }
+          return send(res, 200, { ok: true, projectSettings: saved.projectSettings })
+        }
+        if (path === '/initialize') {
+          if (req.method !== 'POST') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 POST。', { allow: 'POST' })
+            return
+          }
+          const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')
+          const query = url.searchParams
+          const root = resolveRequestWorkspace(ctx, { session: query.get('session'), workspace: query.get('workspace') })
+          if (root === null) return fail(res, 409, 'WORKSPACE_UNKNOWN', '该项目不在当前会话列表里，请从会话或设置里重新打开面板。')
+          if (root === '') return fail(res, 409, 'WORKSPACE_UNRESOLVED', '无法确定项目目录：还没有活跃会话，也没有默认工作目录。')
+          rememberWorkspace(ctx, root)
+          const initialized = await initializeProjectMemory(root)
+          if (!initialized.ok) {
+            const status = initialized.code === 'INVALID_ARGUMENT' ? 400 : 409
+            return fail(res, status, initialized.code, initialized.message)
+          }
+          const memory = readMemory(root)
+          return send(res, 200, { ok: true, created: true, state: assessMemory(memory).status, workspace: root })
         }
         if (path === '/settings') {
           if (req.method !== 'POST') {

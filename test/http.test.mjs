@@ -2,7 +2,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fakeHost, callRoute } from './harness.mjs'
@@ -56,7 +56,8 @@ test('overview：返回单文件概览、接手区与状态', async () => {
     assert.equal(typeof res.json.tree.sections[0].chars, 'number')
     assert.ok(res.json.tree.sections[0].preview.includes('导出模块'))
     assert.equal(res.json.state, 'ready')
-    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, scene: 'general' })
+    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
+    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', exists: false })
     assert.equal(res.json.rules.global.scope, 'global')
     assert.ok(res.json.rules.global.path.endsWith('AGENTS.md'))
     assert.equal(res.json.rules.project.scope, 'project')
@@ -102,7 +103,7 @@ test('总控目录：未建立任何项目时不把 profile 当项目；活跃�
     assert.equal(empty.json.ok, true)
     assert.equal(empty.json.scope, 'hub')
     assert.deepEqual(empty.json.projects, [], '没有活跃/最近项目时总控为空，不能把 DSH profile 列为项目')
-    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, scene: 'general' })
+    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
     assert.equal(empty.json.habits.enabled, false)
 
     host.services.agents.list = () => [{ session: { id: 's2', header: { cwd: s.workspace } } }]
@@ -168,7 +169,7 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：不提供检索路由，搜索只走 AI 工具 meta_memory_search；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/overview', '/section', '/settings'])
+  assert.deepEqual([...ROUTES].sort(), ['/initialize', '/overview', '/project-settings', '/section', '/settings'])
   assert.equal(ROUTES.includes('/search'), false)
 })
 
@@ -218,6 +219,8 @@ test('总控目录：读取 DSH 持久工作区登记表，重启后无活跃会
     const other = join(s.root, 'second')
     mkdirSync(other, { recursive: true })
     writeFileSync(join(other, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 第二个项目。\n', 'utf8')
+    mkdirSync(join(other, '.projectmemory'), { recursive: true })
+    writeFileSync(join(other, '.projectmemory', 'settings.json'), JSON.stringify({ version: 1, enabled: false, scene: 'dev', customGuidance: '' }), 'utf8')
     const profile = join(s.root, '.dsh', 'profiles', 'desktop')
     mkdirSync(profile, { recursive: true })
     const host = fakeHost({ cwd: '', defaultDirectory: profile, workspaces: [s.workspace, other, profile] })
@@ -226,7 +229,10 @@ test('总控目录：读取 DSH 持久工作区登记表，重启后无活跃会
     assert.equal(hub.status, 200)
     assert.deepEqual(hub.json.projects.map((project) => project.workspace), [s.workspace, other], '应列出持久工作区并过滤 profile')
     assert.equal(hub.json.projects[0].state, 'ready')
+    assert.equal(hub.json.projects[0].projectSettings.enabled, true, '总控项目条目带项目级设置')
     assert.equal(hub.json.projects[1].state, 'ready')
+    assert.equal(hub.json.projects[1].projectSettings.enabled, false, '总控能读到关闭状态')
+    assert.equal(hub.json.projects[1].projectSettings.scene, 'dev')
     const detail = await callRoute(host.routes.get(`${API_PREFIX}/overview`), {
       url: `/x?workspace=${encodeURIComponent(other)}`,
     })
@@ -259,7 +265,7 @@ test('设置接口：POST 白名单校验并调用 ctx.settings.update；无设�
     const badLimitType = await callRoute(route, { method: 'POST', body: { memoryLimitChars: '8000' } })
     assert.equal(badLimitType.status, 400)
     const badScene = await callRoute(route, { method: 'POST', body: { scene: 'design' } })
-    assert.equal(badScene.status, 400)
+    assert.equal(badScene.status, 400, 'scene 已移到项目设置，不再接受全局修改')
     assert.equal(host.settingsUpdates.length, 0)
 
     const ok = await callRoute(route, {
@@ -281,9 +287,6 @@ test('设置接口：POST 白名单校验并调用 ctx.settings.update；无设�
     const unlimited = await callRoute(route, { method: 'POST', body: { memoryLimitChars: 0 } })
     assert.equal(unlimited.status, 200)
     assert.equal(unlimited.json.status.memoryLimitChars, 0)
-    const sceneOk = await callRoute(route, { method: 'POST', body: { scene: 'chat' } })
-    assert.equal(sceneOk.status, 200)
-    assert.equal(sceneOk.json.status.scene, 'chat')
 
     const guest = await callRoute(route, { method: 'POST', body: { inject: true }, peer: { principal: { kind: 'guest' } } })
     assert.equal(guest.status, 403)
@@ -292,6 +295,101 @@ test('设置接口：POST 白名单校验并调用 ctx.settings.update；无设�
     const missing = await callRoute(route, { method: 'POST', body: { inject: true } })
     assert.equal(missing.status, 503)
     assert.equal(missing.json.code, 'SETTINGS_UNAVAILABLE')
+  } finally { s.cleanup() }
+})
+
+test('项目设置接口：只接受 POST，按项目保存校验后的 scene/customGuidance，overview 能读回', async () => {
+  const s = setup()
+  try {
+    const host = boot(s)
+    const route = host.routes.get(`${API_PREFIX}/project-settings`)
+    assert.ok(route, '应注册 /project-settings 路由')
+    const get = await callRoute(route, { url: '/x' })
+    assert.equal(get.status, 405)
+    assert.equal(get.headers.allow, 'POST')
+
+    assert.equal((await callRoute(route, { method: 'POST', body: '{bad' })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: { scene: 'design' } })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: { enabled: 'no' } })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: { customGuidance: '字'.repeat(241) } })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: {} })).status, 400)
+
+    const before = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', exists: false })
+
+    const ok = await callRoute(route, { method: 'POST', body: { scene: 'custom', customGuidance: '  只记 实验参数\n和结论  ' } })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.json.ok, true)
+    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', exists: true })
+    const stored = JSON.parse(readFileSync(join(s.workspace, '.projectmemory', 'settings.json'), 'utf8'))
+    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论' })
+
+    const after = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.deepEqual(after.json.projectSettings, ok.json.projectSettings)
+    const partial = await callRoute(route, { method: 'POST', body: { scene: 'dev' } })
+    assert.equal(partial.status, 200)
+    assert.equal(partial.json.projectSettings.customGuidance, '只记 实验参数 和结论', '只改 scene 时保留自定义说明')
+    assert.equal(partial.json.projectSettings.enabled, true)
+
+    const off = await callRoute(route, { method: 'POST', body: { enabled: false } })
+    assert.equal(off.status, 200)
+    assert.equal(off.json.projectSettings.enabled, false)
+    assert.equal(off.json.projectSettings.scene, 'dev')
+    const offOverview = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.equal(offOverview.json.projectSettings.enabled, false)
+
+    const unknown = await callRoute(route, {
+      method: 'POST',
+      url: `/x?workspace=${encodeURIComponent('C:/not/opened')}`,
+      body: { scene: 'dev' },
+    })
+    assert.equal(unknown.status, 409)
+    assert.equal(unknown.json.code, 'WORKSPACE_UNKNOWN')
+    const guest = await callRoute(route, { method: 'POST', body: { scene: 'dev' }, peer: { principal: { kind: 'guest' } } })
+    assert.equal(guest.status, 403)
+  } finally { s.cleanup() }
+})
+
+test('初始化接口：只接受 POST，空项目创建最小接手模板，已有记忆返回 409 不覆盖', async () => {
+  const s = setup()
+  try {
+    const host = boot(s)
+    const route = host.routes.get(`${API_PREFIX}/initialize`)
+    assert.ok(route, '应注册 /initialize 路由')
+    const get = await callRoute(route, { url: '/x' })
+    assert.equal(get.status, 405)
+    assert.equal(get.headers.allow, 'POST')
+
+    const existing = await callRoute(route, { method: 'POST', body: '{}' })
+    assert.equal(existing.status, 409)
+    assert.equal(existing.json.ok, false)
+    assert.equal(existing.json.code, 'ALREADY_EXISTS')
+    assert.ok(readFileSync(join(s.workspace, MEMORY_FILE), 'utf8').includes('导出模块'), '已有记忆不被覆盖')
+
+    const empty = join(s.root, 'empty')
+    mkdirSync(empty, { recursive: true })
+    host.services.workspaceRegistry.list = () => [{ path: s.workspace }, { path: empty }]
+    const created = await callRoute(route, {
+      method: 'POST',
+      url: `/x?workspace=${encodeURIComponent(empty)}`,
+      body: '{}',
+    })
+    assert.equal(created.status, 200)
+    assert.equal(created.json.ok, true)
+    assert.equal(created.json.created, true)
+    assert.equal(created.json.workspace, empty)
+    assert.equal(created.json.state, 'ready')
+    const content = readFileSync(join(empty, MEMORY_FILE), 'utf8')
+    assert.ok(content.includes('## 接手'))
+    assert.ok(content.includes('待补充'))
+
+    const guest = await callRoute(route, {
+      method: 'POST',
+      url: `/x?workspace=${encodeURIComponent(empty)}`,
+      body: '{}',
+      peer: { principal: { kind: 'guest' } },
+    })
+    assert.equal(guest.status, 403)
   } finally { s.cleanup() }
 })
 

@@ -66,13 +66,6 @@ const FIELD_SPECS = [
     volatile: true,
     description: '记忆瘦身上限（字符）：超过时提示智能体在任务结束后压缩整理；0 表示不限制（默认关闭）',
   },
-  {
-    key: 'scene',
-    type: 'string',
-    default: 'general',
-    volatile: true,
-    description: '记忆场景：general 通用 / dev 开发 / chat 聊天（只调整注入提示的记录重点）',
-  },
 ]
 
 function snapshot(value) {

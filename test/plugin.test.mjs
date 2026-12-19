@@ -1,5 +1,5 @@
 // 插件注册测试：按官方契约验证注入段、工具注册、路由注册与卸载。
-// 只有一个注入段、七个工具（含需用户审批的设置工具）、三条路由，不注册直写守卫。
+// 只有一个注入段、七个工具（含需用户审批的设置工具）、四条路由，不注册直写守卫。
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { fakeHost } from './harness.mjs'
 import * as plugin from '../index.js'
 import { MEMORY_FILE, getSection } from '../engine/store.js'
+import { updateProjectSettings } from '../engine/project-settings.js'
 
 const MEM = [
   '# 项目记忆',
@@ -67,7 +68,7 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 七个工具 + 三条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 七个工具 + 五条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
@@ -78,7 +79,7 @@ test('注册：一段注入 + 七个工具 + 三条路由，不注册直写守�
     ])
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
     assert.deepEqual([...s.host.routes.keys()].sort(), [
-      '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings',
+      '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings',
     ])
     assert.equal(s.host.guards.length, 0, '不再拦截直接编辑文件，避免与时间线等插件冲突')
     for (const route of s.host.routes.values()) {
@@ -326,6 +327,28 @@ test('实时配置：volatile 配置引用变更后，注入/工具/预算立即
   } finally { s.cleanup() }
 })
 
+test('项目设置注入：项目内场景与自定义重点实时影响注入，修改后无需重载', async () => {
+  const s = setup()
+  try {
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, { maxInjectChars: 1200 })
+    const session = { id: 'scene-1', header: { cwd: s.workspace } }
+    const before = host.sections[0].text({ session })
+    assert.ok(before.includes('只记面向智能体的目标'))
+    const saved = await updateProjectSettings(s.workspace, { scene: 'custom', customGuidance: '只记实验参数与结论' })
+    assert.equal(saved.ok, true)
+    const custom = host.sections[0].text({ session })
+    assert.ok(custom.includes('只记实验参数与结论'))
+    assert.equal(custom.includes('只记面向智能体的目标'), false, '场景变化后不能命中旧缓存')
+    await updateProjectSettings(s.workspace, { scene: 'dev' })
+    assert.ok(host.sections[0].text({ session }).includes('接口/命令'))
+    await updateProjectSettings(s.workspace, { enabled: false })
+    assert.equal(host.sections[0].text({ session }), '', '项目关闭后整段注入为空，且不受旧缓存影响')
+    await updateProjectSettings(s.workspace, { enabled: true })
+    assert.ok(host.sections[0].text({ session }).includes('接口/命令'), '重新开启后恢复注入')
+  } finally { s.cleanup() }
+})
+
 test('用户习惯与自进化：默认关闭不注入；开启后工具写入全局 Markdown 并注入，自进化附整理指令', async () => {
   const s = setup()
   const oldHome = process.env.DSH_META_MEMORY_HOME
@@ -532,7 +555,7 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     assert.equal(got.settings.autoHabits, true)
     assert.equal(got.settings.autoEvolve, false)
     assert.equal(got.settings.memoryLimitChars, 0)
-    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'scene'])
+    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars'])
     assert.equal(got.habits.enabled, true)
     assert.equal(got.habits.exists, true)
     assert.equal(got.habits.content.includes('偏好简洁回答'), true)
