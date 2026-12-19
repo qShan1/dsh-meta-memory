@@ -7,11 +7,24 @@ import { join } from 'node:path'
 export const MEMORY_FILE = 'PROJECT_MEMORY.md'
 export const SHARD_DIR = '.projectmemory'
 export const HANDOFF_TITLE = '接手'
+export const HANDOFF_TITLE_EN = 'Handoff'
+export const HANDOFF_TITLES = Object.freeze([HANDOFF_TITLE, HANDOFF_TITLE_EN])
 export const MAX_BODY_CHARS = 8000
 export const MAX_TITLE_CHARS = 200
 
 const H2 = /^##\s+(.+?)\s*$/
 const H1 = /^#\s+(.+?)\s*$/
+
+/** 接手区标题兼容中英文两种写法：`## 接手` 与 `## Handoff`。 */
+export function isHandoffTitle(title) {
+  const value = String(title ?? '').trim()
+  return value === HANDOFF_TITLE || value.toLowerCase() === HANDOFF_TITLE_EN.toLowerCase()
+}
+
+/** 按记忆语言返回新建接手区标题。 */
+export function handoffTitleForLanguage(language) {
+  return language === 'en' ? HANDOFF_TITLE_EN : HANDOFF_TITLE
+}
 
 export const sha1 = (text, len = 12) => createHash('sha1').update(String(text)).digest('hex').slice(0, len)
 export const nl = (text) => String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
@@ -157,8 +170,8 @@ export function validateEntry(title, body) {
   if (cleanTitle === '' || /[\r\n]/.test(cleanTitle)) return '标题不能为空，也不能换行。'
   if (charCount(cleanTitle) > MAX_TITLE_CHARS) return `标题有 ${charCount(cleanTitle)} 个字符，超过上限 ${MAX_TITLE_CHARS}；请缩短。`
   if (cleanBody === '') return '正文不能为空；要删除请传 mode: "delete"。'
-  if (cleanTitle === HANDOFF_TITLE && cleanBody.split('\n').some((line) => /^##\s+/.test(line))) {
-    return '「接手」区正文不能有以 "## " 开头的行，否则会被当成新条目拆出去；小标题请改用 "###" 或列表。'
+  if (isHandoffTitle(cleanTitle) && cleanBody.split('\n').some((line) => /^##\s+/.test(line))) {
+    return '接手区（接手 / Handoff）正文不能有以 "## " 开头的行，否则会被当成新条目拆出去；小标题请改用 "###" 或列表。'
   }
   if (charCount(cleanBody) > MAX_BODY_CHARS) return `这一条有 ${charCount(cleanBody)} 个字符，超过单条上限 ${MAX_BODY_CHARS}；请精简或拆成多条。`
   const secrets = scanSecrets(`${cleanTitle}\n${cleanBody}`)

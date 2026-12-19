@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, sha1, parseSections, parseShard, shardNameOf, makeSection } from './format.js'
+import { MEMORY_FILE, SHARD_DIR, isHandoffTitle, sha1, parseSections, parseShard, shardNameOf, makeSection } from './format.js'
 
 // rootEntryPath → { rootMeta, dirMeta, memory, fileStats, hadDir, rootText, shards }。
 const memoryCache = new Map()
@@ -53,7 +53,7 @@ function assembleMemory(rootPath, rootText, shardFiles, skipFiles, rootStat, dir
     return makeSection(parsed.title, parsed.body, `${SHARD_DIR}/${file.name}`)
   })
   const sections = [...rootSections, ...shardSections]
-  const hasRootTopics = rootSections.some((section) => section.title !== HANDOFF_TITLE)
+  const hasRootTopics = rootSections.some((section) => !isHandoffTitle(section.title))
   const text = shardFiles.length === 0 ? rootText : [rootText, ...included.map((file) => file.text)].filter((part) => part !== '').join('\n')
   const exists = rootStat !== undefined || shardFiles.length > 0
   const updatedAt = Math.max(rootStat?.mtimeMs ?? 0, ...included.map((file) => file.stat.mtimeMs))
@@ -182,15 +182,16 @@ export function getSection(root, title) {
   const rootPath = join(root, MEMORY_FILE)
   const dirPath = join(root, SHARD_DIR)
   const memory = currentSnapshot(rootPath, dirPath)
-  if (memory !== null) return memory.sections.find((section) => section.title === title) ?? null
+  const match = (section) => section.title === title || (isHandoffTitle(title) && isHandoffTitle(section.title))
+  if (memory !== null) return memory.sections.find(match) ?? null
   try {
-    const fromRoot = parseSections(readFileSync(rootPath, 'utf8')).find((section) => section.title === title)
+    const fromRoot = parseSections(readFileSync(rootPath, 'utf8')).find(match)
     if (fromRoot !== undefined) return makeSection(fromRoot.title, fromRoot.body, MEMORY_FILE)
   } catch { /* 入口不存在或不可读，继续找分片 */ }
   const name = shardNameOf(title)
   try {
     const parsed = parseShard(readFileSync(join(dirPath, name), 'utf8'), name)
-    if (parsed.title === title) return makeSection(parsed.title, parsed.body, `${SHARD_DIR}/${name}`)
+    if (match({ title: parsed.title })) return makeSection(parsed.title, parsed.body, `${SHARD_DIR}/${name}`)
   } catch { /* 目标分片不存在，回退全量扫描 */ }
-  return readMemory(root).sections.find((section) => section.title === title) ?? null
+  return readMemory(root).sections.find(match) ?? null
 }

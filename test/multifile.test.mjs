@@ -14,7 +14,7 @@ import {
   migrateLegacyMemory, clearMemoryCache, scanSecrets, shardNameOf, shardPathOf, replaceAllMemory,
 } from '../engine/store.js'
 import { searchMemory, rebuildIndex } from '../engine/search.js'
-import { assessMemory, HANDOFF_WARN_CHARS } from '../engine/health.js'
+import { reviewMemory, HANDOFF_WARN_CHARS } from '../engine/review.js'
 import { buildBlock } from '../plugins/inject.js'
 import { fakeHost, callRoute } from './harness.mjs'
 import * as plugin from '../index.js'
@@ -288,7 +288,7 @@ test('跨文件：外部改动分片、新增分片或修改入口后快照自�
   } finally { s.cleanup() }
 })
 
-test('跨文件：重复标题被健康度发现，索引可显式重建', async () => {
+test('跨文件：重复标题被待整理提示发现，索引可显式重建', async () => {
   const s = sandbox()
   try {
     await saveMemory(s.workspace, { title: '接手', body: '- 目标　继续' })
@@ -297,8 +297,8 @@ test('跨文件：重复标题被健康度发现，索引可显式重建', async
     writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n\n- 目标　继续\n\n## 决定\n\n- 入口里的决定\n', 'utf8')
     const memory = readMemory(s.workspace)
     assert.equal(memory.sections.filter((x) => x.title === '决定').length, 2)
-    const health = assessMemory(memory)
-    assert.ok(health.issues.some((x) => x.code === 'duplicate_titles'))
+    const review = reviewMemory(memory)
+    assert.ok(review.issues.some((x) => x.code === 'duplicate_titles'))
 
     searchMemory(s.workspace, '决定', 5)
     const rebuilt = rebuildIndex(s.workspace)
@@ -473,7 +473,7 @@ test('读取：冷读直接定位目标分片，手写文件名与入口重复�
   } finally { s.cleanup() }
 })
 
-test('通用长记忆：接手区超长时健康度告警，注入截断并提示保留内容', async () => {
+test('通用长记忆：接手区超长时待整理提示告警，注入截断并提示保留内容', async () => {
   const s = sandbox()
   try {
     const longBody = `- 目标　${'很长的接手区内容'.repeat(70)}`
@@ -481,16 +481,15 @@ test('通用长记忆：接手区超长时健康度告警，注入截断并提�
     await saveMemory(s.workspace, { title: '主题甲', body: '- 细节放在分片里。' })
     const memory = readMemory(s.workspace)
     assert.ok(memory.sections.find((x) => x.title === '接手').body.trim().length > HANDOFF_WARN_CHARS)
-    const health = assessMemory(memory)
-    assert.equal(health.status, 'attention')
-    const issue = health.issues.find((x) => x.code === 'handoff_too_long')
+    const review = reviewMemory(memory)
+    const issue = review.issues.find((x) => x.code === 'handoff_too_long')
     assert.ok(issue)
     assert.match(issue.message, /汇报式数据/)
     assert.match(issue.message, /不要误删/)
 
     const block = buildBlock(s.workspace, { maxInjectChars: 600 })
     assert.ok(block.length <= 600)
-    assert.ok(block.includes('接手区偏长'))
+    assert.ok(block.includes('接手区超长'))
     assert.ok(block.includes('面向智能体'))
     assert.ok(block.includes('不写汇报'))
     assert.ok(block.includes('勿直接删'))
@@ -501,15 +500,14 @@ test('通用长记忆：接手区超长时健康度告警，注入截断并提�
   } finally { s.cleanup() }
 })
 
-test('记忆减负：健康度识别汇报式内容，不误伤技术约束', async () => {
+test('记忆减负：待整理提示识别汇报式内容，不误伤技术约束', async () => {
   const s = sandbox()
   try {
     await saveMemory(s.workspace, {
       title: '接手',
       body: '- 结论：已推送（`abc1234`）。\n- 基线：searchHot 0.0126ms；测试 59/59，doctor 全过。',
     })
-    const bloated = assessMemory(readMemory(s.workspace))
-    assert.equal(bloated.status, 'attention')
+    const bloated = reviewMemory(readMemory(s.workspace))
     const issue = bloated.issues.find((x) => x.code === 'report_like')
     assert.ok(issue)
     assert.match(issue.message, /面向人的汇报内容/)
@@ -518,30 +516,27 @@ test('记忆减负：健康度识别汇报式内容，不误伤技术约束', as
       title: '接手',
       body: '- 当前目标：完成多文件内核。\n- 约束：版本保持 1.0.0，不发 Release；改后跑 `node --test test/*.test.mjs` 和 `node scripts/doctor.mjs`。\n- 下一步：检查面板并做旧单文件迁移演练。',
     })
-    const lean = assessMemory(readMemory(s.workspace))
+    const lean = reviewMemory(readMemory(s.workspace))
     assert.equal(lean.issues.some((x) => x.code === 'report_like'), false)
-    assert.equal(lean.status, 'ready')
+    assert.equal(lean.issueCount, 0)
   } finally { s.cleanup() }
 })
 
-test('健康度：重复内容只提示不误伤接手区摘要，摘要用可读标签', async () => {
+test('待整理提示：重复内容只提示不误伤接手区摘要，摘要用可读标签', async () => {
   const s = sandbox()
   try {
     await saveMemory(s.workspace, { title: '接手', body: '- 当前目标：验证重复内容提示。\n- 约束：导出必须保持 SQLite 单库，不引入 ORM。' })
     await saveMemory(s.workspace, { title: '决定', body: '- 约束：导出必须保持 SQLite 单库，不引入 ORM。\n- 导出分页放在 repo.ts。' })
-    const clean = assessMemory(readMemory(s.workspace))
+    const clean = reviewMemory(readMemory(s.workspace))
     assert.equal(clean.issues.some((x) => x.code === 'duplicate_content'), false, '接手区与分片重复属于摘要，不算重复内容')
-    assert.equal(clean.status, 'ready')
-    assert.match(clean.summary, /未发现待整理问题/)
+    assert.equal(clean.issueCount, 0)
 
     await saveMemory(s.workspace, { title: '技术约束', body: '- 约束：导出必须保持 SQLite 单库，不引入 ORM。\n- 其他约束：保持零依赖。' })
-    const health = assessMemory(readMemory(s.workspace))
-    assert.equal(health.status, 'attention')
-    const issue = health.issues.find((x) => x.code === 'duplicate_content')
+    const review = reviewMemory(readMemory(s.workspace))
+    const issue = review.issues.find((x) => x.code === 'duplicate_content')
     assert.ok(issue)
     assert.equal(issue.label, '有重复内容')
-    assert.match(health.summary, /有 .* 项待整理：有重复内容/)
-    assert.equal(health.summary.includes('duplicate_content'), false, '摘要不直接把内部 code 暴露给人看')
+    assert.equal(JSON.stringify(issue).includes('duplicate_content'), true, '内部 code 仍保留给面板映射文案')
     assert.match(issue.message, /决定.*技术约束|技术约束.*决定/)
     assert.match(issue.message, /保留各自独有的结论/)
   } finally { s.cleanup() }

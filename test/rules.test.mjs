@@ -10,7 +10,8 @@ import { resolveConfig } from '../engine/config.js'
 import { parseSettingsPatch, settingsView } from '../engine/settings.js'
 import { Config } from '../engine/config-schema.js'
 import { buildBlock } from '../plugins/inject.js'
-import { INITIAL_HANDOFF_BODY, initializeProjectMemory, projectSettingsPath, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
+import { INITIAL_HANDOFF_BODY, hasProjectFiles, initializeProjectMemory, projectSettingsPath, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
+import { readMemory, saveMemory, isHandoffTitle } from '../engine/store.js'
 
 test('AGENTS.md：只读全局与项目级各一份，并按路径区分', () => {
   const root = mkdtempSync(join(tmpdir(), 'dfm-rules-'))
@@ -70,7 +71,7 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(settingsView(resolveConfig({})).scene, undefined)
     assert.ok(parseSettingsPatch({ scene: 'dev' }).error.includes('scene'), '全局设置工具不再接受 scene')
 
-    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'general', customGuidance: '', exists: false })
+    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false })
     assert.equal(existsSync(projectSettingsPath(workspace)), false, '读取默认项目设置不会创建文件')
 
     const general = buildBlock(workspace, { maxInjectChars: 1000, scene: 'general' })
@@ -108,7 +109,35 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     const tooLong = await updateProjectSettings(workspace, { customGuidance: '字'.repeat(241) })
     assert.equal(tooLong.ok, false)
     assert.ok(tooLong.message.includes('240'))
+    const badLanguage = await updateProjectSettings(workspace, { memoryLanguage: 'en-US' })
+    assert.equal(badLanguage.ok, false)
+    const badCapture = await updateProjectSettings(workspace, { captureMode: 'auto' })
+    assert.equal(badCapture.ok, false)
+    const badExtra = await updateProjectSettings(workspace, { extraGuidance: '字'.repeat(241) })
+    assert.equal(badExtra.ok, false)
+    assert.ok(badExtra.message.includes('240'))
     assert.equal(readProjectSettings(workspace).scene, 'custom', '非法更新不改变已保存的项目设置')
+
+    const personalized = await updateProjectSettings(workspace, {
+      memoryLanguage: 'en', extraGuidance: '  只记可复用结论  ', captureMode: 'explicit',
+    })
+    assert.equal(personalized.ok, true)
+    assert.equal(personalized.projectSettings.memoryLanguage, 'en')
+    assert.equal(personalized.projectSettings.extraGuidance, '只记可复用结论')
+    assert.equal(personalized.projectSettings.captureMode, 'explicit')
+    const enBlock = buildBlock(workspace, {
+      maxInjectChars: 1200,
+      scene: 'custom',
+      customGuidance: custom.projectSettings.customGuidance,
+      memoryLanguage: 'en',
+      extraGuidance: personalized.projectSettings.extraGuidance,
+      captureMode: 'explicit',
+    })
+    assert.ok(enBlock.includes('记忆标题和正文使用 English'))
+    assert.ok(enBlock.includes('只记可复用结论'))
+    assert.ok(enBlock.includes('只有用户明确要求记录'))
+    const enInitial = await updateProjectSettings(workspace, { memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard' })
+    assert.equal(enInitial.ok, true)
 
     const off = await updateProjectSettings(workspace, { enabled: false })
     assert.equal(off.ok, true)
@@ -140,6 +169,64 @@ test('初始化项目记忆：空项目写入最小接手模板，已有文件�
     assert.equal(again.ok, false)
     assert.equal(again.code, 'ALREADY_EXISTS')
     assert.ok(readFileSync(join(workspace, 'PROJECT_MEMORY.md'), 'utf8').includes('手写内容'), '已有文件不被覆盖')
+
+    const english = join(root, 'english')
+    mkdirSync(english, { recursive: true })
+    const savedEn = await updateProjectSettings(english, { memoryLanguage: 'en' })
+    assert.equal(savedEn.ok, true)
+    const createdEn = await initializeProjectMemory(english)
+    assert.equal(createdEn.ok, true)
+    const enContent = readFileSync(join(english, 'PROJECT_MEMORY.md'), 'utf8')
+    assert.ok(enContent.includes('## Handoff'), '英文记忆语言使用 ## Handoff 接手区标题')
+    assert.equal(enContent.includes('## 接手'), false)
+    assert.ok(enContent.includes('Goal'), '英文接手模板正文为英文')
+    assert.ok(enContent.includes('Next'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+test('Handoff 兼容：英文接手区可读可更新，更新中文别名不会生成第二个接手区', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dfm-handoff-'))
+  const workspace = join(root, 'ws')
+  try {
+    mkdirSync(workspace, { recursive: true })
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), '# Project Memory\n\n## Handoff\n\n- Goal: ship export\n\n## Decisions\n\n- Use SQLite\n', 'utf8')
+    const before = readMemory(workspace)
+    const handoff = before.sections.find((section) => isHandoffTitle(section.title))
+    assert.ok(handoff)
+    assert.equal(handoff.title, 'Handoff')
+    assert.ok(handoff.body.includes('Goal: ship export'))
+
+    const saved = await saveMemory(workspace, { title: '接手', body: '- 目标：中文更新摘要' })
+    assert.equal(saved.ok, true)
+    assert.equal(saved.title, 'Handoff', '沿用已有接手区标题')
+    const after = readMemory(workspace)
+    assert.equal(after.sections.filter((section) => isHandoffTitle(section.title)).length, 1, '不能同时出现 ## 接手 和 ## Handoff')
+    assert.equal(after.sections.find((section) => isHandoffTitle(section.title)).title, 'Handoff')
+    const raw = readFileSync(join(workspace, 'PROJECT_MEMORY.md'), 'utf8')
+    assert.ok(raw.includes('## Handoff'))
+    assert.equal(raw.includes('## 接手'), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('hasProjectFiles：空目录或只有元记忆自身不算有项目内容，有普通文件才算', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dfm-hasfiles-'))
+  const workspace = join(root, 'ws')
+  try {
+    mkdirSync(workspace, { recursive: true })
+    await updateProjectSettings(workspace, { scene: 'dev' })
+    assert.equal(hasProjectFiles(workspace), false, '.projectmemory 不触发“从项目内容生成初稿”')
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), '# 项目记忆\n', 'utf8')
+    assert.equal(hasProjectFiles(workspace), false, '入口文件自身不算项目内容')
+    mkdirSync(join(workspace, '.git'), { recursive: true })
+    writeFileSync(join(workspace, '.git', 'HEAD'), 'ref: refs/heads/main\n', 'utf8')
+    mkdirSync(join(workspace, 'node_modules', 'pkg'), { recursive: true })
+    writeFileSync(join(workspace, 'node_modules', 'pkg', 'index.js'), 'module.exports = 1\n', 'utf8')
+    assert.equal(hasProjectFiles(workspace), false, '.git / node_modules 不算项目内容')
+    writeFileSync(join(workspace, 'package.json'), '{}\n', 'utf8')
+    assert.equal(hasProjectFiles(workspace), true, '有普通项目文件才显示初稿入口')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

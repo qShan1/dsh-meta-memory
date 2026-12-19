@@ -8,7 +8,7 @@ import { redactLocalPaths } from './store.js'
 
 export const SETTINGS_NS = 'dsh-meta-memory'
 
-export const EDITABLE_KEYS = Object.freeze(['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars'])
+export const EDITABLE_KEYS = Object.freeze(['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode'])
 
 const EDITABLE = {
   inject: 'boolean',
@@ -17,7 +17,9 @@ const EDITABLE = {
   autoHabits: 'boolean',
   autoEvolve: 'boolean',
   memoryLimitChars: 'limit',
+  subagentMode: 'subagent',
 }
+const SUBAGENT_MODES = ['readonly', 'off', 'inherit']
 
 const LABELS_ZH = {
   enabled: '插件总开关',
@@ -27,6 +29,7 @@ const LABELS_ZH = {
   autoHabits: '自动累积用户习惯',
   autoEvolve: '自进化整理',
   memoryLimitChars: '记忆瘦身上限',
+  subagentMode: '子智能体记忆策略',
   httpApi: '面板接口',
 }
 
@@ -36,8 +39,9 @@ const LABELS_EN = {
   tools: 'agent tools',
   maxInjectChars: 'injection budget',
   autoHabits: 'auto-accumulate user habits',
-  autoEvolve: 'self-evolving memory tidy-up',
+  autoEvolve: 'memory tidy-up hints',
   memoryLimitChars: 'memory slimming limit',
+  subagentMode: 'subagent memory policy',
   httpApi: 'panel API',
 }
 
@@ -58,11 +62,14 @@ export function parseSettingsPatch(input) {
       const rounded = Math.round(value)
       if (rounded < 200 || rounded > 4000) return { error: 'maxInjectChars 必须在 200–4000 之间。' }
       patch[key] = rounded
-    } else {
+    } else if (kind === 'limit') {
       if (typeof value !== 'number' || !Number.isFinite(value)) return { error: 'memoryLimitChars 必须是 0–100000 的整数（0 表示不限制）。' }
       const rounded = Math.round(value)
       if (rounded < 0 || rounded > 100000) return { error: 'memoryLimitChars 必须在 0–100000 之间（0 表示不限制）。' }
       patch[key] = rounded
+    } else if (kind === 'subagent') {
+      if (!SUBAGENT_MODES.includes(value)) return { error: 'subagentMode 只能是 readonly / off / inherit。' }
+      patch[key] = value
     }
   }
   if (Object.keys(patch).length === 0) return { error: '没有要保存的设置。' }
@@ -246,10 +253,11 @@ function settingsSummary(settings) {
     `- tools（智能体工具；可改）: ${mark(settings.tools)}`,
     `- maxInjectChars（注入预算，200–4000；可改）: ${settings.maxInjectChars}`,
     `- autoHabits（自动累积用户习惯；可改）: ${mark(settings.autoHabits)}`,
-    `- autoEvolve（自进化整理；可改）: ${mark(settings.autoEvolve)}`,
+    `- autoEvolve（自进化整理提示；可改）: ${mark(settings.autoEvolve)}`,
     `- memoryLimitChars（记忆瘦身上限，0=不限制，默认 0；可改）: ${settings.memoryLimitChars === 0 ? '0（不限制）' : settings.memoryLimitChars}`,
+    `- subagentMode（子智能体记忆策略 readonly/off/inherit，默认 readonly；可改）: ${settings.subagentMode}`,
     `- httpApi（面板接口；只读，修改需在 DSH 插件设置中操作并重载）: ${mark(settings.httpApi)}`,
-    '说明：项目级的记忆场景与自定义记录重点保存在项目内的 .projectmemory/settings.json；浏览器的界面偏好（默认打开页、密度、动效、强调色等）按项目保存在本地浏览器，不在此工具范围内。',
+    '说明：项目级的记忆场景、记忆语言、补充规则与记录倾向保存在项目内的 .projectmemory/settings.json；元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
   ].join('\n')
 }
 

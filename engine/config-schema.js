@@ -33,7 +33,7 @@ const FIELD_SPECS = [
     type: 'boolean',
     default: true,
     volatile: true,
-    description: '向智能体提供元记忆读写、检索与健康检查工具',
+    description: '向智能体提供元记忆读写与检索工具',
   },
   {
     key: 'httpApi',
@@ -54,7 +54,7 @@ const FIELD_SPECS = [
     type: 'boolean',
     default: false,
     volatile: true,
-    description: '自进化：提示智能体在合适时机按健康检查建议自动整理与更新记忆',
+    description: '自进化：提示智能体在合适时机整理并更新记忆',
   },
   {
     key: 'memoryLimitChars',
@@ -65,6 +65,13 @@ const FIELD_SPECS = [
     step: 1000,
     volatile: true,
     description: '记忆瘦身上限（字符）：超过时提示智能体在任务结束后压缩整理；0 表示不限制（默认关闭）',
+  },
+  {
+    key: 'subagentMode',
+    type: 'string',
+    default: 'readonly',
+    volatile: true,
+    description: '子智能体记忆策略：readonly 只读（默认）/ off 关闭 / inherit 继承主会话',
   },
 ]
 

@@ -9,12 +9,15 @@ export const DEFAULTS = Object.freeze({
   autoHabits: false,
   autoEvolve: false,
   memoryLimitChars: 0,
+  subagentMode: 'readonly',
 })
 
 const TYPES = {
   enabled: 'boolean', inject: 'boolean', maxInjectChars: 'number', tools: 'boolean',
   httpApi: 'boolean', autoHabits: 'boolean', autoEvolve: 'boolean', memoryLimitChars: 'number',
+  subagentMode: 'enum',
 }
+const ENUMS = { subagentMode: ['readonly', 'off', 'inherit'] }
 
 const VOLATILE_WRITE = Symbol.for('cosmokit.volatile.write')
 
@@ -27,9 +30,11 @@ function unwrap(value) {
 
 function normalizeValue(key, value, warn) {
   if (!(key in DEFAULTS) || value === undefined) return undefined
-  const ok = TYPES[key] === 'number'
-    ? typeof value === 'number' && Number.isFinite(value) && value >= 0
-    : typeof value === TYPES[key]
+  const ok = TYPES[key] === 'enum'
+    ? typeof value === 'string' && (ENUMS[key] ?? []).includes(value)
+    : TYPES[key] === 'number'
+      ? typeof value === 'number' && Number.isFinite(value) && value >= 0
+      : typeof value === TYPES[key]
   if (!ok) {
     if (typeof warn === 'function') warn(`配置项 ${key} 的值不合法，使用默认值`)
     return undefined
@@ -37,6 +42,11 @@ function normalizeValue(key, value, warn) {
   if (key === 'maxInjectChars') return Math.max(200, Math.min(4000, Math.round(value)))
   if (key === 'memoryLimitChars') return Math.max(0, Math.min(100000, Math.round(value)))
   return value
+}
+
+/** 当前配置里子智能体策略，缺省只读。 */
+export function normalizeSubagentMode(value) {
+  return value === 'off' || value === 'inherit' || value === 'readonly' ? value : DEFAULTS.subagentMode
 }
 
 /**
@@ -86,5 +96,6 @@ export function configSnapshot(config) {
     autoHabits: config.autoHabits === true,
     autoEvolve: config.autoEvolve === true,
     memoryLimitChars: Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0,
+    subagentMode: normalizeSubagentMode(config.subagentMode),
   }
 }

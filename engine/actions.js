@@ -1,8 +1,7 @@
-// 五个元记忆动作的共享实现：宿主工具与 MCP bridge 复用同一套文案与返回形状。
+// 元记忆动作的共享实现：宿主工具与 MCP bridge 复用同一套文案与返回形状。
 
-import { readMemory, saveMemory, MEMORY_FILE, HANDOFF_TITLE, redactLocalPaths } from './store.js'
+import { readMemory, saveMemory, MEMORY_FILE, HANDOFF_TITLE, isHandoffTitle, redactLocalPaths } from './store.js'
 import { searchMemory } from './search.js'
-import { assessMemory } from './health.js'
 
 function previewOf(body) {
   const flat = String(body ?? '').replace(/\s+/g, ' ').trim()
@@ -54,42 +53,21 @@ export function toolList(root) {
 }
 
 export function toolRead(root, args) {
-  const title = typeof args?.title === 'string' && args.title.trim() !== '' ? args.title.trim() : HANDOFF_TITLE
+  const requested = typeof args?.title === 'string' && args.title.trim() !== '' ? args.title.trim() : ''
+  const wantsHandoff = requested === '' || isHandoffTitle(requested)
   const memory = readMemory(root)
-  if (!memory.exists) return { ok: false, message: `这个项目还没有 ${MEMORY_FILE}。`, title, content: '', lines: 0, revision: memory.revision }
-  const found = memory.sections.find((section) => section.title === title) ?? null
+  const fallbackTitle = requested || HANDOFF_TITLE
+  if (!memory.exists) return { ok: false, message: `这个项目还没有 ${MEMORY_FILE}。`, title: fallbackTitle, content: '', lines: 0, revision: memory.revision }
+  const found = wantsHandoff
+    ? (memory.sections.find((section) => isHandoffTitle(section.title)) ?? null)
+    : (memory.sections.find((section) => section.title === requested) ?? null)
   if (found === null) {
+    const shown = requested || HANDOFF_TITLE
     const titles = memory.sections.map((section) => `「${section.title}」`).join('、')
-    return { ok: false, message: `没有找到「${title}」。现有条目：${titles || '（空）'}`, title, content: '', lines: 0, revision: memory.revision }
+    return { ok: false, message: `没有找到「${shown}」。现有条目：${titles || '（空）'}`, title: shown, content: '', lines: 0, revision: memory.revision }
   }
+  const title = found.title
   return { ok: true, message: `${title}（${found.lines} 行，revision ${memory.revision}）`, title, content: found.body, lines: found.lines, revision: memory.revision }
-}
-
-const HEALTH_STATE_TEXT = {
-  ready: '可正常使用',
-  attention: '有内容待整理',
-  missing: '尚未建立',
-  empty: '空记忆',
-  error: '不可读',
-}
-
-export function toolHealth(root, options = {}) {
-  const memory = readMemory(root)
-  const health = assessMemory(memory)
-  const stateText = HEALTH_STATE_TEXT[health.status] ?? health.status
-  const lines = [`状态：${stateText}（${health.status}）`, health.summary]
-  for (const issue of health.issues) lines.push(`- ${issue.message}`)
-  if (options.hint !== false && health.status === 'attention') lines.push('按上面的建议用 meta_memory_update 整理；只删对智能体执行无帮助的汇报、流水账和过时内容，不要误删仍有效的技术结论或用户明确要求记住的约束。')
-  return {
-    ok: true,
-    message: lines.join('\n'),
-    status: health.status,
-    summary: health.summary,
-    entries: health.entries,
-    chars: health.chars,
-    issues: health.issues,
-    revision: memory.revision,
-  }
 }
 
 export async function toolUpdate(root, args) {

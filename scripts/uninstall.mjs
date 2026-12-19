@@ -2,9 +2,9 @@
 // 不改 profile 的其它内容；不碰任何项目里的 PROJECT_MEMORY.md。
 // 用法：node scripts/uninstall.mjs [--profile <dir>]
 
-import { copyFileSync, existsSync, lstatSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, readFileSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
 const profileArg = args.indexOf('--profile')
@@ -40,8 +40,20 @@ try {
   process.exit(1)
 }
 const linkPath = join(profileDir, 'node_modules', ...PACKAGE_NAME.split('/'))
+let linkRemoved = false
 try {
   const st = lstatSync(linkPath)
-  if (st.isSymbolicLink()) rmSync(linkPath)
-} catch { /* 本来就没有 */ }
-console.log('[meta-memory] 已从 profile 移除。项目里的记忆文件未受影响。重启 DSH 桌面端生效。')
+  if (st.isSymbolicLink()) {
+    // Windows 目录 Junction 用 rmdir 只删链接本身，不进入目标目录；POSIX 用 unlink。
+    if (process.platform === 'win32') rmdirSync(linkPath)
+    else unlinkSync(linkPath)
+    linkRemoved = true
+  } else {
+    console.warn(`[meta-memory] ${linkPath} 不是目录链接（可能是按包名安装的副本），未删除；请用对应的包管理器卸载。`)
+  }
+} catch (error) {
+  if (error?.code !== 'ENOENT') {
+    console.warn(`[meta-memory] 清理目录链接失败：${linkPath}（${error?.code || error?.message || error}）。可关闭占用该目录的进程后重试，源码目录不受影响。`)
+  }
+}
+console.log(`[meta-memory] 已从 profile 移除${linkRemoved ? '并清理目录链接' : ''}。项目里的记忆文件未受影响。重启 DSH 桌面端生效。`)

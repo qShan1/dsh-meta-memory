@@ -7,7 +7,7 @@
 // 修改前备份 profile 的 package.json；幂等。
 // 用法：node scripts/install.mjs [--profile <dir>] [--dry-run]
 
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,14 +34,20 @@ function samePath(a, b) {
   return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y
 }
 
-function linkTargetOf(linkPath) {
+function linkStateOf(linkPath) {
   try {
     const st = lstatSync(linkPath)
-    if (!st.isSymbolicLink()) return linkPath
-    return resolve(dirname(linkPath), readlinkSync(linkPath))
-  } catch {
-    return null
+    if (!st.isSymbolicLink()) return { kind: 'other', target: linkPath }
+    return { kind: 'link', target: resolve(dirname(linkPath), readlinkSync(linkPath)) }
+  } catch (error) {
+    if (error?.code === 'ENOENT') return { kind: 'missing', target: null }
+    return { kind: 'error', target: null, message: error instanceof Error ? error.message : String(error) }
   }
+}
+
+function removeLink(linkPath) {
+  if (process.platform === 'win32') rmdirSync(linkPath)
+  else unlinkSync(linkPath)
 }
 
 const profileFile = join(profileDir, 'package.json')
@@ -83,12 +89,23 @@ if (before !== after) {
 
 // 目录链接：已有且指向本插件就复用；指向别处则报错，不擅自覆盖。
 mkdirSync(dirname(linkPath), { recursive: true })
-const existingTarget = linkTargetOf(linkPath)
-if (existingTarget !== null && !samePath(existingTarget, pluginDir)) {
-  fail(`${linkPath} 已存在且不指向本插件（${existingTarget}），请先手动处理`)
+const linkState = linkStateOf(linkPath)
+if (linkState.kind === 'error') fail(`无法检查已有目录链接：${linkPath}（${linkState.message}）`)
+if (linkState.kind === 'other') fail(`${linkPath} 已存在且不是目录链接，请先手动处理`)
+if (linkState.kind === 'link' && !samePath(linkState.target, pluginDir)) {
+  if (existsSync(linkState.target)) {
+    fail(`${linkPath} 已存在且指向其他位置（${linkState.target}），请先手动处理`)
+  }
+  // 指向已不存在的旧插件目录：是失效的 Junction/链接，安全移除后重建，不触碰源码。
+  try {
+    removeLink(linkPath)
+    console.log(`[meta-memory] 已清理失效的旧链接 ${linkPath} → ${linkState.target}`)
+  } catch (error) {
+    fail(`清理失效的目录链接失败：${error.message}`)
+  }
 }
 let createdLink = false
-if (existingTarget === null) {
+if (linkState.kind === 'missing' || (linkState.kind === 'link' && !samePath(linkState.target, pluginDir))) {
   try {
     symlinkSync(pluginDir, linkPath, process.platform === 'win32' ? 'junction' : 'dir')
     createdLink = true
@@ -104,7 +121,7 @@ try {
   renameSync(temp, profileFile)
 } catch (error) {
   try { unlinkSync(temp) } catch { /* 临时文件可能未创建 */ }
-  if (createdLink) { try { rmSync(linkPath, { force: true }) } catch { /* 尽力回滚 */ } }
+  if (createdLink) { try { removeLink(linkPath) } catch { /* 尽力回滚 */ } }
   fail(`写入 profile/package.json 失败：${error.message}${createdLink ? '（已回滚新建的目录链接）' : ''}`)
 }
 console.log(`[meta-memory] 已写入 ${profileFile}`)

@@ -10,7 +10,7 @@ import {
 } from '../engine/store.js'
 import { lockPathOf } from '../engine/fsutil.js'
 import { searchMemory, termsOf } from '../engine/search.js'
-import { assessMemory } from '../engine/health.js'
+import { reviewMemory } from '../engine/review.js'
 import { resolveConfig } from '../engine/config.js'
 import { workspaceKey, isDshProfileDir } from '../engine/host.js'
 
@@ -365,29 +365,29 @@ test('配置：未知键被忽略，maxInjectChars 收进 200–4000', () => {
   assert.equal(warns.length, 1)
 })
 
-test('健康度：正常 / 缺少接手 / 重复标题 / 偏长 / 敏感信息', () => {
+test('待整理提示：正常 / 缺少接手 / 重复标题 / 偏长 / 敏感信息', () => {
   const s = sandbox()
   try {
-    assert.equal(assessMemory(readMemory(s.workspace)).status, 'missing')
+    assert.deepEqual(reviewMemory(readMemory(s.workspace)).issues, [])
     writeFileSync(join(s.workspace, MEMORY_FILE), SAMPLE, 'utf8')
-    assert.equal(assessMemory(readMemory(s.workspace)).status, 'ready')
+    assert.deepEqual(reviewMemory(readMemory(s.workspace)).issues, [])
 
     writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 决定\n- 一条\n', 'utf8')
-    const noHandoff = assessMemory(readMemory(s.workspace))
-    assert.equal(noHandoff.status, 'attention')
+    const noHandoff = reviewMemory(readMemory(s.workspace))
+    assert.equal(noHandoff.issueCount, 1)
     assert.ok(noHandoff.issues.some((issue) => issue.code === 'no_handoff'))
 
     const dup = '# 项目记忆\n\n## 接手\n- 目标\n\n## 决定\n- A\n\n## 决定\n- B\n'
     writeFileSync(join(s.workspace, MEMORY_FILE), dup, 'utf8')
-    assert.ok(assessMemory(readMemory(s.workspace)).issues.some((issue) => issue.code === 'duplicate_titles'))
+    assert.ok(reviewMemory(readMemory(s.workspace)).issues.some((issue) => issue.code === 'duplicate_titles'))
 
     const many = Array.from({ length: 45 }, (_, i) => `## 条目 ${i}\n- 内容 ${i}`).join('\n\n')
     writeFileSync(join(s.workspace, MEMORY_FILE), `# 项目记忆\n\n## 接手\n- 目标\n\n${many}\n`, 'utf8')
-    const big = assessMemory(readMemory(s.workspace))
-    assert.equal(big.status, 'attention')
+    const big = reviewMemory(readMemory(s.workspace))
     assert.ok(big.issues.some((issue) => issue.code === 'long_memory'))
 
     writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 内网 192.168.1.20\n', 'utf8')
-    assert.ok(assessMemory(readMemory(s.workspace)).issues.some((issue) => issue.code === 'sensitive'))
+    assert.ok(reviewMemory(readMemory(s.workspace)).issues.some((issue) => issue.code === 'sensitive'))
+    assert.equal('status' in reviewMemory(readMemory(s.workspace)), false, '只返回待整理项，不再返回健康状态')
   } finally { s.cleanup() }
 })

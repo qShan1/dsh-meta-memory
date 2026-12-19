@@ -68,18 +68,19 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 七个工具 + 五条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 六个工具 + 八条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
     assert.equal(typeof dispose, 'function', 'apply 返回清理函数')
     assert.deepEqual([...s.host.tools.keys()].sort(), [
-      'meta_memory_habit', 'meta_memory_health', 'meta_memory_list', 'meta_memory_read',
+      'meta_memory_habit', 'meta_memory_list', 'meta_memory_read',
       'meta_memory_search', 'meta_memory_settings', 'meta_memory_update',
     ])
+    assert.equal(s.host.tools.has('meta_memory_health'), false, '不再提供健康检查工具')
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
     assert.deepEqual([...s.host.routes.keys()].sort(), [
-      '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings',
+      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update',
     ])
     assert.equal(s.host.guards.length, 0, '不再拦截直接编辑文件，避免与时间线等插件冲突')
     for (const route of s.host.routes.values()) {
@@ -126,7 +127,8 @@ test('注入：单段包含用法与接手区，按会话冻结，受预算约�
     const session = { id: 'sess-1', header: { cwd: s.workspace } }
     const first = section.text({ session })
     assert.ok(first.includes('meta_memory_search'))
-    assert.ok(first.includes('meta_memory_health'))
+    assert.equal(first.includes('meta_memory_health'), false)
+    assert.equal(first.includes('健康检查'), false)
     assert.ok(first.includes('PROJECT_MEMORY.md'))
     assert.ok(first.includes('完成导出模块'))
     assert.ok(first.includes('「决定」'), '短预算内应列出其余条目标题')
@@ -173,7 +175,6 @@ test('工具：list → search → read → update/append → delete 全链路�
     const search = s.host.tools.get('meta_memory_search')
     const list = s.host.tools.get('meta_memory_list')
     const read = s.host.tools.get('meta_memory_read')
-    const health = s.host.tools.get('meta_memory_health')
     const update = s.host.tools.get('meta_memory_update')
 
     const catalog = await list.execute({}, exec)
@@ -210,16 +211,7 @@ test('工具：list → search → read → update/append → delete 全链路�
     assert.equal(existsSync(join(s.workspace, MEMORY_FILE)), true)
     const missing = await read.execute({ title: '不存在' }, exec)
     assert.equal(missing.ok, false)
-
-    const okHealth = await health.execute({}, exec)
-    assert.equal(okHealth.ok, true)
-    assert.equal(okHealth.status, 'ready')
-    const many = Array.from({ length: 60 }, (_, i) => `## 条目 ${i}\n- 内容 ${i}`).join('\n\n')
-    writeFileSync(join(s.workspace, MEMORY_FILE), `# 项目记忆\n\n${many}\n`, 'utf8')
-    const longHealth = await health.execute({}, exec)
-    assert.equal(longHealth.ok, true)
-    assert.equal(longHealth.status, 'attention')
-    assert.ok(longHealth.issues.some((issue) => issue.code === 'long_memory' || issue.code === 'no_handoff'))
+    assert.equal(s.host.tools.has('meta_memory_health'), false, '健康检查工具已移除')
   } finally { s.cleanup() }
 })
 
@@ -258,7 +250,7 @@ test('工具：空 query、空 body、密钥、无工作区、关闭开关都返
 
     const off = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(off.ctx, { tools: false })
-    assert.equal(off.tools.size, 7, '关闭时不注销，保持设置可实时重新开启')
+    assert.equal(off.tools.size, 6, '关闭时不注销，保持设置可实时重新开启')
     const disabled = await off.tools.get('meta_memory_search').execute({ query: 'SQLite' }, exec)
     assert.equal(disabled.ok, false)
     assert.ok(disabled.message.includes('已关闭'))
@@ -299,7 +291,7 @@ test('配置关闭：inject 关闭时不注入内容；httpApi 关闭时不注�
     assert.equal(host.sections.length, 1, '注入段保留注册，便于设置实时开关')
     assert.equal(host.sections[0].text({ session: { id: 's', header: { cwd: s.workspace } } }), '')
     assert.equal(host.routes.size, 0)
-    assert.equal(host.tools.size, 7)
+    assert.equal(host.tools.size, 6)
     dispose()
   } finally { s.cleanup() }
 })
@@ -387,15 +379,14 @@ test('用户习惯与自进化：默认关闭不注入；开启后工具写入�
   }
 })
 
-test('记忆瘦身：默认不限制不提示；设置上限后超过阈值才在注入和健康检查里提示整理', async () => {
+test('记忆瘦身：默认不限制不提示；设置上限后超过阈值才在注入里提示整理，不再有健康检查工具', async () => {
   const s = setup()
   try {
     const offHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(offHost.ctx, {})
     const offSession = { id: 'slim-off', header: { cwd: s.workspace } }
     assert.equal(offHost.sections[0].text({ session: offSession }).includes('记忆瘦身'), false)
-    const offExec = { agent: { session: { id: 'slim-off', header: { cwd: s.workspace } } } }
-    assert.equal((await offHost.tools.get('meta_memory_health').execute({}, offExec)).message.includes('记忆瘦身'), false)
+    assert.equal(offHost.tools.has('meta_memory_health'), false)
 
     const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(host.ctx, { memoryLimitChars: 10, maxInjectChars: 1200 })
@@ -404,11 +395,7 @@ test('记忆瘦身：默认不限制不提示；设置上限后超过阈值才�
     assert.ok(injected.includes('记忆瘦身已开'))
     assert.ok(injected.includes('超过上限 10'))
     assert.ok(injected.length <= 1200)
-    const exec = { agent: { session: { id: 'slim-on', header: { cwd: s.workspace } } } }
-    const health = await host.tools.get('meta_memory_health').execute({}, exec)
-    assert.equal(health.ok, true)
-    assert.ok(health.message.includes('记忆瘦身已开'))
-    assert.ok(health.message.includes('超过上限 10'))
+    assert.equal(host.tools.has('meta_memory_health'), false)
 
     const highHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(highHost.ctx, { memoryLimitChars: 100000 })
@@ -555,7 +542,8 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     assert.equal(got.settings.autoHabits, true)
     assert.equal(got.settings.autoEvolve, false)
     assert.equal(got.settings.memoryLimitChars, 0)
-    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars'])
+    assert.equal(got.settings.subagentMode, 'readonly')
+    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode'])
     assert.equal(got.habits.enabled, true)
     assert.equal(got.habits.exists, true)
     assert.equal(got.habits.content.includes('偏好简洁回答'), true)
@@ -636,4 +624,64 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     else process.env.DSH_META_MEMORY_HOME = oldHome
     s.cleanup()
   }
+})
+test('子智能体记忆策略：默认只读、关闭不注入且禁用工具、继承与主会话一致', async () => {
+  const s = setup()
+  try {
+    const subSession = { id: 'sub-1', header: { cwd: s.workspace, origin: 'subagent' } }
+    const subExec = { agent: { session: subSession } }
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, {})
+    const injected = host.sections[0].text({ session: subSession })
+    assert.ok(injected.includes('子智能体记忆只读'))
+    assert.equal(injected.includes('用 meta_memory_health'), false)
+    assert.equal((await host.tools.get('meta_memory_list').execute({}, subExec)).ok, true, '只读策略允许读')
+    assert.equal((await host.tools.get('meta_memory_search').execute({ query: '导出' }, subExec)).ok, true, '只读策略允许检索')
+    for (const name of ['meta_memory_update', 'meta_memory_habit', 'meta_memory_settings']) {
+      const denied = await host.tools.get(name).execute(name === 'meta_memory_update' ? { title: '子写', body: '- 不应写入' } : {}, subExec)
+      assert.equal(denied.ok, false, `${name} 在只读子智能体中应被拒绝`)
+      assert.ok(denied.message.includes('只读'), denied.message)
+    }
+    const mainExec = { agent: { session: { id: 'main-1', header: { cwd: s.workspace } } } }
+    assert.equal((await host.tools.get('meta_memory_update').execute({ title: '主写', body: '- 主会话可以写' }, mainExec)).ok, true)
+
+    const offHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(offHost.ctx, { subagentMode: 'off' })
+    assert.equal(offHost.sections[0].text({ session: subSession }), '', '关闭策略不注入')
+    for (const name of ['meta_memory_list', 'meta_memory_search', 'meta_memory_read']) {
+      const denied = await offHost.tools.get(name).execute({ query: '导出', title: '决定' }, subExec)
+      assert.equal(denied.ok, false, `${name} 在关闭策略下应被拒绝`)
+      assert.ok(denied.message.includes('已关闭'))
+    }
+    assert.equal((await offHost.tools.get('meta_memory_list').execute({}, mainExec)).ok, true, '关闭策略不影响主会话')
+
+    const inheritHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(inheritHost.ctx, { subagentMode: 'inherit' })
+    const inheritText = inheritHost.sections[0].text({ session: subSession })
+    assert.ok(inheritText.includes('用 meta_memory_update 更新'))
+    assert.equal(inheritText.includes('子智能体记忆只读'), false)
+    assert.equal((await inheritHost.tools.get('meta_memory_update').execute({ title: '继承写', body: '- 继承模式可写' }, subExec)).ok, true)
+
+    const badHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(badHost.ctx, { subagentMode: 'anything' })
+    assert.equal((await badHost.tools.get('meta_memory_update').execute({ title: '非法回退', body: '- 回退只读' }, subExec)).ok, false, '未知策略回退为只读')
+  } finally { s.cleanup() }
+})
+
+test('记忆个性化：项目记忆语言、补充规则与记录倾向进入主会话注入，不改变已有记忆', async () => {
+  const s = setup()
+  try {
+    const saved = await updateProjectSettings(s.workspace, { memoryLanguage: 'en', extraGuidance: '只记接口变更', captureMode: 'explicit' })
+    assert.equal(saved.ok, true)
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, {})
+    const mainText = host.sections[0].text({ session: { id: 'main-pref', header: { cwd: s.workspace } } })
+    assert.ok(mainText.includes('记忆标题和正文使用 English'))
+    assert.ok(mainText.includes('只记接口变更'))
+    assert.ok(mainText.includes('只有用户明确要求记录'))
+    assert.ok(mainText.includes('### 接手'), '已有中文接手区保留原标题和内容，不自动翻译')
+
+    const subSession = { id: 'sub-pref', header: { cwd: s.workspace, origin: 'subagent' } }
+    assert.equal(host.sections[0].text({ session: subSession }).includes('只记接口变更'), false, '子智能体只读策略不重复注入写入规则')
+  } finally { s.cleanup() }
 })

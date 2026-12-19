@@ -118,6 +118,17 @@ export function defaultWorkspace(ctx) {
 }
 
 /** 当前活跃会话（用于面板列项目、以及无会话时的兜底）。 */
+/** 是否是子智能体会话（DSH 会话头 origin === 'subagent'；兼容少量旧字段）。 */
+export function isSubagentSession(session) {
+  if (session === null || typeof session !== 'object') return false
+  const origin = String(session.header?.origin ?? session.origin ?? session.kind ?? '').toLowerCase()
+  return origin === 'subagent' || origin === 'sub-agent' || origin === 'sub_agent'
+}
+
+export function isSubagentAgent(agent) {
+  return isSubagentSession(agent?.session)
+}
+
 export function activeAgents(ctx) {
   try {
     const agents = service(ctx, 'agents')

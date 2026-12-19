@@ -12,7 +12,7 @@ import { performance } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
 import { MEMORY_FILE, clearMemoryCache, getSection, readMemory, saveMemory } from '../engine/store.js'
 import { searchMemory } from '../engine/search.js'
-import { assessMemory } from '../engine/health.js'
+import { reviewMemory } from '../engine/review.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const rootDir = resolve(here, '..')
@@ -156,13 +156,13 @@ try {
   // 热路径：同一进程内快照/索引已经建立后的重复调用。
   report.results.searchHot = throughput((i) => searchMemory(workspace, QUERIES[i % QUERIES.length], 5), { warmup: 100, iterations: quick ? 500 : 2000 })
   report.results.readHot = throughput(() => getSection(workspace, '决定-存储'), { warmup: 100, iterations: quick ? 500 : 3000 })
-  report.results.healthHot = throughput(() => assessMemory(readMemory(workspace)), { warmup: 50, iterations: quick ? 300 : 1000 })
+  report.results.reviewHot = throughput(() => reviewMemory(readMemory(workspace)), { warmup: 50, iterations: quick ? 300 : 1000 })
 
   // 冷路径：丢弃进程内缓存后第一次调用（包含读取与解析）。
   clearMemoryCache()
   report.results.searchCold = sample(() => searchMemory(workspace, '检索 索引', 5), { warmup: 3, iterations: quick ? 10 : 30, coldClear: () => clearMemoryCache() })
   report.results.readCold = sample(() => getSection(workspace, '决定-存储'), { warmup: 3, iterations: quick ? 10 : 30, coldClear: () => clearMemoryCache() })
-  report.results.healthCold = sample(() => assessMemory(readMemory(workspace)), { warmup: 3, iterations: quick ? 10 : 30, coldClear: () => clearMemoryCache() })
+  report.results.reviewCold = sample(() => reviewMemory(readMemory(workspace)), { warmup: 3, iterations: quick ? 10 : 30, coldClear: () => clearMemoryCache() })
 
   // 写入：幂等更新同一标题（含锁、校验与原子替换）。
   let counter = 0

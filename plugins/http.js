@@ -6,22 +6,24 @@
 // 不要用 /api/*——那是 DSH 宿主 API 的保留前缀，会被宿主网关截走（表现为 402/404）。
 //
 // 架构：路由表 + 统一错误码；每次请求从 store 的不可变快照取数据，响应带 revision 供面板判断是否变化。
-// 只服务人看的面板概览与分段正文；检索与健康度是 AI 工具（meta_memory_search / meta_memory_health），不暴露给人操作。
+// 只服务人看的面板概览与分段正文，以及右上角状态用的 SSE 写入事件；检索与写入由 AI 工具完成，不暴露 HTTP。
 
-import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, redactLocalPaths } from '../engine/store.js'
-import { assessMemory } from '../engine/health.js'
+import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, isHandoffTitle, redactLocalPaths } from '../engine/store.js'
+import { reviewMemory } from '../engine/review.js'
+import { subscribeMemoryEvents } from '../engine/events.js'
 import { configSnapshot } from '../engine/config.js'
 import { habitsRoot, readHabits } from '../engine/habits.js'
 import { parseSettingsPatch, updateSettings } from '../engine/settings.js'
-import { initializeProjectMemory, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
+import { hasProjectFiles, initializeProjectMemory, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
 import { readAgentRules } from '../engine/rules.js'
+import { currentVersion, readBundledAnnouncements, checkForUpdate, fetchRemoteAnnouncements } from '../engine/updates.js'
 import {
   service, bindEffect, listWorkspaces, knownWorkspaces, rememberWorkspace,
   resolveRequestWorkspace, defaultWorkspace, workspaceKey,
 } from '../engine/host.js'
 
 export const API_PREFIX = '/dsh-meta-memory/api'
-export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize'])
+export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update'])
 
 function previewOf(body) {
   const flat = String(body ?? '').replace(/\s+/g, ' ').trim()
@@ -85,19 +87,30 @@ function hubPayload(ctx, config) {
   const projects = roots.map((root) => {
     rememberWorkspace(ctx, root)
     const memory = readMemory(root)
-    const health = assessMemory(memory)
+    const review = reviewMemory(memory)
+    const projectSettings = readProjectSettings(root)
+    const state = memory.unreadable
+      ? 'error'
+      : !memory.exists
+        ? 'missing'
+        : memory.sections.length === 0
+          ? 'empty'
+          : 'ready'
     return {
       workspace: root,
-      state: health.status,
+      state,
       exists: memory.exists,
       layout: memory.layout,
       entries: memory.sections.length,
       chars: memory.chars,
       totalLines: memory.totalLines,
       updatedAt: memory.updatedAt,
-      issues: health.issues.map((issue) => issue.code),
-      healthSummary: health.summary,
-      projectSettings: readProjectSettings(root),
+      issues: review.issues.map((issue) => issue.code),
+      review: {
+        count: review.issues.length,
+        issues: review.issues.map((issue) => ({ code: issue.code, label: issue.label })),
+      },
+      projectSettings,
     }
   })
   return { ok: true, scope: 'hub', status: statusOf(config), habits: habitsInfo(config), projects }
@@ -108,8 +121,10 @@ function table(ctx, config) {
   return {
     '/overview': ({ root }) => {
       const memory = readMemory(root)
-      const health = assessMemory(memory)
-      const handoff = memory.sections.find((section) => section.title === HANDOFF_TITLE)?.body ?? ''
+      const review = reviewMemory(memory)
+      const handoffSection = memory.sections.find((section) => isHandoffTitle(section.title))
+      const handoff = handoffSection?.body ?? ''
+      const projectSettings = readProjectSettings(root)
       return [200, {
         ok: true,
         revision: memory.revision,
@@ -118,12 +133,12 @@ function table(ctx, config) {
         file: MEMORY_FILE,
         layout: memory.layout,
         shardDir: SHARD_DIR,
-        state: health.status,
         handoff,
-        health: {
-          status: health.status,
-          summary: health.summary,
-          issues: health.issues.map((issue) => ({ code: issue.code, label: issue.label })),
+        handoffTitle: handoffSection?.title ?? null,
+        hasProjectFiles: hasProjectFiles(root),
+        review: {
+          count: review.issues.length,
+          issues: review.issues.map((issue) => ({ code: issue.code, label: issue.label })),
         },
         tree: {
           exists: memory.exists,
@@ -142,22 +157,28 @@ function table(ctx, config) {
         },
         status: statusOf(config),
         habits: habitsInfo(config),
-        projectSettings: readProjectSettings(root),
+        projectSettings,
         rules: readAgentRules(root),
       }]
     },
 
     '/section': ({ root, query }) => {
-      const title = query.get('title') || HANDOFF_TITLE
+      const requested = query.get('title') || ''
       const memory = readMemory(root)
-      const found = memory.sections.find((section) => section.title === title) ?? null
-      if (found === null) return [404, { ok: false, code: 'NOT_FOUND', message: `没有找到「${title}」`, revision: memory.revision }]
+      const wantsHandoff = requested === '' || isHandoffTitle(requested)
+      const found = wantsHandoff
+        ? (memory.sections.find((section) => isHandoffTitle(section.title)) ?? null)
+        : (memory.sections.find((section) => section.title === requested) ?? null)
+      if (found === null) {
+        const shown = requested || HANDOFF_TITLE
+        return [404, { ok: false, code: 'NOT_FOUND', message: `没有找到「${shown}」`, revision: memory.revision }]
+      }
       return [200, {
         ok: true,
         revision: memory.revision,
         updatedAt: memory.updatedAt,
         file: found.source ?? MEMORY_FILE,
-        title,
+        title: found.title,
         content: found.body,
         lines: found.lines,
         chars: found.chars,
@@ -189,6 +210,62 @@ export function apply({ ctx, config, log }) {
         if (peer?.principal?.kind !== 'owner') {
           fail(res, 403, 'FORBIDDEN', '只允许当前用户访问。')
           return
+        }
+        if (path === '/events') {
+          if (req.method !== 'GET') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 GET。', { allow: 'GET' })
+            return
+          }
+          if (typeof res.write !== 'function') {
+            fail(res, 500, 'STREAM_UNSUPPORTED', '当前环境不支持事件流。')
+            return
+          }
+          res.writeHead(200, {
+            'content-type': 'text/event-stream; charset=utf-8',
+            'cache-control': 'no-cache, no-transform',
+            connection: 'keep-alive',
+            'x-accel-buffering': 'no',
+          })
+          try { res.write(': connected\n\n') } catch { /* 客户端已断开 */ }
+          const unsubscribe = subscribeMemoryEvents((event) => {
+            try { res.write(`data: ${JSON.stringify(event)}\n\n`) } catch { /* 客户端已断开 */ }
+          })
+          const ping = setInterval(() => {
+            try { res.write(': ping\n\n') } catch { /* 客户端已断开 */ }
+          }, 25000)
+          if (typeof ping.unref === 'function') ping.unref()
+          let cleaned = false
+          const cleanup = () => {
+            if (cleaned) return
+            cleaned = true
+            clearInterval(ping)
+            unsubscribe()
+          }
+          if (typeof req.on === 'function') {
+            req.on('close', cleanup)
+            req.on('error', cleanup)
+          }
+          if (typeof res.on === 'function') {
+            res.on('close', cleanup)
+            res.on('error', cleanup)
+          }
+          return
+        }
+        if (path === '/announcements' || path === '/update') {
+          if (req.method !== 'GET') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 GET。', { allow: 'GET' })
+            return
+          }
+          if (path === '/announcements') {
+            return send(res, 200, {
+              ok: true,
+              current: currentVersion(),
+              items: readBundledAnnouncements(),
+            })
+          }
+          const [update, announcements] = await Promise.all([checkForUpdate(), fetchRemoteAnnouncements()])
+          if (!update.ok) return send(res, 502, update)
+          return send(res, 200, { ...update, announcements })
         }
         if (path === '/project-settings') {
           if (req.method !== 'POST') {
@@ -226,8 +303,7 @@ export function apply({ ctx, config, log }) {
             const status = initialized.code === 'INVALID_ARGUMENT' ? 400 : 409
             return fail(res, status, initialized.code, initialized.message)
           }
-          const memory = readMemory(root)
-          return send(res, 200, { ok: true, created: true, state: assessMemory(memory).status, workspace: root })
+          return send(res, 200, { ok: true, created: true, workspace: root })
         }
         if (path === '/settings') {
           if (req.method !== 'POST') {

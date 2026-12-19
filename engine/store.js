@@ -5,9 +5,10 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, sha1, nl, scanSecrets, parseSections, parseShard,
+  MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, isHandoffTitle, sha1, nl, scanSecrets, parseSections, parseShard,
   shardNameOf, renderShard, upsertSection, deleteSection, validateEntry,
 } from './format.js'
+import { emitMemoryEvent } from './events.js'
 import { invalidateMemory, readMemory, refreshAfterWrite, revisionAfterWrite } from './snapshot.js'
 import { atomicWrite, rollbackFiles, withLock } from './fsutil.js'
 
@@ -29,9 +30,9 @@ function buildMigratedRoot(rootText, sections) {
   const lines = nl(rootText).split('\n')
   const firstH2 = lines.findIndex((line) => H2.test(line))
   const preamble = (firstH2 === -1 ? lines.join('\n') : lines.slice(0, firstH2).join('\n')).trim() || '# 项目记忆'
-  const handoff = sections.find((section) => section.title === HANDOFF_TITLE)
+  const handoff = sections.find((section) => isHandoffTitle(section.title))
   const parts = [preamble]
-  if (handoff !== undefined) parts.push(handoff.body.trim() === '' ? `## ${HANDOFF_TITLE}` : `## ${HANDOFF_TITLE}\n\n${handoff.body.trim()}`)
+  if (handoff !== undefined) parts.push(handoff.body.trim() === '' ? `## ${handoff.title}` : `## ${handoff.title}\n\n${handoff.body.trim()}`)
   return parts.join('\n\n').trimEnd() + '\n'
 }
 
@@ -62,7 +63,7 @@ function migrateUnderLock(root) {
     return { ok: false, migrated: false, moved: 0, message: `迁移失败：读取入口文件失败（${error.message}），原记忆未改动。` }
   }
   const sections = parseSections(raw)
-  const moved = sections.filter((section) => section.title !== HANDOFF_TITLE)
+  const moved = sections.filter((section) => !isHandoffTitle(section.title))
   if (moved.length === 0) return { ok: true, migrated: false, moved: 0, message: '无需迁移：入口文件没有主题条目。' }
 
   const dirPath = join(root, SHARD_DIR)
@@ -154,6 +155,11 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     if (!migrated.ok) return { ok: false, message: migrated.message, title, mode }
     memory = readMemory(root)
   }
+  // 接手区兼容中英文两种标题：已有哪种就沿用哪种，避免同时出现 ## 接手 与 ## Handoff。
+  if (isHandoffTitle(title)) {
+    const existingHandoff = memory.sections.find((section) => isHandoffTitle(section.title))
+    if (existingHandoff !== undefined) title = existingHandoff.title
+  }
   if (mode === 'delete') {
     const targets = memory.sections.filter((section) => section.title === title)
     if (targets.length === 0) return { ok: false, message: `没有找到「${title}」这一条。`, title, mode }
@@ -203,7 +209,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     if (invalid !== null) return { ok: false, message: invalid, title, mode }
   }
   const action = mode === 'append' ? '已追加到' : old === undefined ? '记下了' : '更新了'
-  if (title === HANDOFF_TITLE) {
+  if (isHandoffTitle(title)) {
     const next = upsertSection(memory.rootText, title, body)
     try {
       if (next !== memory.rootText) atomicWrite(rootPath, next)
@@ -281,25 +287,41 @@ export async function saveMemory(root, input) {
     const invalid = validateEntry(title, body)
     if (invalid !== null) return { ok: false, message: invalid, title, mode }
   }
+  emitMemoryEvent({ type: 'write-start', workspace: root, title, mode })
+  let outcome
   try {
-    return await withLock(root, () => saveUnderLock(root, title, mode, body, expectedRevision))
+    outcome = await withLock(root, () => saveUnderLock(root, title, mode, body, expectedRevision))
   } catch (error) {
-    if (error?.code === 'LOCK_TIMEOUT') return { ok: false, message: error.message, title, mode }
-    return { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}`, title, mode }
+    if (error?.code === 'LOCK_TIMEOUT') outcome = { ok: false, message: error.message, title, mode }
+    else outcome = { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}`, title, mode }
   }
+  emitMemoryEvent({
+    type: 'write-end',
+    workspace: root,
+    title: outcome?.title || title,
+    mode: outcome?.mode || mode,
+    ok: outcome?.ok === true,
+    message: outcome?.ok === true ? '' : String(outcome?.message ?? ''),
+    revision: outcome?.revision ?? '',
+  })
+  return outcome
 }
 
 /** 全量替换记忆（导入/恢复用）：校验全部条目后原子写入，失败回滚。 */
 export async function replaceAllMemory(root, sections) {
   if (!Array.isArray(sections) || sections.length === 0) return { ok: false, message: '没有可导入的条目。' }
   const clean = []
-  const seen = new Set()
+    const seen = new Set()
+    let seenHandoff = false
   for (const item of sections) {
     const title = String(item?.title ?? '').trim()
     const body = nl(item?.body).trim()
     const invalid = validateEntry(title, body)
     if (invalid !== null) return { ok: false, message: `「${title || '未命名'}」：${invalid}` }
-    if (seen.has(title)) return { ok: false, message: `导入内容里有重复标题「${title}」。` }
+    if (isHandoffTitle(title)) {
+      if (seenHandoff) return { ok: false, message: '导入内容里有重复的接手区标题（接手 / Handoff 只能保留一个）。' }
+      seenHandoff = true
+    } else if (seen.has(title)) return { ok: false, message: `导入内容里有重复标题「${title}」。` }
     seen.add(title)
     clean.push({ title, body })
   }
@@ -314,11 +336,11 @@ export async function replaceAllMemory(root, sections) {
       invalidateMemory(root)
       let oldRoot = ''
       try { oldRoot = readFileSync(rootPath, 'utf8') } catch { /* 入口不存在 */ }
-      const handoff = clean.find((item) => item.title === HANDOFF_TITLE)
-      const nextRoot = handoff === undefined ? '# 项目记忆\n' : `# 项目记忆\n\n## ${HANDOFF_TITLE}\n\n${handoff.body}\n`
+      const handoff = clean.find((item) => isHandoffTitle(item.title))
+      const nextRoot = handoff === undefined ? '# 项目记忆\n' : `# 项目记忆\n\n## ${handoff.title}\n\n${handoff.body}\n`
       const plan = new Map()
       for (const item of clean) {
-        if (item.title !== HANDOFF_TITLE) plan.set(shardNameOf(item.title), renderShard(item.title, item.body))
+        if (!isHandoffTitle(item.title)) plan.set(shardNameOf(item.title), renderShard(item.title, item.body))
       }
       let existingNames = []
       try {

@@ -2,6 +2,21 @@
 
 本项目采用里程碑式版本管理：只在有明确发布内容时更新版本号，不为每个小修复单独递增。
 
+## 1.2.0
+
+**破坏性变更**：移除公开工具 `meta_memory_health`、健康度评分与 `/dsh-meta-memory/api/health` 概念；`engine/health.js` 改为只读的 `engine/review.js`（`reviewMemory` 仅返回待整理 issues），`package.json` 导出从 `./engine/health` 改为 `./engine/review` 并新增 `./engine/events`、`./engine/updates`。概览与总控不再返回 `state/health` 字段，状态改由项目设置、条目树与待整理 issues 派生。
+
+- **右上角菜单与状态圆点**：对话页右上角「元记忆」按钮改为轻微缩放平移的丝滑下拉菜单（130ms 退场、点击外部/ESC 关闭、窗口缩放或滚动自动重定位），状态行显示已启用条目数与更新时间；菜单内提供「打开元记忆面板」「沉淀本轮」「记住这条…」与待整理项提示和「复制整理提示词」按钮。主动沉淀入口复制对应提示词到剪贴板，不自动写入记忆；空白会话禁用「沉淀本轮」。
+- **写入状态实时推送**：保存记忆时由 `engine/events.js` 发出 `write-start` / `write-end` 事件，宿主 HTTP 路由新增 `GET /dsh-meta-memory/api/events`（owner 鉴权、SSE、25 秒心跳、断开清理）；客户端用本地 `EventSource` 接收并按工作区过滤，写入中显示琥珀旋转环和「正在写入「标题」…」，成功后短暂显示蓝色对勾，失败显示低饱和红；SSE 不可用时关闭连接、不重连、不退化成轮询。
+- **插件界面语言独立**：删除此前设置页调用 DSH 全局 `ctx.locale.setLocale()` 的桥接（修复切换插件语言会把整个 DSH 改成英文的问题）；新增本地偏好 `dsh-meta-memory:ui-locale`（跟随 DSH / 中文 / English），只作用于元记忆菜单、面板与设置页；界面语言、DSH 语言、记忆语言三者独立，中英词条键集合与 `locale/zh.json`、`locale/en.json` 保持一致。
+- **待整理提示取代健康检查**：删除 `meta_memory_health` 工具、健康度状态与「记忆状态良好」卡片，不再展示可信度评分或健康检查闭环；保留内部只读 `reviewMemory` 供概览/总控提示待整理原因（重复标题、内容重复、缺少接手区、接手区偏长、汇报式内容、条目过大、整体偏长、疑似敏感信息）。概览页仅在有待整理项时渲染待整理卡片；设置页始终提供通用「复制整理提示词」入口；整理提示词改为让智能体使用 `meta_memory_list` / `meta_memory_read` / `meta_memory_update` 整理并复查，不自动执行、不改项目代码、保持现有记忆语言。
+- **记忆个性化（项目级）**：`.projectmemory/settings.json` 新增 `memoryLanguage`（`auto` / `zh` / `en`）、`extraGuidance`（≤240 字，所有场景追加）与 `captureMode`（`standard` / `explicit`）；设置页「记忆个性化」分组可编辑并保存。`en` 新项目初始化与首次写入使用 `## Handoff` 接手区标题与英文模板，解析器兼容 `## 接手` / `## Handoff` 并沿用已有标题，避免重复接手区；已有记忆不自动翻译。
+- **子智能体记忆策略**：全局配置新增 `subagentMode`（默认 `readonly`：子智能体注入只读提示并可用 list/search/read，拒绝 update/habit/settings；`off`：不注入且拒绝全部元记忆工具；`inherit`：继承主会话）；设置页与 `meta_memory_settings` 同步支持。子智能体识别兼容 `session.header.origin === 'subagent'` 等字段。
+- **可选初始化初稿**：`hasProjectFiles` 忽略 `.projectmemory`、`.git`、`node_modules`、`.DS_Store` 与 `PROJECT_MEMORY.md`；项目已有普通文件时，概览缺记忆引导额外显示次要按钮「从项目内容生成初稿」（只复制提示词），空目录不显示。
+- **全局设置：公告栏与检测更新**：侧栏总控的设置页顶部新增「公告栏」卡片，显示当前版本与随包 `announcements.json` 中的双语公告（随元记忆界面语言切换）；打开设置只读本地公告，不联网。点击「检测更新」调用 `GET /dsh-meta-memory/api/update`，由本机向 npm registry 查询最新版本并并行尝试刷新 GitHub raw 上的远端公告（失败保留本地公告）；展示检测中、已是最新、发现新版本（附版本页链接）或失败/超时文案，不自动下载安装。新增 `GET /dsh-meta-memory/api/announcements` 返回本地公告与当前版本、`GET /dsh-meta-memory/api/update` 更新接口；`scripts/doctor.mjs` 检查新增文件；README 移除公开的开发与赞赏码替换说明，改为只保留用户文档。
+- **本地源码卸载残留修复**：`scripts/uninstall.mjs` 在 Windows 用 `rmdirSync` 只删除目录链接（Junction）本身，POSIX 用 `unlinkSync`，不进入或删除仓库源码；遇到非链接副本保留并提示。`scripts/install.mjs` 遇到指向不存在目录的失效旧链接时先安全清理再重建，避免 DSH 包管理器残留 `EPERM`；doctor 可继续检查临时 profile。补充失效链接安装/卸载回归测试。
+- **测试与文档**：测试覆盖待整理提示、Handoff 兼容、SSE 事件流、子智能体三档策略、记忆个性化注入、`hasProjectFiles`、右上角菜单/圆点写入状态、失效链接清理、公告标准化与检测更新接口；README、CHANGELOG、`cordis.patch.yml`、locale 词条与包描述同步到 1.2.0。
+
 ## 1.1.0
 
 - 设置页新增「界面语言」设置项：提供中文与 English 两个选项，切换后调用 DSH 全局语言服务并立即生效（同步整个 DSH 界面语言）；中英文词条包均已注册并保持键集合、占位符一致。

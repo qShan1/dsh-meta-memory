@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MEMORY_FILE, SHARD_DIR, saveMemory, readMemory, migrateLegacyMemory } from '../engine/store.js'
 import { searchMemory } from '../engine/search.js'
-import { assessMemory } from '../engine/health.js'
+import { reviewMemory } from '../engine/review.js'
 import { exportMemory, importMemory } from '../engine/portable.js'
 import { resolveConfig } from '../engine/config.js'
 
@@ -31,11 +31,11 @@ check('Node >= 20', major >= 20, `当前 v${process.versions.node}`)
 
 // 2. 插件文件齐全
 for (const rel of [
-  'index.js', 'client.js', 'cordis.patch.yml', 'package.json', 'icon.svg', 'locale/zh.json', 'locale/en.json',
+  'index.js', 'client.js', 'cordis.patch.yml', 'package.json', 'icon.svg', 'locale/zh.json', 'locale/en.json', 'announcements.json',
   'assets/reward-qr-wechat.jpg',
   'assets/reward-qr-alipay.jpg',
   'engine/store.js', 'engine/format.js', 'engine/snapshot.js', 'engine/fsutil.js', 'engine/actions.js',
-  'engine/host.js', 'engine/search.js', 'engine/bm25.js', 'engine/health.js', 'engine/portable.js', 'engine/config.js',
+  'engine/host.js', 'engine/search.js', 'engine/bm25.js', 'engine/review.js', 'engine/events.js', 'engine/updates.js', 'engine/portable.js', 'engine/config.js',
   'plugins/tools.js', 'plugins/inject.js', 'plugins/http.js', 'bin/meta-memory-mcp.mjs',
   'scripts/doctor.mjs', 'scripts/bench.mjs', 'scripts/export.mjs', 'scripts/import.mjs',
   'scripts/install.mjs', 'scripts/uninstall.mjs', 'scripts/embed-support-qr.mjs', 'install.bat', 'install.ps1',
@@ -84,8 +84,8 @@ try {
   check('检索冒烟：命中「排错」', result.items[0]?.title === '排错', JSON.stringify(result.items.map((item) => item.title)))
   const memory = readMemory(workspace)
   check('读回冒烟：1 条', memory.exists && memory.sections.length === 1)
-  const health = assessMemory(memory)
-  check('健康度冒烟：能发现缺少接手区', health.status === 'attention' && health.issues.some((issue) => issue.code === 'no_handoff'))
+  const review = reviewMemory(memory)
+  check('待整理提示冒烟：能发现缺少接手区', review.issues.some((issue) => issue.code === 'no_handoff'))
   const handoff = await saveMemory(workspace, { title: '接手', body: '- 目标　自检接手区。' })
   const multi = readMemory(workspace)
   check('多文件冒烟：入口只留接手区，主题写入分片', handoff.ok && multi.layout === 'multi' && multi.sections.length === 2
@@ -94,9 +94,9 @@ try {
   const restored = await importMemory(join(sandbox, 'restored'), exported, { replace: true })
   check('可移植导出/导入冒烟', restored.ok && exportMemory(join(sandbox, 'restored')).sections.length === 2)
   const longHandoff = await saveMemory(workspace, { title: '接手', body: `- ${'很长的接手区内容'.repeat(70)}` })
-  const longHealth = assessMemory(readMemory(workspace))
-  check('长接手区冒烟：健康度能告警', longHandoff.ok && longHealth.status === 'attention'
-    && longHealth.issues.some((issue) => issue.code === 'handoff_too_long'))
+  const longReview = reviewMemory(readMemory(workspace))
+  check('长接手区冒烟：待整理提示能告警', longHandoff.ok
+    && longReview.issues.some((issue) => issue.code === 'handoff_too_long'))
   const legacyWs = join(sandbox, 'legacy')
   mkdirSync(legacyWs, { recursive: true })
   const legacyText = '# 项目记忆\n\n## 接手\n\n- 旧接手\n\n## 旧主题\n\n- 旧内容\n'

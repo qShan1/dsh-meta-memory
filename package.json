@@ -1,9 +1,9 @@
 {
   "name": "dsh-meta-memory",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": false,
   "type": "module",
-  "description": "元记忆：DeepSeek Harness 的项目记忆插件。多文件 Markdown、短提示注入、智能体工具、项目级场景与开关、中英文设置面板、MCP 桥与可移植导出。",
+  "description": "元记忆：DeepSeek Harness 的项目记忆插件。多文件 Markdown、短提示注入、智能体工具、右上角菜单与状态圆点、待整理提示、记忆个性化、子智能体只读策略、项目级开关与场景、独立插件语言、MCP 桥与可移植导出。",
   "author": "qShan1",
   "repository": {
     "type": "git",
@@ -17,13 +17,15 @@
   "main": "index.js",
   "license": "MIT",
   "bin": {
-    "meta-memory-mcp": "bin/meta-memory-mcp.mjs"
+    "meta-memory-mcp": "./bin/meta-memory-mcp.mjs"
   },
   "exports": {
     ".": "./index.js",
     "./engine/store": "./engine/store.js",
     "./engine/search": "./engine/search.js",
-    "./engine/health": "./engine/health.js",
+    "./engine/review": "./engine/review.js",
+    "./engine/events": "./engine/events.js",
+    "./engine/updates": "./engine/updates.js",
     "./engine/portable": "./engine/portable.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
@@ -37,6 +39,7 @@
     "plugins",
     "client.js",
     "cordis.patch.yml",
+    "announcements.json",
     "locale/*.json",
     "assets",
     "icon.svg",

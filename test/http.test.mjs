@@ -1,4 +1,4 @@
-// 面板接口测试：概览/读段 + 方法拒绝 + 未知工作区 + 非 owner peer 拒绝（检索与健康度只给 AI 工具，不暴露 HTTP）。
+// 面板接口测试：概览/读段/待整理提示/SSE + 方法拒绝 + 未知工作区 + 非 owner peer 拒绝（检索由 AI 工具完成，不暴露 HTTP）。
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { fakeHost, callRoute } from './harness.mjs'
 import * as plugin from '../index.js'
 import { API_PREFIX, ROUTES } from '../plugins/http.js'
-import { MEMORY_FILE } from '../engine/store.js'
+import { MEMORY_FILE, saveMemory } from '../engine/store.js'
+import { CURRENT_VERSION, REGISTRY_LATEST_URL, ANNOUNCEMENTS_URL } from '../engine/updates.js'
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), 'dfm-http-'))
@@ -36,7 +37,7 @@ test('注册的路径与 ROUTES 一致，且都声明 auth: required', () => {
   } finally { s.cleanup() }
 })
 
-test('overview：返回单文件概览、接手区与状态', async () => {
+test('overview：返回单文件概览、接手区与待整理提示', async () => {
   const s = setup()
   try {
     const host = boot(s)
@@ -55,9 +56,13 @@ test('overview：返回单文件概览、接手区与状态', async () => {
     assert.deepEqual(res.json.tree.sections.map((x) => x.title), ['接手', '决定'])
     assert.equal(typeof res.json.tree.sections[0].chars, 'number')
     assert.ok(res.json.tree.sections[0].preview.includes('导出模块'))
-    assert.equal(res.json.state, 'ready')
-    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
-    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', exists: false })
+    assert.equal('state' in res.json, false, '概览不再返回健康状态')
+    assert.equal('health' in res.json, false)
+    assert.equal(res.json.handoffTitle, '接手')
+    assert.equal(res.json.hasProjectFiles, false)
+    assert.deepEqual(res.json.review, { count: 0, issues: [] })
+    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' })
+    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false })
     assert.equal(res.json.rules.global.scope, 'global')
     assert.ok(res.json.rules.global.path.endsWith('AGENTS.md'))
     assert.equal(res.json.rules.project.scope, 'project')
@@ -85,11 +90,11 @@ test('overview：带 session 参数按会话解析；无参数时优先活跃会
     assert.equal(auto.status, 200)
     assert.equal(auto.json.workspace, s.workspace)
     assert.deepEqual(auto.json.projects, [s.workspace], '默认 profile 不能算作已知项目')
-    assert.equal(auto.json.state, 'ready')
+    assert.deepEqual(auto.json.review, { count: 0, issues: [] })
   } finally { s.cleanup() }
 })
 
-test('总控目录：未建立任何项目时不把 profile 当项目；活跃项目按健康摘要列出并可进入详情', async () => {
+test('总控目录：未建立任何项目时不把 profile 当项目；活跃项目按待整理摘要列出并可进入详情', async () => {
   const s = setup()
   try {
     const profile = join(s.root, 'profile')
@@ -103,7 +108,7 @@ test('总控目录：未建立任何项目时不把 profile 当项目；活跃�
     assert.equal(empty.json.ok, true)
     assert.equal(empty.json.scope, 'hub')
     assert.deepEqual(empty.json.projects, [], '没有活跃/最近项目时总控为空，不能把 DSH profile 列为项目')
-    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
+    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' })
     assert.equal(empty.json.habits.enabled, false)
 
     host.services.agents.list = () => [{ session: { id: 's2', header: { cwd: s.workspace } } }]
@@ -119,6 +124,7 @@ test('总控目录：未建立任何项目时不把 profile 当项目；活跃�
     assert.equal(project.totalLines, 2)
     assert.ok(project.updatedAt > 0)
     assert.deepEqual(project.issues, [])
+    assert.deepEqual(project.review, { count: 0, issues: [] })
 
     const selected = await callRoute(overview, { url: `/x?workspace=${encodeURIComponent(s.workspace)}` })
     assert.equal(selected.status, 200)
@@ -169,8 +175,9 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：不提供检索路由，搜索只走 AI 工具 meta_memory_search；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/initialize', '/overview', '/project-settings', '/section', '/settings'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/events', '/initialize', '/overview', '/project-settings', '/section', '/settings', '/update'])
   assert.equal(ROUTES.includes('/search'), false)
+  assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
 })
 
 test('section：默认读接手区；指定 title 读命中段；不存在返回 ok:false', async () => {
@@ -229,6 +236,7 @@ test('总控目录：读取 DSH 持久工作区登记表，重启后无活跃会
     assert.equal(hub.status, 200)
     assert.deepEqual(hub.json.projects.map((project) => project.workspace), [s.workspace, other], '应列出持久工作区并过滤 profile')
     assert.equal(hub.json.projects[0].state, 'ready')
+    assert.deepEqual(hub.json.projects[0].review.issues.map((item) => item.code), [])
     assert.equal(hub.json.projects[0].projectSettings.enabled, true, '总控项目条目带项目级设置')
     assert.equal(hub.json.projects[1].state, 'ready')
     assert.equal(hub.json.projects[1].projectSettings.enabled, false, '总控能读到关闭状态')
@@ -315,17 +323,26 @@ test('项目设置接口：只接受 POST，按项目保存校验后的 scene/cu
     assert.equal((await callRoute(route, { method: 'POST', body: {} })).status, 400)
 
     const before = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
-    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', exists: false })
+    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false })
 
     const ok = await callRoute(route, { method: 'POST', body: { scene: 'custom', customGuidance: '  只记 实验参数\n和结论  ' } })
     assert.equal(ok.status, 200)
     assert.equal(ok.json.ok, true)
-    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', exists: true })
+    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: true })
     const stored = JSON.parse(readFileSync(join(s.workspace, '.projectmemory', 'settings.json'), 'utf8'))
-    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论' })
+    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard' })
+
+    const personalized = await callRoute(route, { method: 'POST', body: { memoryLanguage: 'en', extraGuidance: '  只记英文结论  ', captureMode: 'explicit' } })
+    assert.equal(personalized.status, 200)
+    assert.equal(personalized.json.projectSettings.memoryLanguage, 'en')
+    assert.equal(personalized.json.projectSettings.extraGuidance, '只记英文结论')
+    assert.equal(personalized.json.projectSettings.captureMode, 'explicit')
+    assert.equal((await callRoute(route, { method: 'POST', body: { memoryLanguage: 'jp' } })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: { captureMode: 'always' } })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: { extraGuidance: '字'.repeat(241) } })).status, 400)
 
     const after = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
-    assert.deepEqual(after.json.projectSettings, ok.json.projectSettings)
+    assert.deepEqual(after.json.projectSettings, personalized.json.projectSettings)
     const partial = await callRoute(route, { method: 'POST', body: { scene: 'dev' } })
     assert.equal(partial.status, 200)
     assert.equal(partial.json.projectSettings.customGuidance, '只记 实验参数 和结论', '只改 scene 时保留自定义说明')
@@ -378,7 +395,7 @@ test('初始化接口：只接受 POST，空项目创建最小接手模板，已
     assert.equal(created.json.ok, true)
     assert.equal(created.json.created, true)
     assert.equal(created.json.workspace, empty)
-    assert.equal(created.json.state, 'ready')
+    assert.equal('state' in created.json, false)
     const content = readFileSync(join(empty, MEMORY_FILE), 'utf8')
     assert.ok(content.includes('## 接手'))
     assert.ok(content.includes('待补充'))
@@ -418,5 +435,118 @@ test('安全：POST 拒绝；未知 workspace 拒绝；非 owner peer 拒绝', a
     const malformed = await callRoute(overview, { url: '/x', peer: {} })
     assert.equal(malformed.status, 403)
     assert.equal(malformed.json.code, 'FORBIDDEN')
+  } finally { s.cleanup() }
+})
+test('公告与更新：/announcements 返回本地公告与当前版本；/update 检测 npm 版本并刷新远端公告，失败返回 502', async () => {
+  const s = setup()
+  const originalFetch = globalThis.fetch
+  try {
+    const host = boot(s)
+    const announcementsRoute = host.routes.get(`${API_PREFIX}/announcements`)
+    const updateRoute = host.routes.get(`${API_PREFIX}/update`)
+    assert.ok(announcementsRoute, '应注册 /announcements 路由')
+    assert.ok(updateRoute, '应注册 /update 路由')
+
+    const local = await callRoute(announcementsRoute, { url: '/x' })
+    assert.equal(local.status, 200)
+    assert.equal(local.json.ok, true)
+    assert.equal(local.json.current, CURRENT_VERSION)
+    assert.ok(Array.isArray(local.json.items) && local.json.items.length >= 1)
+    assert.ok(local.json.items.some((item) => item.id === CURRENT_VERSION))
+    assert.equal((await callRoute(announcementsRoute, { method: 'POST' })).status, 405)
+    assert.equal((await callRoute(announcementsRoute, { peer: { principal: { kind: 'guest' } } })).status, 403)
+
+    const calls = []
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), init })
+      if (String(url) === REGISTRY_LATEST_URL) {
+        return { ok: true, status: 200, async json() { return { version: '9.9.9' } } }
+      }
+      if (String(url) === ANNOUNCEMENTS_URL) {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { items: [{ id: 'remote-1', title: { zh: '远端公告', en: 'Remote' }, body: { zh: '内容' } }] }
+          },
+        }
+      }
+      throw new Error(`unexpected url ${url}`)
+    }
+    const checked = await callRoute(updateRoute, { url: '/x' })
+    assert.equal(checked.status, 200)
+    assert.equal(checked.json.ok, true)
+    assert.equal(checked.json.current, CURRENT_VERSION)
+    assert.equal(checked.json.latest, '9.9.9')
+    assert.equal(checked.json.hasUpdate, true)
+    assert.equal(checked.json.url, 'https://www.npmjs.com/package/dsh-meta-memory')
+    assert.equal(checked.json.announcements[0].id, 'remote-1')
+    assert.deepEqual(calls.map((call) => call.url).sort(), [ANNOUNCEMENTS_URL, REGISTRY_LATEST_URL].sort())
+    assert.equal(calls.find((call) => call.url === REGISTRY_LATEST_URL).init.headers['user-agent'], `dsh-meta-memory/${CURRENT_VERSION}`)
+
+    globalThis.fetch = async () => { throw new Error('offline') }
+    const failed = await callRoute(updateRoute, { url: '/x' })
+    assert.equal(failed.status, 502)
+    assert.equal(failed.json.ok, false)
+    assert.equal(failed.json.code, 'UPDATE_FETCH_FAILED')
+    assert.equal(failed.json.current, CURRENT_VERSION)
+
+    assert.equal((await callRoute(updateRoute, { method: 'POST' })).status, 405)
+    assert.equal((await callRoute(updateRoute, { peer: { principal: { kind: 'guest' } } })).status, 403)
+  } finally {
+    globalThis.fetch = originalFetch
+    s.cleanup()
+  }
+})
+
+test('SSE /events：owner 建立事件流，写入时推送 write-start/write-end，断开后停止推送', async () => {
+  const s = setup()
+  try {
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, {})
+    const route = host.routes.get(`${API_PREFIX}/events`)
+    const handler = typeof route === 'function' ? route : route.handler
+    const listeners = new Map()
+    const req = {
+      method: 'GET',
+      url: `/x?session=s1&workspace=${encodeURIComponent(s.workspace)}`,
+      on(event, fn) { listeners.set(event, fn) },
+    }
+    const chunks = []
+    const res = {
+      status: 0,
+      headers: {},
+      writeHead(status, headers) { this.status = status; this.headers = headers ?? {} },
+      write(chunk) { chunks.push(String(chunk)); return true },
+      on() {},
+    }
+    await handler(req, res, { principal: { kind: 'owner' } })
+    assert.equal(res.status, 200)
+    assert.match(res.headers['content-type'], /text\/event-stream/)
+    assert.equal(res.headers['cache-control'], 'no-cache, no-transform')
+    assert.equal(req.method, 'GET')
+    assert.ok(chunks.join('').includes(': connected'), '连接后立即写入注释帧，避免缓冲')
+
+    const write = await saveMemory(s.workspace, { title: '实时', body: '- 测试写入事件' })
+    assert.equal(write.ok, true)
+    const stream = chunks.join('')
+    assert.ok(stream.includes('"type":"write-start"'), '写入开始事件')
+    assert.ok(stream.includes('"type":"write-end"'), '写入结束事件')
+    assert.ok(stream.includes('"title":"实时"'))
+    assert.ok(stream.includes('"ok":true'))
+    const dataFrames = chunks.filter((chunk) => chunk.startsWith('data: '))
+    assert.ok(dataFrames.length >= 2)
+    assert.equal(JSON.parse(dataFrames[0].slice(6)).type, 'write-start')
+    assert.equal(JSON.parse(dataFrames[dataFrames.length - 1].slice(6)).type, 'write-end')
+
+    listeners.get('close')()
+    const count = chunks.length
+    await saveMemory(s.workspace, { title: '关闭后', body: '- 不应再推送' })
+    assert.equal(chunks.length, count, '连接关闭后取消订阅')
+
+    const guest = await callRoute(route, { peer: { principal: { kind: 'guest' } } })
+    assert.equal(guest.status, 403)
+    const wrongMethod = await callRoute(route, { method: 'POST' })
+    assert.equal(wrongMethod.status, 405)
   } finally { s.cleanup() }
 })

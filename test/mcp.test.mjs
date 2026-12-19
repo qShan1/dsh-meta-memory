@@ -1,4 +1,4 @@
-// MCP stdio 桥测试：initialize、tools/list、tools/call（检索/读取/健康度/写入）与只读模式。
+// MCP stdio 桥测试：initialize、tools/list、tools/call（检索/读取/写入）与只读模式。
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -55,8 +55,9 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
     notify('notifications/initialized', {})
     const list = await request('tools/list', {})
     assert.deepEqual(list.result.tools.map((t) => t.name).sort(), [
-      'meta_memory_health', 'meta_memory_list', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update',
+      'meta_memory_list', 'meta_memory_read', 'meta_memory_search', 'meta_memory_update',
     ])
+    assert.equal(list.result.tools.some((t) => t.name === 'meta_memory_health'), false, '健康检查工具已移除')
 
     const catalog = await request('tools/call', { name: 'meta_memory_list', arguments: {} })
     assert.equal(catalog.result.isError, undefined)
@@ -68,9 +69,6 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
     const read = await request('tools/call', { name: 'meta_memory_read', arguments: {} })
     assert.ok(read.result.content[0].text.includes('MCP 桥接'))
     assert.match(read.result.content[0].text, /\[revision [0-9a-f]+\]/, 'MCP 读取结果应附 revision 供 expectedRevision 使用')
-    const health = await request('tools/call', { name: 'meta_memory_health', arguments: {} })
-    assert.ok(health.result.content[0].text.includes('状态：'))
-    assert.match(health.result.content[0].text, /\[revision [0-9a-f]+\]/, 'MCP 健康度结果应附 revision')
 
     const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', body: '- 使用 MCP 共享记忆' } })
     assert.equal(update.result.isError, undefined, JSON.stringify(update))

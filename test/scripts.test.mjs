@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -95,5 +95,34 @@ test('安装/卸载：profile JSON 损坏时返回可读错误，不改动原文
     assert.deepEqual(readdirSync(profile), ['package.json'], '解析失败时不应留下备份或目录')
   } finally {
     cleanup(sandbox)
+  }
+})
+test('本地源码卸载残留：失效目录链接可自动清理重建，卸载只删链接不删源码', () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-stale-link-'))
+  const profile = join(sandbox, 'profile')
+  const nodeModules = join(profile, 'node_modules')
+  const link = join(nodeModules, 'dsh-meta-memory')
+  const staleTarget = join(sandbox, 'old-source')
+  mkdirSync(nodeModules, { recursive: true })
+  mkdirSync(staleTarget, { recursive: true })
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({ name: 'temp-dsh-profile', dependencies: {}, dsh: { profile: { bundles: [] } } }, null, 2) + '\n', 'utf8')
+  symlinkSync(staleTarget, link, process.platform === 'win32' ? 'junction' : 'dir')
+  rmSync(staleTarget, { recursive: true, force: true })
+  try {
+    assert.equal(existsSync(join(link, 'package.json')), false, '旧链接已指向不存在的目录')
+    assert.equal(lstatSync(link).isSymbolicLink(), true, '残留链接本体仍存在')
+    const install = runScript('install.mjs', ['--profile', profile])
+    assert.equal(install.status, 0, install.stderr + install.stdout)
+    assert.ok(install.stdout.includes('已清理失效的旧链接'), '安装时清理失效链接')
+    assert.ok(existsSync(join(link, 'package.json')), '重新链接到当前源码目录')
+    const doctor = runScript('doctor.mjs', ['--profile', profile])
+    assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr)
+    const uninstall = runScript('uninstall.mjs', ['--profile', profile])
+    assert.equal(uninstall.status, 0, uninstall.stderr + uninstall.stdout)
+    assert.equal(existsSync(link), false, '卸载后目录链接被移除')
+    assert.ok(existsSync(join(root, 'package.json')), '源码目录不受影响')
+  } finally {
+    try { if (lstatSync(link).isSymbolicLink()) rmSync(link) } catch { /* 已移除 */ }
+    rmSync(sandbox, { recursive: true, force: true })
   }
 })

@@ -1,18 +1,22 @@
-// 项目级设置：跟随项目保存在 .projectmemory/settings.json，只存开关、场景与自定义记录重点。
+// 项目级设置：跟随项目保存在 .projectmemory/settings.json，存开关、场景、记忆语言与记录规则。
 //
 // 不是记忆事实源，不参与检索与记忆快照；文件不存在时返回默认设置，读取不创建文件。
 // 只允许白名单字段，写入走与记忆相同的项目锁和原子替换。
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { SHARD_DIR } from './format.js'
+import { SHARD_DIR, handoffTitleForLanguage, readMemory, redactLocalPaths, saveMemory } from './store.js'
 import { atomicWrite, withLock } from './fsutil.js'
-import { HANDOFF_TITLE, readMemory, redactLocalPaths, saveMemory } from './store.js'
-import { CUSTOM_GUIDANCE_LIMIT, DEFAULT_SCENE, SCENES, cleanCustomGuidance, normalizeScene } from './scenes.js'
+import {
+  CUSTOM_GUIDANCE_LIMIT, DEFAULT_CAPTURE_MODE, DEFAULT_MEMORY_LANGUAGE, DEFAULT_SCENE, EXTRA_GUIDANCE_LIMIT,
+  CAPTURE_MODES, MEMORY_LANGUAGES, SCENES, cleanCustomGuidance, cleanExtraGuidance,
+  normalizeCaptureMode, normalizeMemoryLanguage, normalizeScene,
+} from './scenes.js'
 
 export const PROJECT_SETTINGS_FILE = 'settings.json'
 export const PROJECT_SETTINGS_VERSION = 1
 export const INITIAL_HANDOFF_BODY = '- 目标　（待补充：当前项目要完成的目标）\n- 下一步　（待填写：从哪里开始）'
+export const INITIAL_HANDOFF_BODY_EN = '- Goal　(TBD: what this project should accomplish)\n- Next　(TBD: where to start)'
 
 export function projectSettingsPath(root) {
   const value = typeof root === 'string' ? root.trim() : ''
@@ -20,10 +24,23 @@ export function projectSettingsPath(root) {
   return join(value, SHARD_DIR, PROJECT_SETTINGS_FILE)
 }
 
+export function defaultProjectSettings() {
+  return {
+    version: PROJECT_SETTINGS_VERSION,
+    enabled: true,
+    scene: DEFAULT_SCENE,
+    customGuidance: '',
+    memoryLanguage: DEFAULT_MEMORY_LANGUAGE,
+    extraGuidance: '',
+    captureMode: DEFAULT_CAPTURE_MODE,
+    exists: false,
+  }
+}
+
 /** 读取项目设置；文件缺失或损坏时返回默认值并标记 exists:false。 */
 export function readProjectSettings(root) {
+  const fallback = defaultProjectSettings()
   const path = projectSettingsPath(root)
-  const fallback = { version: PROJECT_SETTINGS_VERSION, enabled: true, scene: DEFAULT_SCENE, customGuidance: '', exists: false }
   if (path === '') return fallback
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8'))
@@ -33,6 +50,9 @@ export function readProjectSettings(root) {
       enabled: raw.enabled !== false,
       scene: normalizeScene(raw.scene),
       customGuidance: cleanCustomGuidance(raw.customGuidance),
+      memoryLanguage: normalizeMemoryLanguage(raw.memoryLanguage),
+      extraGuidance: cleanExtraGuidance(raw.extraGuidance),
+      captureMode: normalizeCaptureMode(raw.captureMode),
       exists: true,
     }
   } catch {
@@ -40,7 +60,11 @@ export function readProjectSettings(root) {
   }
 }
 
-/** 校验项目设置补丁：只接受 enabled、scene 与 customGuidance。 */
+function charCount(value) {
+  return Array.from(String(value ?? '').replace(/\s+/g, ' ').trim()).length
+}
+
+/** 校验项目设置补丁：只接受白名单字段。 */
 export function parseProjectSettingsPatch(input) {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     return { error: '项目设置内容必须是 JSON 对象。' }
@@ -55,11 +79,18 @@ export function parseProjectSettingsPatch(input) {
       patch.scene = value
     } else if (key === 'customGuidance') {
       if (typeof value !== 'string') return { error: 'customGuidance 必须是字符串。' }
-      const clean = cleanCustomGuidance(value)
-      if (Array.from(value.replace(/\s+/g, ' ').trim()).length > CUSTOM_GUIDANCE_LIMIT) {
-        return { error: `customGuidance 不能超过 ${CUSTOM_GUIDANCE_LIMIT} 个字符。` }
-      }
-      patch.customGuidance = clean
+      if (charCount(value) > CUSTOM_GUIDANCE_LIMIT) return { error: `customGuidance 不能超过 ${CUSTOM_GUIDANCE_LIMIT} 个字符。` }
+      patch.customGuidance = cleanCustomGuidance(value)
+    } else if (key === 'memoryLanguage') {
+      if (!MEMORY_LANGUAGES.includes(value)) return { error: `memoryLanguage 只能是 ${MEMORY_LANGUAGES.join(' / ')}。` }
+      patch.memoryLanguage = value
+    } else if (key === 'extraGuidance') {
+      if (typeof value !== 'string') return { error: 'extraGuidance 必须是字符串。' }
+      if (charCount(value) > EXTRA_GUIDANCE_LIMIT) return { error: `extraGuidance 不能超过 ${EXTRA_GUIDANCE_LIMIT} 个字符。` }
+      patch.extraGuidance = cleanExtraGuidance(value)
+    } else if (key === 'captureMode') {
+      if (!CAPTURE_MODES.includes(value)) return { error: `captureMode 只能是 ${CAPTURE_MODES.join(' / ')}。` }
+      patch.captureMode = value
     } else {
       return { error: `不支持修改项目设置项 ${key}。` }
     }
@@ -83,6 +114,9 @@ export async function updateProjectSettings(root, input) {
         enabled: parsed.patch.enabled !== undefined ? parsed.patch.enabled : current.enabled,
         scene: parsed.patch.scene !== undefined ? parsed.patch.scene : current.scene,
         customGuidance: parsed.patch.customGuidance !== undefined ? parsed.patch.customGuidance : current.customGuidance,
+        memoryLanguage: parsed.patch.memoryLanguage !== undefined ? parsed.patch.memoryLanguage : current.memoryLanguage,
+        extraGuidance: parsed.patch.extraGuidance !== undefined ? parsed.patch.extraGuidance : current.extraGuidance,
+        captureMode: parsed.patch.captureMode !== undefined ? parsed.patch.captureMode : current.captureMode,
       }
       atomicWrite(projectSettingsPath(root), `${JSON.stringify(next, null, 2)}\n`)
       return { ok: true, projectSettings: { ...next, exists: true } }
@@ -105,7 +139,23 @@ export async function initializeProjectMemory(root) {
   if (memory.exists) {
     return { ok: false, code: 'ALREADY_EXISTS', message: '项目已有 PROJECT_MEMORY.md，未覆盖。' }
   }
-  const saved = await saveMemory(root, { title: HANDOFF_TITLE, body: INITIAL_HANDOFF_BODY })
+  const settings = readProjectSettings(root)
+  const english = settings.memoryLanguage === 'en'
+  const saved = await saveMemory(root, {
+    title: handoffTitleForLanguage(settings.memoryLanguage),
+    body: english ? INITIAL_HANDOFF_BODY_EN : INITIAL_HANDOFF_BODY,
+  })
   if (!saved.ok) return { ok: false, code: 'WRITE_FAILED', message: saved.message }
   return { ok: true }
+}
+
+/** 判断项目是否已有文件/目录（忽略 .git、node_modules、.projectmemory 等），用于决定是否提供可选的初稿生成入口。 */
+export function hasProjectFiles(root) {
+  if (typeof root !== 'string' || root.trim() === '') return false
+  try {
+    const ignored = new Set(['.projectmemory', '.git', 'node_modules', '.DS_Store', 'PROJECT_MEMORY.md'])
+    return readdirSync(root).some((name) => !ignored.has(name))
+  } catch {
+    return false
+  }
 }

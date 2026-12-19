@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "1.2.0",
+      "date": "2026-12-19",
+      "version": "1.2.0",
+      "title": {
+        "zh": "元记忆 1.2.0 已发布",
+        "en": "Meta Memory 1.2.0 released"
+      },
+      "body": {
+        "zh": "右上角改为菜单与状态圆点，新增待整理提示词复制、记忆个性化、子智能体只读策略、独立插件语言、全局设置检测更新与公告栏。",
+        "en": "Top-right menu with status dot, tidy prompt copy, memory personalization, read-only subagent policy, independent plugin language, update check and announcements."
+      }
+    }
+  ]
+}

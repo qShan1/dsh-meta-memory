@@ -1,19 +1,21 @@
-// 模型工具：meta_memory_search / meta_memory_read / meta_memory_health / meta_memory_update。
+// 模型工具：meta_memory_search / meta_memory_list / meta_memory_read / meta_memory_update / habit / settings。
 // 走 dsh-tools 的公开契约：ctx.tools.register({ name, description, parameters, output: { schema, render }, execute })。
 
 import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, redactLocalPaths } from '../engine/store.js'
-import { toolSearch, toolList, toolRead, toolHealth, toolUpdate } from '../engine/actions.js'
+import { toolSearch, toolList, toolRead, toolUpdate } from '../engine/actions.js'
 import { habitsRoot, saveHabits, USER_HABITS_TITLE, USER_HABITS_LIMIT } from '../engine/habits.js'
+import { normalizeSubagentMode } from '../engine/config.js'
 import {
   EDITABLE_KEYS, habitsView, parseSettingsArgs, requestSettingsConsent,
   settingsReadMessage, settingsUpdateMessage, settingsView, updateSettings,
 } from '../engine/settings.js'
-import { service, bindEffect, workspaceOfAgent, rememberWorkspace } from '../engine/host.js'
+import { service, bindEffect, workspaceOfAgent, rememberWorkspace, isSubagentAgent } from '../engine/host.js'
 
 export const TOOL_NAMES = [
-  'meta_memory_search', 'meta_memory_list', 'meta_memory_read', 'meta_memory_health',
+  'meta_memory_search', 'meta_memory_list', 'meta_memory_read',
   'meta_memory_update', 'meta_memory_habit', 'meta_memory_settings',
 ]
+const WRITE_TOOLS = new Set(['meta_memory_update', 'meta_memory_habit', 'meta_memory_settings'])
 
 const text = (value) => [{ type: 'text', text: String(value ?? '') }]
 const obj = (properties, required = []) => ({ type: 'object', additionalProperties: false, properties, required })
@@ -28,6 +30,14 @@ export function apply({ ctx, config, log }) {
   const wrap = (name, fallback, body, { needsWorkspace = true } = {}) => async (args, exec) => {
     try {
       if (config.enabled === false || config.tools === false) return { ...fallback, ok: false, message: '元记忆工具已关闭。' }
+      const subagent = isSubagentAgent(exec?.agent)
+      const subagentMode = normalizeSubagentMode(config.subagentMode)
+      if (subagent && subagentMode === 'off') {
+        return { ...fallback, ok: false, message: '子智能体记忆已关闭，不使用项目元记忆；需要时由主会话处理。' }
+      }
+      if (subagent && subagentMode === 'readonly' && WRITE_TOOLS.has(name)) {
+        return { ...fallback, ok: false, message: '子智能体处于只读记忆模式，请把结论交回主智能体写入。' }
+      }
       let root = ''
       if (needsWorkspace) {
         root = workspaceOfAgent(ctx, exec?.agent)
@@ -103,8 +113,8 @@ export function apply({ ctx, config, log }) {
 
   register({
     name: 'meta_memory_read',
-    description: `读取项目记忆里某一条的全文（入口文件或 ${SHARD_DIR}/ 分片）；不传 title 时读「${HANDOFF_TITLE}」区。只读命中段；输出附 revision，覆盖写入时作为 expectedRevision 传入可防止盖掉其他改动。`,
-    parameters: obj({ title: { type: 'string', description: `条目标题（## 后面的文字）；缺省为「${HANDOFF_TITLE}」。` } }),
+    description: `读取项目记忆里某一条的全文（入口文件或 ${SHARD_DIR}/ 分片）；不传 title 时读接手区（「${HANDOFF_TITLE}」或「Handoff」）。只读命中段；输出附 revision，覆盖写入时作为 expectedRevision 传入可防止盖掉其他改动。`,
+    parameters: obj({ title: { type: 'string', description: '条目标题（## 后面的文字）；缺省读接手区（接手 / Handoff）。' } }),
     output: {
       schema: obj({
         ok: { type: 'boolean' },
@@ -122,38 +132,9 @@ export function apply({ ctx, config, log }) {
   }, 'dsh-meta-memory: read tool')
 
   register({
-    name: 'meta_memory_health',
-    description:
-      `检查元记忆（${MEMORY_FILE} 与 ${SHARD_DIR}/）的整理清单（不是打分）：是否缺接手区、接手区过长、标题/内容重复、混入汇报式内容、单条过大、整体偏长、疑似敏感信息。`
-      + '记忆变长、准备收尾写入前，或怀疑条目重复/遗漏时调用；健康问题由你按建议整理，不要让人手动改文件。只读，不改文件。',
-    parameters: obj({}),
-    output: {
-      schema: obj({
-        ok: { type: 'boolean' },
-        message: { type: 'string' },
-        status: { type: 'string' },
-        summary: { type: 'string' },
-        entries: { type: 'integer' },
-        chars: { type: 'integer' },
-        revision: { type: 'string' },
-        issues: { type: 'array', items: obj({ code: { type: 'string' }, label: { type: 'string' }, message: { type: 'string' } }) },
-      }, ['ok', 'message', 'status', 'summary', 'issues']),
-      render: (_args, value) => text(value?.message),
-    },
-    execute: wrap('meta_memory_health', { status: 'error', summary: '', entries: 0, chars: 0, issues: [] }, async (_args, root) => {
-      const result = toolHealth(root)
-      const limit = Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0
-      if (result.ok === true && limit > 0 && result.chars > limit) {
-        result.message += `\n记忆瘦身已开：当前 ${result.chars} 字符，超过上限 ${limit}，请整理后复查。`
-      }
-      return result
-    }),
-  }, 'dsh-meta-memory: health tool')
-
-  register({
     name: 'meta_memory_update',
     description:
-      `写一条项目记忆：「${HANDOFF_TITLE}」写入 ${MEMORY_FILE} 接手区，其余主题写入 ${SHARD_DIR}/ 分片（mode:"upsert" 覆盖同名标题或新建；mode:"append" 向已有条目末尾追加正文，条目不存在时拒绝；mode:"delete" 删除一条）。`
+      `写一条项目记忆：接手区（「${HANDOFF_TITLE}」或「Handoff」）写入 ${MEMORY_FILE}，其余主题写入 ${SHARD_DIR}/ 分片（mode:"upsert" 覆盖同名标题或新建；mode:"append" 向已有条目末尾追加正文，条目不存在时拒绝；mode:"delete" 删除一条）。`
       + `「${HANDOFF_TITLE}」区是给新会话的入口摘要，保持简短（建议 ≤400 字符），只写当前目标、关键结论与下一步；详细内容写入主题分片。`
       + '只记面向智能体的执行信息：当前目标、关键决策/约定、坑、关键文件入口和下一步；不写给人看的汇报、基准数字、提交历史、测试计数、流水账或发布计划。整理时保留未完成项，不要直接删除有效内容。'
       + '写入前先用 meta_memory_search 或 meta_memory_list 查重：相同结论不重复写；只有实质变化才更新；零散同主题合并到一条并删冗余；临时约束不要覆盖长期决策。'
@@ -218,10 +199,10 @@ export function apply({ ctx, config, log }) {
     name: 'meta_memory_settings',
     description:
       '查看或修改元记忆插件自身的设置，并查看当前跨项目用户习惯：'
-      + 'action:"get" 读取当前设置与用户习惯；action:"update" 修改可改字段（inject、tools、maxInjectChars、autoHabits、autoEvolve、memoryLimitChars，至少一项；maxInjectChars 为 200–4000 整数；memoryLimitChars 为 0–100000 整数，0 表示不限制/关闭，超过上限时注入会提示智能体在完成任务后瘦身整理）。项目级的记忆场景在面板项目设置中修改。'
+      + 'action:"get" 读取当前设置与用户习惯；action:"update" 修改可改字段（inject、tools、maxInjectChars、autoHabits、autoEvolve、memoryLimitChars、subagentMode，至少一项；maxInjectChars 为 200–4000 整数；memoryLimitChars 为 0–100000 整数，0 表示不限制/关闭；subagentMode 为 readonly/off/inherit，默认 readonly）。项目级的记忆场景、记忆语言、补充规则与记录倾向在面板项目设置中修改。'
       + '注意：每次调用（包括 get 和 update）都会先通过 DSH 用户确认卡片明确向用户申请许可（选项为“允许一次”/“拒绝”）；只有用户选择“允许一次”才会执行。用户拒绝、关闭、取消或没有确认界面时调用失败，不会读取或修改任何设置，且每次调用都要重新确认、不会记住授权。'
       + '当用户提到查看或修改元记忆设置、注入预算、自动累积用户习惯或自进化开关时使用；调用前先在回复里说明目的和准备修改的字段；被拒绝后不要重试或假装成功。'
-      + '正常的记忆工具（meta_memory_search / list / read / health / update / habit）不需要这层确认，照常调用。'
+      + '正常的记忆工具（meta_memory_search / list / read / update / habit）不需要这层确认，照常调用。'
       + 'enabled 与 httpApi 只读，需用户到 DSH 插件设置中修改并重载；浏览器界面偏好不在本工具范围内。',
     parameters: obj({
       action: { type: 'string', enum: ['get', 'update'], description: 'get（默认）查看当前设置与用户习惯；update 修改下面提供的设置字段。' },
@@ -230,7 +211,8 @@ export function apply({ ctx, config, log }) {
       maxInjectChars: { type: 'integer', description: 'update 可选：注入预算，200–4000 字符。' },
       autoHabits: { type: 'boolean', description: 'update 可选：是否开启自动累积跨项目用户习惯。' },
       autoEvolve: { type: 'boolean', description: 'update 可选：是否开启自进化整理提示。' },
-      memoryLimitChars: { type: 'integer', description: 'update 可选：记忆瘦身上限（0–100000 字符）；0 表示不限制并关闭瘦身提示（默认 0）；超过该值时提示智能体在完成任务后整理记忆。' },
+      memoryLimitChars: { type: 'integer', description: 'update 可选：记忆瘦身上限（0–100000 字符）；0 表示不限制并关闭瘦身提示（默认 0）。' },
+      subagentMode: { type: 'string', enum: ['readonly', 'off', 'inherit'], description: 'update 可选：子智能体记忆策略；默认 readonly 只读。' },
     }),
     output: {
       schema: obj({
@@ -245,6 +227,7 @@ export function apply({ ctx, config, log }) {
           autoHabits: { type: 'boolean' },
           autoEvolve: { type: 'boolean' },
           memoryLimitChars: { type: 'integer' },
+          subagentMode: { type: 'string' },
         }),
         editable: { type: 'array', items: { type: 'string' } },
         settings: obj({
@@ -255,6 +238,7 @@ export function apply({ ctx, config, log }) {
           autoHabits: { type: 'boolean' },
           autoEvolve: { type: 'boolean' },
           memoryLimitChars: { type: 'integer' },
+          subagentMode: { type: 'string' },
           httpApi: { type: 'boolean' },
         }),
         habits: obj({

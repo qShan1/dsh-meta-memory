@@ -11,15 +11,36 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const source = readFileSync(join(root, 'client.js'), 'utf8')
 const zh = JSON.parse(readFileSync(join(root, 'locale', 'zh.json'), 'utf8'))
 const en = JSON.parse(readFileSync(join(root, 'locale', 'en.json'), 'utf8'))
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
 function fakeReact() {
   return {
     createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
-    useState: () => [null, () => {}],
+    useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
     useEffect: () => {},
     useCallback: (fn) => fn,
     useRef: () => ({ current: 0 }),
   }
+}
+
+// 组件状态队列的完整默认值（含 usePluginT 的界面语言偏好槽位），测试按槽位覆盖。
+const PANEL_BASE_STATES = [
+  'auto', 'overview', null, false, false, '', null, null, null, '', null, null,
+  'all', '', {}, false, false, false,
+]
+const HUB_BASE_STATES = [
+  'auto', null, false, false, '', '', null, '', null, null, 'projects', null, false, null,
+]
+function withStates(base, overrides = {}) {
+  const next = [...base]
+  for (const [index, value] of Object.entries(overrides)) next[Number(index)] = value
+  return next
+}
+function panelStates(overrides = {}) {
+  return withStates(PANEL_BASE_STATES, overrides)
+}
+function hubStates(overrides = {}) {
+  return withStates(HUB_BASE_STATES, overrides)
 }
 
 const insertedStyles = []
@@ -31,6 +52,8 @@ function loadClient(extra = {}) {
     window: { __ModuleLoader__: { load(definition) { mod = definition } } },
     console,
     URLSearchParams,
+    setTimeout,
+    clearTimeout,
     fetch: () => { throw new Error('not called in this test') },
     document: {
       createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
@@ -81,6 +104,7 @@ test('客户端：id 与包名一致，inject 声明 slots/locale/layout，facto
   })
   assert.deepEqual([...plugin.inject], ['slots', 'locale', 'layout'])
   assert.equal(typeof plugin.apply, 'function')
+  assert.ok(source.includes(`const PLUGIN_VERSION = '${pkg.version}'`), '客户端内置版本号与 package.json 保持一致，公告接口不可用时也能显示当前版本')
 })
 
 test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一致，展示元信息符合 DSH 约定', () => {
@@ -144,9 +168,12 @@ test('座位：插件页 / 侧栏 / 主页面 / 会话标签 / 会话头部按�
   assert.equal(rendered.props.className, 'fm-hbtn-wrap')
   const button = rendered.children[0]
   assert.equal(button.type, 'button')
+  assert.equal(button.props['aria-haspopup'], 'menu', '右上角按钮点击展开菜单')
   assert.equal(button.props.className, 'fm-hbtn')
+  assert.ok(source.includes("tr('menu.open')"), '菜单里提供打开元记忆面板入口')
+  assert.ok(source.includes('closeThenOpen'), '菜单项先收起菜单再打开面板')
   button.props.onClick()
-  assert.deepEqual(counts.panels, ['meta-memory', 'meta-memory'])
+  assert.deepEqual(counts.panels, ['meta-memory'], '按钮点击只展开菜单，不直接打开面板')
 })
 
 test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示；暂不去设置会写入项目级标记且不再重复请求', async () => {
@@ -163,11 +190,15 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
       calls.push(url)
       return { ok: true, status: 200, json: async () => overview }
     }
-    let states = []
+    const states = []
     let stateCursor = 0
     let effectCursor = 0
+    let callbackCursor = 0
+    let refCursor = 0
     let queued = []
     const depsSlots = []
+    const callbackSlots = []
+    const refSlots = []
     let openCount = 0
     const createElement = (type, props, ...children) => (typeof type === 'function'
       ? type({ ...(props ?? {}), children })
@@ -190,8 +221,20 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
           queued.push(fn)
         }
       },
-      useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: typeof initial === 'function' ? initial() : initial }),
+      useCallback: (fn, deps) => {
+        const i = callbackCursor
+        callbackCursor += 1
+        const prev = callbackSlots[i]
+        const changed = prev === undefined || deps === undefined || prev.deps.length !== deps.length || prev.deps.some((value, index) => !Object.is(value, deps[index]))
+        if (changed) callbackSlots[i] = { fn, deps: deps ?? [] }
+        return callbackSlots[i].fn
+      },
+      useRef: (initial) => {
+        const i = refCursor
+        refCursor += 1
+        if (!(i in refSlots)) refSlots[i] = { current: typeof initial === 'function' ? initial() : initial }
+        return refSlots[i]
+      },
     }
     const mod = loadClient({ localStorage: store, fetch: fetchImpl, AbortController, setTimeout, clearTimeout })
     const plugin = mod.factory(() => react)
@@ -201,6 +244,8 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
     const render = () => {
       stateCursor = 0
       effectCursor = 0
+      callbackCursor = 0
+      refCursor = 0
       const tree = component({
         t: (key) => key,
         open: () => { openCount += 1 },
@@ -215,11 +260,18 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
     return { calls, render, openCount: () => openCount }
   }
 
+  const renderSettled = async (header) => {
+    let tree = header.render()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // 状态请求返回后，引导 effect 再触发一次渲染
+    tree = header.render()
+    tree = header.render()
+    return tree
+  }
+
   const store = makeStore()
   const header = makeHeader({ store, overview: { ok: true, tree: { exists: false } } })
-  let tree = header.render()
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  tree = header.render()
+  let tree = await renderSettled(header)
   assert.deepEqual(header.calls, [`/dsh-meta-memory/api/overview?session=sess-1&workspace=${encodeURIComponent('E:/Demo/Project/')}`])
   const popup = tree.children.find((child) => child && child.props?.className === 'fm-onboard')
   assert.ok(popup, '缺记忆的新会话应弹出项目引导')
@@ -237,31 +289,25 @@ test('新会话引导：空白会话且项目缺记忆时在按钮旁弹提示�
   assert.equal(header.calls.length, 1)
 
   const again = makeHeader({ store, overview: { ok: true, tree: { exists: false } } })
-  const againTree = again.render()
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.equal(again.calls.length, 0, '已看过的项目不再请求概览')
+  const againTree = await renderSettled(again)
+  assert.equal(again.calls.length, 1, '已看过的项目只为状态圆点刷新一次概览，不再重复弹引导')
   assert.equal(againTree.children.some((child) => child && child.props?.className === 'fm-onboard'), false)
 
   const existing = makeHeader({ store: makeStore(), overview: { ok: true, tree: { exists: true } } })
-  existing.render()
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  const existingTree = existing.render()
+  const existingTree = await renderSettled(existing)
   assert.equal(existing.calls.length, 1)
   assert.equal(existingTree.children.some((child) => child && child.props?.className === 'fm-onboard'), false, '已有记忆的项目不弹引导')
 
   const disabledStore = makeStore()
   const disabled = makeHeader({ store: disabledStore, overview: { ok: true, tree: { exists: false }, projectSettings: { enabled: false } } })
-  disabled.render()
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  const disabledTree = disabled.render()
+  const disabledTree = await renderSettled(disabled)
   assert.equal(disabledTree.children.some((child) => child && child.props?.className === 'fm-onboard'), false, '项目已关闭元记忆时不弹引导')
   assert.equal(disabledStore.getItem('dsh-meta-memory:onboarding:e:/demo/project'), null, '关闭的项目不写入“已看过”标记')
+  assert.equal(disabledTree.children[0].children[0].props['data-state'], 'disabled', '项目关闭时状态圆点显示已关闭')
 
   const goStore = makeStore()
   const goHeader = makeHeader({ store: goStore, overview: { ok: true, tree: { exists: false } } })
-  goHeader.render()
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  const goTree = goHeader.render()
+  const goTree = await renderSettled(goHeader)
   const goPopup = goTree.children.find((child) => child && child.props?.className === 'fm-onboard')
   goPopup.children[2].children[0].props.onClick()
   assert.equal(goHeader.openCount(), 1, '去项目设置应切到主面板')
@@ -282,12 +328,20 @@ test('接口：只调用 /dsh-meta-memory/api 概览与分段，不提供人类�
   assert.ok(source.includes("credentials: 'same-origin'"))
 })
 
-test('防死循环：t 固定为稳定引用，不用每次渲染都变的 props.t 做 effect 依赖；不轮询', () => {
-  assert.ok(source.includes('tRef.current(key, params)'))
-  assert.ok(source.includes('const t = useCallback((key, params) => tRef.current(key, params), [])'))
+test('防死循环：t 稳定且不依赖每次渲染都变的 props.t；插件语言不调用 DSH 全局 setLocale；不轮询', () => {
+  assert.ok(source.includes('function usePluginT(hostT)'))
+  assert.ok(source.includes('hostRef.current = hostT'))
+  assert.ok(source.includes('prefRef.current = pref'))
+  assert.ok(source.includes('prefRef.current(key') === false)
+  assert.ok(source.includes('const t = useCallback((key, params) => {'))
+  assert.equal(source.includes('ctx.locale.setLocale'), false, '插件语言不再调用 DSH 全局语言服务')
+  assert.equal(source.includes('setLocale('), false, '插件语言不再修改整个软件的界面语言')
+  assert.ok(source.includes("const UI_LOCALE_KEY = 'dsh-meta-memory:ui-locale'"))
   assert.equal(source.includes('[translate])'), false)
   assert.equal(source.includes('setInterval'), false, '不挂轮询定时器')
   assert.ok(source.includes('visibilitychange'), '回到页面时静默刷新一次')
+  assert.ok(source.includes('new EventSource('), '写入状态用本地 SSE 推送而不是轮询')
+  assert.equal(source.includes('new EventSource(') && source.includes('setInterval'), false)
 })
 
 test('样式：官方主题令牌；状态用静态符号表示，不保留持续循环装饰动画', () => {
@@ -312,6 +366,8 @@ test('样式：官方主题令牌；状态用静态符号表示，不保留持�
     '.fm-root', '.fm-stats', '.fm-tabs', '.fm-layout.split', '.fm-skeleton', '.fm-toast', '.fm-outline-list', '.fm-hbtn', '@media',
     '@container fm', '.fm-settings', '.fm-cat-grid', '.fm-switch', '[data-accent="violet"]', '[data-density="compact"]',
     '[data-state="missing"] .fm-orb', '[data-state="attention"] .fm-orb', '.fm-spinning .fm-icon-btn',
+    '.fm-set-row.fm-set-row-col{flex-direction:column;align-items:stretch;gap:8px}',
+    '.fm-set-row.fm-set-row-col>.fm-seg{align-self:flex-start;max-width:100%}',
   ]) {
     assert.ok(css.includes(marker), `样式应包含 ${marker}`)
   }
@@ -410,7 +466,7 @@ test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好与场景
       project: { scope: 'project', path: 'E:/demo/project/AGENTS.md', exists: false, chars: 0, lines: 0, content: '' },
     },
   }
-  const states = ['settings', overview, false, false, '', null, null, null, '', null, null, 'all', '', {}, false, false, false, '只记接口命令']
+  const states = ['auto', 'settings', overview, false, false, '', null, null, null, '', null, null, 'all', '', {}, false, false, false, '只记接口命令']
   let stateIndex = 0
   const createElement = (type, props, ...children) => (typeof type === 'function'
     ? type({ ...(props ?? {}), children })
@@ -435,9 +491,16 @@ test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好与场景
   assert.ok(json.includes('settings.rulesPresent'))
   assert.ok(json.includes('settings.rulesMissing'))
   assert.ok(json.includes('settings.prefsScope'))
-  assert.ok(json.includes('settings.language'), '设置页提供界面语言设置项')
+  assert.ok(json.includes('settings.language'), '设置页提供插件界面语言设置项')
   assert.ok(json.includes('settings.languageZh'))
   assert.ok(json.includes('settings.languageEn'))
+  assert.ok(json.includes('settings.languageAuto'), '设置页提供跟随 DSH 选项')
+  assert.ok(json.includes('settings.subagent'), '设置页提供子智能体记忆策略')
+  assert.ok(json.includes('settings.tidyPrompt'), '设置页提供待整理提示词复制入口')
+  assert.ok(json.includes('settings.memoryPersonalization'), '设置页提供记忆个性化设置')
+  assert.ok(json.includes('settings.memoryLanguage'), '设置页提供记忆语言')
+  assert.ok(json.includes('settings.extraGuidance'), '设置页提供补充规则')
+  assert.ok(json.includes('settings.captureMode'), '设置页提供记录倾向')
   assert.ok(json.includes('settings.support'), '设置页底部提供默认折叠的赞赏支持')
   assert.ok(json.includes('fm-support'))
   assert.ok(source.includes("h('details', { className: 'fm-support', key: 'support' }"), '赞赏支持默认不展开')
@@ -459,7 +522,8 @@ test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好与场景
   const enButton = radioButtons.find((button) => JSON.stringify(button.children).includes('settings.languageEn'))
   assert.ok(enButton, '语言设置提供 English 选项')
   enButton.props.onClick()
-  assert.deepEqual(localeCalls, ['en'], '点击语言选项调用 DSH 全局语言服务')
+  assert.deepEqual(localeCalls, [], '切换插件语言不调用 DSH 全局语言服务，不会把整个软件改成英文')
+  assert.ok(source.includes('UI_LOCALE_KEY') && source.includes('writeUiLocalePref'), '插件语言保存在本地偏好里')
   assert.ok(json.includes('settings.projectSettings'))
   assert.ok(json.includes('settings.projectEnabled'), '设置页提供项目级启用开关')
   assert.ok(json.includes('settings.sceneCustom'))
@@ -473,7 +537,7 @@ test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好与场景
     tree: { exists: false, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] },
     projectSettings: { version: 1, enabled: false, scene: 'general', customGuidance: '', exists: true },
   }
-  const offStates = ['settings', emptyOverview, false, false, '', null, null, null, '', null, null, 'all', '', {}, false, false, false, '']
+  const offStates = ['auto', 'settings', emptyOverview, false, false, '', null, null, null, '', null, null, 'all', '', {}, false, false, false, '']
   let offIndex = 0
   const offReact = {
     createElement,
@@ -495,7 +559,7 @@ test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好与场景
   assert.ok(source.includes('function emptyPromptText()'), '空项目复制提示应读取项目场景')
 
   const catalog = { ok: true, scope: 'hub', projects: [], status: overview.status, habits: overview.habits }
-  const hubStates = [catalog, false, false, '', '', null, '', null, null, 'settings', null, false, null, '']
+  const hubStates = ['auto', catalog, false, false, '', '', null, '', null, null, 'settings', null, false, null]
   let hubIndex = 0
   const hubReact = {
     createElement,
@@ -514,16 +578,107 @@ test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好与场景
   assert.ok(hubJson.includes('settings.prefsNoProject'), '总控设置页没有项目路径时不读写全局偏好')
   assert.ok(hubJson.includes('settings.projectSettingsNoProject'), '总控设置页提示项目设置需进入具体项目修改')
   assert.equal(hubJson.includes('fm-swatches'), false, '总控设置页不显示按项目的界面偏好控件')
+  assert.equal(json.includes('settings.updates'), false, '公告栏只在全局设置显示，不混入项目设置')
+  assert.ok(hubJson.includes('settings.updates'), '全局设置提供公告栏')
+  assert.ok(hubJson.includes('settings.checkUpdate'), '全局设置提供检测更新按钮')
+  assert.ok(hubJson.includes('settings.announcementsEmpty'), '没有公告时显示空态')
 })
 
-test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可读 / 需整理状态都不抛错', () => {
+test('全局设置公告栏：渲染本地公告与当前版本，检测更新按钮请求 /update 并显示检测中状态', async () => {
+  const catalog = { ok: true, scope: 'hub', projects: [], status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' }, habits: { enabled: false, exists: false, chars: 0 } }
+  const annState = {
+    ok: true,
+    current: '1.2.0',
+    items: [{ id: '1.2.0', version: '1.2.0', date: '2026-12-19', title: { zh: '元记忆 1.2.0 已发布', en: 'Meta Memory 1.2.0 released' }, body: { zh: '新增公告栏与检测更新', en: 'Added announcements and update check' } }],
+  }
+  const fetchCalls = []
+  const fakeFetch = async (url, init) => {
+    fetchCalls.push({ url: String(url), init })
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          ok: true, current: '1.2.0', latest: '9.9.9', hasUpdate: true,
+          url: 'https://www.npmjs.com/package/dsh-meta-memory', announcements: [],
+        }
+      },
+    }
+  }
+  const createElement = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
+  const renderHub = (overrides = {}) => {
+    const states = ['auto', catalog, false, false, '', '', null, '', null, null, 'settings', null, false, null, '', '', false, annState, false, null]
+    for (const [index, value] of Object.entries(overrides)) states[Number(index)] = value
+    let stateIndex = 0
+    const react = {
+      createElement,
+      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+      useRef: (initial) => ({ current: initial }),
+    }
+    const mod = loadClient({ fetch: fakeFetch, AbortController })
+    const plugin = mod.factory(() => react)
+    const { ctx, registrations } = makeCtx()
+    plugin.apply(ctx)
+    const hubMain = registrations.find((entry) => entry.options.name === 'main').component
+    return hubMain({ t: (key) => key })
+  }
+  const tree = renderHub()
+  const json = JSON.stringify(tree)
+  assert.ok(json.includes('元记忆 1.2.0 已发布'), '公告栏显示中文公告标题')
+  assert.ok(json.includes('新增公告栏与检测更新'), '公告栏显示公告正文')
+  assert.ok(json.includes('v1.2.0'), '公告栏显示当前版本')
+  assert.ok(json.includes('2026-12-19'), '公告栏显示日期')
+  assert.ok(source.includes('`${API}/announcements`'), '公告栏挂载时读取本地公告接口')
+  assert.ok(source.includes('`${API}/update`'), '检测更新调用 /update 接口')
+  let updateButton = null
+  const walk = (node) => {
+    if (Array.isArray(node)) { node.forEach(walk); return }
+    if (!node || typeof node !== 'object') return
+    if (node.type === 'button' && JSON.stringify(node.children).includes('settings.checkUpdate')) updateButton = node
+    if (Array.isArray(node.children)) node.children.forEach(walk)
+  }
+  walk(tree)
+  assert.ok(updateButton, '找到检测更新按钮')
+  assert.equal(updateButton.props.disabled, false)
+  await updateButton.props.onClick()
+  assert.equal(fetchCalls.length, 1)
+  assert.equal(fetchCalls[0].url, '/dsh-meta-memory/api/update')
+  assert.equal(fetchCalls[0].init.method, undefined, '检测更新使用 GET')
+  const checking = renderHub({ 18: true })
+  assert.ok(JSON.stringify(checking).includes('settings.checkingUpdate'), '检测中按钮显示检测中状态')
+  const available = renderHub({ 19: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://www.npmjs.com/package/dsh-meta-memory' } })
+  const availableJson = JSON.stringify(available)
+  assert.ok(availableJson.includes('settings.updateAvailable'), '已有结果时显示发现新版本')
+  assert.ok(availableJson.includes('fm-update-link'), '发现新版本时提供版本页链接')
+  const failed = renderHub({ 19: { ok: false, code: 'UPDATE_TIMEOUT' } })
+  assert.ok(JSON.stringify(failed).includes('settings.updateTimeout'), '超时显示可读错误')
+  const routeMissing = renderHub({ 19: { ok: false, code: 'NOT_FOUND', status: 404 } })
+  assert.ok(JSON.stringify(routeMissing).includes('settings.updateRouteMissing'), '后端未加载新接口时提示重启 DSH，不误报网络失败')
+  const annLoading = renderHub({ 17: null })
+  assert.ok(JSON.stringify(annLoading).includes('settings.announcementsLoading'), '公告未返回时显示加载中')
+  const annFailed = renderHub({ 17: { current: pkg.version, items: [], failed: true } })
+  const annFailedJson = JSON.stringify(annFailed)
+  assert.ok(annFailedJson.includes('settings.announcementsFailed'), '公告接口失败时显示读取失败而不是暂无公告')
+  assert.ok(annFailedJson.includes(`currentVersion v${pkg.version}`), '公告接口失败时仍显示内置当前版本')
+  const english = renderHub({ 0: 'en', 17: { ...annState }, 19: { ok: true, latest: '1.2.0', current: '1.2.0', hasUpdate: false, url: 'https://www.npmjs.com/package/dsh-meta-memory' } })
+  const englishJson = JSON.stringify(english)
+  assert.ok(englishJson.includes('Meta Memory 1.2.0 released'), 'English 界面显示英文公告')
+  assert.ok(englishJson.includes('You are up to date'), '已是最新版本时显示对应文案')
+})
+
+test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可读 / 待整理 / 已关闭都不抛错', () => {
   const OVERVIEW = {
     ok: true,
     revision: 'abc123',
     workspace: 'E:/demo/project',
     file: 'PROJECT_MEMORY.md',
-    state: 'ready',
     handoff: '- 目标　跑通导出',
+    handoffTitle: '接手',
+    hasProjectFiles: false,
+    review: { count: 0, issues: [] },
+    projectSettings: { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false },
     tree: {
       exists: true,
       unreadable: false,
@@ -536,7 +691,7 @@ test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可�
         { title: '决定', lines: 1, chars: 20, preview: '用 SQLite' },
       ],
     },
-    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600 },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, subagentMode: 'readonly' },
   }
 
   function makeRenderer(states) {
@@ -552,32 +707,33 @@ test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可�
       useCallback: (fn) => fn,
       useRef: (initial) => ({ current: initial }),
     }
-    return { react, reset: () => { stateIndex = 0 } }
+    return { react }
   }
 
   const scenarios = [
-    // [tab, overview, loading, refreshing, error, detail, detailLoading, toast]
-    ['handoff', OVERVIEW, false, false, '', null, null, null],
-    ['tree', OVERVIEW, false, false, '', { title: '决定', content: '- 用 SQLite', lines: 1, chars: 12 }, null, null],
-    ['tree', OVERVIEW, false, false, '', null, '决定', null],
-    ['handoff', { ...OVERVIEW, state: 'attention', handoff: '' }, false, false, '', null, null, null],
-    ['handoff', { ...OVERVIEW, state: 'missing', handoff: '', tree: { ...OVERVIEW.tree, exists: false, sections: [], entries: 0 } }, false, false, '', null, null, null],
-    ['handoff', { ...OVERVIEW, state: 'error', handoff: '', tree: { ...OVERVIEW.tree, unreadable: true, sections: [] } }, false, false, '', null, null, null],
-    ['handoff', null, true, false, '', null, null, null],
-    ['handoff', null, false, false, '加载失败：HTTP 404', null, null, null],
-    ['tree', OVERVIEW, false, true, '', null, null, { text: '已复制到剪贴板', bad: false }],
+    ['handoff', 'ready', panelStates({ 1: 'handoff', 2: OVERVIEW })],
+    ['tree', 'ready', panelStates({ 1: 'tree', 2: OVERVIEW, 6: { title: '决定', content: '- 用 SQLite', lines: 1, chars: 12 } })],
+    ['tree', 'ready', panelStates({ 1: 'tree', 2: OVERVIEW, 7: '决定' })],
+    ['review', 'ready', panelStates({ 1: 'overview', 2: { ...OVERVIEW, review: { count: 1, issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] } } })],
+    ['disabled', 'disabled', panelStates({ 1: 'handoff', 2: { ...OVERVIEW, projectSettings: { ...OVERVIEW.projectSettings, enabled: false } } })],
+    ['empty', 'empty', panelStates({ 1: 'handoff', 2: { ...OVERVIEW, tree: { ...OVERVIEW.tree, entries: 0, sections: [] } } })],
+    ['missing', 'missing', panelStates({ 1: 'handoff', 2: { ...OVERVIEW, handoff: '', tree: { ...OVERVIEW.tree, exists: false, entries: 0, sections: [] } } })],
+    ['error', 'error', panelStates({ 1: 'handoff', 2: { ...OVERVIEW, handoff: '', tree: { ...OVERVIEW.tree, unreadable: true, sections: [] } } })],
+    ['loading', 'missing', panelStates({ 1: 'handoff', 2: null, 3: true })],
+    ['error', 'missing', panelStates({ 1: 'handoff', 2: null, 5: '加载失败：HTTP 404' })],
+    ['toast', 'ready', panelStates({ 1: 'tree', 2: OVERVIEW, 4: true, 8: { text: '已复制到剪贴板', bad: false } })],
   ]
 
-  for (const states of scenarios) {
+  for (const [tab, expectedState, states] of scenarios) {
     const mod = loadClient()
     const renderer = makeRenderer(states)
     const plugin = mod.factory(() => renderer.react)
     const { ctx, registrations } = makeCtx()
     plugin.apply(ctx)
     const view = registrations.find((entry) => entry.options.name === 'main').component
-    const tree = view({ t: (fallbackKey, params) => fallbackKey, sessionId: 'sess-1' })
-    assert.ok(tree && tree.type === 'div', `场景 ${states[0]} 应渲染出根节点`)
-    assert.equal(tree.props['data-state'], states[1]?.state ?? 'missing')
+    const tree = view({ t: (fallbackKey) => fallbackKey, sessionId: 'sess-1' })
+    assert.ok(tree && tree.type === 'div', `场景 ${tab} 应渲染出根节点`)
+    assert.equal(tree.props['data-state'], expectedState, `场景 ${tab} 的派生状态`)
   }
 })
 
@@ -587,9 +743,11 @@ test('状态检查：总控与详情都显示可读的待整理原因', () => {
     revision: 'abc123',
     workspace: 'E:/demo/project',
     file: 'PROJECT_MEMORY.md',
-    state: 'attention',
     handoff: '- 目标　跑通导出',
-    health: { status: 'attention', issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] },
+    handoffTitle: '接手',
+    hasProjectFiles: true,
+    review: { count: 1, issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] },
+    projectSettings: { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false },
     tree: { exists: true, unreadable: false, entries: 2, chars: 120, totalLines: 7, updatedAt: Date.now(), sections: [] },
     status: { enabled: true, inject: true, tools: true, maxInjectChars: 600 },
   }
@@ -597,8 +755,10 @@ test('状态检查：总控与详情都显示可读的待整理原因', () => {
     ok: true,
     scope: 'hub',
     projects: [{
-      workspace: 'E:/demo/project', state: 'attention', exists: true, entries: 2, chars: 120,
+      workspace: 'E:/demo/project', state: 'ready', exists: true, entries: 2, chars: 120,
       totalLines: 7, updatedAt: Date.now(), issues: ['handoff_too_long'],
+      review: { count: 1, issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] },
+      projectSettings: { enabled: true, scene: 'general' },
     }],
     status: OVERVIEW.status,
   }
@@ -620,15 +780,16 @@ test('状态检查：总控与详情都显示可读的待整理原因', () => {
     return component({ t: (key) => key, ...opts })
   }
 
-  const hubTree = renderWith([CATALOG, false, false, '', '', null])
+  const hubTree = renderWith(hubStates({ 1: CATALOG }), {})
   assert.ok(JSON.stringify(hubTree).includes('hub.issuePrefix'), '总控行应说明待整理原因')
   assert.ok(JSON.stringify(hubTree).includes('health.code.handoff_too_long'))
 
-  const detailTree = renderWith(['overview', OVERVIEW, false, false, '', null, null, null], { sessionId: 'sess-1' })
+  const detailTree = renderWith(panelStates({ 1: 'overview', 2: OVERVIEW }), { sessionId: 'sess-1' })
   const detailJson = JSON.stringify(detailTree)
   assert.ok(detailJson.includes('health.attention'), '详情应显示待整理卡片标题')
   assert.ok(detailJson.includes('health.code.handoff_too_long'))
   assert.ok(detailJson.includes('health.attentionHint'))
+  assert.equal(detailJson.includes('health.readyHint'), false, '没有“记忆状态良好”卡片')
   assert.ok(detailJson.includes('health.copyPrompt'), '待整理卡片应提供一键复制整理提示')
   assert.ok(detailJson.includes('health.recipient'), '待整理卡片应说明整理指令发给谁')
   assert.ok(detailJson.includes('health.copyHint'), '待整理卡片应说明复制后粘贴到哪里')
@@ -649,7 +810,7 @@ test('总控筛选与排序：按名称/路径和状态筛选，支持排序与�
     ],
   }
   function renderHub(prefs) {
-    const states = [catalog, false, false, '', '', prefs]
+    const states = hubStates({ 1: catalog, 6: prefs })
     let stateIndex = 0
     const createElement = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
     const react = {
@@ -668,9 +829,10 @@ test('总控筛选与排序：按名称/路径和状态筛选，支持排序与�
   }
 
   const defaultJson = JSON.stringify(renderHub(null))
+  const cardOrder = (json) => [...json.matchAll(/fm-project-path","title":"([^"]+)"/g)].map((match) => match[1])
   assert.ok(defaultJson.includes('hub.filterLabel'), '多个项目时显示筛选工具栏')
   assert.ok(defaultJson.includes('hub.sortLabel'))
-  assert.ok(defaultJson.indexOf('E:/work/zeta') < defaultJson.indexOf('E:/work/alpha'), '默认顺序保持后端顺序')
+  assert.deepEqual(cardOrder(defaultJson), ['E:/work/zeta', 'E:/work/alpha', 'E:/work/beta'], '默认顺序保持后端顺序')
 
   const byQuery = JSON.stringify(renderHub({ query: 'alpha', filter: 'all', sort: 'default' }))
   assert.ok(byQuery.includes('E:/work/alpha'))
@@ -679,30 +841,24 @@ test('总控筛选与排序：按名称/路径和状态筛选，支持排序与�
   assert.ok(byQuery.includes('hub.showingCount'))
 
   const byState = JSON.stringify(renderHub({ query: '', filter: 'attention', sort: 'default' }))
-  assert.ok(byState.includes('E:/work/alpha'))
-  assert.equal(byState.includes('E:/work/beta'), false)
+  assert.deepEqual(cardOrder(byState), ['E:/work/alpha'])
 
   const disabledJson = JSON.stringify(renderHub({ query: '', filter: 'disabled', sort: 'default' }))
-  assert.ok(disabledJson.includes('E:/work/beta'), '可按关闭元记忆筛选项目')
+  assert.deepEqual(cardOrder(disabledJson), ['E:/work/beta'], '可按关闭元记忆筛选项目')
   assert.ok(disabledJson.includes('hub.disabledBadge'))
   assert.ok(disabledJson.includes('hub.projectScene'))
-  assert.equal(disabledJson.includes('E:/work/zeta'), false)
-  assert.equal(disabledJson.includes('E:/work/alpha'), false)
   const defaultSceneJson = JSON.stringify(renderHub({ query: '', filter: 'all', sort: 'default' }))
   assert.ok(defaultSceneJson.includes('settings.sceneDev'), '非通用场景在项目元信息中展示')
   assert.equal(defaultSceneJson.includes('hub.projectScene:{"scene":"settings.sceneGeneral"}'), false, '通用场景不额外显示场景标签')
 
   const byRecent = JSON.stringify(renderHub({ query: '', filter: 'all', sort: 'recent' }))
-  assert.ok(byRecent.indexOf('E:/work/alpha') < byRecent.indexOf('E:/work/beta'))
-  assert.ok(byRecent.indexOf('E:/work/beta') < byRecent.indexOf('E:/work/zeta'))
+  assert.deepEqual(cardOrder(byRecent), ['E:/work/alpha', 'E:/work/beta', 'E:/work/zeta'])
 
   const byAttention = JSON.stringify(renderHub({ query: '', filter: 'all', sort: 'attention' }))
-  assert.ok(byAttention.indexOf('E:/work/alpha') < byAttention.indexOf('E:/work/beta'))
-  assert.ok(byAttention.indexOf('E:/work/beta') < byAttention.indexOf('E:/work/zeta'))
+  assert.deepEqual(cardOrder(byAttention), ['E:/work/alpha', 'E:/work/zeta', 'E:/work/beta'], '待整理 > 可正常使用 > 已关闭')
 
   const byName = JSON.stringify(renderHub({ query: '', filter: 'all', sort: 'name' }))
-  assert.ok(byName.indexOf('E:/work/alpha') < byName.indexOf('E:/work/beta'))
-  assert.ok(byName.indexOf('E:/work/beta') < byName.indexOf('E:/work/zeta'))
+  assert.deepEqual(cardOrder(byName), ['E:/work/alpha', 'E:/work/beta', 'E:/work/zeta'])
 
   const noMatch = JSON.stringify(renderHub({ query: 'zzz', filter: 'all', sort: 'default' }))
   assert.ok(noMatch.includes('hub.noMatch'))
@@ -758,10 +914,10 @@ test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入�
   }
 
   const cases = [
-    ['加载中', [null, true, false, '', '', null], (tree) => tree.props['data-view'] === 'hub' && tree.props['data-state'] === 'missing'],
-    ['空目录', [{ ok: true, scope: 'hub', projects: [], status: OVERVIEW.status }, false, false, '', '', null], (tree) => JSON.stringify(tree).includes('hub.empty')],
-    ['项目列表', [CATALOG, false, false, '', '', null], (tree) => tree.props['data-state'] === 'attention' && JSON.stringify(tree).includes('E:/demo/project')],
-    ['进入项目详情', [CATALOG, false, false, '', 'E:/demo/project', null, '', null, null, 'projects', null, 'overview', OVERVIEW, false, false, '', null, null, null], (tree) => tree.props['data-state'] === 'ready' && JSON.stringify(tree).includes('hub.back')],
+    ['加载中', hubStates({}), (tree) => tree.props['data-view'] === 'hub' && tree.props['data-state'] === 'missing'],
+    ['空目录', hubStates({ 1: { ok: true, scope: 'hub', projects: [], status: OVERVIEW.status } }), (tree) => JSON.stringify(tree).includes('hub.empty')],
+    ['项目列表', hubStates({ 1: CATALOG }), (tree) => tree.props['data-state'] === 'attention' && JSON.stringify(tree).includes('E:/demo/project')],
+    ['进入项目详情', [...hubStates({ 1: CATALOG, 5: 'E:/demo/project' }), ...panelStates({ 1: 'overview', 2: OVERVIEW })], (tree) => tree.props['data-state'] === 'ready' && JSON.stringify(tree).includes('hub.back')],
   ]
   for (const [label, states, verify] of cases) {
     const mod = loadClient()
@@ -777,7 +933,7 @@ test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入�
 
   // 对话内视图带 sessionId，仍然直接渲染当前项目的单项目视图。
   const mod = loadClient()
-  const renderer = makeRenderer(['handoff', OVERVIEW, false, false, '', null, null, null])
+  const renderer = makeRenderer(panelStates({ 1: 'handoff', 2: OVERVIEW }))
   const plugin = mod.factory(() => renderer.react)
   const { ctx, registrations } = makeCtx()
   plugin.apply(ctx)
@@ -799,7 +955,8 @@ test('失败路径与口径：错误码文案统一、不可读不误报 404、�
   assert.ok(source.includes("t('error.disabled')"))
   assert.ok(source.includes("t('error.forbidden')"))
   assert.ok(source.includes("t('error.unreadable')"))
-  assert.ok(source.includes("const attentionCount = projects.filter((project) => project.state === 'attention').length"))
+  assert.ok(source.includes("const attentionProjects = projects.filter((project) => stateOf(project) === 'attention')"))
+  assert.ok(source.includes("if (codes.length > 0 && project?.exists === true) return 'attention'"), '总控按待整理 issues 派生状态')
 
   const status = { enabled: true, inject: true, tools: true, maxInjectChars: 600 }
   const base = {
@@ -837,14 +994,14 @@ test('失败路径与口径：错误码文案统一、不可读不误报 404、�
     for (const child of node.children ?? []) walk(child, visit)
   }
 
-  const unreadable = JSON.stringify(mount(['handoff', base, false, false, '', null, null, null], { sessionId: 's1' }))
+  const unreadable = JSON.stringify(mount(panelStates({ 1: 'handoff', 2: base }), { sessionId: 's1' }))
   assert.ok(unreadable.includes('error.unreadable'))
   assert.equal(unreadable.includes('error.route'), false, '记忆不可读不应提示接口 404')
 
   const errorProject = { workspace: 'E:/work/bad', state: 'error', exists: true, entries: 0, chars: 0, totalLines: 0, updatedAt: 1, issues: [] }
-  const attentionProject = { workspace: 'E:/work/todo', state: 'attention', exists: true, entries: 2, chars: 30, totalLines: 2, updatedAt: 2, issues: ['handoff_too_long'] }
+  const attentionProject = { workspace: 'E:/work/todo', state: 'ready', exists: true, entries: 2, chars: 30, totalLines: 2, updatedAt: 2, issues: ['handoff_too_long'], review: { count: 1, issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] } }
   const catalog = { ok: true, scope: 'hub', status, projects: [attentionProject, errorProject] }
-  const hub = mount([catalog, false, false, '', '', { query: '', filter: 'attention', sort: 'default' }])
+  const hub = mount(hubStates({ 1: catalog, 6: { query: '', filter: 'attention', sort: 'default' } }))
   assert.equal(hub.props['data-state'], 'attention')
   const hubJson = JSON.stringify(hub)
   assert.ok(hubJson.includes('E:/work/todo'))
@@ -861,9 +1018,187 @@ test('失败路径与口径：错误码文案统一、不可读不误报 404、�
   })
   assert.equal(attentionValue, 1, '需整理统计只计算 attention，不把 error 算进去')
 
-  const errorOnly = mount([{ ...catalog, projects: [errorProject] }, false, false, '', '', null])
+  const errorOnly = mount(hubStates({ 1: { ...catalog, projects: [errorProject] } }))
   assert.equal(errorOnly.props['data-state'], 'error')
-  const errorFiltered = JSON.stringify(mount([catalog, false, false, '', '', { query: '', filter: 'other', sort: 'default' }]))
+  const errorFiltered = JSON.stringify(mount(hubStates({ 1: catalog, 6: { query: '', filter: 'other', sort: 'default' } })))
   assert.ok(errorFiltered.includes('E:/work/bad'))
   assert.equal(errorFiltered.includes('E:/work/todo'), false)
+})
+test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主动沉淀与待整理提示词入口', async () => {
+  let mod = null
+  const storage = new Map()
+  const documentListeners = {}
+  const winListeners = {}
+  const sandboxWindow = {
+    __ModuleLoader__: { load(definition) { mod = definition } },
+    innerWidth: 1280,
+    localStorage: {
+      getItem(key) { return storage.has(key) ? storage.get(key) : null },
+      setItem(key, value) { storage.set(key, String(value)) },
+      removeItem(key) { storage.delete(key) },
+    },
+    addEventListener(name, fn) { (winListeners[name] ??= []).push(fn) },
+    removeEventListener(name, fn) { winListeners[name] = (winListeners[name] ?? []).filter((item) => item !== fn) },
+  }
+  const sandboxDocument = {
+    createElement: () => ({ dataset: {}, textContent: '', remove() {} }),
+    head: { appendChild() {} },
+    addEventListener(name, fn) { (documentListeners[name] ??= []).push(fn) },
+    removeEventListener(name, fn) { documentListeners[name] = (documentListeners[name] ?? []).filter((item) => item !== fn) },
+  }
+  let sse = null
+  class FakeEventSource {
+    constructor(url) { this.url = url; this.closed = false; sse = this }
+    close() { this.closed = true }
+  }
+  const overview = {
+    ok: true,
+    workspace: 'E:/demo',
+    file: 'PROJECT_MEMORY.md',
+    handoff: '- 目标 测试',
+    handoffTitle: '接手',
+    hasProjectFiles: false,
+    review: { count: 1, issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] },
+    projectSettings: { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false },
+    tree: { exists: true, unreadable: false, entries: 2, chars: 50, totalLines: 4, updatedAt: Date.now(), sections: [] },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+  }
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => overview })
+  const vm2 = await import('node:vm')
+  vm2.runInNewContext(source, {
+    window: sandboxWindow,
+    console,
+    URLSearchParams,
+    setTimeout,
+    clearTimeout,
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    EventSource: FakeEventSource,
+    AbortController,
+    fetch: fetchImpl,
+    document: sandboxDocument,
+  }, { filename: 'client.js' })
+  assert.ok(mod !== null)
+
+  const stateSlots = []
+  const refSlots = []
+  const callbackSlots = []
+  const effectSlots = []
+  let stateCursor = 0
+  let refCursor = 0
+  let callbackCursor = 0
+  let effectCursor = 0
+  let queuedEffects = []
+  const react = {
+    createElement: (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children }),
+    useState: (initial) => {
+      const i = stateCursor
+      stateCursor += 1
+      if (!(i in stateSlots)) stateSlots[i] = typeof initial === 'function' ? initial() : initial
+      return [stateSlots[i], (next) => { stateSlots[i] = typeof next === 'function' ? next(stateSlots[i]) : next }]
+    },
+    useRef: (initial) => {
+      const i = refCursor
+      refCursor += 1
+      if (!(i in refSlots)) refSlots[i] = { current: typeof initial === 'function' ? initial() : initial }
+      return refSlots[i]
+    },
+    useCallback: (fn, deps) => {
+      const i = callbackCursor
+      callbackCursor += 1
+      const prev = callbackSlots[i]
+      const changed = prev === undefined || deps === undefined || prev.deps.length !== deps.length || prev.deps.some((value, index) => !Object.is(value, deps[index]))
+      if (changed) callbackSlots[i] = { fn, deps: deps ?? [] }
+      return callbackSlots[i].fn
+    },
+    useEffect: (fn, deps) => {
+      const i = effectCursor
+      effectCursor += 1
+      const prev = effectSlots[i]
+      const changed = prev === undefined || deps === undefined || prev.deps.length !== deps.length || prev.deps.some((value, index) => !Object.is(value, deps[index]))
+      if (changed) {
+        effectSlots[i] = { deps: deps ?? [] }
+        queuedEffects.push(fn)
+      }
+    },
+  }
+  const plugin = mod.factory(() => react)
+  const { ctx, registrations } = makeCtx()
+  plugin.apply(ctx)
+  const component = registrations.find((entry) => entry.options.name === 'conversation.session.header.utilities').component
+  const props = {
+    t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+    open: () => {},
+    sessionId: 'sess-1',
+    useSessions: (selector) => selector({ byId: { 'sess-1': { blank: false, header: { cwd: 'E:/demo' } } } }),
+  }
+  let lastTree = null
+  const render = () => {
+    stateCursor = 0
+    refCursor = 0
+    callbackCursor = 0
+    effectCursor = 0
+    const tree = component(props)
+    lastTree = tree
+    const effects = queuedEffects
+    queuedEffects = []
+    for (const fn of effects) fn()
+    return tree
+  }
+  const settle = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    render()
+    render()
+  }
+  const find = (node, predicate, out = []) => {
+    if (node === null || typeof node !== 'object') return out
+    if (predicate(node)) out.push(node)
+    for (const child of node.children ?? []) find(child, predicate, out)
+    return out
+  }
+  const dotOf = (tree) => find(tree, (node) => node.props?.className === 'fm-hbtn-dot')[0]
+  const textOf = (tree) => JSON.stringify(tree)
+
+  render()
+  await settle()
+  assert.ok(sse, '建立 SSE 连接')
+  assert.ok(sse.url.includes('/dsh-meta-memory/api/events?session=sess-1'))
+  assert.equal(dotOf(lastTree).props['data-state'], 'ready', '已有记忆的圆点显示蓝色可正常使用')
+
+  const button = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
+  button.props.onClick()
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  render()
+  const menu = find(lastTree, (node) => node.props?.className === 'fm-hmenu')[0]
+  assert.ok(menu, '点击按钮展开菜单')
+  assert.equal(menu.props['data-open'], 'true')
+  const menuJson = JSON.stringify(menu)
+  assert.ok(menuJson.includes('menu.open'), '菜单包含打开元记忆面板')
+  assert.ok(menuJson.includes('menu.sediment'), '菜单包含主动沉淀入口')
+  assert.ok(menuJson.includes('menu.remember'), '菜单包含记住这条入口')
+  assert.ok(menuJson.includes('menu.statusTidy'), '有待整理项时显示提示')
+  assert.ok(menuJson.includes('menu.tidy'), '提供复制整理提示词按钮')
+  assert.ok(menuJson.includes('menu.statusReady'), '状态行显示已启用条目数')
+  assert.equal(find(menu, (node) => node.props?.className === 'fm-hmenu-status-dot')[0].props['data-state'], 'ready')
+  assert.ok(source.includes('tidyPrompt(tr, activeWorkspace, reviewLabels)'), '复制整理提示词时使用当前语言与可读原因')
+
+  // 模拟本轮写入：写入中 → 成功
+  sse.onmessage({ data: JSON.stringify({ type: 'write-start', workspace: 'E:/demo', title: '决定', mode: 'replace' }) })
+  render()
+  assert.equal(dotOf(lastTree).props['data-state'], 'writing', '写入时圆点进入写入中')
+  assert.ok(textOf(lastTree).includes('menu.statusWriting'), '菜单状态行显示正在写入')
+  assert.ok(textOf(lastTree).includes('决定'))
+
+  sse.onmessage({ data: JSON.stringify({ type: 'write-end', workspace: 'E:/demo', title: '决定', ok: true, revision: 'r2' }) })
+  render()
+  assert.equal(dotOf(lastTree).props['data-state'], 'success', '写入成功后短暂显示成功态')
+  assert.ok(textOf(lastTree).includes('menu.statusSuccess'))
+  // 再次写入开始会清掉成功态定时器，避免测试等待 1.6s
+  sse.onmessage({ data: JSON.stringify({ type: 'write-start', workspace: 'E:/demo', title: '下一步' }) })
+  render()
+  assert.equal(dotOf(lastTree).props['data-state'], 'writing')
+
+  sse.onerror()
+  assert.equal(sse.closed, true, 'SSE 出错后关闭且不重连')
+  assert.ok(source.includes('new EventSource('), '客户端使用 SSE 而非轮询')
+  assert.ok(source.includes("tr('menu.tidy')") && source.includes("menu.copiedSediment"), '菜单复制反馈使用本地化文案')
 })

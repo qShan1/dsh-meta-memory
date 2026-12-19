@@ -9,13 +9,15 @@
         # 注入：只注入一段很短的提示（用法 + 接手区 + 其余标题）；项目里没有 PROJECT_MEMORY.md 时不注入。
         inject: true
         maxInjectChars: 600
-        # 模型工具：meta_memory_search / read / list / health / update / habit；设置工具 meta_memory_settings 每次调用先发用户确认卡，需选“允许一次”。
+        # 模型工具：meta_memory_search / list / read / update / habit；设置工具 meta_memory_settings 每次调用先发用户确认卡，需选“允许一次”。
         tools: true
+        # 子智能体记忆策略：readonly（默认，只读）/ off（不注入且禁用工具）/ inherit（与主会话一致）。
+        subagentMode: readonly
         # 面板接口：/dsh-meta-memory/api/*（含插件设置保存）。
         httpApi: true
         # 可选：自动累积跨项目用户习惯（写入 ~/.dsh/meta-memory/USER_HABITS.md）。
         autoHabits: false
-        # 可选：自进化，提示智能体在合适时机按健康检查自动整理记忆。
+        # 可选：自进化，提示智能体在合适时机用 list/read 复查并自行整理过时或矛盾内容。
         autoEvolve: false
         # 可选：记忆瘦身上限（字符）；超过时注入提示智能体整理；0 表示不限制（默认关闭）。
         memoryLimitChars: 0
