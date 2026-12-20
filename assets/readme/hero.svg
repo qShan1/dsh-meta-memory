@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">元记忆 dsh-meta-memory：DeepSeek Harness 的项目记忆插件</title>
+  <desc id="hero-desc">左侧是项目名与一句说明：让每个新会话从上次停下的地方继续。右侧是 PROJECT_MEMORY.md 接手区与 .projectmemory/ 主题分片的示意卡片。</desc>
+
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="380" rx="26" fill="#171b22"/>
+  <rect x="1" y="1" width="1198" height="378" rx="25" fill="none" stroke="#2b3443" stroke-width="1.5"/>
+
+  <g id="brand-mark" transform="translate(64 48) scale(0.6875)">
+    <rect x="0" y="0" width="64" height="64" rx="14" fill="#1c1f26" stroke="#303a49" stroke-width="2"/>
+    <path d="M18 16h20l10 10v22a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V18a2 2 0 0 1 2-2z" fill="none" stroke="#e8ecf4" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M38 16v10h10" fill="none" stroke="#e8ecf4" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M23 34h18M23 40h12" stroke="#6ea8ff" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <g id="title-block">
+    <text x="122" y="70" class="mono" font-size="18" font-weight="600" letter-spacing="1.6" fill="#6ea8ff">DSH PLUGIN · PROJECT MEMORY</text>
+    <text x="64" y="154" class="sans" font-size="64" font-weight="700" fill="#f2f5fa">元记忆</text>
+    <text x="276" y="150" class="mono" font-size="23" font-weight="500" fill="#96a5b8">dsh-meta-memory</text>
+    <text x="64" y="218" class="sans" font-size="27" font-weight="600" fill="#eef2f8">让每个新会话，从上次停下的地方继续。</text>
+    <text x="64" y="258" class="sans" font-size="19.5" fill="#9eabbc">把接手区、决定和偏好写进本地 Markdown。</text>
+    <text x="64" y="288" class="sans" font-size="19.5" fill="#9eabbc">新会话自动注入，界面可查、可改、可回滚。</text>
+
+    <circle cx="69" cy="336" r="4" fill="#6ea8ff"/>
+    <text x="84" y="342" class="sans" font-size="18" fill="#aeb9c8">本地 Markdown　·　短提示注入　·　可回滚　·　MCP</text>
+  </g>
+
+  <g id="memory-card" transform="translate(704 44)">
+    <rect x="0" y="0" width="432" height="300" rx="22" fill="#1f2632" stroke="#303a49" stroke-width="1.5"/>
+
+    <g id="card-file">
+      <rect x="26" y="22" width="22" height="27" rx="5" fill="none" stroke="#6ea8ff" stroke-width="1.8"/>
+      <path d="M31 32h12M31 38h9" stroke="#6ea8ff" stroke-width="1.6" stroke-linecap="round" opacity=".65"/>
+    </g>
+    <text x="60" y="42" class="mono" font-size="18.5" font-weight="600" fill="#dce6f3">PROJECT_MEMORY.md</text>
+
+    <g id="status-pill">
+      <rect x="306" y="19" width="100" height="31" rx="15.5" fill="#20352e" stroke="#2e5647" stroke-width="1.2"/>
+      <circle cx="323" cy="34.5" r="4" fill="#74d9a6"/>
+      <text x="335" y="41" class="sans" font-size="17.5" font-weight="600" fill="#9be6c2">已启用</text>
+    </g>
+
+    <g id="handoff-note">
+      <rect x="24" y="62" width="384" height="112" rx="14" fill="#151a22" stroke="#2a3342" stroke-width="1.2"/>
+      <text x="42" y="88" class="mono" font-size="18" font-weight="600" fill="#6ea8ff">## 接手</text>
+      <text x="42" y="118" class="mono" font-size="18.5" fill="#ccd7e6">- 目标　完成导出模块分页</text>
+      <text x="42" y="145" class="mono" font-size="18.5" fill="#ccd7e6">- 下一步　从 src/export.js 开始</text>
+    </g>
+
+    <g id="fragments">
+      <path d="M40 178v18" stroke="#6ea8ff" stroke-width="1.5" opacity=".55"/>
+      <circle cx="40" cy="200" r="3.2" fill="#6ea8ff"/>
+      <text x="52" y="205" class="mono" font-size="18" font-weight="600" fill="#93a2b6">.projectmemory/</text>
+
+      <rect x="24" y="220" width="180" height="40" rx="11" fill="#222b38" stroke="#303d4e" stroke-width="1.2"/>
+      <circle cx="40" cy="240" r="3.4" fill="#6ea8ff"/>
+      <text x="52" y="246" class="sans" font-size="17.5" fill="#d5dfed">决定 · SQLite</text>
+
+      <rect x="216" y="220" width="192" height="40" rx="11" fill="#222b38" stroke="#303d4e" stroke-width="1.2"/>
+      <circle cx="232" cy="240" r="3.4" fill="#e8b86a"/>
+      <text x="244" y="246" class="sans" font-size="17.5" fill="#d5dfed">偏好 · 结论先行</text>
+    </g>
+
+    <text x="24" y="284" class="sans" font-size="17" fill="#8594a8">新会话只需读接手区，细节按需检索</text>
+  </g>
+</svg>

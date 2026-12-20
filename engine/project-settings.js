@@ -3,9 +3,10 @@
 // 不是记忆事实源，不参与检索与记忆快照；文件不存在时返回默认设置，读取不创建文件。
 // 只允许白名单字段，写入走与记忆相同的项目锁和原子替换。
 
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { SHARD_DIR, handoffTitleForLanguage, readMemory, redactLocalPaths, saveMemory } from './store.js'
+import { MEMORY_FILE, SHARD_DIR, handoffTitleForLanguage, readMemory, redactLocalPaths, saveMemory } from './store.js'
+import { invalidateMemory } from './snapshot.js'
 import { atomicWrite, withLock } from './fsutil.js'
 import {
   CUSTOM_GUIDANCE_LIMIT, DEFAULT_CAPTURE_MODE, DEFAULT_MEMORY_LANGUAGE, DEFAULT_SCENE, EXTRA_GUIDANCE_LIMIT,
@@ -16,6 +17,9 @@ import {
 export const PROJECT_SETTINGS_FILE = 'settings.json'
 export const PROJECT_SETTINGS_VERSION = 1
 export const PROJECT_MEMORY_LIMIT_MAX = 100000
+export const HISTORY_RETENTION_OPTIONS = Object.freeze([0, 3, 7, 30])
+export const TIDY_REMINDER_OPTIONS = Object.freeze([0, 7, 10, 14, 30])
+export const DEFAULT_TIDY_REMINDER_DAYS = 10
 export const INITIAL_HANDOFF_BODY = '- 目标　（待补充：当前项目要完成的目标）\n- 下一步　（待填写：从哪里开始）'
 export const INITIAL_HANDOFF_BODY_EN = '- Goal　(TBD: what this project should accomplish)\n- Next　(TBD: where to start)'
 
@@ -37,6 +41,9 @@ export function defaultProjectSettings() {
     autoHabits: false,
     autoEvolve: false,
     memoryLimitChars: 0,
+    historyRetentionDays: 0,
+    decayEnabled: true,
+    tidyReminderDays: DEFAULT_TIDY_REMINDER_DAYS,
     exists: false,
   }
 }
@@ -62,6 +69,9 @@ export function readProjectSettings(root) {
       memoryLimitChars: typeof raw.memoryLimitChars === 'number' && Number.isFinite(raw.memoryLimitChars)
         ? Math.max(0, Math.min(PROJECT_MEMORY_LIMIT_MAX, Math.round(raw.memoryLimitChars)))
         : 0,
+      historyRetentionDays: HISTORY_RETENTION_OPTIONS.includes(raw.historyRetentionDays) ? raw.historyRetentionDays : 0,
+      decayEnabled: raw.decayEnabled !== false,
+      tidyReminderDays: TIDY_REMINDER_OPTIONS.includes(raw.tidyReminderDays) ? raw.tidyReminderDays : DEFAULT_TIDY_REMINDER_DAYS,
       exists: true,
     }
   } catch {
@@ -112,6 +122,19 @@ export function parseProjectSettingsPatch(input) {
         return { error: `memoryLimitChars 必须在 0–${PROJECT_MEMORY_LIMIT_MAX} 之间（0 表示不限制）。` }
       }
       patch.memoryLimitChars = rounded
+    } else if (key === 'historyRetentionDays') {
+      if (!Number.isInteger(value) || !HISTORY_RETENTION_OPTIONS.includes(value)) {
+        return { error: `historyRetentionDays 只能是 ${HISTORY_RETENTION_OPTIONS.join(' / ')}（0 表示不按天清理）。` }
+      }
+      patch.historyRetentionDays = value
+    } else if (key === 'decayEnabled') {
+      if (typeof value !== 'boolean') return { error: 'decayEnabled 必须是布尔值。' }
+      patch.decayEnabled = value
+    } else if (key === 'tidyReminderDays') {
+      if (!Number.isInteger(value) || !TIDY_REMINDER_OPTIONS.includes(value)) {
+        return { error: `tidyReminderDays 只能是 ${TIDY_REMINDER_OPTIONS.join(' / ')}（0 表示不提醒）。` }
+      }
+      patch.tidyReminderDays = value
     } else {
       return { error: `不支持修改项目设置项 ${key}。` }
     }
@@ -141,6 +164,9 @@ export async function updateProjectSettings(root, input) {
         autoHabits: parsed.patch.autoHabits !== undefined ? parsed.patch.autoHabits : current.autoHabits,
         autoEvolve: parsed.patch.autoEvolve !== undefined ? parsed.patch.autoEvolve : current.autoEvolve,
         memoryLimitChars: parsed.patch.memoryLimitChars !== undefined ? parsed.patch.memoryLimitChars : current.memoryLimitChars,
+        historyRetentionDays: parsed.patch.historyRetentionDays !== undefined ? parsed.patch.historyRetentionDays : current.historyRetentionDays,
+        decayEnabled: parsed.patch.decayEnabled !== undefined ? parsed.patch.decayEnabled : current.decayEnabled,
+        tidyReminderDays: parsed.patch.tidyReminderDays !== undefined ? parsed.patch.tidyReminderDays : current.tidyReminderDays,
       }
       atomicWrite(projectSettingsPath(root), `${JSON.stringify(next, null, 2)}\n`)
       return { ok: true, projectSettings: { ...next, exists: true } }
@@ -171,6 +197,38 @@ export async function initializeProjectMemory(root) {
   })
   if (!saved.ok) return { ok: false, code: 'WRITE_FAILED', message: saved.message }
   return { ok: true }
+}
+
+/** 删除项目记忆：移除 PROJECT_MEMORY.md 与整个 .projectmemory 目录（含设置、历史、项目级习惯）。
+ *  不删除项目目录里的其他文件；先做路径安全校验，返回实际删除的路径数量。 */
+export async function deleteProjectMemory(root) {
+  if (typeof root !== 'string' || root.trim() === '') {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少项目目录。' }
+  }
+  const dir = root.trim()
+  try {
+    return await withLock(dir, async () => {
+      let removed = 0
+      const memoryPath = join(dir, MEMORY_FILE)
+      const shardPath = join(dir, SHARD_DIR)
+      if (existsSync(memoryPath)) {
+        rmSync(memoryPath, { force: true })
+        removed += 1
+      }
+      if (existsSync(shardPath)) {
+        rmSync(shardPath, { recursive: true, force: true })
+        removed += 1
+      }
+      invalidateMemory(dir)
+      return { ok: true, removed, workspace: dir }
+    })
+  } catch (error) {
+    return {
+      ok: false,
+      code: error?.code === 'LOCK_TIMEOUT' ? 'LOCK_TIMEOUT' : 'DELETE_FAILED',
+      message: `项目记忆没能删除：${redactLocalPaths(error instanceof Error ? error.message : String(error))}`,
+    }
+  }
 }
 
 /** 判断项目是否已有文件/目录（忽略 .git、node_modules、.projectmemory 等），用于决定是否提供可选的初稿生成入口。 */

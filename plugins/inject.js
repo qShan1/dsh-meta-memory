@@ -143,6 +143,69 @@ export function buildBlock(workspace, options = {}) {
   return clip(lines.join('\n'), budget)
 }
 
+/** 解析当前配置 + 项目设置，按与注入完全相同的规则构建预览块（只读、不冻结）。 */
+export function previewProjectInjection(workspace, config) {
+  const budget = Number.isFinite(config?.maxInjectChars) ? config.maxInjectChars : 600
+  const injectEnabled = config?.enabled !== false && config?.inject !== false
+  const globalHabits = config?.autoHabits === true
+  const globalAutoEvolve = config?.autoEvolve === true
+  const globalMemoryLimit = Number.isFinite(config?.memoryLimitChars) ? config.memoryLimitChars : 0
+  let projectSettings = {
+    enabled: true, scene: 'general', customGuidance: '',
+    memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard',
+    autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false,
+  }
+  try { projectSettings = readProjectSettings(workspace) } catch { /* 项目设置不可读时按默认值 */ }
+  const projectEnabled = projectSettings.enabled !== false
+  const projectHabits = projectSettings.autoHabits === true
+  const autoEvolve = projectSettings.exists === true ? projectSettings.autoEvolve === true : globalAutoEvolve
+  const memoryLimitChars = projectSettings.exists === true ? projectSettings.memoryLimitChars : globalMemoryLimit
+  let habits = ''
+  if (projectHabits) {
+    try { habits = readProjectHabits(workspace).body } catch { /* 项目习惯不可读时仍注入指令 */ }
+  }
+  let globalHabitBody = ''
+  if (globalHabits) {
+    try { globalHabitBody = readHabits().body } catch { /* 全局习惯不可读时仍注入指令 */ }
+  }
+  const memory = readMemory(workspace)
+  let text = ''
+  if (injectEnabled) {
+    text = buildBlock(workspace, {
+      maxInjectChars: budget,
+      autoHabits: projectHabits,
+      habits,
+      globalHabits,
+      globalHabitBody,
+      autoEvolve,
+      memoryLimitChars,
+      projectEnabled,
+      scene: projectSettings.scene,
+      customGuidance: projectSettings.customGuidance,
+      memoryLanguage: projectSettings.memoryLanguage,
+      extraGuidance: projectSettings.extraGuidance,
+      captureMode: projectSettings.captureMode,
+      subagentReadOnly: false,
+    })
+  }
+  return {
+    text,
+    chars: text.length,
+    budget,
+    truncated: text.length >= budget,
+    injectEnabled,
+    projectEnabled,
+    memoryExists: memory.exists === true,
+    entries: memory.sections?.length ?? 0,
+    projectHabits,
+    globalHabits,
+    autoEvolve,
+    memoryLimitChars,
+    decayEnabled: projectSettings.decayEnabled !== false,
+    tidyReminderDays: projectSettings.tidyReminderDays,
+  }
+}
+
 export function apply({ ctx, config, log }) {
   const prompt = service(ctx, 'systemPrompt')
   if (prompt === undefined || typeof prompt.section !== 'function') {

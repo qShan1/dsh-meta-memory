@@ -69,7 +69,7 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 六个工具 + 十一条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 六个工具 + 十六条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
@@ -81,7 +81,7 @@ test('注册：一段注入 + 六个工具 + 十一条路由，不注册直写�
     assert.equal(s.host.tools.has('meta_memory_health'), false, '不再提供健康检查工具')
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
     assert.deepEqual([...s.host.routes.keys()].sort(), [
-      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/habits', '/dsh-meta-memory/api/history', '/dsh-meta-memory/api/history-restore', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update',
+      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/habits', '/dsh-meta-memory/api/history', '/dsh-meta-memory/api/history-clear', '/dsh-meta-memory/api/history-restore', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/injection-preview', '/dsh-meta-memory/api/memory-delete', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/rules', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update', '/dsh-meta-memory/api/workspace-hide',
     ])
     assert.equal(s.host.guards.length, 0, '不再拦截直接编辑文件，避免与时间线等插件冲突')
     for (const route of s.host.routes.values()) {

@@ -94,6 +94,37 @@ export function recordHistory(root, memory, meta = {}) {
   }
 }
 
+/** 按保留天数清理过期快照；retentionDays <= 0 时不清理，返回删除数量。 */
+export function pruneHistory(root, retentionDays, now = Date.now()) {
+  const days = Number(retentionDays)
+  if (!Number.isFinite(days) || days <= 0) return 0
+  const cutoff = (Number.isFinite(now) ? now : Date.now()) - days * 24 * 60 * 60 * 1000
+  let removed = 0
+  for (const row of sortedSnapshotFiles(root)) {
+    const time = Number(row.snapshot?.time) || 0
+    if (time > 0 && time < cutoff) {
+      try {
+        unlinkSync(join(historyDir(root), row.name))
+        removed += 1
+      } catch { /* 忽略清理失败 */ }
+    }
+  }
+  return removed
+}
+
+/** 清空当前项目的全部历史快照，返回删除数量；当前记忆正文不受影响。 */
+export function clearHistory(root) {
+  const rows = sortedSnapshotFiles(root)
+  let removed = 0
+  for (const row of rows) {
+    try {
+      unlinkSync(join(historyDir(root), row.name))
+      removed += 1
+    } catch { /* 忽略清理失败 */ }
+  }
+  return removed
+}
+
 /** 按时间倒序列出历史快照摘要（不返回正文）。 */
 export function listHistory(root, limit = HISTORY_LIMIT) {
   const max = Number.isFinite(Number(limit)) ? Math.max(0, Math.min(HISTORY_LIMIT, Math.trunc(Number(limit)))) : HISTORY_LIMIT

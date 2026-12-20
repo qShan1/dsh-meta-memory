@@ -430,7 +430,13 @@ test('样式：官方主题令牌；状态用静态符号表示，不保留持�
   ]) {
     assert.ok(css.includes(marker), `样式应包含 ${marker}`)
   }
-  for (const forbidden of ['@keyframes fm-flow', '@keyframes fm-orbit', 'animation:fm-flow', '@keyframes fm-breathe', 'animation:fm-breathe']) {
+  for (const forbidden of ['@keyframes fm-orbit', 'animation:fm-orbit', '@keyframes fm-breathe', 'animation:fm-breathe']) {
+    assert.equal(css.includes(forbidden), false, `不应保留持续循环装饰动画 ${forbidden}`)
+  }
+  for (const marker of ['@keyframes fm-stream-dash', '.fm-flow-band', '.fm-overview-stream', '.fm-flow-band.is-static .fm-flow-pulse']) {
+    assert.ok(css.includes(marker), `概览流式轨迹应包含受控流线样式 ${marker}`)
+  }
+  for (const forbidden of ['__removed__']) {
     assert.equal(css.includes(forbidden), false, `不应保留持续循环装饰动画 ${forbidden}`)
   }
   for (const marker of ['@keyframes fm-ambient-halo', '@keyframes fm-ambient-glow', '@keyframes fm-kao-blink', '@keyframes fm-kao-mouth-idle']) {
@@ -512,7 +518,7 @@ test('界面偏好：按项目路径保存与读取，不读全局默认键', ()
   assert.ok(source.includes('function prefsStorageKey(workspace)'))
 })
 
-test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好与场景按项目保存，自定义说明可保存', () => {
+test('设置页与概览：规则卡片移到概览并支持编辑，标明偏好与场景按项目保存，自定义说明可保存', () => {
   const overview = {
     ok: true,
     revision: 'abc123',
@@ -548,11 +554,27 @@ test('设置页：只读展示全局/项目级 AGENTS.md，标明偏好与场景
   const view = registrations.find((entry) => entry.options.name === 'conversation.view').component
   const tree = view({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), sessionId: 'sess-1', workspace: 'E:/demo/project' })
   const json = JSON.stringify(tree)
-  assert.ok(json.includes('settings.rules'))
-  assert.ok(json.includes('C:/Users/demo/.dsh/AGENTS.md'), '应显示全局 AGENTS.md 路径')
-  assert.ok(json.includes('E:/demo/project/AGENTS.md'), '应显示项目级 AGENTS.md 路径')
-  assert.ok(json.includes('settings.rulesPresent'))
-  assert.ok(json.includes('settings.rulesMissing'))
+  assert.equal(json.includes('settings.rules'), false, '规则文件不再放在项目设置里')
+  assert.equal(json.includes('C:/Users/demo/.dsh/AGENTS.md'), false, '设置页不再重复展示 AGENTS.md 路径')
+  const overviewStates = [...states]
+  overviewStates[1] = 'overview'
+  let overviewIndex = 0
+  const overviewReact = {
+    ...react,
+    useState: () => { const value = overviewStates[overviewIndex]; overviewIndex += 1; return [value, () => {}] },
+  }
+  const overviewMod = loadClient()
+  const overviewPlugin = overviewMod.factory(() => overviewReact)
+  const overviewCtx = makeCtx()
+  overviewPlugin.apply(overviewCtx.ctx)
+  const overviewView = overviewCtx.registrations.find((entry) => entry.options.name === 'conversation.view').component
+  const overviewTree = overviewView({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), sessionId: 'sess-1', workspace: 'E:/demo/project' })
+  const overviewJson = JSON.stringify(overviewTree)
+  assert.ok(overviewJson.includes('settings.rules') && overviewJson.includes('fm-rules-card'), '概览展示规则文件卡片')
+  assert.ok(overviewJson.includes('settings.rulesProject'), '项目概览规则卡片直接绑定项目级规则，不再切换全局/项目')
+  assert.equal(overviewJson.includes('settings.rulesGlobal'), false, '项目概览不再出现全局规则切换按钮')
+  assert.equal(overviewJson.includes('fm-rule-preview'), false, '规则预览默认收起，点击查看或编辑后展开')
+  assert.ok(overviewJson.includes('settings.rulesEdit') && source.includes('`${API}/rules${buildParams()}`'), '规则卡片提供编辑入口并接入 /rules 接口')
   assert.ok(json.includes('settings.prefsScope'))
   assert.ok(json.includes('settings.language'), '设置页提供插件界面语言设置项')
   assert.ok(json.includes('settings.languageZh'))
@@ -1164,7 +1186,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const kaomojiRadio = radios.find((node) => JSON.stringify(node.children).includes('settings.statusDisplayKaomoji'))
   assert.ok(kaomojiRadio, '状态按钮显示方式提供动态颜文字选项')
   kaomojiRadio.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji' }, '状态按钮显示方式保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true }, '状态按钮显示方式保存到全局偏好')
   assert.ok(source.includes("const GLOBAL_UI_KEY = 'dsh-meta-memory:ui-global'"))
   assert.ok(source.includes('function normalizeStatusDisplay'))
   assert.ok(source.includes('KAOMOJI_CYCLE') && source.includes('KAOMOJI_BY_PHASE'))
@@ -1461,8 +1483,8 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
 
   // 更新后首次打开：公告弹窗展示全部历史公告，最新版在底部，支持滚动与关闭
   const popupTree = renderMain({
-    14: 'zh',
-    15: {
+    19: 'zh',
+    20: {
       current: '1.2.3',
       items: [
         { id: '1.2.3', version: '1.2.3', date: '2026-12-20', title: { zh: '元记忆 1.2.3 已发布' }, body: { zh: '公告弹窗测试正文' } },
@@ -1628,7 +1650,10 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   historyStates[28] = 0
   const historyTree = renderMain(historyStates, { sessionId: 'sess-1' })
   const historyJson = JSON.stringify(historyTree)
-  assert.ok(historyJson.includes('history.viewDiff'), '历史面板提供查看差异入口')
+  assert.ok(historyJson.includes('history.hideDiff'), '已展开的历史行显示收起差异入口')
+  assert.ok(historyJson.includes('history.retention') && historyJson.includes('history.clear'), '历史面板提供自动清理与清空历史入口')
+  assert.ok(historyJson.includes('"aria-expanded":"true"'), '展开的历史行标记 aria-expanded')
+  assert.ok(source.includes('if (selectedRef.current === id) closeDetail()'), '再次点击查看差异会收起而不是重新请求')
   assert.ok(historyJson.includes('history.restore'), '历史面板提供回滚入口')
   assert.ok(historyJson.includes('history.confirmRestore') && historyJson.includes('history.restoreWarning'), '回滚需要二次确认')
   assert.ok(historyJson.includes('fm-hist-line-del') && historyJson.includes('fm-hist-line-add'), '差异逐行渲染删除与新增')
@@ -1638,6 +1663,62 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   assert.ok(source.includes('.fm-status-copy-stack') && source.includes('.fm-status-preview-sub.is-on'), '外观预览说明交叉淡入避免高度跳动')
   assert.ok(source.includes('.fm-kao-eye{transform-origin:center 55%;animation:fm-kao-blink'), '动态颜文字保留固定括号并自然眨眼')
   assert.ok(source.includes('const changed = bodyText !== savedText'), '习惯编辑器基于安全文本判断修改状态')
+
+  // 概览：分类之间加入流式轨迹，底部留白有轻量流线，标签与目录分工明确
+  const flowStates = [...PANEL_BASE_STATES]
+  flowStates[1] = 'overview'
+  flowStates[2] = {
+    ...overview,
+    tree: {
+      exists: true, unreadable: false, entries: 4, chars: 200, totalLines: 8, updatedAt: 1766196000000,
+      sections: [
+        { title: '决定：使用 SQLite', body: '选型原因', time: 1766196000000 },
+        { title: '接手：继续导出模块', body: '下一步', time: 1766196000000 },
+        { title: '目标：支持筛选', body: '验收标准', time: 1766196000000 },
+        { title: '偏好：先给结论', body: '表达方式', time: 1766196000000 },
+      ],
+    },
+  }
+  const flowTree = renderMain(flowStates, { sessionId: 'sess-1' })
+  const flowJson = JSON.stringify(flowTree)
+  assert.ok(flowJson.includes('fm-flow-card') && flowJson.includes('fm-cat-flow'), '概览在分类卡片内融合记忆流区域')
+  assert.ok(flowJson.includes('fm-cat-node') && !flowJson.includes('fm-cat-lines'), '记忆流节点直接携带连接线，不再叠加独立 SVG 覆盖层')
+  assert.ok(source.includes('.fm-cat-node::after') && source.includes('.fm-neural-node::after'), '分类与神经流连接线跟随节点自身布局绘制')
+  assert.equal(flowJson.includes('fm-overview-stream'), false, '概览不再保留重复的独立记忆流层')
+  assert.ok(source.includes('@keyframes fm-stream-dash') && source.includes('fm-cat-burst'), '流线与写入脉冲由样式表驱动动画')
+
+  // 概览：新鲜度可点击查看具体条目，并与本地注入预览 / 接手区原文做出区分
+  const day = 86400000
+  const now = Date.now()
+  const decayStates = [...PANEL_BASE_STATES]
+  decayStates[1] = 'overview'
+  decayStates[2] = {
+    ...overview, review: { issues: [] }, issues: [],
+    projectSettings: { enabled: true, decayEnabled: true, tidyReminderDays: 10 },
+    tree: {
+      exists: true, unreadable: false, entries: 3, chars: 120, totalLines: 6, updatedAt: now,
+      sections: [
+        { title: '新鲜条目', lines: 2, chars: 40, updatedAt: now },
+        { title: '变淡条目', lines: 2, chars: 40, updatedAt: now - 20 * day },
+        { title: '沉睡条目', lines: 2, chars: 40, updatedAt: now - 60 * day },
+      ],
+    },
+  }
+  decayStates[18] = 'fresh'
+  const decayTree = renderMain(decayStates, { sessionId: 'sess-1' })
+  const decayChips = find(decayTree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-decay-chip'))
+  assert.equal(decayChips.length, 3, '新鲜度三档都渲染为可点击按钮')
+  assert.ok(decayChips.every((chip) => chip.type === 'button' && typeof chip.props.onClick === 'function'), '新鲜度分段可点击查看明细')
+  assert.equal(decayChips[0].props['aria-expanded'], 'true', '展开的新鲜分段标记展开态')
+  assert.equal(decayChips[1].props['aria-expanded'], 'false')
+  const decayDetail = find(decayTree, (node) => node.props?.className === 'fm-decay-detail')
+  assert.equal(decayDetail.length, 1, '展开后显示对应分段的具体条目')
+  const decayDetailText = JSON.stringify(decayDetail[0])
+  assert.ok(decayDetailText.includes('新鲜条目') && decayDetailText.includes('overview.itemToday'), '新鲜明细列出条目名与今天更新')
+  assert.equal(decayDetailText.includes('变淡条目') && decayDetailText.includes('沉睡条目'), false, '只展开所选分段，不混入其他分段')
+  assert.ok(zh['overview.injectPreviewHint'].includes('实际注入') && zh['overview.injectPreviewHint'].includes('完整接手区原文'), '本地注入预览说明与接手区原文区分')
+  assert.ok(zh['overview.decayHint'].includes('不会改动记忆或影响本地注入') && zh['overview.decayHint'].includes('点击分段'), '新鲜度说明明确只读提醒并提示可点击')
+  assert.ok(zh['handoff.injectNote'].includes('原始接手区全文') && zh['handoff.injectNote'].includes('本地注入预览'), '接手区标签页注明原文全文与注入预览的区别')
 
   // 全局设置：习惯与进化区展示跨项目用户习惯管理入口与受控编辑框
   const hubBase = [...HUB_BASE_STATES]
@@ -1731,6 +1812,11 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
   assert.ok(JSON.stringify(projectManager).includes('habits.projectManager'))
   assert.ok(JSON.stringify(projectManager).includes('habits.projectPlaceholder'))
   assert.ok(source.includes("scope: 'project'") && source.includes("scope: 'global'"), '前端按 scope 区分项目与全局习惯管理器')
+  const masonry = find(tree, (node) => node.props?.className === 'fm-settings-masonry')
+  assert.equal(masonry.length, 1, '项目设置改用双栏瀑布布局按内容高度自动平衡')
+  assert.ok(masonry[0].children.filter((child) => child?.props?.className?.includes('fm-card')).length >= 6, '项目设置所有卡片进入同一瀑布容器，窗口变化时自动重新平衡')
+  assert.equal(find(tree, (node) => node.props?.className === 'fm-settings-grid').length, 0, '项目设置不再使用会留下底部大块空白的固定双栏网格')
+  assert.ok(source.includes('.fm-settings-masonry{column-count:2;column-gap:14px') && source.includes('break-inside:avoid'), '瀑布布局避免卡片被拆开并在窄屏切换单栏')
 })
 
 test('DeepSeek 输入框桥接：提示词优先填入并聚焦当前输入框，已有草稿追加，缺失时回退剪贴板', async () => {
@@ -1798,7 +1884,13 @@ test('DeepSeek 输入框桥接：提示词优先填入并聚焦当前输入框�
       const main = registrations.find((entry) => entry.options.name === 'main').component
       return main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) })
     }
-    return { writes, clipboard, focusCalls, scrollCalls, editor, applyPlugin, find, renderSettings, flushFrame: () => { if (pendingFrame) { const fn = pendingFrame; pendingFrame = null; fn() } } }
+    const renderPanel = (registrations, states) => {
+      currentStates = states
+      stateIndex = 0
+      const main = registrations.find((entry) => entry.options.name === 'main').component
+      return main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), sessionId: 'sess-1' })
+    }
+    return { writes, clipboard, focusCalls, scrollCalls, editor, applyPlugin, find, renderSettings, renderPanel, flushFrame: () => { if (pendingFrame) { const fn = pendingFrame; pendingFrame = null; fn() } } }
   }
 
   // 场景一：空草稿直接填入并聚焦
@@ -1845,6 +1937,34 @@ test('DeepSeek 输入框桥接：提示词优先填入并聚焦当前输入框�
   assert.equal(third.clipboard.length, 1, '输入框不可用时仍复制到剪贴板')
   assert.ok(source.includes("conversation.input.left"), '通过官方 conversation.input.left 槽位捕获输入机')
   assert.ok(source.includes("deliverPrompt") && source.includes("promptResultKey"), '统一提示词投放与反馈文案')
+
+  // 场景四：概览的「复制整理提示词」只复制，不再写入输入框，避免宿主输入框已销毁/切换时白屏
+  const fourth = makeHarness()
+  const regs4 = fourth.applyPlugin()
+  const bridge4 = regs4.find((entry) => entry.options.name === 'conversation.input.left').component
+  bridge4({
+    sessionId: 'sess-1',
+    useInput: (selector) => selector({ draft: '' }),
+    inputActions: { setDraft: (text) => fourth.writes.push(text) },
+  })
+  const healthOverview = {
+    ok: true, revision: 'rev-1', workspace: 'E:/demo', file: 'PROJECT_MEMORY.md', state: 'ready',
+    handoff: '- 下一步',
+    review: { issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] },
+    projectSettings: { enabled: true, decayEnabled: true, tidyReminderDays: 10 },
+    tree: { exists: true, unreadable: false, entries: 2, chars: 60, totalLines: 4, updatedAt: Date.now(), sections: [{ title: '接手区', lines: 2, chars: 20, updatedAt: Date.now() }] },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+  }
+  const healthStates = panelStates({ 1: 'overview', 2: healthOverview })
+  const healthTree = fourth.renderPanel(regs4, healthStates)
+  const healthBox = fourth.find(healthTree, (node) => node.props?.className === 'fm-health-actions')
+  assert.equal(healthBox.length, 1, '存在待整理项时概览展示复制整理提示词按钮')
+  const healthButton = fourth.find(healthBox[0], (node) => node.type === 'button')
+  assert.equal(healthButton.length, 1)
+  await healthButton[0].props.onClick()
+  assert.equal(fourth.clipboard.length, 1, '复制整理提示词仍写入剪贴板')
+  assert.equal(fourth.writes.length, 0, '复制整理提示词不再调用宿主 inputActions.setDraft，避免触发空白页')
+  assert.ok(source.includes('findComposerInput(bridge.sessionId)') && source.includes('!isNodeVisible(editor)'), '输入框不可见时不写入宿主编辑器')
 })
 
 test('界面反馈修复：刷新至少展示一次转圈反馈，文字切换与开关对齐稳定', () => {
@@ -1858,4 +1978,26 @@ test('界面反馈修复：刷新至少展示一次转圈反馈，文字切换�
   assert.ok(source.includes('.fm-tab,.fm-tab.on{font-weight:600}') && source.includes('.fm-seg button,.fm-seg button.on{font-weight:600}'), '选中态保持字重一致，避免文字宽度跳动')
   assert.ok(source.includes('.fm-switch::after{box-sizing:border-box;border-radius:999px;top:50%;left:2px;margin-top:-8.5px}'), '开关白点按边框盒垂直居中')
   assert.ok(source.includes('.fm-seg{box-sizing:border-box;align-items:stretch}') && source.includes('.fm-seg-ind{box-sizing:border-box;top:3px;bottom:3px}'), '分段控件白色滑块与按钮等高对齐')
+})
+
+test('反馈修复：规则卡片单作用域默认收起、下拉左对齐、项目卡按钮避让与会话缓存', () => {
+  assert.ok(source.includes('const [previewOpen, setPreviewOpen] = useState(false)'), '规则预览默认收起')
+  assert.ok(source.includes('const [editing, setEditing] = useState(false)'), '规则编辑默认关闭')
+  assert.ok(source.includes("scope: 'project', rules: overview.rules"), '项目概览规则卡片直接绑定项目级规则')
+  assert.ok(source.includes('rules: catalog?.rules ?? {}') && /rules: catalog\?\.rules \?\? \{\},\s+scope: 'global'/.test(source), '全局总控规则卡片只绑定全局规则')
+  assert.ok(source.includes('.fm-rule-reveal{display:grid;grid-template-rows:0fr;opacity:0'), '规则预览与编辑区使用高度过渡展开')
+  assert.ok(source.includes('height:180px;min-height:180px;max-height:180px'), '规则预览与编辑区等高，切换不抖动')
+  assert.ok(source.includes('.fm-select-menu{position:absolute;top:calc(100% + 6px);left:0;right:auto'), '下拉菜单从触发按钮左下方弹出')
+  assert.ok(source.includes('transform-origin:top left'), '下拉菜单缩放原点与左侧对齐')
+  assert.ok(source.includes('padding:12px 38px 11px 13px'), '项目卡为右上角移除按钮预留空间')
+  assert.ok(source.includes('.fm-projects-grid>.fm-project-shell:hover>.fm-project'), '悬停移除按钮时卡片仍保持浮起效果')
+  assert.ok(source.includes('const SESSION_OVERVIEW_CACHE = new Map()') && source.includes('peekSessionOverview(sessionId)'), '会话视图缓存最近概览')
+  assert.ok(source.includes('load(hasCached, false, hasCached)'), '命中缓存时直接展示并静默后台刷新')
+  assert.equal(source.includes("title: t('hub.neuralFlow')"), false, '总控不再保留神经流按钮')
+  assert.equal(source.includes("toggleRow('neuralFlow'"), false, '全局设置不再保留神经流开关')
+  assert.equal(zh['overview.decayTitle'], '记忆新鲜度')
+  assert.equal(en['overview.decayTitle'], 'Memory freshness')
+  assert.equal(zh['settings.tidyPrompt'], '提示词')
+  assert.equal(en['settings.tidyPrompt'], 'Prompts')
+  assert.equal(zh['settings.rulesHide'], '收起内容')
 })

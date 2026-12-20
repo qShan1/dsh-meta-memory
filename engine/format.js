@@ -111,9 +111,12 @@ export function renderShard(title, body) {
   return clean === '' ? `# ${title}\n` : `# ${title}\n\n${clean}\n`
 }
 
-export function makeSection(title, body, source) {
+export function makeSection(title, body, source, updatedAt = 0) {
   const clean = nl(body).trim()
-  return { title, body: clean, lines: clean === '' ? 0 : clean.split('\n').length, chars: clean.length, source }
+  return {
+    title, body: clean, lines: clean === '' ? 0 : clean.split('\n').length, chars: clean.length, source,
+    updatedAt: Number.isFinite(updatedAt) ? updatedAt : 0,
+  }
 }
 
 function sectionRange(lines, title) {

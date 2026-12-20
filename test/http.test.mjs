@@ -62,7 +62,7 @@ test('overview：返回单文件概览、接手区与待整理提示', async () 
     assert.equal(res.json.hasProjectFiles, false)
     assert.deepEqual(res.json.review, { count: 0, issues: [] })
     assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' })
-    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, exists: false })
+    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.deepEqual(res.json.projectHabits, { enabled: false, exists: false, chars: 0 })
     assert.equal(res.json.rules.global.scope, 'global')
     assert.ok(res.json.rules.global.path.endsWith('AGENTS.md'))
@@ -176,7 +176,7 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：不提供检索路由，搜索只走 AI 工具 meta_memory_search；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/events', '/habits', '/history', '/history-restore', '/initialize', '/overview', '/project-settings', '/section', '/settings', '/update'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/memory-delete', '/overview', '/project-settings', '/rules', '/section', '/settings', '/update', '/workspace-hide'])
   assert.equal(ROUTES.includes('/search'), false)
   assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
 })
@@ -328,14 +328,14 @@ test('项目设置接口：只接受 POST，按项目保存校验后的 scene/cu
     assert.equal((await callRoute(route, { method: 'POST', body: {} })).status, 400)
 
     const before = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
-    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, exists: false })
+    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
 
     const ok = await callRoute(route, { method: 'POST', body: { scene: 'custom', customGuidance: '  只记 实验参数\n和结论  ' } })
     assert.equal(ok.status, 200)
     assert.equal(ok.json.ok, true)
-    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, exists: true })
+    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: true })
     const stored = JSON.parse(readFileSync(join(s.workspace, '.projectmemory', 'settings.json'), 'utf8'))
-    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
+    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10 })
 
     const personalized = await callRoute(route, { method: 'POST', body: { memoryLanguage: 'en', extraGuidance: '  只记英文结论  ', captureMode: 'explicit' } })
     assert.equal(personalized.status, 200)
@@ -624,4 +624,72 @@ test('SSE /events：owner 建立事件流，写入时推送 write-start/write-en
     const wrongMethod = await callRoute(route, { method: 'POST' })
     assert.equal(wrongMethod.status, 405)
   } finally { s.cleanup() }
+})
+
+test('项目维护接口：规则保存、隐藏与恢复项目、注入预览、衰退设置校验与删除记忆', async () => {
+  const s = setup()
+  const prevMetaHome = process.env.DSH_META_MEMORY_HOME
+  const prevDshHome = process.env.DSH_HOME
+  const envRoot = join(s.root, 'env')
+  mkdirSync(join(envRoot, 'dsh'), { recursive: true })
+  mkdirSync(join(envRoot, 'meta'), { recursive: true })
+  process.env.DSH_HOME = join(envRoot, 'dsh')
+  process.env.DSH_META_MEMORY_HOME = join(envRoot, 'meta')
+  try {
+    const host = boot(s)
+    const wsQuery = `?workspace=${encodeURIComponent(s.workspace)}`
+
+    const preview = await callRoute(host.routes.get(`${API_PREFIX}/injection-preview`), { url: `/x${wsQuery}` })
+    assert.equal(preview.status, 200)
+    assert.equal(preview.json.ok, true)
+    assert.ok(preview.json.text.includes('导出模块'), '注入预览应包含当前项目记忆正文')
+    assert.equal(typeof preview.json.chars, 'number')
+    assert.equal(preview.json.entries, 2)
+
+    const rulesRoute = host.routes.get(`${API_PREFIX}/rules`)
+    assert.equal((await callRoute(rulesRoute, { url: '/x' })).status, 405)
+    assert.equal((await callRoute(rulesRoute, { method: 'POST', body: { scope: 'bad', content: 'x' } })).status, 400)
+    const globalSave = await callRoute(rulesRoute, { method: 'POST', body: { scope: 'global', content: '# 全局规则\n- 默认中文\n' } })
+    assert.equal(globalSave.status, 200)
+    assert.equal(globalSave.json.rules.global.exists, true)
+    assert.ok(readFileSync(join(envRoot, 'dsh', 'AGENTS.md'), 'utf8').includes('全局规则'))
+    const projectSave = await callRoute(rulesRoute, { method: 'POST', url: `/x${wsQuery}`, body: { scope: 'project', content: '# 项目规则\n' } })
+    assert.equal(projectSave.status, 200)
+    assert.ok(readFileSync(join(s.workspace, 'AGENTS.md'), 'utf8').includes('项目规则'))
+
+    const hideRoute = host.routes.get(`${API_PREFIX}/workspace-hide`)
+    const hidden = await callRoute(hideRoute, { method: 'POST', body: { workspace: s.workspace, hidden: true } })
+    assert.equal(hidden.status, 200)
+    assert.equal(hidden.json.hiddenCount, 1)
+    const hubHidden = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x?scope=hub' })
+    assert.equal(hubHidden.json.projects.some((item) => item.workspace === s.workspace), false, '隐藏后的项目不应继续出现在总控列表')
+    assert.equal(hubHidden.json.hiddenCount, 1)
+    assert.equal(hubHidden.json.rules.global.exists, true, '总控应携带全局规则信息')
+    const restored = await callRoute(hideRoute, { method: 'POST', body: { restoreAll: true } })
+    assert.equal(restored.status, 200)
+    assert.equal(restored.json.hiddenCount, 0)
+    const hubRestored = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x?scope=hub' })
+    assert.equal(hubRestored.json.projects.some((item) => item.workspace === s.workspace), true)
+
+    const psRoute = host.routes.get(`${API_PREFIX}/project-settings`)
+    assert.equal((await callRoute(psRoute, { method: 'POST', body: { tidyReminderDays: 5 } })).status, 400)
+    assert.equal((await callRoute(psRoute, { method: 'POST', body: { decayEnabled: 'yes' } })).status, 400)
+    const decayed = await callRoute(psRoute, { method: 'POST', body: { decayEnabled: false, tidyReminderDays: 30 } })
+    assert.equal(decayed.status, 200)
+    assert.equal(decayed.json.projectSettings.decayEnabled, false)
+    assert.equal(decayed.json.projectSettings.tidyReminderDays, 30)
+
+    const deleted = await callRoute(host.routes.get(`${API_PREFIX}/memory-delete`), { method: 'POST', body: {}, url: `/x${wsQuery}` })
+    assert.equal(deleted.status, 200)
+    assert.equal(deleted.json.removed, 2)
+    assert.equal(existsSync(join(s.workspace, MEMORY_FILE)), false)
+    assert.equal(existsSync(join(s.workspace, '.projectmemory')), false)
+    assert.equal(existsSync(join(s.workspace, 'AGENTS.md')), true, '删除记忆不应带走项目规则文件')
+  } finally {
+    if (prevMetaHome === undefined) delete process.env.DSH_META_MEMORY_HOME
+    else process.env.DSH_META_MEMORY_HOME = prevMetaHome
+    if (prevDshHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevDshHome
+    s.cleanup()
+  }
 })

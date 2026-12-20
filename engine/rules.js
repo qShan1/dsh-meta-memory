@@ -1,14 +1,16 @@
-// 只读读取当前 AGENTS.md 规则文件：全局一份 + 当前项目级一份。
+// 只读/编辑当前 AGENTS.md 规则文件：全局一份 + 当前项目级一份。
 //
-// 只读取约定的大写 AGENTS.md，不列 ~/.dsh/agents/*.md 子智能体定义，也不写文件、不缓存：
+// 只读写约定的大写 AGENTS.md，不列 ~/.dsh/agents/*.md 子智能体定义，不缓存：
 //   - 全局：$DSH_HOME/AGENTS.md（默认 ~/.dsh/AGENTS.md）
 //   - 项目级：<workspace>/AGENTS.md
 
 import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { atomicWrite } from './fsutil.js'
 
 export const RULES_FILE = 'AGENTS.md'
+export const RULES_MAX_CHARS = 40000
 
 export function dshHome(options = {}) {
   const injected = typeof options?.dshHome === 'string' ? options.dshHome.trim() : ''
@@ -43,5 +45,30 @@ export function readAgentRules(workspace, options = {}) {
   return {
     global: readRule(paths.global, 'global'),
     project: readRule(paths.project, 'project'),
+  }
+}
+
+/** 保存全局或项目级 AGENTS.md。只写白名单协议路径；空内容会写成空文件。 */
+export function saveAgentRules(workspace, scope, content, options = {}) {
+  if (scope !== 'global' && scope !== 'project') {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: 'scope 只能是 global / project。' }
+  }
+  if (typeof content !== 'string') {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: '规则内容必须是字符串。' }
+  }
+  const text = content.replace(/^\uFEFF/, '')
+  if (text.length > RULES_MAX_CHARS) {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: `AGENTS.md 不能超过 ${RULES_MAX_CHARS} 个字符。` }
+  }
+  const paths = rulesPaths(workspace, options)
+  const path = paths[scope]
+  if (path === '') {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少项目目录，无法保存项目级规则。' }
+  }
+  try {
+    atomicWrite(path, text)
+    return { ok: true, rules: readAgentRules(workspace, options) }
+  } catch (error) {
+    return { ok: false, code: 'WRITE_FAILED', message: `规则文件没能保存：${error instanceof Error ? error.message : String(error)}` }
   }
 }

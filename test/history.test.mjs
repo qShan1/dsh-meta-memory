@@ -2,14 +2,14 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fakeHost, callRoute } from './harness.mjs'
 import * as plugin from '../index.js'
 import { API_PREFIX } from '../plugins/http.js'
 import { readMemory, saveMemory, restoreHistory, replaceAllMemory } from '../engine/store.js'
-import { listHistory, readHistorySnapshot, diffMemorySections } from '../engine/history.js'
+import { listHistory, readHistorySnapshot, diffMemorySections, pruneHistory, clearHistory } from '../engine/history.js'
 
 function setupWorkspace() {
   const root = mkdtempSync(join(tmpdir(), 'dfm-history-'))
@@ -86,6 +86,75 @@ test('全量替换也会保留历史快照；历史目录不污染记忆条目�
     assert.equal(listHistory(s.workspace)[0].reason, 'import')
     const memory = readMemory(s.workspace)
     assert.deepEqual(memory.sections.map((item) => item.title), ['新条目'], 'history 目录不会被当作记忆条目读取')
+  } finally { s.cleanup() }
+})
+
+test('历史清理：pruneHistory 按保留天数删除过期快照，clearHistory 清空全部历史但不影响当前记忆', async () => {
+  const s = setupWorkspace()
+  try {
+    await saveMemory(s.workspace, { title: '决定', body: '- 第一版。', mode: 'upsert' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 第二版。', mode: 'upsert' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 第三版。', mode: 'upsert' })
+    assert.equal(listHistory(s.workspace).length, 2)
+    assert.equal(pruneHistory(s.workspace, 0, Date.now() + 10 * 86400000), 0, '保留最近 20 份时不按天清理')
+    const future = Date.now() + 4 * 86400000
+    assert.equal(pruneHistory(s.workspace, 3, future), 2, '4 天后的时间点应清理全部 3 天前的快照')
+    assert.equal(listHistory(s.workspace).length, 0)
+    await saveMemory(s.workspace, { title: '决定', body: '- 第四版。', mode: 'upsert' })
+    assert.equal(listHistory(s.workspace).length, 1)
+    assert.equal(clearHistory(s.workspace), 1)
+    assert.equal(listHistory(s.workspace).length, 0)
+    assert.ok(readMemory(s.workspace).sections[0].body.includes('第四版'), '清空历史不应改动当前记忆正文')
+  } finally { s.cleanup() }
+})
+
+test('HTTP：历史保留期限、过期清理、/history-clear 清空与已删除工作目录过滤', async () => {
+  const s = setupWorkspace()
+  try {
+    await saveMemory(s.workspace, { title: '决定', body: '- 第一版。', mode: 'upsert' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 第二版。', mode: 'upsert' })
+    const missing = join(s.root, 'deleted-workspace')
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace, workspaces: [{ path: missing }, { path: s.workspace }] })
+    plugin.apply(host.ctx, {})
+
+    const hub = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/?scope=hub' })
+    assert.equal(hub.status, 200)
+    assert.deepEqual(hub.json.projects.map((item) => item.workspace), [s.workspace], '已删除的工作目录不再出现在总控项目列表')
+
+    const settingsRoute = host.routes.get(`${API_PREFIX}/project-settings`)
+    const invalid = await callRoute(settingsRoute, { method: 'POST', url: '/x', body: { historyRetentionDays: 5 } })
+    assert.equal(invalid.status, 400, '保留期限只接受 0 / 3 / 7 / 30')
+    const saved = await callRoute(settingsRoute, { method: 'POST', url: '/x', body: { historyRetentionDays: 3 } })
+    assert.equal(saved.status, 200)
+    assert.equal(saved.json.projectSettings.historyRetentionDays, 3)
+
+    const historyRoute = host.routes.get(`${API_PREFIX}/history`)
+    const before = await callRoute(historyRoute, { url: '/x' })
+    assert.equal(before.json.retentionDays, 3)
+    assert.equal(before.json.entries.length, 1)
+    assert.ok(existsSync(join(s.workspace, '.projectmemory', 'history', `${before.json.entries[0].id}.json`)))
+    const snapshotFile = join(s.workspace, '.projectmemory', 'history', `${before.json.entries[0].id}.json`)
+    const snapshot = JSON.parse(readFileSync(snapshotFile, 'utf8'))
+    snapshot.time = Date.now() - 4 * 86400000
+    writeFileSync(snapshotFile, JSON.stringify(snapshot), 'utf8')
+
+    const pruned = await callRoute(historyRoute, { url: '/x' })
+    assert.equal(pruned.json.pruned, 1)
+    assert.equal(pruned.json.entries.length, 0, '打开历史时按 3 天保留期清理过期快照')
+
+    await saveMemory(s.workspace, { title: '决定', body: '- 第三版。', mode: 'upsert' })
+    const withEntry = await callRoute(historyRoute, { url: '/x' })
+    assert.equal(withEntry.json.entries.length, 1)
+    const clearRoute = host.routes.get(`${API_PREFIX}/history-clear`)
+    const wrongMethod = await callRoute(clearRoute, { method: 'GET', url: '/x' })
+    assert.equal(wrongMethod.status, 405)
+    const cleared = await callRoute(clearRoute, { method: 'POST', url: '/x', body: {} })
+    assert.equal(cleared.status, 200)
+    assert.equal(cleared.json.ok, true)
+    assert.equal(cleared.json.removed, 1)
+    const afterClear = await callRoute(historyRoute, { url: '/x' })
+    assert.equal(afterClear.json.entries.length, 0)
+    assert.ok(readMemory(s.workspace).sections[0].body.includes('第三版'), '清空历史不影响当前记忆')
   } finally { s.cleanup() }
 })
 

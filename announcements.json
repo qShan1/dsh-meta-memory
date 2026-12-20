@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.5",
+      "date": "2026-12-20",
+      "version": "1.2.5",
+      "title": {
+        "zh": "元记忆 1.2.5 已发布",
+        "en": "Meta Memory 1.2.5 released"
+      },
+      "body": {
+        "zh": "「记忆新鲜度」三档可点击展开具体条目并跳转目录，概览说明区分本地注入预览与接手区原文；内容分类流线改由节点自身绘制，滚动与缩放不再错位或抽搐；「复制整理提示词」只复制到剪贴板，修复有待整理项时点击导致页面空白的问题；项目设置改用双栏自适应布局，减少底部留白。",
+        "en": "Memory freshness buckets are now clickable to reveal their entries and jump to the directory, and Overview copy now distinguishes the local injection preview from the full handoff source. Category flow lines are drawn by the nodes themselves so they stay aligned while scrolling or resizing, Copy tidy prompt now copies to the clipboard only to avoid a blank page when tidy items exist, and Project settings switches to a balanced two-column layout with less trailing whitespace."
+      }
+    },
+    {
       "id": "1.2.4",
       "date": "2026-12-20",
       "version": "1.2.4",

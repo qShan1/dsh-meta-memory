@@ -8,15 +8,18 @@
 // 架构：路由表 + 统一错误码；每次请求从 store 的不可变快照取数据，响应带 revision 供面板判断是否变化。
 // 只服务人看的面板概览与分段正文，以及右上角状态用的 SSE 写入事件；检索与写入由 AI 工具完成，不暴露 HTTP。
 
+import { existsSync } from 'node:fs'
 import { readMemory, restoreHistory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, isHandoffTitle, redactLocalPaths } from '../engine/store.js'
 import { reviewMemory } from '../engine/review.js'
 import { subscribeMemoryEvents } from '../engine/events.js'
 import { configSnapshot } from '../engine/config.js'
 import { habitsRoot, readHabits, saveHabits, readProjectHabits, saveProjectHabits, USER_HABITS_LIMIT } from '../engine/habits.js'
-import { listHistory, readHistorySnapshot, diffMemorySections, HISTORY_LIMIT } from '../engine/history.js'
+import { listHistory, readHistorySnapshot, diffMemorySections, HISTORY_LIMIT, pruneHistory, clearHistory } from '../engine/history.js'
 import { parseSettingsPatch, updateSettings } from '../engine/settings.js'
-import { hasProjectFiles, initializeProjectMemory, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
-import { readAgentRules } from '../engine/rules.js'
+import { deleteProjectMemory, hasProjectFiles, initializeProjectMemory, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
+import { readAgentRules, saveAgentRules } from '../engine/rules.js'
+import { readHiddenWorkspaces, restoreHiddenWorkspaces, setWorkspaceHidden, isHiddenWorkspace } from '../engine/hidden-workspaces.js'
+import { previewProjectInjection } from './inject.js'
 import { currentVersion, readBundledAnnouncements, checkForUpdate, fetchRemoteAnnouncements } from '../engine/updates.js'
 import {
   service, bindEffect, listWorkspaces, knownWorkspaces, rememberWorkspace,
@@ -24,7 +27,7 @@ import {
 } from '../engine/host.js'
 
 export const API_PREFIX = '/dsh-meta-memory/api'
-export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/habits', '/history', '/history-restore'])
+export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview'])
 
 function previewOf(body) {
   const flat = String(body ?? '').replace(/\s+/g, ' ').trim()
@@ -70,7 +73,7 @@ async function readJsonBody(req) {
   if (req !== null && typeof req === 'object' && typeof req[Symbol.asyncIterator] === 'function') {
     for await (const chunk of req) {
       raw += Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk)
-      if (raw.length > 16384) return { error: '设置内容过大。' }
+      if (raw.length > 100000) return { error: '请求内容过大。' }
     }
   } else if (typeof req?.body === 'string') {
     raw = req.body
@@ -90,9 +93,12 @@ function sameWorkspace(a, b) {
 
 /** 总控台目录：活跃会话项目 + 最近用过的项目；默认目录只有在确实已有记忆时才列入，避免把 DSH profile 当项目。 */
 function hubPayload(ctx, config) {
-  const roots = knownWorkspaces(ctx)
+  // 工作目录被删或移动后，DSH 的持久工作区登记表可能仍残留旧路径；总控不再展示已不存在的目录。
+  // 用户主动从列表移除的项目保存在本机隐藏名单，只影响总控展示，不删除文件或 DSH 登记。
+  const hidden = readHiddenWorkspaces()
+  const roots = knownWorkspaces(ctx).filter((root) => existsSync(root) && !isHiddenWorkspace(root, hidden))
   const fallback = defaultWorkspace(ctx)
-  if (fallback !== '' && !roots.some((root) => sameWorkspace(root, fallback)) && readMemory(fallback).exists) {
+  if (fallback !== '' && !roots.some((root) => sameWorkspace(root, fallback)) && readMemory(fallback).exists && !isHiddenWorkspace(fallback, hidden)) {
     roots.push(fallback)
   }
   const projects = roots.map((root) => {
@@ -116,6 +122,12 @@ function hubPayload(ctx, config) {
       chars: memory.chars,
       totalLines: memory.totalLines,
       updatedAt: memory.updatedAt,
+      sections: memory.sections.map((section) => ({
+        title: section.title,
+        lines: section.lines,
+        chars: section.chars,
+        updatedAt: section.updatedAt ?? 0,
+      })),
       issues: review.issues.map((issue) => issue.code),
       review: {
         count: review.issues.length,
@@ -125,7 +137,15 @@ function hubPayload(ctx, config) {
       projectHabits: projectHabitsInfo(root, projectSettings),
     }
   })
-  return { ok: true, scope: 'hub', status: statusOf(config), habits: habitsInfo(config), projects }
+  return {
+    ok: true,
+    scope: 'hub',
+    status: statusOf(config),
+    habits: habitsInfo(config),
+    rules: { global: readAgentRules('').global },
+    hiddenCount: hidden.length,
+    projects,
+  }
 }
 
 /** 路由处理函数表：path → ({ ctx, config, query, root }) => [status, payload] */
@@ -141,7 +161,7 @@ function table(ctx, config) {
         ok: true,
         revision: memory.revision,
         workspace: root,
-        projects: listWorkspaces(ctx),
+        projects: listWorkspaces(ctx).filter((item) => existsSync(item)),
         file: MEMORY_FILE,
         layout: memory.layout,
         shardDir: SHARD_DIR,
@@ -164,6 +184,7 @@ function table(ctx, config) {
             file: section.source,
             lines: section.lines,
             chars: section.chars,
+            updatedAt: section.updatedAt ?? 0,
             preview: previewOf(section.body),
           })),
         },
@@ -202,10 +223,15 @@ function table(ctx, config) {
       const id = query.get('id') || ''
       const memory = readMemory(root)
       if (id === '') {
+        const settings = readProjectSettings(root)
+        const retentionDays = settings.historyRetentionDays ?? 0
+        const pruned = pruneHistory(root, retentionDays)
         return [200, {
           ok: true,
           revision: memory.revision,
           limit: HISTORY_LIMIT,
+          retentionDays,
+          pruned,
           entries: listHistory(root),
         }]
       }
@@ -220,6 +246,10 @@ function table(ctx, config) {
         snapshot: meta,
         diff: diffMemorySections(memory.sections, sections),
       }]
+    },
+
+    '/injection-preview': ({ root }) => {
+      return [200, { ok: true, ...previewProjectInjection(root, config) }]
     },
   }
 }
@@ -322,7 +352,10 @@ export function apply({ ctx, config, log }) {
             const status = saved.code === 'INVALID_ARGUMENT' ? 400 : 409
             return fail(res, status, saved.code, saved.message)
           }
-          return send(res, 200, { ok: true, projectSettings: saved.projectSettings })
+          const pruned = body.value?.historyRetentionDays !== undefined
+            ? pruneHistory(root, saved.projectSettings.historyRetentionDays)
+            : 0
+          return send(res, 200, { ok: true, projectSettings: saved.projectSettings, pruned })
         }
         if (path === '/initialize') {
           if (req.method !== 'POST') {
@@ -399,6 +432,85 @@ export function apply({ ctx, config, log }) {
             limit: USER_HABITS_LIMIT,
             message: saved.message,
           })
+        }
+        if (path === '/rules') {
+          if (req.method !== 'POST') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 POST。', { allow: 'POST' })
+            return
+          }
+          const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')
+          const query = url.searchParams
+          const body = await readJsonBody(req)
+          if (body.error !== undefined) return fail(res, 400, 'BAD_REQUEST', body.error)
+          const payload = body.value !== null && typeof body.value === 'object' ? body.value : {}
+          const scope = payload.scope === 'project' ? 'project' : (payload.scope === 'global' ? 'global' : '')
+          if (scope === '') return fail(res, 400, 'INVALID_ARGUMENT', 'scope 只能是 global / project。')
+          if (typeof payload.content !== 'string') return fail(res, 400, 'INVALID_ARGUMENT', '规则内容必须是字符串。')
+          let root = ''
+          if (scope === 'project') {
+            root = resolveRequestWorkspace(ctx, { session: query.get('session'), workspace: query.get('workspace') })
+            if (root === null) return fail(res, 409, 'WORKSPACE_UNKNOWN', '该项目不在当前会话列表里，请从会话或设置里重新打开面板。')
+            if (root === '') return fail(res, 409, 'WORKSPACE_UNRESOLVED', '无法确定项目目录：还没有活跃会话，也没有默认工作目录。')
+            rememberWorkspace(ctx, root)
+          }
+          const saved = saveAgentRules(root, scope, payload.content)
+          if (!saved.ok) {
+            const status = saved.code === 'INVALID_ARGUMENT' ? 400 : 409
+            return fail(res, status, saved.code, saved.message)
+          }
+          return send(res, 200, { ok: true, scope, workspace: root, rules: saved.rules })
+        }
+        if (path === '/workspace-hide') {
+          if (req.method !== 'POST') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 POST。', { allow: 'POST' })
+            return
+          }
+          const body = await readJsonBody(req)
+          if (body.error !== undefined) return fail(res, 400, 'BAD_REQUEST', body.error)
+          const payload = body.value !== null && typeof body.value === 'object' ? body.value : {}
+          if (payload.restoreAll === true) {
+            const hidden = restoreHiddenWorkspaces()
+            return send(res, 200, { ok: true, hidden, hiddenCount: hidden.length })
+          }
+          const workspace = typeof payload.workspace === 'string' ? payload.workspace.trim() : ''
+          if (workspace === '') return fail(res, 400, 'INVALID_ARGUMENT', '缺少项目目录。')
+          const known = knownWorkspaces(ctx)
+          if (!known.some((item) => sameWorkspace(item, workspace))) {
+            return fail(res, 409, 'WORKSPACE_UNKNOWN', '这个项目不在当前项目列表里。')
+          }
+          const hidden = setWorkspaceHidden(workspace, payload.hidden !== false)
+          return send(res, 200, { ok: true, workspace, hidden, hiddenCount: hidden.length })
+        }
+        if (path === '/memory-delete') {
+          if (req.method !== 'POST') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 POST。', { allow: 'POST' })
+            return
+          }
+          const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')
+          const query = url.searchParams
+          const root = resolveRequestWorkspace(ctx, { session: query.get('session'), workspace: query.get('workspace') })
+          if (root === null) return fail(res, 409, 'WORKSPACE_UNKNOWN', '该项目不在当前会话列表里，请从会话或设置里重新打开面板。')
+          if (root === '') return fail(res, 409, 'WORKSPACE_UNRESOLVED', '无法确定项目目录：还没有活跃会话，也没有默认工作目录。')
+          const removed = await deleteProjectMemory(root)
+          if (!removed.ok) {
+            const status = removed.code === 'INVALID_ARGUMENT' ? 400 : 409
+            return fail(res, status, removed.code, removed.message)
+          }
+          return send(res, 200, { ok: true, workspace: root, removed: removed.removed })
+        }
+        if (path === '/history-clear') {
+          if (req.method !== 'POST') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 POST。', { allow: 'POST' })
+            return
+          }
+          const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')
+          const query = url.searchParams
+          const root = resolveRequestWorkspace(ctx, { session: query.get('session'), workspace: query.get('workspace') })
+          if (root === null) return fail(res, 409, 'WORKSPACE_UNKNOWN', '该项目不在当前会话列表里，请从会话或设置里重新打开面板。')
+          if (root === '') return fail(res, 409, 'WORKSPACE_UNRESOLVED', '无法确定项目目录：还没有活跃会话，也没有默认工作目录。')
+          rememberWorkspace(ctx, root)
+          const removed = clearHistory(root)
+          return send(res, 200, { ok: true, removed, workspace: root })
         }
         if (path === '/history-restore') {
           if (req.method !== 'POST') {

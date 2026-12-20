@@ -47,10 +47,14 @@ function verifyShardStats(dirPath, fileStats) {
 function assembleMemory(rootPath, rootText, shardFiles, skipFiles, rootStat, dirStat, unreadable) {
   const dirExists = dirStat !== undefined && dirStat.isDirectory()
   const included = skipFiles === null ? shardFiles : shardFiles.filter((file) => !skipFiles.has(file.name))
-  const rootSections = parseSections(rootText).map((section) => ({ ...section, source: MEMORY_FILE }))
+  const rootSections = parseSections(rootText).map((section) => ({
+    ...section,
+    source: MEMORY_FILE,
+    updatedAt: rootStat?.mtimeMs ?? 0,
+  }))
   const shardSections = included.map((file) => {
     const parsed = parseShard(file.text, file.name)
-    return makeSection(parsed.title, parsed.body, `${SHARD_DIR}/${file.name}`)
+    return makeSection(parsed.title, parsed.body, `${SHARD_DIR}/${file.name}`, file.stat?.mtimeMs ?? 0)
   })
   const sections = [...rootSections, ...shardSections]
   const hasRootTopics = rootSections.some((section) => !isHandoffTitle(section.title))
