@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.3",
+      "date": "2026-12-20",
+      "version": "1.2.3",
+      "title": {
+        "zh": "元记忆 1.2.3 已发布",
+        "en": "Meta Memory 1.2.3 released"
+      },
+      "body": {
+        "zh": "颜文字改为括号固定、只让眼睛和嘴轻弹变化，更像小机器人换表情；待整理清单支持点击折叠；更新后首次打开会弹出当前版本公告；全局设置公告栏可折叠，但始终保留版本更新说明与检测更新按钮；单项目设置标签、总控设置入口和全局设置内卡片分别更名为「项目设置」「全局设置」「项目记忆」，层级更清晰。",
+        "en": "Kaomoji now keeps the brackets fixed and only pops the eyes and mouth, like a tiny robot changing expressions. The tidy queue can be collapsed, a one-time release note popup appears after updating, the announcements panel collapses while keeping update controls visible, and settings are renamed to Project settings, Global settings and Project memory for clarity."
+      }
+    },
+    {
       "id": "1.2.2",
       "date": "2026-12-20",
       "version": "1.2.2",

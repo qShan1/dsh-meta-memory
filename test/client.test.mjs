@@ -1324,6 +1324,15 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.equal(kaomojiButton.props['data-phase'], 'cycle')
   assert.notEqual(kaomojiButton.props['data-label'], 'tab.memory')
   assert.ok(['（QvQ）', '（=v=）'].includes(kaomojiButton.props['data-label']), '动态颜文字使用 QvQ / =v= 等可爱表情')
+  const kaoNode = find(kaomojiButton, (node) => node.props?.className === 'fm-kao')[0]
+  assert.ok(kaoNode, '颜文字按括号与五官槽位拆分渲染')
+  const brackets = find(kaoNode, (node) => node.props?.className === 'fm-kao-bracket')
+  assert.equal(brackets.length, 2, '左右括号始终是两个静态节点')
+  assert.ok(brackets.every((node) => node.props.key === undefined), '括号不参与 key 切换，不会跟着上滑')
+  assert.equal(find(kaomojiButton, (node) => node.props?.className === 'fm-hbtn-label-in').length, 0, '颜文字模式不再整块上滑')
+  const kaoGlyphs = find(kaoNode, (node) => node.props?.className === 'fm-kao-glyph')
+  assert.deepEqual(kaoGlyphs.map((node) => node.props.key), ['el:Q', 'm:v', 'er:Q'], '眼睛与嘴各自使用独立槽位渲染')
+  assert.ok(source.includes('KAOMOJI_FACES') && source.includes('.fm-kao-bracket{') && source.includes('@keyframes fm-kao-eye-pop') && source.includes('@keyframes fm-kao-mouth-pop'), '只让眼睛和嘴做 Q 弹变形')
   // 切回默认：删除全局偏好后恢复元记忆文字
   storage.delete('dsh-meta-memory:ui-global')
   for (const fn of winListeners['dsh-meta-memory:ui-global-change'] ?? []) fn()
@@ -1337,4 +1346,104 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.equal(sse.closed, true, 'SSE 出错后关闭且不重连')
   assert.ok(source.includes('new EventSource('), '客户端使用 SSE 而非轮询')
   assert.ok(source.includes("tr('menu.tidy')") && source.includes("menu.copiedSediment"), '菜单复制反馈使用本地化文案')
+})
+
+test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理清单折叠与设置命名区分', () => {
+  assert.equal(zh['tab.settings'], '项目设置', '项目内标签改名为项目设置')
+  assert.equal(zh['action.settings'], '全局设置', '总控按钮改名为全局设置')
+  assert.equal(zh['settings.projectSettings'], '项目记忆', '设置卡片改名为项目记忆')
+  assert.equal(en['tab.settings'], 'Project settings')
+  assert.equal(en['action.settings'], 'Global settings')
+  assert.equal(en['settings.projectSettings'], 'Project memory')
+  assert.ok(source.includes('ANNOUNCEMENT_SEEN_KEY') && source.includes('readAnnouncementSeen') && source.includes('markAnnouncementSeen'), '按版本记住更新公告已读')
+  assert.ok(source.includes('readAnnouncementSeen() === PLUGIN_VERSION') && source.includes('announcementPopupClaimed'), '更新后首次打开触发一次公告弹窗')
+  assert.ok(source.includes('popupAnnouncements(items, current)') && source.includes("className: 'fm-announce-root'"), '弹窗只展示当前版本公告')
+
+  const dom = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
+  const find = (node, predicate, out = []) => {
+    if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
+    if (node === null || typeof node !== 'object') return out
+    if (predicate(node)) out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
+    return out
+  }
+  const textOf = (node) => {
+    if (node === null || node === undefined) return ''
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    if (Array.isArray(node)) return node.map(textOf).join('')
+    if (typeof node === 'object') return textOf(node.children)
+    return ''
+  }
+  const catalog = {
+    ok: true, scope: 'hub', projects: [],
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+    habits: { enabled: false, exists: false, chars: 0 },
+  }
+  const attentionCatalog = {
+    ...catalog,
+    projects: [{ workspace: 'E:/work/alpha', state: 'attention', exists: true, entries: 2, chars: 20, totalLines: 2, updatedAt: 300, issues: ['handoff_too_long'], projectSettings: { enabled: true, scene: 'general' } }],
+  }
+  const renderMain = (overrides = {}) => {
+    const states = ['auto', catalog, false, false, '', '', null, '', null, null, 'projects', null, false, null]
+    states.length = 24
+    for (const [index, value] of Object.entries(overrides)) states[Number(index)] = value
+    let stateIndex = 0
+    const react = {
+      createElement: dom,
+      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
+      useEffect: () => {},
+      useCallback: (fn) => fn,
+      useRef: (initial) => ({ current: initial }),
+    }
+    const mod = loadClient()
+    const plugin = mod.factory(() => react)
+    const { ctx, registrations } = makeCtx()
+    plugin.apply(ctx)
+    const main = registrations.find((entry) => entry.options.name === 'main').component
+    return main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) })
+  }
+
+  // 更新后首次打开：公告弹窗显示当前版本内容与关闭按钮
+  const popupTree = renderMain({
+    14: 'zh',
+    15: { current: '1.2.3', items: [{ id: '1.2.3', version: '1.2.3', date: '2026-12-20', title: { zh: '元记忆 1.2.3 已发布' }, body: { zh: '公告弹窗测试正文' } }] },
+  })
+  const modal = find(popupTree, (node) => node.props?.className === 'fm-announce-modal')
+  assert.equal(modal.length, 1, '首次打开时弹出公告弹窗')
+  const popupText = textOf(modal[0])
+  assert.ok(popupText.includes('元记忆已更新到 v1.2.3'), '弹窗标题带当前版本')
+  assert.ok(popupText.includes('公告弹窗测试正文'), '弹窗展示当前版本公告正文')
+  assert.ok(popupText.includes('知道了'), '弹窗提供关闭按钮')
+  const popupRoot = find(popupTree, (node) => node.props?.className === 'fm-announce-root')
+  assert.equal(popupRoot.length, 1)
+  assert.equal(popupRoot[0].type, 'dialog', '公告弹窗用顶层 dialog 渲染，不受面板滚动容器影响')
+  assert.equal(popupRoot[0].props['aria-modal'], 'true')
+  assert.ok(source.includes("typeof dialog.showModal === 'function'"), '首次打开时调用 showModal 进入顶层')
+
+  // 待整理清单可折叠，收起后保留标题、说明、计数与展开入口
+  const collapsedQueueTree = renderMain({ 1: attentionCatalog, 6: { query: '', filter: 'all', sort: 'default', attentionOpen: false } })
+  const collapsedQueue = find(collapsedQueueTree, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue'))
+  assert.equal(collapsedQueue.length, 1)
+  assert.equal(collapsedQueue[0].props['data-open'], 'false')
+  assert.equal(find(collapsedQueue[0], (node) => node.props?.className === 'fm-queue-row').length, 0, '折叠后隐藏待整理项目行')
+  const collapsedToggle = find(collapsedQueue[0], (node) => node.props?.className === 'fm-queue-toggle')
+  assert.equal(collapsedToggle.length, 1)
+  assert.equal(collapsedToggle[0].props['aria-expanded'], 'false')
+  assert.equal(collapsedToggle[0].props['aria-label'], 'hub.attentionExpand')
+  assert.ok(textOf(collapsedQueue[0]).includes('hub.attentionTitle'), '折叠后仍能看到待整理清单标题')
+  const expandedQueueTree = renderMain({ 1: attentionCatalog })
+  assert.equal(find(expandedQueueTree, (node) => node.props?.className === 'fm-queue-row').length, 1, '默认展开待整理清单')
+  assert.equal(find(expandedQueueTree, (node) => node.props?.className === 'fm-queue-toggle')[0].props['aria-expanded'], 'true')
+
+  // 公告栏只折叠公告内容，版本更新区与检测更新按钮始终保留
+  const annState = { ok: true, current: '1.2.3', items: [{ id: '1.2.3', version: '1.2.3', date: '2026-12-20', title: { zh: '标题' }, body: { zh: '正文' } }] }
+  const settingsExpandedTree = renderMain({ 1: catalog, 10: 'settings', 17: annState })
+  assert.equal(find(settingsExpandedTree, (node) => node.props?.className === 'fm-announce-list').length, 1, '公告栏默认展开')
+  assert.ok(JSON.stringify(settingsExpandedTree).includes('settings.announcementsHide'))
+  const settingsCollapsedTree = renderMain({ 1: catalog, 10: 'settings', 17: annState, 20: false })
+  assert.equal(find(settingsCollapsedTree, (node) => node.props?.className === 'fm-announce-list').length, 0, '收起后隐藏公告内容')
+  const collapsedSettingsJson = JSON.stringify(settingsCollapsedTree)
+  assert.ok(collapsedSettingsJson.includes('settings.announcementsShow'), '收起后显示展开公告按钮')
+  assert.ok(collapsedSettingsJson.includes('settings.versionUpdate') && collapsedSettingsJson.includes('settings.checkUpdate'), '折叠公告不隐藏版本更新与检测更新按钮')
+  assert.equal(find(settingsCollapsedTree, (node) => node.props?.className === 'fm-announce-toggle')[0].props['aria-expanded'], 'false')
 })
