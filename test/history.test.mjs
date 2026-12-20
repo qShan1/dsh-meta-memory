@@ -89,6 +89,25 @@ test('全量替换也会保留历史快照；历史目录不污染记忆条目�
   } finally { s.cleanup() }
 })
 
+test('历史快照：同一毫秒内连续保存仍按发生顺序排列', async () => {
+  const s = setupWorkspace()
+  const realNow = Date.now
+  try {
+    const fixed = realNow()
+    Date.now = () => fixed
+    await saveMemory(s.workspace, { title: '决定', body: '- 第一版。', mode: 'upsert' })
+    await saveMemory(s.workspace, { title: '决定', body: '- 第二版。', mode: 'upsert' })
+    await replaceAllMemory(s.workspace, [{ title: '新条目', body: '- 导入内容。' }], { reason: 'import' })
+    const history = listHistory(s.workspace)
+    assert.equal(history.length, 2)
+    assert.equal(history[0].reason, 'import', '最新快照应稳定排在第一位')
+    assert.ok(history[0].time > history[1].time, '快照时间严格递增')
+  } finally {
+    Date.now = realNow
+    s.cleanup()
+  }
+})
+
 test('历史清理：pruneHistory 按保留天数删除过期快照，clearHistory 清空全部历史但不影响当前记忆', async () => {
   const s = setupWorkspace()
   try {

@@ -66,12 +66,12 @@ export function recordHistory(root, memory, meta = {}) {
   try {
     if (!memory || memory.exists !== true || !Array.isArray(memory.sections)) return null
     const revision = String(memory.revision ?? '')
-    if (revision !== '') {
-      const latest = listHistory(root, 1)[0]
-      if (latest !== undefined && latest.revision === revision) return null
-    }
+    const latest = listHistory(root, 1)[0]
+    if (revision !== '' && latest !== undefined && latest.revision === revision) return null
     const sections = cleanSections(memory.sections)
-    const time = Date.now()
+    const now = Date.now()
+    // 同一毫秒内连续写入时也保持快照时间严格递增，避免倒序列举顺序随机
+    const time = latest !== undefined && latest.time >= now ? latest.time + 1 : now
     const id = `${time.toString(36)}-${randomBytes(3).toString('hex')}`
     const snapshot = {
       id,
