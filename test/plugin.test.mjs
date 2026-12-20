@@ -8,8 +8,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fakeHost } from './harness.mjs'
 import * as plugin from '../index.js'
-import { MEMORY_FILE, getSection } from '../engine/store.js'
+import { MEMORY_FILE, getSection, readMemory } from '../engine/store.js'
 import { updateProjectSettings } from '../engine/project-settings.js'
+import { projectHabitsPath } from '../engine/habits.js'
 
 const MEM = [
   '# 项目记忆',
@@ -68,7 +69,7 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 六个工具 + 八条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 六个工具 + 十一条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
@@ -80,7 +81,7 @@ test('注册：一段注入 + 六个工具 + 八条路由，不注册直写守�
     assert.equal(s.host.tools.has('meta_memory_health'), false, '不再提供健康检查工具')
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
     assert.deepEqual([...s.host.routes.keys()].sort(), [
-      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update',
+      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/habits', '/dsh-meta-memory/api/history', '/dsh-meta-memory/api/history-restore', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update',
     ])
     assert.equal(s.host.guards.length, 0, '不再拦截直接编辑文件，避免与时间线等插件冲突')
     for (const route of s.host.routes.values()) {
@@ -327,6 +328,7 @@ test('项目设置注入：项目内场景与自定义重点实时影响注入�
     const session = { id: 'scene-1', header: { cwd: s.workspace } }
     const before = host.sections[0].text({ session })
     assert.ok(before.includes('只记面向智能体的目标'))
+    assert.ok(before.includes('用户稳定偏好'), '通用场景补充用户稳定偏好')
     const saved = await updateProjectSettings(s.workspace, { scene: 'custom', customGuidance: '只记实验参数与结论' })
     assert.equal(saved.ok, true)
     const custom = host.sections[0].text({ session })
@@ -334,6 +336,12 @@ test('项目设置注入：项目内场景与自定义重点实时影响注入�
     assert.equal(custom.includes('只记面向智能体的目标'), false, '场景变化后不能命中旧缓存')
     await updateProjectSettings(s.workspace, { scene: 'dev' })
     assert.ok(host.sections[0].text({ session }).includes('接口/命令'))
+    assert.ok(host.sections[0].text({ session }).includes('协作偏好'), '开发场景补充协作偏好')
+    await updateProjectSettings(s.workspace, { scene: 'chat' })
+    const chatInjected = host.sections[0].text({ session })
+    assert.ok(chatInjected.includes('用户明确说出的稳定偏好') && chatInjected.includes('喜欢/不喜欢'), '聊天场景只记用户明确说出的稳定偏好与沟通方式')
+    assert.ok(chatInjected.includes('称呼与沟通方式'), '聊天场景包含称呼与沟通方式')
+    await updateProjectSettings(s.workspace, { scene: 'dev' })
     await updateProjectSettings(s.workspace, { enabled: false })
     assert.equal(host.sections[0].text({ session }), '', '项目关闭后整段注入为空，且不受旧缓存影响')
     await updateProjectSettings(s.workspace, { enabled: true })
@@ -366,12 +374,85 @@ test('用户习惯与自进化：默认关闭不注入；开启后工具写入�
     assert.equal(appended.ok, true, appended.message)
     const injected = host.sections[0].text({ session: { id: 'habit-on', header: { cwd: s.workspace } } })
     assert.ok(injected.includes('用户习惯已开'))
+    assert.ok(injected.includes('变化时更新旧说法') && injected.includes('不并列冲突项'), '用户习惯提示只记用户明确表达的偏好并在变化时更新')
     assert.ok(injected.includes('偏好：回复直接给结论'))
     assert.ok(injected.includes('自进化已开'))
+    assert.ok(injected.includes('合并进同一主题的原条目') && injected.includes('不要只追加不合并'), '自进化提示要求同主题合并，不只追加')
     assert.ok(injected.length <= 1200)
     const cleared = await tool.execute({ mode: 'delete' }, exec)
     assert.equal(cleared.ok, true)
     assert.equal(existsSync(join(home, 'USER_HABITS.md')), false)
+  } finally {
+    if (oldHome === undefined) delete process.env.DSH_META_MEMORY_HOME
+    else process.env.DSH_META_MEMORY_HOME = oldHome
+    s.cleanup()
+  }
+})
+
+test('项目级用户习惯与自进化：默认关闭且独立于全局；项目开关写入 .projectmemory/habits 并注入，不污染记忆条目', async () => {
+  const s = setup()
+  const oldHome = process.env.DSH_META_MEMORY_HOME
+  const home = join(s.root, 'meta-home')
+  process.env.DSH_META_MEMORY_HOME = home
+  try {
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, { maxInjectChars: 1600 })
+    const session = { id: 'project-habit', header: { cwd: s.workspace } }
+    const exec = { agent: { session: { id: 'project-habit', header: { cwd: s.workspace } } } }
+    const tool = host.tools.get('meta_memory_habit')
+    const off = await tool.execute({ body: '- 本项目偏好：回答先给结论' }, exec)
+    assert.equal(off.ok, false)
+    assert.ok(off.message.includes('未开启'))
+
+    const saved = await updateProjectSettings(s.workspace, { autoHabits: true, autoEvolve: true, memoryLimitChars: 10 })
+    assert.equal(saved.ok, true)
+    assert.equal(saved.projectSettings.autoHabits, true)
+    assert.equal(saved.projectSettings.autoEvolve, true)
+    assert.equal(saved.projectSettings.memoryLimitChars, 10)
+    const injectedOff = host.sections[0].text({ session })
+    assert.ok(injectedOff.includes('本项目用户习惯已开'))
+
+    const written = await tool.execute({ body: '- 本项目偏好：回答先给结论' }, exec)
+    assert.equal(written.ok, true, written.message)
+    assert.equal(written.scope, 'project')
+    assert.equal(existsSync(projectHabitsPath(s.workspace)), true)
+    assert.equal(existsSync(join(home, 'USER_HABITS.md')), false, '项目习惯不写全局文件')
+    assert.equal(readMemory(s.workspace).sections.length, 2, '项目习惯目录不污染记忆条目')
+
+    const injected = host.sections[0].text({ session: { id: 'project-habit-after-write', header: { cwd: s.workspace } } })
+    assert.ok(injected.includes('本项目用户习惯已开'))
+    assert.ok(injected.includes('本项目用户习惯'))
+    assert.ok(injected.includes('项目偏好：回答先给结论'))
+    assert.ok(injected.includes('自进化已开'))
+    assert.ok(injected.includes('记忆瘦身已开'))
+    assert.ok(injected.length <= 1600)
+
+    // 全局开关与项目开关互不替代：关掉项目后，global 的 autoHabits 不会把项目习惯打开。
+    await updateProjectSettings(s.workspace, { autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
+    const denied = await tool.execute({ scope: 'project', body: '- 不应写入' }, exec)
+    assert.equal(denied.ok, false)
+    assert.ok(denied.message.includes('未开启'))
+
+    // 全局开启而项目关闭时，默认写入全局文件，不会改动项目习惯文件。
+    const projectFileBefore = readFileSync(projectHabitsPath(s.workspace), 'utf8')
+    const globalHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(globalHost.ctx, { autoHabits: true, maxInjectChars: 1600 })
+    const globalResult = await globalHost.tools.get('meta_memory_habit').execute({ body: '- 跨项目偏好：先给结论' }, exec)
+    assert.equal(globalResult.ok, true, globalResult.message)
+    assert.equal(globalResult.scope, 'global')
+    assert.equal(existsSync(join(home, 'USER_HABITS.md')), true)
+    assert.equal(readFileSync(projectHabitsPath(s.workspace), 'utf8'), projectFileBefore, '全局开关不会改动项目习惯文件')
+
+    const restored = await updateProjectSettings(s.workspace, { autoHabits: true, autoEvolve: false, memoryLimitChars: 0 })
+    assert.equal(restored.ok, true)
+    const remove = await tool.execute({ mode: 'delete' }, exec)
+    assert.equal(remove.ok, true)
+    assert.equal(existsSync(projectHabitsPath(s.workspace)), false)
+
+    // 显式 scope:"global" 在全局未开启时被拒绝。
+    const globalDenied = await tool.execute({ scope: 'global', body: '- 跨项目偏好' }, exec)
+    assert.equal(globalDenied.ok, false)
+    assert.ok(globalDenied.message.includes('全局用户习惯未开启'))
   } finally {
     if (oldHome === undefined) delete process.env.DSH_META_MEMORY_HOME
     else process.env.DSH_META_MEMORY_HOME = oldHome
@@ -394,6 +475,7 @@ test('记忆瘦身：默认不限制不提示；设置上限后超过阈值才�
     const injected = host.sections[0].text({ session })
     assert.ok(injected.includes('记忆瘦身已开'))
     assert.ok(injected.includes('超过上限 10'))
+    assert.ok(injected.includes('优先精简长期未用、已被替代的过时细节'), '瘦身提示优先精简过时细节')
     assert.ok(injected.length <= 1200)
     assert.equal(host.tools.has('meta_memory_health'), false)
 

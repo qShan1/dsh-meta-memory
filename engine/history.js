@@ -1,0 +1,196 @@
+// 项目记忆的历史快照：在写入/导入/回滚前保存上一版，供面板查看差异与回滚。
+// 快照保存在项目 .projectmemory/history/ 下，只做本地恢复用途，不影响记忆正文读取与注入。
+
+import { randomBytes } from 'node:crypto'
+import { mkdirSync, readFileSync, readdirSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { SHARD_DIR } from './format.js'
+import { atomicWrite } from './fsutil.js'
+
+export const HISTORY_LIMIT = 20
+
+function historyDir(root) {
+  return join(root, SHARD_DIR, 'history')
+}
+
+function snapshotPath(root, id) {
+  return join(historyDir(root), `${id}.json`)
+}
+
+function cleanSections(sections) {
+  if (!Array.isArray(sections)) return []
+  return sections.map((section) => ({
+    title: String(section?.title ?? '').trim(),
+    body: String(section?.body ?? ''),
+  })).filter((section) => section.title !== '')
+}
+
+function cleanMeta(snapshot) {
+  const sections = Array.isArray(snapshot?.sections) ? snapshot.sections : []
+  return {
+    id: String(snapshot?.id ?? ''),
+    time: Number.isFinite(Number(snapshot?.time)) ? Number(snapshot.time) : 0,
+    reason: String(snapshot?.reason ?? 'write'),
+    detail: String(snapshot?.detail ?? ''),
+    revision: String(snapshot?.revision ?? ''),
+    entries: Number.isFinite(Number(snapshot?.entries)) ? Number(snapshot.entries) : sections.length,
+    chars: Number.isFinite(Number(snapshot?.chars)) ? Number(snapshot.chars) : sections.reduce((sum, item) => sum + String(item?.body ?? '').length, 0),
+  }
+}
+
+function sortedSnapshotFiles(root) {
+  let names = []
+  try {
+    names = readdirSync(historyDir(root), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /^[a-z0-9][a-z0-9-]*\.json$/.test(entry.name))
+      .map((entry) => entry.name)
+  } catch {
+    return []
+  }
+  const rows = []
+  for (const name of names) {
+    try {
+      const parsed = JSON.parse(readFileSync(join(historyDir(root), name), 'utf8'))
+      rows.push({ name, snapshot: parsed })
+    } catch { /* 忽略损坏的快照文件 */ }
+  }
+  rows.sort((a, b) => (Number(b.snapshot?.time) || 0) - (Number(a.snapshot?.time) || 0) || b.name.localeCompare(a.name))
+  return rows
+}
+
+/**
+ * 在写入前记录当前记忆快照；如果与最新快照内容相同则跳过，避免重复占位。
+ * 失败时返回 null，不阻断正常写入。
+ */
+export function recordHistory(root, memory, meta = {}) {
+  try {
+    if (!memory || memory.exists !== true || !Array.isArray(memory.sections)) return null
+    const revision = String(memory.revision ?? '')
+    if (revision !== '') {
+      const latest = listHistory(root, 1)[0]
+      if (latest !== undefined && latest.revision === revision) return null
+    }
+    const sections = cleanSections(memory.sections)
+    const time = Date.now()
+    const id = `${time.toString(36)}-${randomBytes(3).toString('hex')}`
+    const snapshot = {
+      id,
+      time,
+      reason: String(meta.reason ?? 'write'),
+      detail: String(meta.detail ?? ''),
+      revision,
+      entries: sections.length,
+      chars: sections.reduce((sum, item) => sum + item.body.length, 0),
+      sections,
+    }
+    mkdirSync(historyDir(root), { recursive: true })
+    atomicWrite(snapshotPath(root, id), JSON.stringify(snapshot))
+    for (const stale of sortedSnapshotFiles(root).slice(HISTORY_LIMIT)) {
+      try { unlinkSync(join(historyDir(root), stale.name)) } catch { /* 忽略清理失败 */ }
+    }
+    return snapshot
+  } catch {
+    return null
+  }
+}
+
+/** 按时间倒序列出历史快照摘要（不返回正文）。 */
+export function listHistory(root, limit = HISTORY_LIMIT) {
+  const max = Number.isFinite(Number(limit)) ? Math.max(0, Math.min(HISTORY_LIMIT, Math.trunc(Number(limit)))) : HISTORY_LIMIT
+  if (max === 0) return []
+  return sortedSnapshotFiles(root).slice(0, max).map((row) => cleanMeta(row.snapshot))
+}
+
+/** 读取一条历史快照（含 sections）；不存在或 id 非法时返回 null。 */
+export function readHistorySnapshot(root, id) {
+  const safeId = String(id ?? '').trim()
+  if (!/^[a-z0-9][a-z0-9-]{5,80}$/.test(safeId)) return null
+  try {
+    const raw = readFileSync(snapshotPath(root, safeId), 'utf8')
+    const parsed = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object' || !Array.isArray(parsed.sections)) return null
+    return {
+      ...cleanMeta(parsed),
+      sections: cleanSections(parsed.sections),
+    }
+  } catch {
+    return null
+  }
+}
+
+function diffLines(oldText, newText) {
+  const a = String(oldText ?? '').trim() === '' ? [] : String(oldText).split('\n')
+  const b = String(newText ?? '').trim() === '' ? [] : String(newText).split('\n')
+  const maxCells = 250000
+  if (a.length * b.length > maxCells) {
+    return [
+      ...a.map((text) => ({ type: 'del', text })),
+      ...b.map((text) => ({ type: 'add', text })),
+    ]
+  }
+  const dp = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1))
+  for (let i = a.length - 1; i >= 0; i -= 1) {
+    for (let j = b.length - 1; j >= 0; j -= 1) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+    }
+  }
+  const lines = []
+  let i = 0
+  let j = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      lines.push({ type: 'same', text: a[i] })
+      i += 1
+      j += 1
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      lines.push({ type: 'del', text: a[i] })
+      i += 1
+    } else {
+      lines.push({ type: 'add', text: b[j] })
+      j += 1
+    }
+  }
+  while (i < a.length) { lines.push({ type: 'del', text: a[i] }); i += 1 }
+  while (j < b.length) { lines.push({ type: 'add', text: b[j] }); j += 1 }
+  return lines
+}
+
+/** 条目级差异：added / removed / changed / unchanged；变更条目附带逐行差异。 */
+export function diffMemorySections(currentSections, oldSections) {
+  const current = Array.isArray(currentSections) ? currentSections : []
+  const old = Array.isArray(oldSections) ? oldSections : []
+  const oldMap = new Map(old.map((section) => [section.title, section]))
+  const currentMap = new Map(current.map((section) => [section.title, section]))
+  const summary = { added: 0, removed: 0, changed: 0, unchanged: 0 }
+  const entries = []
+  for (const section of current) {
+    const before = oldMap.get(section.title)
+    if (before === undefined) {
+      summary.added += 1
+      entries.push({
+        title: section.title,
+        status: 'added',
+        lines: diffLines('', section.body),
+      })
+    } else if (String(before.body ?? '').trim() !== String(section.body ?? '').trim()) {
+      summary.changed += 1
+      entries.push({
+        title: section.title,
+        status: 'changed',
+        lines: diffLines(before.body, section.body),
+      })
+    } else {
+      summary.unchanged += 1
+    }
+  }
+  for (const section of old) {
+    if (currentMap.has(section.title)) continue
+    summary.removed += 1
+    entries.push({
+      title: section.title,
+      status: 'removed',
+      lines: diffLines(section.body, ''),
+    })
+  }
+  return { summary, entries }
+}

@@ -25,7 +25,9 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.3'
+    const PLUGIN_VERSION = '1.2.4'
+    // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
+    const MIN_REFRESH_FEEDBACK_MS = 480
     const PREFS_KEY_PREFIX = 'dsh-meta-memory:ui-prefs:'
     const ONBOARDING_KEY_PREFIX = 'dsh-meta-memory:onboarding:'
     const ANNOUNCEMENT_SEEN_KEY = 'dsh-meta-memory:announcement-seen'
@@ -35,24 +37,27 @@ window.__ModuleLoader__.load({
     const GLOBAL_UI_KEY = 'dsh-meta-memory:ui-global'
     const GLOBAL_UI_EVENT = 'dsh-meta-memory:ui-global-change'
     const STATUS_DISPLAYS = ['text', 'kaomoji', 'status']
-    // 颜文字按「固定括号 + 左眼 / 嘴 / 右眼」拆开；相邻两项只改一个部位，动画不牵动括号。
+    // 简单常见的颜文字（-v- / =v= / >ω< / ^▽^ 等），按「固定括号 + 左眼 / 嘴 / 右眼」拆开；相邻两项只改一个部位，动画不牵动括号。
     const KAOMOJI_FACES = [
-      { eyes: ['Q', 'Q'], mouth: 'v' },
-      { eyes: ['Q', 'Q'], mouth: 'ω' },
+      { eyes: ['-', '-'], mouth: 'v' },
+      { eyes: ['-', '-'], mouth: 'ω' },
       { eyes: ['=', '='], mouth: 'ω' },
       { eyes: ['=', '='], mouth: 'v' },
       { eyes: ['>', '<'], mouth: 'v' },
       { eyes: ['>', '<'], mouth: 'ω' },
       { eyes: ['^', '^'], mouth: 'ω' },
       { eyes: ['^', '^'], mouth: '▽' },
-      { eyes: ['｡', '｡'], mouth: '▽' },
-      { eyes: ['｡', '｡'], mouth: 'ω' },
+      { eyes: ['o', 'o'], mouth: '▽' },
+      { eyes: ['o', 'o'], mouth: 'ω' },
       { eyes: ['*', '*'], mouth: 'ω' },
       { eyes: ['*', '*'], mouth: '▽' },
+      { eyes: ['-', '-'], mouth: '▽' },
     ]
+    // 表情节奏：长停顿与短促小动作交替，相邻两项只变一个部位；最后由 -▽- 过渡回 -v- 只改嘴。
+    const KAOMOJI_HOLD_MS = [4800, 1400, 2200, 2800, 700, 1100, 1800, 2400, 1500, 950, 1300, 1800, 1400]
     function formatKaomoji(face) {
       const value = face !== null && typeof face === 'object' ? face : KAOMOJI_FACES[0]
-      const eyes = Array.isArray(value.eyes) && value.eyes.length >= 2 ? value.eyes : ['Q', 'Q']
+      const eyes = Array.isArray(value.eyes) && value.eyes.length >= 2 ? value.eyes : ['-', '-']
       const mouth = typeof value.mouth === 'string' && value.mouth !== '' ? value.mouth : 'v'
       const accent = typeof value.accent === 'string' ? value.accent : ''
       return `（${eyes[0]}${mouth}${eyes[1]}）${accent}`
@@ -60,16 +65,16 @@ window.__ModuleLoader__.load({
     const KAOMOJI_CYCLE = KAOMOJI_FACES.map(formatKaomoji)
     const KAOMOJI_BY_PHASE = {
       writing: [
-        { eyes: ['>', '<'], mouth: 'ω', accent: '✎' },
-        { eyes: ['Q', 'Q'], mouth: 'v', accent: '…' },
+        { eyes: ['>', '<'], mouth: 'v', accent: '✎' },
+        { eyes: ['-', '-'], mouth: 'ω', accent: '…' },
       ],
       success: [
         { eyes: ['^', '^'], mouth: '▽', accent: '' },
-        { eyes: ['Q', 'Q'], mouth: 'v', accent: '✓' },
+        { eyes: ['^', '^'], mouth: 'ω', accent: '✓' },
       ],
       failed: [
-        { eyes: ['T', 'T'], mouth: '﹏', accent: '' },
-        { eyes: ['；', '；'], mouth: 'ω', accent: '' },
+        { eyes: ['T', 'T'], mouth: '_', accent: '' },
+        { eyes: [';', ';'], mouth: 'ω', accent: '' },
       ],
     }
 
@@ -79,7 +84,7 @@ window.__ModuleLoader__.load({
      */
     function kaomojiFaceNode(face) {
       const value = face !== null && typeof face === 'object' ? face : KAOMOJI_FACES[0]
-      const eyes = Array.isArray(value.eyes) && value.eyes.length >= 2 ? value.eyes : ['Q', 'Q']
+      const eyes = Array.isArray(value.eyes) && value.eyes.length >= 2 ? value.eyes : ['-', '-']
       const mouth = typeof value.mouth === 'string' && value.mouth !== '' ? value.mouth : 'v'
       const accent = typeof value.accent === 'string' ? value.accent : ''
       return h('span', { className: 'fm-kao' },
@@ -117,7 +122,7 @@ window.__ModuleLoader__.load({
       try { window.dispatchEvent(new CustomEvent(UI_LOCALE_EVENT, { detail: next })) } catch { /* 忽略 */ }
       return next
     }
-    const TAB_IDS = ['overview', 'handoff', 'tree', 'settings']
+    const TAB_IDS = ['overview', 'handoff', 'tree', 'history', 'settings']
     const STATES = {
       missing: 'state.missing',
       empty: 'state.empty',
@@ -227,11 +232,11 @@ window.__ModuleLoader__.load({
       'health.recipient': '发给谁：当前项目对话里的智能体',
       'health.copyHint': '复制整理提示词，粘贴到当前项目的对话窗口发送。',
       'health.copyPrompt': '复制整理提示词',
-      'health.promptText': '请整理当前项目「{project}」的元记忆：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容，当前已知 {count} 项待整理（{issues}）。逐项合并重复、删掉汇报式内容、流水账和过时条目，保留有效结论、约束和下一步；保持现有记忆语言不变；整理后再用 meta_memory_list 复查。不要改项目代码。',
+      'health.promptText': '请整理当前项目「{project}」的元记忆：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容，当前已知 {count} 项待整理（{issues}）。逐项合并重复、同一主题合并进一条、删掉汇报式内容、流水账和过时条目，保留有效结论、约束和下一步；偏好变化时以用户最新明确说法为准，不新旧并存；保持现有记忆语言不变；整理后再用 meta_memory_list 复查。不要改项目代码。',
       'tidy.projectLabel': '「{project}」',
-      'tidy.genericPrompt': '请整理当前项目{project}的元记忆：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容，合并重复、删掉汇报式内容、流水账和过时条目，保留有效结论、约束和下一步；保持现有记忆语言不变；整理后再用 meta_memory_list 复查。不要改项目代码。',
-      'tidy.promptSlim': '请对当前项目{project}的元记忆做精简瘦身：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容；合并碎片化和重复条目，删除冗长背景、汇报式内容和流水账，把每条压缩成可执行的要点，保留约束、接口/命令、关键决策和下一步；保持现有记忆语言不变；整理后用 meta_memory_list 复查。不要改项目代码。',
-      'tidy.promptConflict': '请检查当前项目{project}的元记忆是否存在冲突或过时内容：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容；找出前后矛盾、重复规则、已过期版本或与当前代码/约定不一致的描述，按最新有效结论合并，无法判断的列出来问我，不要自行编造；保留约束和下一步；保持现有记忆语言不变；整理后用 meta_memory_list 复查。不要改项目代码。',
+      'tidy.genericPrompt': '请整理当前项目{project}的元记忆：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容，合并重复、同一主题合并进一条、删掉汇报式内容、流水账和过时条目，保留有效结论、约束和下一步；偏好变化时以用户最新明确说法为准，不新旧并存；保持现有记忆语言不变；整理后再用 meta_memory_list 复查。不要改项目代码。',
+      'tidy.promptSlim': '请对当前项目{project}的元记忆做精简瘦身：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容；合并碎片化和重复条目，优先删掉长期未用或已被新说法替代的过时细节、冗长背景、汇报式内容和流水账，把每条压缩成可执行的要点，保留约束、接口/命令、关键决策和下一步；保持现有记忆语言不变；整理后用 meta_memory_list 复查。不要改项目代码。',
+      'tidy.promptConflict': '请检查当前项目{project}的元记忆是否存在冲突或过时内容：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容；找出前后矛盾、重复规则、已过期版本或与当前代码/约定不一致的描述，按最新有效结论合并，偏好类条目以用户最新明确说法为准并合并成一条，无法判断的列出来问我，不要自行编造；保留约束和下一步；保持现有记忆语言不变；整理后用 meta_memory_list 复查。不要改项目代码。',
       'tidy.promptHandoff': '请重写当前项目{project}的元记忆接手区：先用 meta_memory_list 和 meta_memory_read 查看现有记忆，只保留新智能体接手需要知道的目标、关键约定、入口/常用命令和下一步；删掉进展流水账、汇报式内容和重复背景，控制在便于新会话快速阅读的长度；保留原有有效主题，不写新功能代码；保持现有记忆语言不变；完成后简短告诉我改了什么。',
       'tidy.copied': '已复制整理提示词',
       'health.code.duplicate_titles': '有重复标题',
@@ -275,6 +280,9 @@ window.__ModuleLoader__.load({
       'refresh.at': '{time}',
       'toast.copied': '已复制到剪贴板',
       'toast.copyFailed': '复制失败，请手动选择文本复制',
+      'toast.promptFilled': '已填入当前输入框，按 Enter 发送',
+      'toast.promptAppended': '已追加到当前输入框，按 Enter 发送',
+      'toast.promptAlready': '提示词已在当前输入框中',
       'toast.promptCopied': '已复制整理指令，去当前对话粘贴发送给智能体',
       'toast.writePromptCopied': '已复制写入指令，去当前对话粘贴发送给智能体',
       'toast.detailCopied': '已复制条目正文',
@@ -288,10 +296,14 @@ window.__ModuleLoader__.load({
       'settings.title': '全局设置',
       'announce.badge': '更新公告',
       'announce.popupTitle': '元记忆已更新到 v{version}',
-      'announce.popupHint': '更新后首次打开时弹出一次；之后可在「全局设置 → 公告栏」再次查看。',
+      'announce.popupHint': '更新后首次打开时弹出一次，可上下滑动查看全部历史公告；之后可在「全局设置 → 公告栏」再次查看。',
       'announce.popupEmpty': '已更新到 v{version}，暂无更多更新说明。',
       'announce.close': '知道了',
+      'announce.timeline': '公告版本时间轴',
+      'announce.jumpTo': '跳转到 v{version}',
+      'announce.latestTag': '最新',
       'settings.subtitle': '界面偏好仅按当前项目保存（不读写全局默认）；元记忆界面语言独立设置，不改变 DSH 全局语言；插件开关与注入预算保存到 DSH 配置。',
+      'settings.sectionNav': '设置分区导航',
       'settings.language': '元记忆界面语言',
       'settings.languageHint': '只改变元记忆菜单和面板的语言，不会改动 DSH 其它界面；默认跟随 DSH。',
       'settings.languageLabel': '选择元记忆语言',
@@ -360,10 +372,19 @@ window.__ModuleLoader__.load({
       'settings.charsUnit': '字符',
       'settings.on': '已开启',
       'settings.off': '已关闭',
-      'settings.habits': '习惯与自进化',
-      'settings.habitsHint': '可选能力，默认关闭；只通过注入指令与工具工作，不运行后台任务。',
-      'settings.autoHabits': '自动累积用户习惯',
-      'settings.autoHabitsHint': '开启后，每次注入会附上跨项目的用户习惯，并提示智能体用 meta_memory_habit 记录稳定偏好和明确纠正；不记一次性要求、项目细节、密钥或隐私。',
+      'settings.habits': '全局用户习惯',
+      'settings.habitsHint': '跨项目生效的用户习惯，默认关闭；只通过注入指令与工具工作，不运行后台任务。',
+      'settings.autoHabits': '自动累积全局用户习惯',
+      'settings.autoHabitsHint': '开启后，每次注入会附上跨项目的用户习惯，并提示智能体用 meta_memory_habit（scope:"global"）记录用户本人明确表达的稳定偏好和明确纠正，变化时更新旧说法；不记一次性要求、项目细节、密钥或隐私。',
+      'settings.projectHabits': '习惯与自进化',
+      'settings.projectHabitsHint': '仅对当前项目生效，默认关闭；项目习惯保存在 .projectmemory/habits/USER_HABITS.md，与项目记忆和全局习惯分开。',
+      'settings.projectAutoHabits': '自动累积本项目用户习惯',
+      'settings.projectAutoHabitsHint': '开启后，本项目会话会注入项目用户习惯，并提示智能体用 meta_memory_habit（scope:"project"）记录本项目内用户明确表达的稳定协作偏好与明确纠正，变化时更新旧说法；不记一次性要求、密钥或隐私。',
+      'settings.projectAutoEvolve': '自进化整理项目记忆',
+      'settings.projectAutoEvolveHint': '开启后，提示智能体在本项目里发现过时结论、矛盾或被用户纠正的决定时，主动更新、合并或清理记忆并复查；只改记忆文件。',
+      'settings.projectMemoryLimit': '项目记忆瘦身上限',
+      'settings.projectMemoryLimitHint': '当前项目记忆总字符超过此值时，注入会提示智能体在完成主任务后压缩整理；0 表示不限制（默认关闭）。',
+      'settings.projectHabitsPathHint': '项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，跟随项目、与全局用户习惯分开。',
       'settings.autoEvolve': '自进化整理记忆',
       'settings.autoEvolveHint': '开启后，提示智能体在发现过时结论、矛盾或被用户纠正的决定时，主动更新、合并或清理记忆并复查；只改记忆文件。',
       'settings.memoryLimit': '记忆瘦身上限',
@@ -397,7 +418,7 @@ window.__ModuleLoader__.load({
       'settings.statusDisplayKaomoji': '动态颜文字',
       'settings.statusDisplayStatus': '状态联动',
       'settings.statusDisplayDescText': '固定显示「元记忆」，安静、清晰，和原生工具栏最接近。',
-      'settings.statusDisplayDescKaomoji': '括号固定不动，只让眼睛和嘴在括号里轻弹变化（如（QvQ）（=v=）），像小机器人换表情一样，适合喜欢轻量个性的人。',
+      'settings.statusDisplayDescKaomoji': '括号固定不动，只让眼睛和嘴在括号里轻弹变化（如（-v-）（=v=）），像小机器人换表情一样，适合喜欢轻量个性的人。',
       'settings.statusDisplayDescStatus': '平时显示「元记忆」，写入中、写入成功或失败时短暂切换对应颜文字，再自动恢复。',
       'settings.statusPreview': '按钮预览',
       'settings.statusDotLegend': '状态圆点',
@@ -439,9 +460,9 @@ window.__ModuleLoader__.load({
       'settings.sceneDev': '开发',
       'settings.sceneChat': '聊天',
       'settings.sceneCustom': '自定义',
-      'settings.sceneDescGeneral': '记录目标、事实、约定、关键资料、未完成项与下一步。',
-      'settings.sceneDescDev': '记录目标、决策、接口/命令、约定、坑与下一步。',
-      'settings.sceneDescChat': '记录人物与关系、稳定偏好、约定、重要事件与未完成话题。',
+      'settings.sceneDescGeneral': '记录目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步。',
+      'settings.sceneDescDev': '记录目标、决策、接口/命令、约定、坑、协作偏好与下一步。',
+      'settings.sceneDescChat': '记录人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件与未完成话题；偏好变化时更新旧说法。',
       'settings.sceneDescCustom': '使用下面的自定义记录重点；留空时按通用场景。',
       'settings.sceneCustomLabel': '自定义记录重点',
       'settings.sceneCustomPlaceholder': '例如：只记实验参数、素材路径和待验证结论（≤240 字）',
@@ -457,7 +478,7 @@ window.__ModuleLoader__.load({
       'settings.habitsStoreOn': '已开启 · {chars} 字符',
       'settings.habitsStoreEmpty': '已开启 · 暂无记录',
       'settings.habitsStoreOff': '未开启',
-      'settings.habitsPathHint': '用户习惯单独保存在 ~/.dsh/meta-memory/USER_HABITS.md，与项目记忆分开。',
+      'settings.habitsPathHint': '全局用户习惯单独保存在 ~/.dsh/meta-memory/USER_HABITS.md，与项目记忆分开。',
       'settings.project': '当前项目',
       'settings.projectFile': '记忆入口',
       'settings.projectDir': '项目目录',
@@ -473,9 +494,9 @@ window.__ModuleLoader__.load({
       'empty.seedHint': '可选：复制提示词，让智能体读取 README、AGENTS.md、package.json 等关键文件后生成初稿；空目录不必使用。',
       'empty.seedPrompt': '请阅读当前项目的 README、AGENTS.md、package.json 等关键文件，用元记忆生成适合智能体接手的初版 PROJECT_MEMORY.md：接手区只留目标、关键约定、入口和下一步，再补 2–4 个高价值主题；不确定的先问我；不写汇报和流水账。已有记忆时不要覆盖。完成后简短告诉我写了什么。',
       'empty.seedCopied': '已复制初稿指令，粘贴到当前对话发送',
-      'empty.promptText': '请用元记忆把当前项目面向智能体执行的约定、关键决策和下一步记到 PROJECT_MEMORY.md，不写汇报和流水账。',
-      'empty.promptTextDev': '请用元记忆把当前项目面向智能体执行的目标、关键决策、接口/命令、约定、坑和下一步记到 PROJECT_MEMORY.md，不写汇报和流水账。',
-      'empty.promptTextChat': '请用元记忆把当前项目里的人物关系、稳定偏好、约定、重要事件和未完成话题记到 PROJECT_MEMORY.md，不写寒暄、流水账或隐私。',
+      'empty.promptText': '请用元记忆把当前项目面向智能体执行的约定、关键决策、用户稳定偏好和下一步记到 PROJECT_MEMORY.md，不写汇报和流水账。',
+      'empty.promptTextDev': '请用元记忆把当前项目面向智能体执行的目标、关键决策、接口/命令、约定、协作偏好、坑和下一步记到 PROJECT_MEMORY.md，不写汇报和流水账。',
+      'empty.promptTextChat': '请用元记忆把当前项目里的人物关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件和未完成话题记到 PROJECT_MEMORY.md；偏好只记用户本人表达，变化时更新旧条目；不写寒暄、流水账或隐私。',
       'empty.promptTextCustom': '请用元记忆把当前项目需要长期保留的信息记到 PROJECT_MEMORY.md，记录重点：{guidance}；不写汇报和流水账。',
       'onboard.title': '为这个项目开启元记忆？',
       'onboard.text': '当前项目还没有 PROJECT_MEMORY.md（未启用）。可以初始化一份最小记忆，或复制创建提示词让智能体根据项目内容创建；之后新会话会自动带上接手提示和记录重点。',
@@ -522,6 +543,49 @@ window.__ModuleLoader__.load({
       'menu.rememberEmpty': '先输入要记住的信息',
       'menu.reasonLabel': '元记忆状态',
       'menu.copied': '已复制',
+      'tab.history': '历史',
+      'action.cancel': '取消',
+      'action.reload': '重新读取',
+      'history.title': '记忆历史',
+      'history.hint': '每次写入、导入或回滚前会自动保存上一版（最多保留 20 份），可查看与当前内容的差异并一键回滚。',
+      'history.empty': '暂无历史快照',
+      'history.emptyHint': '下一次写入、导入或回滚前会自动生成第一份快照。',
+      'history.errorTitle': '历史记录读取失败',
+      'history.meta': '{entries} 条 · {chars} 字',
+      'history.viewDiff': '查看差异',
+      'history.detailTitle': '与当前记忆的差异',
+      'history.restore': '回滚到此版本',
+      'history.restoring': '正在回滚…',
+      'history.confirmRestore': '确认回滚',
+      'history.restoreWarning': '将用所选历史版本替换当前记忆；回滚前的当前版本会自动保存，可再次回滚。',
+      'history.restored': '已回滚到所选历史版本，回滚前的版本已自动保存。',
+      'history.conflict': '记忆刚刚被其他操作修改，请刷新历史记录后再试。',
+      'history.sameAsCurrent': '这个快照与当前记忆内容一致。',
+      'history.reason.write': '写入前',
+      'history.reason.import': '导入前',
+      'history.reason.restore': '回滚前',
+      'history.status.added': '新增',
+      'history.status.removed': '删除',
+      'history.status.changed': '修改',
+      'history.status.unchanged': '未变',
+      'habits.manager': '管理全局用户习惯',
+      'habits.managerHint': '可直接查看、编辑或清空跨项目生效的全局用户习惯；保存前会检查敏感信息与字符上限。',
+      'habits.projectManager': '管理本项目用户习惯',
+      'habits.projectManagerHint': '可直接查看、编辑或清空当前项目的用户习惯；保存前会检查敏感信息与字符上限。',
+      'habits.manage': '查看与编辑',
+      'habits.collapse': '收起',
+      'habits.editorLabel': '用户习惯正文',
+      'habits.placeholder': '写入希望在所有项目中长期记住的用户偏好、协作习惯与禁忌事项…',
+      'habits.projectPlaceholder': '写入只在本项目中长期记住的偏好、协作习惯与禁忌事项…',
+      'habits.counter': '{count} / {limit} 字',
+      'habits.saving': '保存中…',
+      'habits.saved': '用户习惯已保存。',
+      'habits.cleared': '用户习惯已清空。',
+      'habits.clear': '清空',
+      'habits.confirmClear': '确认清空',
+      'habits.conflict': '用户习惯已被其他操作修改，请重新读取后再保存。',
+      'habits.emptyBody': '用户习惯正文不能为空；要清空请使用「清空」。',
+      'habits.tooLong': '用户习惯超过 {limit} 字上限，请精简后再保存。',
     }
 
     const DICT_EN = {
@@ -601,11 +665,11 @@ window.__ModuleLoader__.load({
       'health.recipient': 'Recipient: the agent in this project\'s conversation',
       'health.copyHint': 'Copy the tidy prompt and paste it into this project\'s conversation.',
       'health.copyPrompt': 'Copy tidy prompt',
-      'health.promptText': 'Please tidy the Meta Memory of this project "{project}": first call meta_memory_list for all entries and meta_memory_read when needed; {count} item(s) are known to need tidying now ({issues}). Merge duplicates, remove report-like content, activity logs and stale entries, keep valid conclusions, constraints and next steps, keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
+      'health.promptText': 'Please tidy the Meta Memory of this project "{project}": first call meta_memory_list for all entries and meta_memory_read when needed; {count} item(s) are known to need tidying now ({issues}). Merge duplicates and related items into one entry, remove report-like content, activity logs and stale entries, keep valid conclusions, constraints and next steps, and when a preference changes keep the user\'s latest explicit wording instead of keeping both old and new; keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
       'tidy.projectLabel': ' "{project}"',
-      'tidy.genericPrompt': 'Please tidy the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge duplicates, remove report-like content, activity logs and stale entries, keep valid conclusions, constraints and next steps, keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
-      'tidy.promptSlim': 'Please slim down the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge fragmented and duplicate entries, remove long background, report-like content and activity logs, compress each entry into actionable points, keep constraints, interfaces/commands, key decisions and next steps, keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
-      'tidy.promptConflict': 'Please check the Meta Memory of this project{project} for conflicts or stale content: first call meta_memory_list for all entries and meta_memory_read when needed; find contradictions, duplicate rules, outdated versions or descriptions inconsistent with the current code/conventions, merge by the latest valid conclusion, list anything uncertain and ask me instead of making it up; keep constraints and next steps, keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
+      'tidy.genericPrompt': 'Please tidy the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge duplicates and related items into one entry, remove report-like content, activity logs and stale entries, keep valid conclusions, constraints and next steps, and when a preference changes keep the user\'s latest explicit wording instead of keeping both old and new; keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
+      'tidy.promptSlim': 'Please slim down the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge fragmented and duplicate entries, prioritize removing stale details that are long unused or superseded, remove long background, report-like content and activity logs, compress each entry into actionable points, keep constraints, interfaces/commands, key decisions and next steps, keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
+      'tidy.promptConflict': 'Please check the Meta Memory of this project{project} for conflicts or stale content: first call meta_memory_list for all entries and meta_memory_read when needed; find contradictions, duplicate rules, outdated versions or descriptions inconsistent with the current code/conventions, merge by the latest valid conclusion, and for preference entries follow the user\'s latest explicit wording and merge them into one entry; list anything uncertain and ask me instead of making it up; keep constraints and next steps, keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
       'tidy.promptHandoff': 'Please rewrite the Handoff section of the Meta Memory of this project{project}: first call meta_memory_list and meta_memory_read to inspect existing memory; keep only the goal, key conventions, entry points/common commands and next steps a new agent needs; remove progress logs, report-like content and repeated background so it is quick to read in a new session; keep existing valid topics and do not write feature code; keep the existing memory language unchanged; briefly tell me what changed when done.',
       'tidy.copied': 'Tidy prompt copied',
       'health.code.duplicate_titles': 'Duplicate titles',
@@ -649,6 +713,9 @@ window.__ModuleLoader__.load({
       'refresh.at': '{time}',
       'toast.copied': 'Copied to clipboard',
       'toast.copyFailed': 'Copy failed; select the text and copy manually',
+      'toast.promptFilled': 'Inserted into the current composer; press Enter to send',
+      'toast.promptAppended': 'Appended to the current composer; press Enter to send',
+      'toast.promptAlready': 'This prompt is already in the current composer',
       'toast.promptCopied': 'Tidy prompt copied; paste it into the project chat for the agent',
       'toast.writePromptCopied': 'Write prompt copied; paste it into the chat for the agent',
       'toast.detailCopied': 'Entry copied',
@@ -662,10 +729,14 @@ window.__ModuleLoader__.load({
       'settings.title': 'Global settings',
       'announce.badge': 'What\'s new',
       'announce.popupTitle': 'Meta Memory updated to v{version}',
-      'announce.popupHint': 'Shown once on first open after an update; revisit it in Global settings → Announcements.',
+      'announce.popupHint': 'Shown once on first open after an update. Scroll to browse all release notes, or revisit them in Global settings → Announcements.',
       'announce.popupEmpty': 'Updated to v{version}; no additional release notes.',
       'announce.close': 'Got it',
+      'announce.timeline': 'Announcement version timeline',
+      'announce.jumpTo': 'Jump to v{version}',
+      'announce.latestTag': 'Latest',
       'settings.subtitle': 'Interface preferences are saved per project (no global defaults); Meta Memory language is independent and never changes DSH; plugin switches and budget save to DSH config.',
+      'settings.sectionNav': 'Settings section navigation',
       'settings.language': 'Meta Memory language',
       'settings.languageHint': 'Only changes the language of Meta Memory menus and panel, never DSH itself; defaults to following DSH.',
       'settings.languageLabel': 'Choose Meta Memory language',
@@ -734,10 +805,19 @@ window.__ModuleLoader__.load({
       'settings.charsUnit': 'chars',
       'settings.on': 'On',
       'settings.off': 'Off',
-      'settings.habits': 'Habits & self-evolution',
-      'settings.habitsHint': 'Optional, off by default; uses injected instructions and tools only, with no background tasks.',
-      'settings.autoHabits': 'Auto-accumulate user habits',
-      'settings.autoHabitsHint': 'When on, injection includes cross-project user habits and asks the agent to record stable preferences and explicit corrections via meta_memory_habit; skips one-off requests, project details, secrets and private data.',
+      'settings.habits': 'Global user habits',
+      'settings.habitsHint': 'Cross-project user habits, off by default; driven only by injected instructions and tools, with no background tasks.',
+      'settings.autoHabits': 'Auto-accumulate global user habits',
+      'settings.autoHabitsHint': 'When on, injection includes cross-project user habits and asks the agent to record stable preferences the user states explicitly and explicit corrections via meta_memory_habit (scope:"global"), updating the old wording when a preference changes; skips one-off requests, project details, secrets and private data.',
+      'settings.projectHabits': 'Habits & self-evolution',
+      'settings.projectHabitsHint': 'Applies only to this project and is off by default; project habits live in .projectmemory/habits/USER_HABITS.md, separate from project memory and global habits.',
+      'settings.projectAutoHabits': 'Auto-accumulate this project\'s user habits',
+      'settings.projectAutoHabitsHint': 'When on, this project\'s sessions include its project user habits and prompts the agent to record collaboration preferences the user states explicitly and explicit corrections via meta_memory_habit (scope:"project"), updating the old wording when a preference changes; skips one-off requests, secrets and private data.',
+      'settings.projectAutoEvolve': 'Self-evolving memory tidy-up for this project',
+      'settings.projectAutoEvolveHint': 'When on, the agent is prompted inside this project to update, merge or prune stale/conflicting memory after corrections and re-verify; memory files only.',
+      'settings.projectMemoryLimit': 'Project memory slimming limit',
+      'settings.projectMemoryLimitHint': 'When this project\'s total memory chars exceed this value, injection prompts the agent to compact memory after the current task; 0 means no limit (off by default).',
+      'settings.projectHabitsPathHint': 'Project user habits are saved in .projectmemory/habits/USER_HABITS.md; they follow this project and stay separate from global user habits.',
       'settings.autoEvolve': 'Self-evolving memory tidy-up',
       'settings.autoEvolveHint': 'When on, the agent is prompted to update, merge or prune stale/conflicting memory after corrections and re-verify; memory files only.',
       'settings.memoryLimit': 'Memory slimming limit',
@@ -771,7 +851,7 @@ window.__ModuleLoader__.load({
       'settings.statusDisplayKaomoji': 'Animated kaomoji',
       'settings.statusDisplayStatus': 'State-linked',
       'settings.statusDisplayDescText': 'Always shows “Meta Memory”: calm, clear and closest to the native toolbar.',
-      'settings.statusDisplayDescKaomoji': 'The brackets stay still while only the eyes and mouth bounce inside them (e.g. (QvQ), (=v=)), like a tiny robot changing expressions.',
+      'settings.statusDisplayDescKaomoji': 'The brackets stay still while only the eyes and mouth bounce inside them (e.g. (-v-), (=v=)), like a tiny robot changing expressions.',
       'settings.statusDisplayDescStatus': 'Shows “Meta Memory” normally and briefly switches to a matching kaomoji while writing, on success or on failure, then restores itself.',
       'settings.statusPreview': 'Button preview',
       'settings.statusDotLegend': 'Status dots',
@@ -813,9 +893,9 @@ window.__ModuleLoader__.load({
       'settings.sceneDev': 'Dev',
       'settings.sceneChat': 'Chat',
       'settings.sceneCustom': 'Custom',
-      'settings.sceneDescGeneral': 'Records goals, facts, conventions, key references, open items and next steps.',
-      'settings.sceneDescDev': 'Records goals, decisions, interfaces/commands, conventions, pitfalls and next steps.',
-      'settings.sceneDescChat': 'Records people and relationships, stable preferences, agreements, events and open topics.',
+      'settings.sceneDescGeneral': 'Records goals, facts, conventions, key references, stable user preferences, open items and next steps.',
+      'settings.sceneDescDev': 'Records goals, decisions, interfaces/commands, conventions, pitfalls, collaboration preferences and next steps.',
+      'settings.sceneDescChat': 'Records people and relationships, user-stated stable preferences (likes/dislikes, forms of address and communication style), agreements, events and open topics; updates old wording when a preference changes.',
       'settings.sceneDescCustom': 'Uses the custom focus below; falls back to General when empty.',
       'settings.sceneCustomLabel': 'Custom focus',
       'settings.sceneCustomPlaceholder': 'e.g. only experiment parameters, asset paths and open findings (≤240 chars)',
@@ -847,9 +927,9 @@ window.__ModuleLoader__.load({
       'empty.seedHint': 'Optional: copy a prompt so the agent reads README, AGENTS.md, package.json and drafts initial memory; not needed for empty folders.',
       'empty.seedPrompt': "Read the project's README, AGENTS.md, package.json and other key files, then use Meta Memory to draft an initial PROJECT_MEMORY.md for agent handoff: keep only goal, key conventions, entry points and next steps in the handoff, plus 2–4 high-value topics; ask me when unsure; no reports or activity logs; never overwrite existing memory. Briefly tell me what was written when done.",
       'empty.seedCopied': 'Draft prompt copied; paste it into the current chat',
-      'empty.promptText': "Use Meta Memory to save this project's agent-facing conventions, key decisions and next steps to PROJECT_MEMORY.md; no reports or activity logs.",
-      'empty.promptTextDev': "Use Meta Memory to save this project's agent-facing goals, key decisions, interfaces/commands, conventions, pitfalls and next steps to PROJECT_MEMORY.md; no reports or activity logs.",
-      'empty.promptTextChat': "Use Meta Memory to save this project's people, relationships, stable preferences, agreements, important events and open topics to PROJECT_MEMORY.md; no small talk, activity logs or private data.",
+      'empty.promptText': "Use Meta Memory to save this project's agent-facing conventions, key decisions, stable user preferences and next steps to PROJECT_MEMORY.md; no reports or activity logs.",
+      'empty.promptTextDev': "Use Meta Memory to save this project's agent-facing goals, key decisions, interfaces/commands, conventions, collaboration preferences, pitfalls and next steps to PROJECT_MEMORY.md; no reports or activity logs.",
+      'empty.promptTextChat': "Use Meta Memory to save this project's people, relationships, user-stated stable preferences (likes/dislikes, forms of address and communication style), agreements, important events and open topics to PROJECT_MEMORY.md; record only preferences the user states explicitly and update the old entry when they change; no small talk, activity logs or private data.",
       'empty.promptTextCustom': 'Use Meta Memory to save long-lived project context to PROJECT_MEMORY.md. Focus: {guidance}; no reports or activity logs.',
       'onboard.title': 'Enable Meta Memory for this project?',
       'onboard.text': 'This project has no PROJECT_MEMORY.md yet (not active). Initialize a minimal memory, or copy a setup prompt so the agent can draft it from project files; future sessions will then carry the handoff prompt and focus.',
@@ -896,6 +976,49 @@ window.__ModuleLoader__.load({
       'menu.rememberEmpty': 'Type something to remember first',
       'menu.reasonLabel': 'Meta Memory status',
       'menu.copied': 'Copied',
+      'tab.history': 'History',
+      'action.cancel': 'Cancel',
+      'action.reload': 'Reload',
+      'history.title': 'Memory history',
+      'history.hint': 'The previous version is saved automatically before each write, import or restore (last 20 kept). Compare it with current memory and restore in one click.',
+      'history.empty': 'No history snapshots yet',
+      'history.emptyHint': 'The first snapshot will be created automatically before the next write, import or restore.',
+      'history.errorTitle': 'Could not load history',
+      'history.meta': '{entries} entries · {chars} chars',
+      'history.viewDiff': 'View changes',
+      'history.detailTitle': 'Changes vs current memory',
+      'history.restore': 'Restore this version',
+      'history.restoring': 'Restoring…',
+      'history.confirmRestore': 'Confirm restore',
+      'history.restoreWarning': 'The selected snapshot will replace current memory; the current version is saved automatically so you can undo.',
+      'history.restored': 'Restored the selected version; the previous version was saved automatically.',
+      'history.conflict': 'Memory changed in the meantime. Refresh history and try again.',
+      'history.sameAsCurrent': 'This snapshot matches the current memory.',
+      'history.reason.write': 'Before write',
+      'history.reason.import': 'Before import',
+      'history.reason.restore': 'Before restore',
+      'history.status.added': 'Added',
+      'history.status.removed': 'Removed',
+      'history.status.changed': 'Changed',
+      'history.status.unchanged': 'Unchanged',
+      'habits.manager': 'Manage global user habits',
+      'habits.managerHint': 'View, edit or clear cross-project global user habits directly; secrets and size limits are checked before saving.',
+      'habits.projectManager': 'Manage this project\'s user habits',
+      'habits.projectManagerHint': 'View, edit or clear user habits for this project directly; secrets and size limits are checked before saving.',
+      'habits.manage': 'View & edit',
+      'habits.collapse': 'Collapse',
+      'habits.editorLabel': 'User habits content',
+      'habits.placeholder': 'Write long-term preferences, collaboration habits and things to avoid across all projects…',
+      'habits.projectPlaceholder': 'Write preferences, collaboration habits and things to avoid that apply only to this project…',
+      'habits.counter': '{count} / {limit} chars',
+      'habits.saving': 'Saving…',
+      'habits.saved': 'User habits saved.',
+      'habits.cleared': 'User habits cleared.',
+      'habits.clear': 'Clear',
+      'habits.confirmClear': 'Confirm clear',
+      'habits.conflict': 'User habits changed elsewhere. Reload before saving.',
+      'habits.emptyBody': 'Habits content cannot be empty; use Clear to remove it.',
+      'habits.tooLong': 'User habits exceed the {limit}-character limit; shorten before saving.',
     }
 
     function translateWith(dict, key, params) {
@@ -1068,12 +1191,16 @@ window.__ModuleLoader__.load({
       } catch { /* 存储不可用时忽略 */ }
     }
 
-    /** 弹窗只展示当前版本的公告；没有对应版本时退回最新一条。 */
+    /** 弹窗按时间从旧到新展示全部公告：最新公告在最下方，打开时滚到底部，可向上滑动查看历史。 */
     function popupAnnouncements(items, current) {
-      const list = Array.isArray(items) ? items : []
+      const list = Array.isArray(items) ? items.slice() : []
       const normalize = (value) => String(value ?? '').trim().replace(/^v/i, '')
-      const same = list.filter((item) => normalize(item?.version) === normalize(current))
-      return same.length > 0 ? same : list.slice(0, 1)
+      const currentIndex = list.findIndex((item) => normalize(item?.version) === normalize(current))
+      if (currentIndex > 0) {
+        const [latest] = list.splice(currentIndex, 1)
+        list.unshift(latest)
+      }
+      return list.reverse()
     }
 
     /** 请求主面板打开指定项目的设置页；先记下意图，再通知已挂载的总控台。 */
@@ -1181,7 +1308,8 @@ window.__ModuleLoader__.load({
     // 样式只用 --dsw-alias-* / --dsh-* 主题令牌（带主题回退值）；强调色可在设置里切换。
     // 动效只跟随交互与状态变化，不保留任何持续循环的装饰动画。
     const CSS = `
-.fm-root{--fm-radius:14px;--fm-ease:cubic-bezier(.22,.8,.26,1);
+.fm-root{--fm-radius:14px;--fm-ease:cubic-bezier(.22,.8,.26,1);--fm-ease-out:cubic-bezier(.22,1,.36,1);
+  --fm-dur-fast:.18s;--fm-dur-base:.28s;--fm-dur-slow:.46s;--fm-spring-soft:cubic-bezier(.3,1.25,.5,1);--fm-spring-pop:cubic-bezier(.34,1.56,.64,1);
   --fm-accent:var(--dsw-alias-state-business-primary,#4f6bed);
   --fm-accent-soft:rgba(79,107,237,.10);
   --fm-accent-soft:color-mix(in srgb,var(--fm-accent) 11%,transparent);
@@ -1252,9 +1380,7 @@ window.__ModuleLoader__.load({
 .fm-btn.done{color:var(--fm-accent);border-color:var(--fm-accent-line)}
 .fm-btn.subtle{background:transparent}
 .fm-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
-.fm-icon-btn{display:inline-flex;align-items:center;justify-content:center;transition:transform .22s var(--fm-ease)}
-.fm-btn:hover:not(:disabled) .fm-icon-btn{transform:rotate(45deg)}
-.fm-btn.done:hover:not(:disabled) .fm-icon-btn,.fm-btn.ghost:hover:not(:disabled) .fm-icon-btn{transform:none}
+.fm-icon-btn{display:inline-flex;align-items:center;justify-content:center;transition:transform .28s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
 .fm-spinning .fm-icon-btn{animation:fm-spin .8s linear infinite;transition:none}
 .fm-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px;overflow:hidden;
   border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:14px;
@@ -1288,10 +1414,10 @@ window.__ModuleLoader__.load({
   background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-secondary,#57606a);font-size:11.5px}
 .fm-tabs{position:relative;display:flex;gap:4px;margin:0 0 12px;padding:4px;border-radius:13px;
   background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));box-sizing:border-box}
-.fm-tab-ind{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 16px) / 4);box-sizing:border-box;border-radius:9px;
+.fm-tab-ind{position:absolute;left:4px;top:4px;bottom:4px;width:var(--fm-tab-width,calc((100% - 20px) / 4));box-sizing:border-box;border-radius:9px;
   background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));
   box-shadow:0 1px 4px rgba(0,0,0,.08);pointer-events:none;
-  transform:translateX(calc(var(--fm-tab,0) * (100% + 4px)));transition:transform .28s var(--fm-ease)}
+  transform:translateX(calc(var(--fm-tab,0) * (100% + 3px)));transition:transform .28s var(--fm-ease)}
 .fm-tab{position:relative;z-index:1;flex:1;min-width:0;min-height:31px;padding:6px 8px;border:0;border-radius:9px;background:transparent;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;
@@ -1501,7 +1627,12 @@ window.__ModuleLoader__.load({
 .fm-update-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none}
 .fm-update-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
 .fm-update-link{text-decoration:none}
+.fm-announce-collapse{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .34s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),opacity .22s ease}
+.fm-announce-collapse[data-open="false"]{grid-template-rows:0fr;opacity:0;pointer-events:none}
+.fm-announce-collapse-inner{min-height:0;overflow:hidden}
 .fm-announce-list{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
+.fm-announce-collapse[data-open="false"] .fm-announce-list{visibility:hidden;transition:visibility 0s linear .34s}
+.fm-announce-collapse[data-open="true"] .fm-announce-list{visibility:visible;transition:visibility 0s linear 0s}
 .fm-announce-item{padding:10px 11px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));animation:fm-rise .22s var(--fm-ease) backwards}
 .fm-announce-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .fm-announce-title{font-size:12.5px;font-weight:650;color:var(--dsw-alias-label-primary,#1f2328);overflow-wrap:anywhere}
@@ -1852,7 +1983,8 @@ window.__ModuleLoader__.load({
 .fm-hbtn:focus-visible{outline:2px solid var(--fm-hbtn-accent);outline-offset:2px}
 .fm-hbtn-label{display:inline-flex;align-items:center;justify-content:center;min-width:48px;max-width:118px;overflow:hidden;line-height:1.2;white-space:nowrap}
 .fm-hbtn-label-in{display:inline-block;white-space:nowrap;animation:fm-hbtn-label-in .36s var(--fm-spring) both}
-.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{min-width:80px;font-variant-ligatures:none;letter-spacing:.02em}
+.fm-hbtn[data-display="kaomoji"]{padding:0 8px;gap:6px}
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{min-width:68px;font-variant-ligatures:none;letter-spacing:.02em}
 .fm-hbtn[data-display="status"] .fm-hbtn-label{min-width:56px}
 .fm-hbtn-chevron{transition:transform .24s var(--fm-spring),opacity .18s ease}
 .fm-hbtn[aria-expanded="true"] .fm-hbtn-chevron{transform:rotate(180deg)}
@@ -2000,8 +2132,8 @@ window.__ModuleLoader__.load({
 @keyframes fm-kao-eye-pop{0%{opacity:0;transform:scaleX(.75) scaleY(.3)}42%{opacity:1;transform:scaleX(.94) scaleY(1.15)}70%{transform:scaleX(1.04) scaleY(.93)}100%{opacity:1;transform:none}}
 @keyframes fm-kao-mouth-pop{0%{opacity:0;transform:scaleX(.55) scaleY(.72)}46%{opacity:1;transform:scaleX(1.12) scaleY(1.05)}72%{transform:scaleX(.95) scaleY(.97)}100%{opacity:1;transform:none}}
 @keyframes fm-kao-accent-pop{0%{opacity:0;transform:translateY(2px) scale(.6) rotate(-12deg)}50%{opacity:1;transform:translateY(-1px) scale(1.12) rotate(4deg)}100%{opacity:1;transform:none}}
-.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{min-width:88px}
-.fm-status-showcase[data-mode="kaomoji"] .fm-status-preview-label{display:inline-flex;align-items:center;justify-content:center;min-width:78px}
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{min-width:68px}
+.fm-status-showcase[data-mode="kaomoji"] .fm-status-preview-label{display:inline-flex;align-items:center;justify-content:center;min-width:60px}
 .fm-queue-head{margin-bottom:0}
 .fm-queue-head + .fm-queue-row{border-top:0;padding-top:2px}
 .fm-queue-toggle{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;width:100%;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:10px}
@@ -2032,8 +2164,10 @@ window.__ModuleLoader__.load({
 .fm-announce-close{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);cursor:pointer;transition:background-color .16s ease,color .16s ease,transform .14s var(--fm-ease)}
 .fm-announce-close:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05));color:var(--dsw-alias-label-primary,#1f2328)}
 .fm-announce-close:active{transform:scale(.94)}
-.fm-announce-modal-body{display:flex;flex-direction:column;gap:8px;padding:13px 16px;overflow:auto;overscroll-behavior:contain}
-.fm-announce-modal-body .fm-announce-item{padding:11px 12px}
+.fm-announce-modal-body{display:flex;flex-direction:column;gap:8px;padding:13px 16px;overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch;outline:none}
+.fm-announce-modal-body:focus-visible{outline:2px solid var(--fm-accent);outline-offset:-2px}
+.fm-announce-modal-body .fm-announce-item{padding:11px 12px;flex:none}
+.fm-announce-modal-body .fm-announce-item[data-current="true"]{border-color:var(--fm-accent-line);background:color-mix(in srgb,var(--fm-accent-soft) 52%,var(--dsw-alias-bg-layer-2,#f6f8fa))}
 .fm-announce-modal-foot{display:flex;justify-content:flex-end;padding:10px 16px 14px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
 .fm-announce-modal-foot .fm-btn{min-height:30px;padding:0 14px}
 @keyframes fm-announce-fade{from{opacity:0}to{opacity:1}}
@@ -2044,9 +2178,263 @@ window.__ModuleLoader__.load({
   .fm-announce-root{padding:12px}
   .fm-announce-modal{max-height:84vh;border-radius:16px}
 }
+/* === 1.2.3 反馈修复：公告折叠双向动画、弹窗全量滚动、全局设置双栏平衡与按钮果冻反馈 === */
+.fm-root .fm-btn,.fm-root .fm-tab,.fm-root .fm-seg button,.fm-root .fm-preset,.fm-root .fm-swatch,.fm-root .fm-announce-toggle,.fm-root .fm-switch,.fm-root .fm-queue-toggle,.fm-root .fm-hmenu-item,.fm-root .fm-hmenu-submit{-webkit-appearance:none;appearance:none}
+.fm-btn,.fm-btn.fm-refresh{transform-origin:center;transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .42s cubic-bezier(.34,1.56,.64,1),box-shadow .28s ease}
+.fm-btn:hover:not(:disabled),.fm-btn.fm-refresh:hover:not(:disabled){transform:translateY(-2px) scale(1.025);box-shadow:0 7px 16px -10px rgba(0,0,0,.38)}
+.fm-btn:active:not(:disabled),.fm-btn.fm-refresh:active:not(:disabled){transform:translateY(1px) scaleX(1.05) scaleY(.92);box-shadow:0 1px 3px rgba(0,0,0,.1);transition-duration:.08s}
+.fm-btn.primary:hover:not(:disabled){box-shadow:0 8px 18px -10px var(--fm-accent)}
+.fm-tab{transition:color .18s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
+.fm-tab:active{transform:translateY(1px) scaleX(1.03) scaleY(.94);transition-duration:.08s}
+.fm-seg button{display:inline-flex;align-items:center;justify-content:center;line-height:1.2;transition:background-color .18s ease,color .18s ease,transform .4s cubic-bezier(.34,1.56,.64,1),box-shadow .24s ease}
+.fm-seg button:hover:not(.on):not(:disabled){transform:translateY(-1px) scale(1.025)}
+.fm-seg button:active:not(:disabled){transform:translateY(1px) scaleX(1.04) scaleY(.92);transition-duration:.08s}
+.fm-preset{display:inline-flex;align-items:center;justify-content:center;line-height:1.2;transition:border-color .16s ease,background-color .16s ease,color .16s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
+.fm-preset:hover:not(:disabled){transform:translateY(-1px) scale(1.03)}
+.fm-preset:active:not(:disabled){transform:translateY(1px) scaleX(1.05) scaleY(.92);transition-duration:.08s}
+.fm-swatch{line-height:1.2;transition:border-color .16s ease,background-color .16s ease,color .16s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
+.fm-swatch:hover{transform:translateY(-1px) scale(1.025)}
+.fm-swatch:active{transform:translateY(1px) scaleX(1.04) scaleY(.92);transition-duration:.08s}
+.fm-announce-toggle{display:inline-flex;align-items:center;justify-content:center;line-height:1;transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
+.fm-announce-toggle:hover{transform:translateY(-1px) scale(1.03)}
+.fm-announce-toggle:active{transform:translateY(1px) scaleX(1.05) scaleY(.92);transition-duration:.08s}
+.fm-switch{transition:background-color .18s ease,border-color .18s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
+.fm-switch:hover:not(:disabled){transform:scale(1.04)}
+.fm-switch:active:not(:disabled){transform:scaleX(1.06) scaleY(.93);transition-duration:.08s}
+.fm-switch::after{transition:transform .36s cubic-bezier(.34,1.56,.64,1),background-color .18s ease}
+.fm-queue-toggle{transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+.fm-queue-toggle:active{transform:scale(.995)}
+.fm-hmenu-item{transition:background-color .14s ease,color .14s ease,transform .38s cubic-bezier(.34,1.56,.64,1)}
+.fm-hmenu-item:hover:not(:disabled){transform:translateX(1px)}
+.fm-hmenu-item:active:not(:disabled){transform:scale(.98)}
+.fm-hmenu-submit{display:inline-flex;align-items:center;justify-content:center;line-height:1;transition:transform .38s cubic-bezier(.34,1.56,.64,1),filter .16s ease}
+.fm-hmenu-submit:active{transform:translateY(1px) scaleX(1.05) scaleY(.92);transition-duration:.08s}
+/* === 补充优化：待整理折叠动画、公告版本时间轴、设置分区导航、下拉框与卡片/标签果冻反馈 === */
+.fm-queue-collapse{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .34s var(--fm-spring),opacity .22s ease}
+.fm-queue-collapse[data-open="false"]{grid-template-rows:0fr;opacity:0;pointer-events:none}
+.fm-queue-collapse-inner{min-height:0;overflow:hidden}
+.fm-queue-head + .fm-queue-collapse > .fm-queue-collapse-inner > .fm-queue-row:first-child{border-top:0;padding-top:2px}
+.fm-queue-collapse .fm-queue-row{transition:opacity .24s ease,transform .32s var(--fm-spring),visibility 0s linear 0s}
+.fm-queue-collapse[data-open="false"] .fm-queue-row{opacity:0;transform:translateY(-4px);visibility:hidden;transition:opacity .18s ease,transform .22s ease,visibility 0s linear .32s}
+.fm-queue-collapse[data-open="true"] .fm-queue-row{opacity:1;transform:none;visibility:visible}
+.fm-announce-layout{display:flex;flex:1 1 auto;min-height:0;overflow:hidden}
+.fm-announce-layout .fm-announce-modal-body{flex:1 1 auto;min-width:0}
+.fm-announce-title-wrap{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.fm-announce-latest{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;border:1px solid var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent);font-size:10px;font-weight:650;line-height:1;white-space:nowrap}
+.fm-announce-modal-body .fm-announce-item{animation:fm-rise .26s var(--fm-ease) backwards;animation-delay:calc(var(--fm-i,0)*24ms)}
+.fm-announce-rail{display:flex;flex-direction:column;gap:3px;width:64px;flex:none;padding:10px 6px;border-left:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 68%,transparent);overflow-y:auto;overscroll-behavior:contain}
+.fm-announce-rail-btn{display:flex;align-items:center;gap:5px;min-height:24px;padding:3px 4px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);font:inherit;font-size:10px;line-height:1;cursor:pointer;white-space:nowrap;transition:background-color .16s ease,color .16s ease,transform .38s cubic-bezier(.34,1.56,.64,1)}
+.fm-announce-rail-btn:hover{background:var(--fm-accent-soft);color:var(--fm-accent);transform:translateX(-1px) scale(1.03)}
+.fm-announce-rail-btn:active{transform:scaleX(1.06) scaleY(.92);transition-duration:.08s}
+.fm-announce-rail-btn.is-current{background:var(--fm-accent-soft);color:var(--fm-accent);font-weight:650}
+.fm-announce-rail-dot{width:6px;height:6px;flex:none;border-radius:50%;background:currentColor;opacity:.55}
+.fm-announce-rail-btn.is-current .fm-announce-rail-dot{opacity:1;box-shadow:0 0 0 2px var(--fm-accent-soft)}
+.fm-announce-rail-label{overflow:hidden;text-overflow:ellipsis}
+.fm-root .fm-settings .fm-card[id]{scroll-margin-top:58px}
+.fm-set-nav{position:sticky;top:8px;z-index:14;display:flex;align-items:center;gap:4px;margin:0 0 12px;padding:5px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 82%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.1);backdrop-filter:blur(14px) saturate(1.1);box-shadow:0 8px 22px -18px rgba(0,0,0,.35);overflow-x:auto;scrollbar-width:none}
+.fm-set-nav::-webkit-scrollbar{display:none}
+.fm-set-nav-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;height:28px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,color .18s ease,transform .38s cubic-bezier(.34,1.56,.64,1)}
+.fm-set-nav-link .fm-icon{color:var(--fm-accent);opacity:.82}
+.fm-set-nav-link:hover{background:var(--fm-accent-soft);color:var(--fm-accent);transform:translateY(-1px)}
+.fm-set-nav-link:active{transform:translateY(1px) scaleX(1.04) scaleY(.93);transition-duration:.08s}
+.fm-select-wrap{position:relative;display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;max-width:100%}
+.fm-select-wrap>.fm-icon{position:absolute;right:9px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--dsw-alias-label-tertiary,#8b949e);transition:transform .34s cubic-bezier(.34,1.56,.64,1),color .18s ease}
+.fm-select-wrap:hover>.fm-icon{color:var(--fm-accent);transform:translateY(-50%) scale(1.12)}
+.fm-select-wrap:focus-within>.fm-icon{color:var(--fm-accent);transform:translateY(-50%) rotate(180deg)}
+.fm-select{-webkit-appearance:none;appearance:none;-moz-appearance:none;height:32px;min-width:112px;max-width:190px;padding:0 28px 0 11px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:linear-gradient(155deg,var(--dsw-alias-bg-layer-1,#fff),color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 55%,var(--dsw-alias-bg-layer-1,#fff)));color:var(--dsw-alias-label-primary,#1f2328);font:inherit;font-size:12px;font-weight:550;line-height:1.2;cursor:pointer;outline:none;text-overflow:ellipsis;box-shadow:0 1px 2px rgba(0,0,0,.03);transition:border-color .18s ease,box-shadow .22s ease,background-color .18s ease,transform .38s cubic-bezier(.34,1.56,.64,1)}
+.fm-select:hover{border-color:var(--fm-accent-line);transform:translateY(-1px);box-shadow:0 6px 14px -10px rgba(0,0,0,.38)}
+.fm-select:active{transform:translateY(1px) scaleX(1.02) scaleY(.95);transition-duration:.08s}
+.fm-select:focus-visible{border-color:var(--fm-accent-line);box-shadow:0 0 0 3px var(--fm-accent-soft)}
+.fm-select option{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-projects-grid>.fm-project{transition:transform .42s cubic-bezier(.34,1.56,.64,1),border-color .18s ease,box-shadow .26s ease,background-color .18s ease}
+.fm-projects-grid>.fm-project:hover{transform:translateY(-2px) scale(1.008)}
+.fm-projects-grid>.fm-project:active{transform:translateY(1px) scaleX(1.022) scaleY(.965);transition-duration:.09s}
+.fm-tab-ind{transition:transform .46s cubic-bezier(.34,1.56,.64,1)}
+@media (max-width:520px){
+  .fm-announce-rail{width:36px;padding:8px 5px}
+  .fm-announce-rail-btn{justify-content:center;padding:3px}
+  .fm-announce-rail-label{display:none}
+  .fm-select{min-width:104px;max-width:calc(50vw - 24px);height:31px}
+  .fm-set-nav{top:6px}
+}
+/* === 通用动效基础、统计卡阴影稳定、分段滑块、状态预览与呼吸感 === */
+.fm-stats{gap:12px 10px;margin-bottom:15px}
+.fm-stat{position:relative;isolation:isolate;overflow:visible;box-shadow:0 1px 2px rgba(0,0,0,.02);
+  transition:transform var(--fm-dur-slow) var(--fm-spring),border-color var(--fm-dur-base) ease,background-color var(--fm-dur-base) ease,box-shadow var(--fm-dur-base) ease}
+.fm-stat::before{content:'';position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;background:transparent;
+  box-shadow:0 2px 4px rgba(0,0,0,.025),0 18px 34px -24px rgba(0,0,0,.32);opacity:0;
+  transition:opacity var(--fm-dur-slow) var(--fm-ease-out)}
+.fm-stat>*{position:relative;z-index:1}
+.fm-stat:hover{transform:translateY(-2px);box-shadow:0 1px 2px rgba(0,0,0,.02);
+  border-color:color-mix(in srgb,var(--fm-accent) 28%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)))}
+.fm-stat:hover::before{opacity:.78}
+.fm-seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;padding:3px;overflow:hidden;isolation:isolate}
+.fm-seg-ind{position:absolute;left:3px;top:3px;bottom:3px;width:calc((100% - 6px) / var(--fm-seg-count,2));z-index:0;pointer-events:none;border-radius:8px;
+  background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 2px 8px -2px rgba(0,0,0,.16),0 1px 1px rgba(0,0,0,.04);
+  transform:translateX(calc(var(--fm-seg-index,0) * 100%));transition:transform var(--fm-dur-slow) var(--fm-spring-pop)}
+.fm-seg button{position:relative;z-index:1;min-width:0;padding:3px 12px;background:transparent!important;box-shadow:none!important;
+  transition:color var(--fm-dur-fast) ease,transform var(--fm-dur-base) var(--fm-spring)}
+.fm-seg button.on{color:var(--dsw-alias-label-primary,#1f2328);font-weight:600}
+.fm-seg button:hover{transform:none}
+.fm-seg button:active{transform:scale(.94);transition-duration:.08s}
+.fm-status-preview-pill{min-width:106px}
+.fm-status-preview-label{display:inline-flex;align-items:center;justify-content:center;min-width:60px;min-height:18px}
+.fm-status-preview-label-in{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;animation:fm-status-label-in .34s var(--fm-spring) both}
+@keyframes fm-status-label-in{0%{opacity:0;transform:translateY(4px) scale(.82)}58%{opacity:1;transform:translateY(-1px) scale(1.08)}100%{opacity:1;transform:none}}
+.fm-status-copy-stack{display:grid;margin-top:2px}
+.fm-status-copy-stack>.fm-status-preview-sub{grid-area:1/1;margin-top:0;opacity:0;transform:translateY(4px);pointer-events:none;
+  transition:opacity var(--fm-dur-base) ease,transform var(--fm-dur-base) var(--fm-spring-soft)}
+.fm-status-copy-stack>.fm-status-preview-sub.is-on{opacity:1;transform:none;pointer-events:auto}
+/* 动态颜文字：固定括号只让眼睛与嘴轻弹，并加入自然眨眼 / 嘴部微动 */
+.fm-kao-eye{transform-origin:center 55%;animation:fm-kao-blink 6.2s var(--fm-ease-out) infinite}
+.fm-kao-eye-r{animation-delay:.07s}
+.fm-kao-mouth{transform-origin:center 50%;animation:fm-kao-mouth-idle 5.8s ease-in-out infinite}
+.fm-kao-glyph{animation-duration:.46s}
+@keyframes fm-kao-blink{0%,86%,97%,100%{transform:scaleY(1)}88%{transform:scaleY(.14)}90%{transform:scaleY(1.06)}91.5%{transform:scaleY(1)}93%{transform:scaleY(.14)}95%{transform:scaleY(1.06)}}
+@keyframes fm-kao-mouth-idle{0%,66%,100%{transform:translateY(0) scaleY(1)}72%{transform:translateY(.012em) scaleY(1.05)}78%{transform:translateY(0) scaleY(.98)}85%{transform:translateY(.008em) scaleY(1.03)}}
+/* 轻量呼吸感：仅用于在线图标、待整理数量与最新标记 */
+.fm-hero-icon{position:relative;isolation:isolate}
+.fm-hero-icon::after{content:'';position:absolute;inset:-3px;z-index:-1;border-radius:14px;pointer-events:none;
+  background:var(--fm-accent-soft);opacity:.55;animation:fm-ambient-halo 4.8s ease-in-out infinite}
+.fm-queue-badge{color:#a36b12;background:rgba(217,154,43,.14);animation:fm-ambient-glow 4.6s ease-in-out infinite}
+.fm-announce-latest{animation:fm-ambient-glow 4.4s ease-in-out infinite}
+@keyframes fm-ambient-halo{0%,100%{opacity:.35;transform:scale(.94)}50%{opacity:.85;transform:scale(1.04)}}
+@keyframes fm-ambient-glow{0%,100%{box-shadow:0 0 0 0 rgba(217,154,43,0)}50%{box-shadow:0 0 0 3px rgba(217,154,43,.12)}}
+/* 历史快照、差异对比与回滚 */
+.fm-btn.danger{color:#b84f4f;border-color:rgba(184,79,79,.28);background:rgba(184,79,79,.08)}
+.fm-btn.danger:hover:not(:disabled){border-color:rgba(184,79,79,.44);background:rgba(184,79,79,.13)}
+.fm-history-skeleton{display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.fm-hist-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.fm-hist-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:11px;
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-1,#fff);
+  transition:border-color var(--fm-dur-fast) ease,background-color var(--fm-dur-fast) ease,box-shadow var(--fm-dur-base) ease}
+.fm-hist-row:hover{border-color:var(--fm-accent-line);box-shadow:0 6px 16px -14px rgba(0,0,0,.3)}
+.fm-hist-row.on{border-color:var(--fm-accent-line);background:var(--fm-accent-soft)}
+.fm-hist-row-main{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;min-width:0;flex:1}
+.fm-hist-reason{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);
+  color:var(--dsw-alias-label-secondary,#57606a);font-size:10.5px;font-weight:600;white-space:nowrap}
+.fm-hist-time{font-size:11.5px;color:var(--dsw-alias-label-secondary,#57606a);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fm-hist-row-detail{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-hist-meta{font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
+.fm-hist-detail{margin-top:12px}
+.fm-hist-note{margin-bottom:10px}
+.fm-hist-warning{margin:0 0 10px}
+.fm-hist-summary{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.fm-hist-summary-chip{display:inline-flex;align-items:center;height:21px;padding:0 7px;border-radius:6px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);
+  color:var(--dsw-alias-label-secondary,#57606a);font-size:10.5px;font-weight:600;white-space:nowrap}
+.fm-hist-summary-chip.is-added{background:rgba(48,164,108,.12);color:#237a50}
+.fm-hist-summary-chip.is-changed{background:rgba(217,154,43,.13);color:#986510}
+.fm-hist-summary-chip.is-removed{background:rgba(194,107,107,.12);color:#a34c4c}
+.fm-hist-changes{display:flex;flex-direction:column;gap:9px}
+.fm-hist-change{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-hist-change-head{display:flex;align-items:center;gap:6px;padding:6px 9px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-hist-status{display:inline-flex;align-items:center;height:18px;padding:0 5px;border-radius:5px;background:var(--dsw-alias-bg-layer-1,#fff);
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));color:var(--dsw-alias-label-secondary,#57606a);font-size:10px;font-weight:600;white-space:nowrap}
+.fm-hist-status[data-status="added"]{color:#237a50;border-color:rgba(48,164,108,.28)}
+.fm-hist-status[data-status="changed"]{color:#986510;border-color:rgba(217,154,43,.3)}
+.fm-hist-status[data-status="removed"]{color:#a34c4c;border-color:rgba(194,107,107,.28)}
+.fm-hist-change-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-hist-diff{margin:0;padding:8px 9px;max-height:280px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-hist-line{padding:0 3px;border-radius:3px}
+.fm-hist-line-add{background:rgba(48,164,108,.11);color:#1e7a4d}
+.fm-hist-line-del{background:rgba(194,107,107,.11);color:#a34c4c}
+.fm-hist-line-same{color:var(--dsw-alias-label-tertiary,#8b949e)}
+/* 跨项目用户习惯管理 */
+.fm-habits-manager{margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
+.fm-habits-manager-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fm-habits-manager-info{min-width:0}
+.fm-habits-manager-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-habits-editor{margin-top:9px}
+.fm-habits-textarea{min-height:132px;line-height:1.65;font-size:11.5px;resize:vertical}
+.fm-habits-editor-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px;flex-wrap:wrap}
+.fm-root[data-motion-cards="off"] .fm-hero-icon::after,.fm-root[data-motion-cards="off"] .fm-queue-badge,
+.fm-root[data-motion-cards="off"] .fm-announce-latest,.fm-root[data-motion-cards="off"] .fm-kao-eye,
+.fm-root[data-motion-cards="off"] .fm-kao-mouth,.fm-root[data-motion-cards="off"] .fm-status-preview-label-in{animation:none!important}
+.fm-root[data-motion-cards="off"] .fm-stat::before,.fm-root[data-motion-cards="off"] .fm-status-copy-stack>.fm-status-preview-sub{transition:none!important}
+.fm-root[data-motion-buttons="off"] .fm-tab,.fm-root[data-motion-buttons="off"] .fm-seg button,
+.fm-root[data-motion-buttons="off"] .fm-preset,.fm-root[data-motion-buttons="off"] .fm-swatch,
+.fm-root[data-motion-buttons="off"] .fm-announce-toggle,.fm-root[data-motion-buttons="off"] .fm-queue-toggle,
+.fm-root[data-motion-buttons="off"] .fm-hmenu-item,.fm-root[data-motion-buttons="off"] .fm-hmenu-submit,
+.fm-root[data-motion-buttons="off"] .fm-set-nav-link,.fm-root[data-motion-buttons="off"] .fm-announce-rail-btn,
+.fm-root[data-motion-buttons="off"] .fm-projects-grid>.fm-project,.fm-root[data-motion-buttons="off"] .fm-tab-ind,
+.fm-root[data-motion-buttons="off"] .fm-seg-ind,.fm-root[data-motion-buttons="off"] .fm-select{transition:none!important;transform:none!important}
+.fm-root[data-motion-buttons="off"] .fm-seg-ind{transform:translateX(calc(var(--fm-seg-index,0) * 100%))!important}
+.fm-root[data-motion-buttons="off"] .fm-projects-grid>.fm-project:hover,.fm-root[data-motion-buttons="off"] .fm-projects-grid>.fm-project:active{transform:none!important}
 @media (prefers-reduced-motion:reduce){
-  .fm-hmenu *,.fm-onboard *,.fm-toast,.fm-toast *,.fm-hbtn-label-in,.fm-kao-glyph,.fm-announce-root *{animation:none!important;transition:none!important}
-  .fm-hbtn:hover,.fm-hbtn:active,.fm-btn:hover:not(:disabled),.fm-btn:active:not(:disabled),.fm-projects-grid>.fm-project:hover,.fm-stat:hover,.fm-queue-main:hover{transform:none!important}
+  .fm-hmenu *,.fm-onboard *,.fm-toast,.fm-toast *,.fm-hbtn-label-in,.fm-kao-glyph,.fm-kao-eye,.fm-kao-mouth,.fm-announce-root *,.fm-seg button,.fm-seg-ind,.fm-preset,.fm-announce-toggle,.fm-swatch,.fm-tab,.fm-switch,.fm-switch::after,.fm-select,.fm-set-nav-link,.fm-announce-rail-btn,.fm-queue-collapse,.fm-queue-collapse .fm-queue-row,.fm-projects-grid>.fm-project,.fm-tab-ind,.fm-status-preview-label-in,.fm-status-copy-stack>.fm-status-preview-sub,.fm-stat::before,.fm-hero-icon::after,.fm-queue-badge,.fm-announce-latest{animation:none!important;transition:none!important}
+  .fm-hbtn:hover,.fm-hbtn:active,.fm-btn:hover:not(:disabled),.fm-btn:active:not(:disabled),.fm-projects-grid>.fm-project:hover,.fm-projects-grid>.fm-project:active,.fm-stat:hover,.fm-queue-main:hover,.fm-seg button:hover,.fm-seg button:active,.fm-preset:hover,.fm-preset:active,.fm-announce-toggle:hover,.fm-announce-toggle:active,.fm-swatch:hover,.fm-swatch:active,.fm-tab:active,.fm-switch:hover,.fm-switch:active,.fm-select:hover,.fm-select:active,.fm-set-nav-link:hover,.fm-set-nav-link:active,.fm-announce-rail-btn:hover,.fm-announce-rail-btn:active{transform:none!important}
+}
+/* === 反馈修复：全局习惯归位、圆角下拉菜单、刷新反馈、文字切换与开关对齐 === */
+.fm-settings [id]{scroll-margin-top:58px}
+.fm-set-subsection{margin-top:2px}
+.fm-set-group-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fm-set-group-title{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.fm-set-group-title .fm-icon{color:var(--fm-accent);flex:none}
+/* 自定义下拉：圆角菜单项替代原生 select 的方形弹层 */
+.fm-select-menu-wrap{position:relative;vertical-align:middle}
+.fm-select-trigger{display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
+.fm-select-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-select-menu-wrap:not(.is-open)>.fm-icon{transform:translateY(-50%)}
+.fm-select-menu-wrap.is-open>.fm-icon{color:var(--fm-accent);transform:translateY(-50%) rotate(180deg)}
+.fm-select-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:30;display:flex;flex-direction:column;gap:2px;
+  min-width:100%;width:max-content;max-width:min(260px,78vw);max-height:min(280px,56vh);overflow:auto;padding:5px;box-sizing:border-box;
+  border-radius:13px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));background:var(--dsw-alias-bg-layer-1,#fff);
+  box-shadow:0 18px 36px -16px rgba(0,0,0,.34),0 3px 10px rgba(0,0,0,.06);transform-origin:top right;
+  animation:fm-select-menu-in .22s var(--fm-spring) both;overscroll-behavior:contain}
+@keyframes fm-select-menu-in{from{opacity:0;transform:translateY(-6px) scale(.95)}to{opacity:1;transform:none}}
+.fm-select-option{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:32px;padding:6px 9px;box-sizing:border-box;
+  border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:12px;font-weight:600;
+  line-height:1.3;text-align:left;white-space:nowrap;cursor:pointer;
+  transition:background-color .15s ease,color .15s ease,transform .28s var(--fm-spring)}
+.fm-select-option-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fm-select-option:hover,.fm-select-option.is-active{background:var(--fm-accent-soft);color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-select-option.is-selected{color:var(--fm-accent)}
+.fm-select-option.is-selected .fm-icon{color:var(--fm-accent);flex:none}
+.fm-select-option:active{transform:scale(.98);transition-duration:.08s}
+/* 刷新按钮：标签交叉淡入、忙碌时禁用回弹，转圈动画稳定可见 */
+.fm-btn-stack>span{opacity:0;transform:translateY(5px);visibility:visible;
+  transition:opacity .16s ease,transform .24s var(--fm-spring)}
+.fm-btn-stack>span.on{opacity:1;transform:none}
+.fm-btn.fm-refresh:disabled,.fm-btn.fm-refresh:disabled:hover,.fm-btn.fm-refresh:disabled:active{transform:none!important;box-shadow:none!important;
+  transition:background-color .18s ease,border-color .18s ease,color .18s ease}
+.fm-btn.fm-refresh .fm-icon-btn{transform-origin:50% 50%}
+@keyframes fm-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.fm-spinning .fm-icon-btn{animation:fm-spin .72s linear infinite;will-change:transform;transition:none}
+/* 文本切换与按压：统一正圆角缩放，避免非等比挤压和字重变化造成整行抖动 */
+.fm-main.fm-anim{animation:fm-view-fade .16s ease both}
+@keyframes fm-view-fade{from{opacity:0}to{opacity:1}}
+@keyframes fm-view-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.fm-tab,.fm-tab.on{font-weight:600}
+.fm-tab:active{transform:none}
+.fm-seg button,.fm-seg button.on{font-weight:600}
+.fm-seg button:active:not(:disabled){transform:scale(.97)}
+.fm-preset,.fm-preset.on{font-weight:600}
+.fm-preset:active:not(:disabled){transform:scale(.97)}
+.fm-swatch,.fm-swatch.on{font-weight:600}
+.fm-swatch:active{transform:scale(.97)}
+.fm-announce-toggle:active{transform:scale(.97)}
+.fm-set-nav-link:active{transform:scale(.97)}
+.fm-announce-rail-btn,.fm-announce-rail-btn.is-current{font-weight:600}
+.fm-announce-rail-btn:active{transform:scale(.97)}
+.fm-btn:hover:not(:disabled),.fm-btn.fm-refresh:hover:not(:disabled){transform:translateY(-1px) scale(1.015);box-shadow:0 7px 16px -10px rgba(0,0,0,.38)}
+.fm-btn:active:not(:disabled),.fm-btn.fm-refresh:active:not(:disabled){transform:translateY(1px) scale(.97);box-shadow:0 1px 3px rgba(0,0,0,.1);transition-duration:.08s}
+.fm-select:active{transform:translateY(1px) scale(.98)}
+.fm-status-preview-pill{min-width:106px}
+.fm-status-preview-label{width:60px;min-width:60px;flex:none;overflow:hidden}
+@keyframes fm-hbtn-label-in{0%{opacity:0;transform:translateY(3px)}100%{opacity:1;transform:none}}
+@keyframes fm-status-label-in{0%{opacity:0;transform:translateY(3px)}100%{opacity:1;transform:none}}
+/* 开关白点与分段滑块垂直居中 */
+.fm-switch{box-sizing:border-box}
+.fm-switch::after{box-sizing:border-box;border-radius:999px;top:50%;left:2px;margin-top:-8.5px}
+.fm-switch[aria-checked="true"]::after{transform:translateX(17px)}
+.fm-seg{box-sizing:border-box;align-items:stretch}
+.fm-seg-ind{box-sizing:border-box;top:3px;bottom:3px}
+.fm-root[data-motion-buttons="off"] .fm-select-menu{animation:none!important}
+.fm-root[data-motion-buttons="off"] .fm-select-option{transition:none!important}
+@media (prefers-reduced-motion:reduce){
+  .fm-select-menu,.fm-select-option,.fm-btn-stack>span{animation:none!important;transition:none!important}
+  .fm-select-option:active,.fm-select:active{transform:none!important}
 }
 `
 
@@ -2118,11 +2506,153 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // ---- DeepSeek 输入框桥接（官方 conversation.input.left 槽位）----
+    // 宿主通过标准 props 把当前会话的 inputActions 与 useInput 注入槽位；
+    // 这里只做捕获与转发，不修改宿主状态，也不直接操作输入框内部实现。
+    const composerBridge = {
+      actions: null,
+      sessionId: '',
+      draft: '',
+      hasDraft: false,
+    }
+
+    function ComposerBridge(props) {
+      const useInput = props?.useInput
+      let draftValue
+      if (typeof useInput === 'function') {
+        try { draftValue = useInput((state) => state?.draft) } catch { draftValue = undefined }
+      }
+      const actions = props?.inputActions ?? null
+      const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
+      if (actions !== null && typeof actions === 'object' && typeof actions.setDraft === 'function') {
+        composerBridge.actions = actions
+        composerBridge.sessionId = sessionId
+        if (typeof draftValue === 'string') {
+          composerBridge.draft = draftValue
+          composerBridge.hasDraft = true
+        }
+      }
+      useEffect(() => () => {
+        if (composerBridge.actions === actions) {
+          composerBridge.actions = null
+          composerBridge.sessionId = ''
+          composerBridge.draft = ''
+          composerBridge.hasDraft = false
+        }
+      }, [actions])
+      return null
+    }
+
+    function isNodeVisible(node) {
+      if (node === null || node === undefined) return false
+      try {
+        if (typeof node.getClientRects === 'function' && node.getClientRects().length === 0) return false
+        if (typeof node.getBoundingClientRect === 'function') {
+          const rect = node.getBoundingClientRect()
+          if (rect.width === 0 && rect.height === 0) return false
+        }
+        if (node.ownerDocument?.defaultView && typeof node.ownerDocument.defaultView.getComputedStyle === 'function') {
+          const style = node.ownerDocument.defaultView.getComputedStyle(node)
+          if (style && (style.display === 'none' || style.visibility === 'hidden')) return false
+        }
+      } catch { return false }
+      return true
+    }
+
+    function findComposerInput(sessionId) {
+      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return null
+      try {
+        if (typeof document.querySelector === 'function' && typeof sessionId === 'string' && sessionId !== '') {
+          const escaped = sessionId.replace(/["\\]/g, '\\$&')
+          const scoped = document.querySelector(`[data-conversation-session="${escaped}"] [data-composer-input]`)
+          if (scoped !== null) return scoped
+        }
+        const all = Array.from(document.querySelectorAll('[data-composer-input]'))
+        const visible = all.find(isNodeVisible)
+        return visible ?? all[0] ?? null
+      } catch { return null }
+    }
+
+    function focusComposerInput(sessionId) {
+      const editor = findComposerInput(sessionId)
+      if (editor === null) return false
+      try { if (typeof editor.scrollIntoView === 'function') editor.scrollIntoView({ block: 'nearest' }) } catch { /* 滚动失败只影响视口定位 */ }
+      try { if (typeof editor.focus === 'function') editor.focus({ preventScroll: true }) } catch {
+        try { if (typeof editor.focus === 'function') editor.focus() } catch { /* 聚焦失败时保留草稿 */ }
+      }
+      return true
+    }
+
+    function scheduleComposerFocus(sessionId) {
+      const run = () => { focusComposerInput(sessionId) }
+      run()
+      try {
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run)
+        else if (typeof setTimeout === 'function') setTimeout(run, 0)
+      } catch { /* 没有帧调度时只保留立即聚焦 */ }
+    }
+
+    /**
+     * 把提示词写进当前对话输入框并聚焦；已有草稿时追加而不是覆盖。
+     * 返回 'filled' | 'appended' | 'exists' | false。
+     */
+    function insertPromptToComposer(value) {
+      const clean = String(value ?? '')
+      if (clean === '') return false
+      const bridge = composerBridge
+      const actions = bridge.actions
+      if (actions === null || typeof actions !== 'object' || typeof actions.setDraft !== 'function') return false
+      const current = bridge.hasDraft && typeof bridge.draft === 'string' ? bridge.draft : ''
+      let next = clean
+      let mode = 'filled'
+      if (current.trim() !== '') {
+        if (current.includes(clean.trim())) {
+          mode = 'exists'
+          next = current
+        } else {
+          mode = 'appended'
+          next = `${current.replace(/\s+$/, '')}\n\n${clean}`
+        }
+      }
+      if (mode !== 'exists') {
+        try { actions.setDraft(next) } catch { return false }
+        bridge.draft = next
+        bridge.hasDraft = true
+      }
+      scheduleComposerFocus(bridge.sessionId)
+      return mode
+    }
+
+    /**
+     * 提示词投放：优先填入并聚焦 DeepSeek 输入框，同时复制到剪贴板；输入框不可用时回退为单纯复制。
+     * 返回 'filled' | 'appended' | 'exists' | 'copied' | 'failed'。
+     */
+    async function deliverPrompt(value) {
+      const clean = String(value ?? '')
+      if (clean === '') return 'failed'
+      const inserted = insertPromptToComposer(clean)
+      let copied = false
+      try { copied = await copyText(clean) } catch { copied = false }
+      if (inserted !== false) return inserted
+      return copied ? 'copied' : 'failed'
+    }
+
+    function promptResultKey(t, mode, fallbackKey) {
+      if (mode === 'filled') return t('toast.promptFilled')
+      if (mode === 'appended') return t('toast.promptAppended')
+      if (mode === 'exists') return t('toast.promptAlready')
+      if (mode === 'copied') return t(fallbackKey)
+      return t('toast.copyFailed')
+    }
+
     function Icon(props) {
       const size = props?.size ?? 16
       const name = props?.name ?? 'file'
       let body
       switch (name) {
+        case 'clock':
+          body = [h('circle', { key: 'a', cx: 12, cy: 12, r: 8.5 }), h('path', { key: 'b', d: 'M12 7.5V12l3 2' })]
+          break
         case 'refresh':
           body = [h('path', { key: 'a', d: 'M20 12a8 8 0 1 1-2.34-5.66' }), h('path', { key: 'b', d: 'M20 4v5h-5' })]
           break
@@ -2261,7 +2791,16 @@ window.__ModuleLoader__.load({
 
     function SettingSegmented(props) {
       const options = Array.isArray(props.options) ? props.options : []
-      return h('div', { className: 'fm-seg', role: 'radiogroup', 'aria-label': props.label },
+      const activeIndex = Math.max(0, options.findIndex((option) => option.value === props.value))
+      return h('div', {
+        className: 'fm-seg',
+        role: 'radiogroup',
+        'aria-label': props.label,
+        style: { '--fm-seg-index': activeIndex, '--fm-seg-count': Math.max(1, options.length) },
+      },
+        options.length > 1
+          ? h('span', { className: 'fm-seg-ind', 'aria-hidden': 'true' })
+          : null,
         ...options.map((option) => h('button', {
           key: option.value,
           type: 'button',
@@ -2270,6 +2809,277 @@ window.__ModuleLoader__.load({
           className: props.value === option.value ? 'on' : '',
           onClick: () => { if (typeof props.onChange === 'function') props.onChange(option.value) },
         }, option.label)),
+      )
+    }
+
+    /** 自定义下拉选择：替代原生 select 的方形系统菜单，选项带圆角、悬停反馈与键盘导航。 */
+    function SelectMenu(props) {
+      const options = Array.isArray(props.options) ? props.options : []
+      const value = typeof props.value === 'string' ? props.value : String(options[0]?.[0] ?? '')
+      const label = typeof props.label === 'string' ? props.label : ''
+      const [open, setOpen] = useState(false)
+      const [activeIndex, setActiveIndex] = useState(-1)
+      const rootRef = useRef(null)
+      const triggerRef = useRef(null)
+      const menuId = `fm-select-${String(props.id || 'menu')}`
+      const selectedIndex = Math.max(0, options.findIndex((option) => option[0] === value))
+      const selected = options[selectedIndex] ?? [value, '']
+      const close = useCallback((restoreFocus = false) => {
+        setOpen(false)
+        setActiveIndex(-1)
+        if (restoreFocus && triggerRef.current && typeof triggerRef.current.focus === 'function') triggerRef.current.focus()
+      }, [])
+      useEffect(() => {
+        if (!open) return undefined
+        const onDocDown = (event) => {
+          const root = rootRef.current
+          if (root && typeof root.contains === 'function' && event?.target && root.contains(event.target)) return
+          setOpen(false)
+          setActiveIndex(-1)
+        }
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          document.addEventListener('pointerdown', onDocDown, true)
+          return () => document.removeEventListener('pointerdown', onDocDown, true)
+        }
+        return undefined
+      }, [open])
+      const choose = (next) => {
+        close(true)
+        if (next !== value && typeof props.onChange === 'function') props.onChange(next)
+      }
+      const openMenu = (index = selectedIndex) => {
+        setOpen(true)
+        setActiveIndex(options.length > 0 ? Math.max(0, Math.min(options.length - 1, index)) : -1)
+      }
+      const onTriggerKeyDown = (event) => {
+        const key = event?.key
+        if (key === 'Escape' && open) { event.preventDefault(); close(true); return }
+        if (options.length === 0) return
+        if (key === 'ArrowDown' || key === 'ArrowUp') {
+          event.preventDefault()
+          if (!open) { openMenu(selectedIndex); return }
+          const step = key === 'ArrowDown' ? 1 : -1
+          setActiveIndex((index) => {
+            const base = index < 0 ? selectedIndex : index
+            return (base + step + options.length) % options.length
+          })
+          return
+        }
+        if (key === 'Home' || key === 'End') {
+          if (!open) return
+          event.preventDefault()
+          setActiveIndex(key === 'Home' ? 0 : options.length - 1)
+          return
+        }
+        if (key === 'Enter' || key === ' ') {
+          event.preventDefault()
+          if (!open) openMenu(selectedIndex)
+          else {
+            const picked = options[activeIndex >= 0 ? activeIndex : selectedIndex]
+            if (picked) choose(picked[0])
+          }
+        }
+      }
+      const onBlur = (event) => {
+        const root = rootRef.current
+        const next = event?.relatedTarget
+        if (root && next && typeof root.contains === 'function' && !root.contains(next)) {
+          setOpen(false)
+          setActiveIndex(-1)
+        }
+      }
+      return h('div', {
+        className: `fm-select-wrap fm-sel fm-select-menu-wrap${open ? ' is-open' : ''}`,
+        ref: rootRef,
+        onBlur,
+      },
+        h('button', {
+          type: 'button',
+          ref: triggerRef,
+          className: 'fm-select fm-select-trigger',
+          role: 'combobox',
+          'aria-haspopup': 'listbox',
+          'aria-expanded': open ? 'true' : 'false',
+          'aria-controls': menuId,
+          'aria-label': label,
+          title: label,
+          onClick: () => { if (open) close(false); else openMenu() },
+          onKeyDown: onTriggerKeyDown,
+        }, h('span', { className: 'fm-select-value' }, selected[1] ?? '')),
+        h(Icon, { name: 'down', size: 12 }),
+        open
+          ? h('div', {
+            className: 'fm-select-menu',
+            id: menuId,
+            role: 'listbox',
+            'aria-label': label,
+          }, ...options.map(([optionValue, optionLabel], index) => h('button', {
+            key: optionValue,
+            type: 'button',
+            role: 'option',
+            'aria-selected': optionValue === value ? 'true' : 'false',
+            className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
+            onMouseEnter: () => setActiveIndex(index),
+            onClick: () => choose(optionValue),
+          }, h('span', { className: 'fm-select-option-label' }, optionLabel), optionValue === value ? h(Icon, { name: 'check', size: 12 }) : null)))
+          : null,
+      )
+    }
+
+    /** 用户习惯管理面板：scope=project 读写当前项目习惯，scope=global 读写跨项目习惯。 */
+    function HabitsManager(props) {
+      const t = props.t
+      const limit = 1800
+      const scope = props.scope === 'project' ? 'project' : 'global'
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const endpoint = scope === 'project' ? `${API}/habits${buildParams({ scope: 'project' })}` : `${API}/habits`
+      const [open, setOpen] = useState(false)
+      const [loading, setLoading] = useState(false)
+      const [loaded, setLoaded] = useState(false)
+      const [body, setBody] = useState('')
+      const [savedBody, setSavedBody] = useState('')
+      const [revision, setRevision] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState('')
+      const [note, setNote] = useState('')
+      const [confirmClear, setConfirmClear] = useState(false)
+
+      const load = useCallback(async () => {
+        setLoading(true)
+        setError('')
+        setNote('')
+        try {
+          const data = await request(endpoint)
+          const text = typeof data?.body === 'string' ? data.body : ''
+          setBody(text)
+          setSavedBody(text)
+          setRevision(typeof data?.revision === 'string' ? data.revision : '')
+          setLoaded(true)
+        } catch (failure) {
+          setError(errorTextFor(t, failure))
+        } finally {
+          setLoading(false)
+        }
+      }, [endpoint, t])
+
+      const openPanel = () => {
+        if (open) {
+          setOpen(false)
+          return
+        }
+        setOpen(true)
+        if (!loaded) load()
+      }
+
+      const bodyText = typeof body === 'string' ? body : ''
+      const savedText = typeof savedBody === 'string' ? savedBody : ''
+      const errorText = typeof error === 'string' ? error : ''
+      const noteText = typeof note === 'string' ? note : ''
+
+      const save = async (mode = 'upsert') => {
+        if (busy) return
+        if (mode !== 'delete' && bodyText.trim() === '') {
+          setError(t('habits.emptyBody'))
+          return
+        }
+        if (mode !== 'delete' && Array.from(bodyText).length > limit) {
+          setError(t('habits.tooLong', { limit }))
+          return
+        }
+        setBusy(true)
+        setError('')
+        setNote('')
+        try {
+          const payload = mode === 'delete'
+            ? { mode: 'delete', expectedRevision: revision }
+            : { mode: 'upsert', body: bodyText, expectedRevision: revision }
+          const data = await request(endpoint, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(payload),
+          })
+          const text = typeof data?.body === 'string' ? data.body : ''
+          setBody(text)
+          setSavedBody(text)
+          setRevision(typeof data?.revision === 'string' ? data.revision : '')
+          setConfirmClear(false)
+          setNote(mode === 'delete' ? t('habits.cleared') : t('habits.saved'))
+          if (typeof props.onChanged === 'function') props.onChanged()
+        } catch (failure) {
+          setError(failure?.code === 'REVISION_CONFLICT' ? t('habits.conflict') : errorTextFor(t, failure))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const charCount = Array.from(bodyText).length
+      const changed = bodyText !== savedText
+      const overLimit = charCount > limit
+      const managerTitle = scope === 'project' ? t('habits.projectManager') : t('habits.manager')
+      const managerHint = scope === 'project' ? t('habits.projectManagerHint') : t('habits.managerHint')
+      const editorPlaceholder = scope === 'project' ? t('habits.projectPlaceholder') : t('habits.placeholder')
+
+      return h('div', { className: `fm-habits-manager${open ? ' is-open' : ''}`, 'data-scope': scope },
+        h('div', { className: 'fm-habits-manager-head' },
+          h('div', { className: 'fm-habits-manager-info' },
+            h('div', { className: 'fm-habits-manager-title' }, managerTitle),
+            h('div', { className: 'fm-set-hint' }, managerHint),
+          ),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost',
+            'aria-expanded': open ? 'true' : 'false',
+            onClick: openPanel,
+          }, h(Icon, { name: open ? 'down' : 'book', size: 13 }), h('span', { className: 'fm-btn-label' }, open ? t('habits.collapse') : t('habits.manage'))),
+        ),
+        open
+          ? h('div', { className: 'fm-habits-editor' },
+            loading && !loaded
+              ? h('div', { className: 'fm-history-skeleton' },
+                h('span', { className: 'fm-skeleton', style: { width: '46%' } }),
+                h('span', { className: 'fm-skeleton', style: { width: '92%', height: '62px', marginTop: '8px' } }),
+              )
+              : h('div', null,
+                errorText !== ''
+                  ? h('div', { className: 'fm-error', role: 'alert' },
+                    h(Icon, { name: 'alert', size: 14 }),
+                    h('span', { className: 'fm-error-text' }, errorText),
+                    h('button', { type: 'button', className: 'fm-btn ghost', onClick: load, disabled: loading || busy }, t('action.reload')),
+                  )
+                  : null,
+                noteText !== ''
+                  ? h('div', { className: 'fm-note fm-hist-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), noteText)
+                  : null,
+                errorText !== '' && loaded && bodyText === savedText && savedText === ''
+                  ? null
+                  : h('div', null,
+                    h('textarea', {
+                      className: 'fm-input fm-textarea fm-habits-textarea',
+                      rows: 8,
+                      value: bodyText,
+                      placeholder: editorPlaceholder,
+                      'aria-label': t('habits.editorLabel'),
+                      disabled: busy || loading,
+                      onChange: (event) => { if (event?.target) setBody(String(event.target.value)) },
+                    }),
+                    h('div', { className: 'fm-habits-editor-foot' },
+                      h('span', { className: overLimit ? 'fm-set-hint fm-set-warn' : 'fm-set-hint' }, t('habits.counter', { count: charCount, limit })),
+                      h('div', { className: 'fm-hero-actions' },
+                        confirmClear
+                          ? [
+                            h('button', { key: 'cancel', type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => setConfirmClear(false) }, t('action.cancel')),
+                            h('button', { key: 'confirm', type: 'button', className: 'fm-btn danger', disabled: busy || loading, onClick: () => save('delete') }, busy ? t('habits.saving') : t('habits.confirmClear')),
+                          ]
+                          : [
+                            h('button', { key: 'clear', type: 'button', className: 'fm-btn ghost', disabled: busy || loading || (savedText === '' && bodyText === ''), onClick: () => setConfirmClear(true) }, t('habits.clear')),
+                            h('button', { key: 'save', type: 'button', className: 'fm-btn', disabled: busy || loading || !changed || overLimit, onClick: () => save('upsert') }, busy ? t('habits.saving') : t('action.save')),
+                          ],
+                      ),
+                    ),
+                  ),
+              ),
+          )
+          : null,
       )
     }
 
@@ -2286,8 +3096,9 @@ window.__ModuleLoader__.load({
       const [annState, setAnnState] = useState(null)
       const [updating, setUpdating] = useState(false)
       const [result, setResult] = useState(null)
-      const [annOpen, setAnnOpen] = useState(true)
-      const annExpanded = annOpen !== false
+      // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
+      const [annOpen, setAnnOpen] = useState(false)
+      const annExpanded = annOpen === true
       useEffect(() => {
         let alive = true
         ;(async () => {
@@ -2429,9 +3240,16 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
-        annExpanded
-          ? h('div', { id: 'fm-announce-list', className: 'fm-announce-list', 'aria-label': t('settings.announcements') }, announceContent)
-          : null,
+        h('div', {
+          id: 'fm-announce-list',
+          className: 'fm-announce-collapse',
+          'data-open': annExpanded ? 'true' : 'false',
+          'aria-hidden': annExpanded ? 'false' : 'true',
+        },
+          h('div', { className: 'fm-announce-collapse-inner' },
+            h('div', { className: 'fm-announce-list', 'aria-label': t('settings.announcements') }, announceContent),
+          ),
+        ),
       )
     }
 
@@ -2440,6 +3258,7 @@ window.__ModuleLoader__.load({
       const [tr, uiLocale] = usePluginT(props?.t)
       const [popup, setPopup] = useState(null)
       const dialogRef = useRef(null)
+      const bodyRef = useRef(null)
       useEffect(() => {
         if (typeof localStorage === 'undefined') return undefined
         if (announcementPopupClaimed) return undefined
@@ -2456,7 +3275,7 @@ window.__ModuleLoader__.load({
             settled = true
             if (readAnnouncementSeen() === current) return
             markAnnouncementSeen(current)
-            setPopup({ current, items: popupAnnouncements(items, current) })
+            setPopup({ current, items })
           } catch {
             settled = true
             announcementPopupClaimed = false
@@ -2474,6 +3293,8 @@ window.__ModuleLoader__.load({
         try {
           if (dialog && typeof dialog.showModal === 'function' && dialog.open !== true) dialog.showModal()
         } catch { /* 无法进入顶层时仍由 CSS 固定定位兜底 */ }
+        const body = bodyRef.current
+        if (body) body.scrollTop = body.scrollHeight
         const onKeyDown = (event) => {
           if (event?.key === 'Escape') {
             event.preventDefault()
@@ -2491,7 +3312,27 @@ window.__ModuleLoader__.load({
       if (popup === null || popup === undefined || typeof popup !== 'object') return null
       const english = uiLocale === 'en' || (uiLocale !== 'zh' && tr('meta.title') === 'Meta Memory')
       const current = typeof popup.current === 'string' && popup.current !== '' ? popup.current : PLUGIN_VERSION
-      const items = Array.isArray(popup.items) ? popup.items : []
+      const items = popupAnnouncements(popup.items, current)
+      const currentNorm = current.replace(/^v/i, '')
+      const jumpToAnnouncement = (index) => {
+        const body = bodyRef.current
+        const nodes = body && typeof body.querySelectorAll === 'function' ? body.querySelectorAll('.fm-announce-item') : null
+        const target = nodes && nodes[index]
+        if (!target || typeof target.scrollIntoView !== 'function') return
+        let reduced = false
+        try {
+          reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        } catch { /* 无法读取媒体查询时使用默认平滑滚动 */ }
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+      }
+      const timelineItems = items.map((item, index) => {
+        const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
+        return {
+          index,
+          label: itemVersion !== '' ? `v${itemVersion}` : `#${index + 1}`,
+          isCurrent: itemVersion !== '' && itemVersion === currentNorm,
+        }
+      })
       return h('dialog', {
         ref: dialogRef,
         className: 'fm-announce-root',
@@ -2522,25 +3363,47 @@ window.__ModuleLoader__.load({
               onClick: close,
             }, h(Icon, { name: 'close', size: 14 })),
           ),
-          h('div', { className: 'fm-announce-modal-body' },
-            items.length === 0
-              ? h('div', { className: 'fm-announce-empty' }, tr('announce.popupEmpty', { version: current }))
-              : items.map((item, index) => {
-                const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
-                const title = pickAnnouncementText(item?.title, english)
-                const body = pickAnnouncementText(item?.body, english)
-                const meta = [
-                  typeof item?.version === 'string' && item.version !== '' ? `v${item.version.replace(/^v/i, '')}` : '',
-                  typeof item?.date === 'string' ? item.date : '',
-                ].filter(Boolean).join(' · ')
-                return h('article', { className: 'fm-announce-item', key },
-                  h('div', { className: 'fm-announce-top' },
-                    h('div', { className: 'fm-announce-title' }, title),
-                    meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
-                  ),
-                  body !== '' ? h('div', { className: 'fm-announce-body' }, body) : null,
-                )
-              }),
+          h('div', { className: 'fm-announce-layout' },
+            h('div', { className: 'fm-announce-modal-body', ref: bodyRef, tabIndex: 0, role: 'region', 'aria-label': tr('announce.popupTitle', { version: current }) },
+              items.length === 0
+                ? h('div', { className: 'fm-announce-empty' }, tr('announce.popupEmpty', { version: current }))
+                : items.map((item, index) => {
+                  const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
+                  const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
+                  const isCurrent = itemVersion !== '' && itemVersion === currentNorm
+                  const title = pickAnnouncementText(item?.title, english)
+                  const body = pickAnnouncementText(item?.body, english)
+                  const meta = [
+                    typeof item?.version === 'string' && item.version !== '' ? `v${item.version.replace(/^v/i, '')}` : '',
+                    typeof item?.date === 'string' ? item.date : '',
+                  ].filter(Boolean).join(' · ')
+                  return h('article', { className: 'fm-announce-item', key, 'data-current': isCurrent ? 'true' : 'false', style: { '--fm-i': Math.min(index, 8) } },
+                    h('div', { className: 'fm-announce-top' },
+                      h('div', { className: 'fm-announce-title-wrap' },
+                        h('div', { className: 'fm-announce-title' }, title),
+                        isCurrent ? h('span', { className: 'fm-announce-latest' }, tr('announce.latestTag')) : null,
+                      ),
+                      meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
+                    ),
+                    body !== '' ? h('div', { className: 'fm-announce-body' }, body) : null,
+                  )
+                }),
+            ),
+            items.length > 1
+              ? h('nav', { className: 'fm-announce-rail', 'aria-label': tr('announce.timeline') },
+                ...timelineItems.map((entry) => h('button', {
+                  key: `rail-${entry.index}`,
+                  type: 'button',
+                  className: `fm-announce-rail-btn${entry.isCurrent ? ' is-current' : ''}`,
+                  'aria-label': tr('announce.jumpTo', { version: entry.label }),
+                  title: tr('announce.jumpTo', { version: entry.label }),
+                  onClick: () => jumpToAnnouncement(entry.index),
+                },
+                  h('span', { className: 'fm-announce-rail-dot', 'aria-hidden': 'true' }),
+                  h('span', { className: 'fm-announce-rail-label' }, entry.label),
+                )),
+              )
+              : null,
           ),
           h('div', { className: 'fm-announce-modal-foot' },
             h('button', { type: 'button', className: 'fm-btn primary', onClick: close }, tr('announce.close')),
@@ -2571,7 +3434,7 @@ window.__ModuleLoader__.load({
       const habits = props.habits ?? {}
       const projectSettings = props.projectSettings && typeof props.projectSettings === 'object'
         ? props.projectSettings
-        : { enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false }
+        : { enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, exists: false }
       const savedCustom = typeof projectSettings.customGuidance === 'string' ? projectSettings.customGuidance : ''
       const [customDraftState, setCustomDraft] = useState(savedCustom)
       useEffect(() => { setCustomDraft(savedCustom) }, [savedCustom, props.workspace])
@@ -2636,7 +3499,7 @@ window.__ModuleLoader__.load({
       ]
       const budget = Number.isFinite(status.maxInjectChars) ? status.maxInjectChars : 600
       const budgetPresets = [400, 600, 800, 1200, 2000]
-      const memoryLimit = Number.isFinite(status.memoryLimitChars) ? status.memoryLimitChars : 0
+      const projectMemoryLimit = Number.isFinite(projectSettings.memoryLimitChars) ? projectSettings.memoryLimitChars : 0
       const memoryLimitPresets = [0, 4000, 8000, 16000]
       const scenePresets = [
         ['general', 'settings.sceneGeneral', 'settings.sceneDescGeneral'],
@@ -2648,6 +3511,13 @@ window.__ModuleLoader__.load({
       const currentSceneDesc = scenePresets.find(([value]) => value === scene)?.[2] ?? 'settings.sceneDescGeneral'
       const hasWorkspace = typeof props.workspace === 'string' && props.workspace !== ''
       const habitState = on(status.autoHabits)
+        ? (habits.exists === true && habits.chars > 0
+          ? t('settings.habitsStoreOn', { chars: habits.chars })
+          : t('settings.habitsStoreEmpty'))
+        : t('settings.habitsStoreOff')
+      const projectAutoHabits = projectSettings.autoHabits === true
+      const projectAutoEvolve = projectSettings.autoEvolve === true
+      const projectHabitState = projectAutoHabits
         ? (habits.exists === true && habits.chars > 0
           ? t('settings.habitsStoreOn', { chars: habits.chars })
           : t('settings.habitsStoreEmpty'))
@@ -2914,7 +3784,7 @@ window.__ModuleLoader__.load({
         { id: 'handoff', icon: 'book', title: t('settings.tidyPresetHandoff'), hint: t('settings.tidyPresetHandoffHint') },
       ]
       const tidyWorkspace = props.workspace || ''
-      const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card' },
+      const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt')),
@@ -2935,8 +3805,8 @@ window.__ModuleLoader__.load({
                 className: `fm-btn ghost fm-tidy-btn${copied ? ' done' : ''}`,
                 'aria-label': `${preset.title} · ${copied ? t('action.copied') : t('action.copy')}`,
                 onClick: async () => {
-                  const ok = await copyText(tidyPresetPrompt(t, preset.id, tidyWorkspace))
-                  if (ok) setTidyCopied(preset.id)
+                  const mode = await deliverPrompt(tidyPresetPrompt(t, preset.id, tidyWorkspace))
+                  if (mode !== 'failed') setTidyCopied(preset.id)
                 },
               }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), copied ? t('action.copied') : t('action.copy')),
             )
@@ -2944,7 +3814,7 @@ window.__ModuleLoader__.load({
         ),
       )
       const projectSettingsCard = hasWorkspace
-        ? h('div', { className: 'fm-card fm-anim fm-project-settings' },
+        ? h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
@@ -2962,7 +3832,7 @@ window.__ModuleLoader__.load({
             extraGuidanceRow,
             captureModeRow,
           )
-        : h('div', { className: 'fm-card fm-anim fm-project-settings' },
+        : h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
@@ -2971,6 +3841,74 @@ window.__ModuleLoader__.load({
             ),
             h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsNoProject')),
           )
+      const projectHabitsCard = hasWorkspace
+        ? h('div', { className: 'fm-card fm-anim fm-project-habits', key: 'projectHabits', id: 'fm-set-project-habits' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.projectHabits')),
+                h('p', { className: 'fm-card-sub' }, t('settings.projectHabitsHint')),
+              ),
+              h('span', { className: 'fm-badge' }, projectBusy ? t('settings.saving') : projectHabitState),
+            ),
+            toggleRow('projectAutoHabits', t('settings.projectAutoHabits'), t('settings.projectAutoHabitsHint'),
+              projectAutoHabits,
+              (value) => saveProjectSettings({ autoHabits: value }),
+              projectBusy,
+            ),
+            toggleRow('projectAutoEvolve', t('settings.projectAutoEvolve'), t('settings.projectAutoEvolveHint'),
+              projectAutoEvolve,
+              (value) => saveProjectSettings({ autoEvolve: value }),
+              projectBusy,
+            ),
+            h('div', { className: 'fm-set-row', key: 'projectMemoryLimit' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.projectMemoryLimit')),
+                h('div', { className: 'fm-set-hint' }, t('settings.projectMemoryLimitHint')),
+                h('div', { className: 'fm-preset-row' },
+                  ...memoryLimitPresets.map((value) => h('button', {
+                    key: value,
+                    type: 'button',
+                    className: `fm-preset${projectMemoryLimit === value ? ' on' : ''}`,
+                    disabled: busy || projectBusy,
+                    onClick: () => { if (!busy && !projectBusy && projectMemoryLimit !== value) saveProjectSettings({ memoryLimitChars: value }) },
+                  }, value === 0 ? t('settings.unlimited') : String(value))),
+                ),
+              ),
+              h('div', { className: 'fm-budget' },
+                h('input', {
+                  key: `project-memory-limit-${projectMemoryLimit}`,
+                  type: 'number',
+                  className: 'fm-input fm-num',
+                  min: 0,
+                  max: 100000,
+                  step: 1000,
+                  defaultValue: String(projectMemoryLimit),
+                  disabled: busy || projectBusy,
+                  'aria-label': t('settings.projectMemoryLimit'),
+                  onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+                  onBlur: (event) => {
+                    if (busy || projectBusy) return
+                    const raw = Number(event?.target?.value)
+                    const next = Number.isFinite(raw) ? Math.max(0, Math.min(100000, Math.round(raw))) : projectMemoryLimit
+                    if (next !== projectMemoryLimit) saveProjectSettings({ memoryLimitChars: next })
+                    else if (event?.target) event.target.value = String(next)
+                  },
+                }),
+                h('span', { className: 'fm-budget-unit' }, t('settings.charsUnit')),
+              ),
+            ),
+            h('div', { className: 'fm-habit-line' },
+              h(Icon, { name: 'book', size: 13 }),
+              h('span', null, t('settings.projectHabitsPathHint')),
+            ),
+            h(HabitsManager, {
+              t,
+              scope: 'project',
+              buildParams: props.buildParams,
+              onChanged: props.onHabitsChanged,
+            }),
+          )
+        : null
       const appearanceCard = hasWorkspace
         ? h('div', { className: 'fm-card fm-anim' },
             h('div', { className: 'fm-card-head' },
@@ -3055,7 +3993,7 @@ window.__ModuleLoader__.load({
             ),
             h('p', { className: 'fm-card-sub' }, t('settings.prefsNoProject')),
           )
-      const languageCard = h('div', { className: 'fm-card fm-anim fm-lang-card' },
+      const languageCard = h('div', { className: 'fm-card fm-anim fm-lang-card', id: 'fm-set-language' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'globe', size: 14 }), t('settings.language')),
@@ -3084,6 +4022,12 @@ window.__ModuleLoader__.load({
       const statusPreviewLabel = globalStatusDisplay === 'kaomoji'
         ? kaomojiFaceNode(KAOMOJI_FACES[0])
         : t('tab.memory')
+      const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
+        mode,
+        text: t(mode === 'kaomoji'
+          ? 'settings.statusDisplayDescKaomoji'
+          : (mode === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')),
+      }))
       const statusDotLegendItems = [
         ['ready', 'settings.statusLegendReady'],
         ['writing', 'settings.statusLegendWriting'],
@@ -3094,7 +4038,7 @@ window.__ModuleLoader__.load({
         ['disabled', 'settings.statusLegendDisabled'],
       ]
       const globalAppearanceCard = props.globalMode === true
-        ? h('div', { className: 'fm-card fm-anim fm-status-card', key: 'globalAppearance' },
+        ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('settings.globalAppearance')),
@@ -3121,12 +4065,23 @@ window.__ModuleLoader__.load({
             h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
               h('span', { className: 'fm-status-preview-pill' },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
-                h('span', { className: 'fm-status-preview-label' }, statusPreviewLabel),
+                h('span', { className: 'fm-status-preview-label' },
+                  h('span', {
+                    key: `${globalStatusDisplay}:${globalStatusDisplay === 'kaomoji' ? '-v-' : 'text'}`,
+                    className: 'fm-status-preview-label-in',
+                  }, statusPreviewLabel),
+                ),
                 h(Icon, { name: 'down', size: 11 }),
               ),
               h('div', { className: 'fm-status-preview-copy' },
                 h('div', { className: 'fm-status-preview-title' }, t('settings.statusPreview')),
-                h('div', { className: 'fm-status-preview-sub' }, t(statusDescKey)),
+                h('div', { className: 'fm-status-copy-stack' },
+                  ...statusPreviewCopies.map((item) => h('div', {
+                    key: item.mode,
+                    className: `fm-status-preview-sub${item.mode === globalStatusDisplay ? ' is-on' : ''}`,
+                    'aria-hidden': item.mode === globalStatusDisplay ? 'false' : 'true',
+                  }, item.text)),
+                ),
               ),
             ),
             h('p', { className: 'fm-card-sub fm-status-scope-note' }, t('settings.prefsNoProject')),
@@ -3165,8 +4120,28 @@ window.__ModuleLoader__.load({
           ))),
         ),
       )
-      const updatesCard = props.globalMode === true ? h(UpdatesCard, { t, uiLocale }) : null
-      const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin' },
+      const globalMode = props.globalMode === true
+      const updatesCard = globalMode ? h(UpdatesCard, { t, uiLocale }) : null
+      // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
+      const globalHabitsSection = globalMode
+        ? h('div', { className: 'fm-set-subsection', id: 'fm-set-habits', key: 'globalHabits' },
+            h('div', { className: 'fm-set-group fm-set-group-row' },
+              h('span', { className: 'fm-set-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.habits')),
+              h('span', { className: 'fm-badge' }, habitState),
+            ),
+            h('div', { className: 'fm-set-group-hint' }, t('settings.habitsHint')),
+            toggleRow('autoHabits', t('settings.autoHabits'), t('settings.autoHabitsHint'),
+              on(status.autoHabits),
+              (value) => saveSettings({ autoHabits: value }),
+            ),
+            h('div', { className: 'fm-habit-line' },
+              h(Icon, { name: 'book', size: 13 }),
+              h('span', null, t('settings.habitsPathHint')),
+            ),
+            h(HabitsManager, { t, scope: 'global', onChanged: props.onHabitsChanged }),
+          )
+        : null
+      const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.plugin')),
@@ -3184,72 +4159,42 @@ window.__ModuleLoader__.load({
         ),
         budgetRow,
         subagentModeRow,
+        globalHabitsSection,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
-      const habitsCard = h('div', { className: 'fm-card fm-anim', key: 'habits' },
-        h('div', { className: 'fm-card-head' },
-          h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits')),
-            h('p', { className: 'fm-card-sub' }, t('settings.habitsHint')),
-          ),
-          h('span', { className: 'fm-badge' }, habitState),
-        ),
-        toggleRow('autoHabits', t('settings.autoHabits'), t('settings.autoHabitsHint'),
-          on(status.autoHabits),
-          (value) => saveSettings({ autoHabits: value }),
-        ),
-        toggleRow('autoEvolve', t('settings.autoEvolve'), t('settings.autoEvolveHint'),
-          on(status.autoEvolve),
-          (value) => saveSettings({ autoEvolve: value }),
-        ),
-        h('div', { className: 'fm-set-row', key: 'memoryLimit' },
-          h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('settings.memoryLimit')),
-            h('div', { className: 'fm-set-hint' }, t('settings.memoryLimitHint')),
-            h('div', { className: 'fm-preset-row' },
-              ...memoryLimitPresets.map((value) => h('button', {
-                key: value,
-                type: 'button',
-                className: `fm-preset${memoryLimit === value ? ' on' : ''}`,
-                disabled: busy,
-                onClick: () => { if (!busy && memoryLimit !== value) saveSettings({ memoryLimitChars: value }) },
-              }, value === 0 ? t('settings.unlimited') : String(value))),
-            ),
-          ),
-          h('div', { className: 'fm-budget' },
-            h('input', {
-              key: `memory-limit-${memoryLimit}`,
-              type: 'number',
-              className: 'fm-input fm-num',
-              min: 0,
-              max: 100000,
-              step: 1000,
-              defaultValue: String(memoryLimit),
-              disabled: busy,
-              'aria-label': t('settings.memoryLimit'),
-              onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
-              onBlur: (event) => {
-                if (busy) return
-                const raw = Number(event?.target?.value)
-                const next = Number.isFinite(raw) ? Math.max(0, Math.min(100000, Math.round(raw))) : memoryLimit
-                if (next !== memoryLimit) saveSettings({ memoryLimitChars: next })
-                else if (event?.target) event.target.value = String(next)
-              },
-            }),
-            h('span', { className: 'fm-budget-unit' }, t('settings.charsUnit')),
-          ),
-        ),
-        h('div', { className: 'fm-habit-line' },
-          h(Icon, { name: 'book', size: 13 }),
-          h('span', null, t('settings.habitsPathHint')),
-        ),
-      )
-      const globalMode = props.globalMode === true
+      const scrollToSettingsSection = (id, event) => {
+        event?.preventDefault?.()
+        const root = event?.currentTarget?.closest?.('.fm-root')
+        const target = root && typeof root.querySelector === 'function' ? root.querySelector(`#${id}`) : null
+        if (!target || typeof target.scrollIntoView !== 'function') return
+        let reduced = false
+        try {
+          reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        } catch { /* 无法读取媒体查询时使用平滑滚动 */ }
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+      }
+      const globalSectionNav = globalMode
+        ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
+          ...([
+            ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
+            ['fm-set-language', 'globe', 'settings.language'],
+            ['fm-set-plugin', 'shield', 'settings.plugin'],
+            ['fm-set-habits', 'flow', 'settings.habits'],
+            ['fm-set-project', 'book', 'settings.projectSettings'],
+            ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+          ]).map(([id, icon, labelKey]) => h('button', {
+            key: id,
+            type: 'button',
+            className: 'fm-set-nav-link',
+            onClick: (event) => scrollToSettingsSection(id, event),
+          }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
+        )
+        : null
       const settingsMain = globalMode
-        ? [globalAppearanceCard, languageCard, pluginCard, habitsCard]
-        : [projectSettingsCard, pluginCard, habitsCard]
+        ? [globalAppearanceCard, languageCard, tidyCopyCard]
+        : [projectSettingsCard, projectHabitsCard, pluginCard]
       const settingsSide = globalMode
-        ? [projectSettingsCard, tidyCopyCard]
+        ? [pluginCard, projectSettingsCard]
         : [languageCard, appearanceCard, tidyCopyCard, projectCard, rulesCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
@@ -3267,12 +4212,242 @@ window.__ModuleLoader__.load({
       )
       return h('div', { className: 'fm-settings' },
         updatesCard,
+        globalSectionNav,
         h('div', { className: 'fm-settings-grid' },
           h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
           h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
         ),
         settingsActions,
         supportCard,
+      )
+    }
+
+    function formatHistoryTime(time, uiLocale) {
+      const value = Number(time)
+      if (!Number.isFinite(value) || value <= 0) return ''
+      try {
+        return new Date(value).toLocaleString(uiLocale === 'en' ? 'en-US' : 'zh-CN', {
+          year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+        })
+      } catch {
+        return ''
+      }
+    }
+
+    /** 单项目「历史」标签页：列出快照、查看与当前记忆的差异，并可一键回滚。 */
+    function HistoryPanel(props) {
+      const t = props.t
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const revision = typeof props.revision === 'string' ? props.revision : ''
+      const onRestored = typeof props.onRestored === 'function' ? props.onRestored : () => {}
+      const [entries, setEntries] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [error, setError] = useState('')
+      const [selectedId, setSelectedId] = useState('')
+      const [detail, setDetail] = useState(null)
+      const [detailLoading, setDetailLoading] = useState(false)
+      const [detailError, setDetailError] = useState('')
+      const [confirmId, setConfirmId] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [note, setNote] = useState('')
+      const [refreshTick, setRefreshTick] = useState(0)
+      const list = Array.isArray(entries) ? entries : null
+      const loadingFlag = loading === true
+      const errorText = typeof error === 'string' ? error : ''
+      const selected = typeof selectedId === 'string' ? selectedId : ''
+      const detailErrorText = typeof detailError === 'string' ? detailError : ''
+      const detailBusy = detailLoading === true
+      const noteText = typeof note === 'string' ? note : ''
+      const confirmTarget = typeof confirmId === 'string' ? confirmId : ''
+
+      const loadList = useCallback(async () => {
+        setLoading(true)
+        setError('')
+        try {
+          const data = await request(`${API}/history${buildParams()}`)
+          setEntries(Array.isArray(data?.entries) ? data.entries : [])
+        } catch (failure) {
+          setError(errorTextFor(t, failure))
+        } finally {
+          setLoading(false)
+        }
+      }, [buildParams, t])
+      useEffect(() => { loadList() }, [loadList, revision, refreshTick])
+
+      const openDetail = useCallback(async (id) => {
+        setSelectedId(id)
+        setDetail(null)
+        setDetailError('')
+        setConfirmId('')
+        setNote('')
+        setDetailLoading(true)
+        try {
+          const data = await request(`${API}/history${buildParams({ id })}`)
+          setDetail(data ?? null)
+        } catch (failure) {
+          setDetailError(errorTextFor(t, failure))
+        } finally {
+          setDetailLoading(false)
+        }
+      }, [buildParams, t])
+
+      const restoreSnapshot = useCallback(async (id) => {
+        if (busy || id === '') return
+        setBusy(true)
+        setDetailError('')
+        setNote('')
+        try {
+          await request(`${API}/history-restore${buildParams()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id, expectedRevision: revision }),
+          })
+          setConfirmId('')
+          setSelectedId('')
+          setDetail(null)
+          setNote(t('history.restored'))
+          setRefreshTick((value) => value + 1)
+          onRestored()
+        } catch (failure) {
+          setDetailError(failure?.code === 'REVISION_CONFLICT' ? t('history.conflict') : errorTextFor(t, failure))
+        } finally {
+          setBusy(false)
+        }
+      }, [busy, buildParams, onRestored, revision, t])
+
+      const renderSummary = (diff) => {
+        const summary = diff?.summary ?? {}
+        return h('div', { className: 'fm-hist-summary' },
+          summary.added > 0 ? h('span', { className: 'fm-hist-summary-chip is-added' }, `+${summary.added} ${t('history.status.added')}`) : null,
+          summary.changed > 0 ? h('span', { className: 'fm-hist-summary-chip is-changed' }, `~${summary.changed} ${t('history.status.changed')}`) : null,
+          summary.removed > 0 ? h('span', { className: 'fm-hist-summary-chip is-removed' }, `-${summary.removed} ${t('history.status.removed')}`) : null,
+          summary.unchanged > 0 ? h('span', { className: 'fm-hist-summary-chip' }, `${summary.unchanged} ${t('history.status.unchanged')}`) : null,
+        )
+      }
+
+      const renderList = () => {
+        if (loadingFlag && list === null) {
+          return h('div', { className: 'fm-history-skeleton' },
+            h('span', { className: 'fm-skeleton', style: { width: '54%' } }),
+            h('span', { className: 'fm-skeleton', style: { width: '82%' } }),
+            h('span', { className: 'fm-skeleton', style: { width: '68%' } }),
+          )
+        }
+        if (errorText !== '') {
+          return h('div', { className: 'fm-empty' },
+            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'alert', size: 18 })),
+            h('div', { className: 'fm-empty-title' }, t('history.errorTitle')),
+            h('div', { className: 'fm-empty-hint' }, errorText),
+            h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => setRefreshTick((value) => value + 1) }, t('action.retry')),
+          )
+        }
+        if (list === null || list.length === 0) {
+          return h('div', { className: 'fm-empty' },
+            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'clock', size: 18 })),
+            h('div', { className: 'fm-empty-title' }, t('history.empty')),
+            h('div', { className: 'fm-empty-hint' }, t('history.emptyHint')),
+          )
+        }
+        return h('div', { className: 'fm-hist-list' },
+          ...list.map((entry) => h('div', {
+            key: entry.id,
+            className: `fm-hist-row${selected === entry.id ? ' on' : ''}`,
+          },
+            h('div', { className: 'fm-hist-row-main' },
+              h('span', { className: 'fm-hist-reason' }, t(`history.reason.${['write', 'import', 'restore'].includes(entry.reason) ? entry.reason : 'write'}`)),
+              h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
+              entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, entry.detail) : null,
+              h('span', { className: 'fm-hist-meta' }, t('history.meta', { entries: entry.entries, chars: entry.chars })),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              onClick: () => openDetail(entry.id),
+            }, h(Icon, { name: 'clock', size: 12 }), h('span', { className: 'fm-btn-label' }, t('history.viewDiff'))),
+          )),
+        )
+      }
+
+      const renderDetail = () => {
+        if (selected === '') return null
+        if (detailBusy) {
+          return h('div', { className: 'fm-card fm-hist-detail' },
+            h('span', { className: 'fm-skeleton', style: { width: '42%', marginBottom: '10px' } }),
+            h('span', { className: 'fm-skeleton', style: { width: '88%' } }),
+            h('span', { className: 'fm-skeleton', style: { width: '74%', marginTop: '8px' } }),
+          )
+        }
+        if (detailErrorText !== '') {
+          return h('div', { className: 'fm-card fm-hist-detail' },
+            h('div', { className: 'fm-error', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, detailErrorText)),
+          )
+        }
+        if (detail === null || detail === undefined) return null
+        const diff = detail.diff ?? { summary: {}, entries: [] }
+        const snapshot = detail.snapshot ?? {}
+        const confirming = confirmTarget === selected && selected !== ''
+        return h('div', { className: 'fm-card fm-hist-detail' },
+          h('div', { className: 'fm-card-head' },
+            h('div', null,
+              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('history.detailTitle')),
+              h('p', { className: 'fm-card-sub' }, `${formatHistoryTime(snapshot.time, props.uiLocale)} · ${t(`history.reason.${['write', 'import', 'restore'].includes(snapshot.reason) ? snapshot.reason : 'write'}`)}${snapshot.detail ? ` · ${snapshot.detail}` : ''}`),
+            ),
+            h('div', { className: 'fm-hero-actions' },
+              confirming
+                ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => setConfirmId('') }, t('action.cancel'))
+                : h('button', { type: 'button', className: 'fm-btn', onClick: () => setConfirmId(selected) }, h(Icon, { name: 'refresh', size: 12 }), h('span', { className: 'fm-btn-label' }, t('history.restore'))),
+              confirming
+                ? h('button', { type: 'button', className: 'fm-btn danger', disabled: busy === true, onClick: () => restoreSnapshot(selected) }, busy === true ? t('history.restoring') : t('history.confirmRestore'))
+                : null,
+            ),
+          ),
+          confirming
+            ? h('div', { className: 'fm-note fm-hist-warning' }, h(Icon, { name: 'alert', size: 13 }), t('history.restoreWarning'))
+            : null,
+          renderSummary(diff),
+          (Array.isArray(diff.entries) && diff.entries.length > 0)
+            ? h('div', { className: 'fm-hist-changes' },
+              ...diff.entries.map((entry, index) => h('div', { className: 'fm-hist-change', key: `${entry.title}-${index}` },
+                h('div', { className: 'fm-hist-change-head' },
+                  h('span', { className: 'fm-hist-status', 'data-status': entry.status }, t(`history.status.${entry.status}`)),
+                  h('span', { className: 'fm-hist-change-title' }, entry.title),
+                ),
+                h('pre', { className: 'fm-hist-diff' },
+                  ...(Array.isArray(entry.lines) ? entry.lines : []).map((line, lineIndex) => h('div', {
+                    key: lineIndex,
+                    className: `fm-hist-line fm-hist-line-${line.type}`,
+                  }, `${line.type === 'add' ? '+' : (line.type === 'del' ? '-' : ' ')} ${line.text}`)),
+                ),
+              )))
+            : h('div', { className: 'fm-note' }, h(Icon, { name: 'check', size: 13 }), t('history.sameAsCurrent')),
+        )
+      }
+
+      return h('div', {
+        className: 'fm-main fm-anim',
+        id: 'fm-panel-history',
+        role: 'tabpanel',
+        'aria-labelledby': 'fm-tab-history',
+      },
+        h('div', { className: 'fm-card' },
+          h('div', { className: 'fm-card-head' },
+            h('div', null,
+              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('history.title')),
+              h('p', { className: 'fm-card-sub' }, t('history.hint')),
+            ),
+            h('button', {
+              type: 'button',
+              className: `fm-btn ghost${loadingFlag ? ' fm-spinning' : ''}`,
+              disabled: loadingFlag,
+              onClick: () => setRefreshTick((value) => value + 1),
+            }, h('span', { className: 'fm-icon-btn' }, h(Icon, { name: 'refresh', size: 13 })), h('span', { className: 'fm-btn-label' }, t('action.refresh'))),
+          ),
+          noteText !== ''
+            ? h('div', { className: 'fm-note fm-hist-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), noteText)
+            : null,
+          renderList(),
+        ),
+        renderDetail(),
       )
     }
 
@@ -3396,6 +4571,7 @@ window.__ModuleLoader__.load({
       const load = useCallback(async (silent = false, announce = false) => {
         const mine = ++seq.current
         const hasData = overviewRef.current !== null
+        const startedAt = Date.now()
         if (silent && hasData) setRefreshing(true)
         else setLoading(true)
         setError('')
@@ -3430,6 +4606,10 @@ window.__ModuleLoader__.load({
             if (announce) showToast(errorText(failure), true)
           }
         } finally {
+          if (announce) {
+            const remain = MIN_REFRESH_FEEDBACK_MS - (Date.now() - startedAt)
+            if (remain > 0) await new Promise((resolve) => setTimeout(resolve, remain))
+          }
           if (mine === seq.current) { setLoading(false); setRefreshing(false) }
         }
       }, [withParams, errorText, showToast, t])
@@ -3476,9 +4656,10 @@ window.__ModuleLoader__.load({
         return () => document.removeEventListener('visibilitychange', onVisible)
       }, [load, prefs.autoRefresh])
 
-      const handleCopy = useCallback(async (text, key = '', messageKey = 'toast.copied') => {
-        const ok = await copyText(text)
-        showToast(ok ? t(messageKey) : t('toast.copyFailed'), !ok)
+      const handleCopy = useCallback(async (text, key = '', messageKey = 'toast.copied', toComposer = false) => {
+        const mode = toComposer ? await deliverPrompt(text) : ((await copyText(text)) ? 'copied' : 'failed')
+        const ok = mode !== 'failed'
+        showToast(ok ? promptResultKey(t, mode, messageKey) : t('toast.copyFailed'), !ok)
         if (ok && key !== '') {
           if (copyTimer.current !== null) clearTimeout(copyTimer.current)
           setCopiedKey(key)
@@ -3641,7 +4822,7 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: `fm-btn${copiedKey === 'writePrompt' ? ' done' : ''}`,
-              onClick: () => handleCopy(emptyPromptText(), 'writePrompt', 'toast.writePromptCopied'),
+              onClick: () => handleCopy(emptyPromptText(), 'writePrompt', 'toast.writePromptCopied', true),
             }, h(Icon, { name: copiedKey === 'writePrompt' ? 'check' : 'copy', size: 13 }),
             copiedKey === 'writePrompt' ? t('action.copied') : t('empty.copyPrompt')),
             hasFiles
@@ -3677,7 +4858,7 @@ window.__ModuleLoader__.load({
             ),
             h('div', { className: 'fm-health-actions' },
               copyButton('healthPrompt', t('health.copyPrompt'), '', () => handleCopy(
-                tidyPrompt(t, overview.workspace ?? workspace, labels), 'healthPrompt', 'toast.promptCopied',
+                tidyPrompt(t, overview.workspace ?? workspace, labels), 'healthPrompt', 'toast.promptCopied', true,
               ), 'primary'),
             ),
             h('div', { className: 'fm-health-hint' }, t('health.copyHint')),
@@ -3969,12 +5150,14 @@ window.__ModuleLoader__.load({
             prefs,
             updatePrefs,
             status: overview?.status ?? {},
-            habits: overview?.habits ?? {},
+            habits: overview?.projectHabits ?? {},
             projectSettings: overview?.projectSettings ?? null,
             hasMemory: overview === null ? true : overview.tree?.exists === true,
             settingsBusy,
             projectSettingsBusy,
             initializeBusy,
+            buildParams: withParams,
+            onHabitsChanged: () => { load(true, false) },
             onSaveSettings: saveSettings,
             onSaveProjectSettings: saveProjectSettings,
             onInitialize: initializeMemory,
@@ -3984,13 +5167,21 @@ window.__ModuleLoader__.load({
             file: overview?.file ?? 'PROJECT_MEMORY.md',
             rules: overview?.rules ?? null,
             copiedKey,
-            onCopyPath: () => handleCopy(workspace || overview?.workspace || '', 'path', 'toast.pathCopied'),
+            onCopyPath: () => handleCopy(workspace || overview?.workspace || '', 'path', 'toast.pathCopied', false),
             onReset: () => {
               resetPrefs()
               showToast(t('toast.preferencesReset'))
             },
           }),
         )
+      } else if (tab === 'history') {
+        content = h(HistoryPanel, {
+          t,
+          uiLocale,
+          buildParams: withParams,
+          revision: overview?.revision ?? '',
+          onRestored: () => { load(true, false) },
+        })
       } else if (split) {
         content = h('div', { className: `fm-layout split${detail !== null || detailLoading !== null ? ' has-detail' : ''}` },
           h('div', {
@@ -4096,7 +5287,10 @@ window.__ModuleLoader__.load({
           className: 'fm-tabs',
           role: 'tablist',
           'aria-label': t('tab.listLabel'),
-          style: { '--fm-tab': tabIndex },
+          style: {
+          '--fm-tab': tabIndex,
+          '--fm-tab-width': `calc((100% - ${8 + (TAB_IDS.length - 1) * 3}px) / ${TAB_IDS.length})`,
+        },
           onKeyDown: onTabKeyDown,
         },
         h('span', { className: 'fm-tab-ind', 'aria-hidden': 'true' }),
@@ -4112,7 +5306,7 @@ window.__ModuleLoader__.load({
           onClick: () => selectTab(id),
         },
         h(Icon, {
-          name: id === 'overview' ? 'home' : id === 'handoff' ? 'book' : id === 'tree' ? 'layers' : 'settings',
+          name: id === 'overview' ? 'home' : id === 'handoff' ? 'book' : id === 'tree' ? 'layers' : id === 'history' ? 'clock' : 'settings',
           size: 13,
         }),
         h('span', null, t(`tab.${id}`)))),
@@ -4170,8 +5364,9 @@ window.__ModuleLoader__.load({
       }, [])
 
       const handleCopy = useCallback(async (text, key = '', messageKey = 'toast.copied') => {
-        const ok = await copyText(text)
-        showToast(ok ? t(messageKey) : t('toast.copyFailed'), !ok)
+        const mode = await deliverPrompt(text)
+        const ok = mode !== 'failed'
+        showToast(ok ? promptResultKey(t, mode, messageKey) : t('toast.copyFailed'), !ok)
         if (ok && key !== '') {
           if (copyTimer.current !== null) clearTimeout(copyTimer.current)
           setCopiedKey(key)
@@ -4210,6 +5405,7 @@ window.__ModuleLoader__.load({
       const load = useCallback(async (silent = false, announce = false) => {
         const mine = ++seq.current
         const hasData = catalogRef.current !== null
+        const startedAt = Date.now()
         if (silent && hasData) setRefreshing(true)
         else setLoading(true)
         setError('')
@@ -4229,6 +5425,10 @@ window.__ModuleLoader__.load({
             if (announce) showToast(errorText(failure), true)
           }
         } finally {
+          if (announce) {
+            const remain = MIN_REFRESH_FEEDBACK_MS - (Date.now() - startedAt)
+            if (remain > 0) await new Promise((resolve) => setTimeout(resolve, remain))
+          }
           if (mine === seq.current) { setLoading(false); setRefreshing(false) }
         }
       }, [errorText, showToast, t])
@@ -4410,29 +5610,37 @@ window.__ModuleLoader__.load({
                 h('p', { className: 'fm-card-sub' }, t('hub.attentionHint')),
               ),
               h('span', { className: 'fm-queue-head-side' },
-                h('span', { className: 'fm-badge' }, t('hub.attentionBadge', { count: queueProjects.length })),
+                h('span', { className: 'fm-badge fm-queue-badge' }, t('hub.attentionBadge', { count: queueProjects.length })),
                 h('span', { className: 'fm-queue-caret', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
               ),
             ),
           ),
-          ...(attentionOpen ? queueProjects.map((project) => {
-            const path = project.workspace ?? ''
-            const codes = issueCodesOf(project)
-            const labels = codes.map((code) => healthLabel(t, code)).filter(Boolean)
-            const key = `hub-copy-${path}`
-            const done = copiedKey === key
-            return h('div', { className: 'fm-queue-row', key: path },
-              h('button', { type: 'button', className: 'fm-queue-main', title: path, onClick: () => { setOpenIntent(null); setSelected(path) } },
-                h('span', { className: 'fm-queue-name' }, projectName(path) || path, h(Icon, { name: 'chevron', size: 12 })),
-                h('span', { className: 'fm-queue-issues' }, labels.length > 0 ? labels.join(' · ') : t('hub.attentionUnlabeled')),
-              ),
-              h('button', {
-                type: 'button',
-                className: `fm-btn${done ? ' done' : ''}`,
-                onClick: () => handleCopy(tidyPrompt(t, path, labels), key, 'toast.promptCopied'),
-              }, h(Icon, { name: done ? 'check' : 'copy', size: 13 }), done ? t('action.copied') : t('health.copyPrompt')),
-            )
-          }) : []),
+          h('div', {
+            className: 'fm-queue-collapse',
+            'data-open': attentionOpen ? 'true' : 'false',
+            'aria-hidden': attentionOpen ? 'false' : 'true',
+          },
+            h('div', { className: 'fm-queue-collapse-inner' },
+              ...queueProjects.map((project) => {
+                const path = project.workspace ?? ''
+                const codes = issueCodesOf(project)
+                const labels = codes.map((code) => healthLabel(t, code)).filter(Boolean)
+                const key = `hub-copy-${path}`
+                const done = copiedKey === key
+                return h('div', { className: 'fm-queue-row', key: path },
+                  h('button', { type: 'button', className: 'fm-queue-main', title: path, onClick: () => { setOpenIntent(null); setSelected(path) } },
+                    h('span', { className: 'fm-queue-name' }, projectName(path) || path, h(Icon, { name: 'chevron', size: 12 })),
+                    h('span', { className: 'fm-queue-issues' }, labels.length > 0 ? labels.join(' · ') : t('hub.attentionUnlabeled')),
+                  ),
+                  h('button', {
+                    type: 'button',
+                    className: `fm-btn${done ? ' done' : ''}`,
+                    onClick: () => handleCopy(tidyPrompt(t, path, labels), key, 'toast.promptCopied'),
+                  }, h(Icon, { name: done ? 'check' : 'copy', size: 13 }), done ? t('action.copied') : t('health.copyPrompt')),
+                )
+              }),
+            ),
+          ),
         )
       }
 
@@ -4453,18 +5661,18 @@ window.__ModuleLoader__.load({
           )
         }
         const stateOptions = [
-          ['all', 'hub.filterAll'],
-          ['attention', 'hub.filterAttention'],
-          ['ready', 'hub.filterReady'],
-          ['missing', 'hub.filterMissing'],
-          ['disabled', 'hub.filterDisabled'],
-          ['other', 'hub.filterOther'],
+          ['all', t('hub.filterAll')],
+          ['attention', t('hub.filterAttention')],
+          ['ready', t('hub.filterReady')],
+          ['missing', t('hub.filterMissing')],
+          ['disabled', t('hub.filterDisabled')],
+          ['other', t('hub.filterOther')],
         ]
         const sortOptions = [
-          ['default', 'hub.sortDefault'],
-          ['recent', 'hub.sortRecent'],
-          ['attention', 'hub.sortAttention'],
-          ['name', 'hub.sortName'],
+          ['default', t('hub.sortDefault')],
+          ['recent', t('hub.sortRecent')],
+          ['attention', t('hub.sortAttention')],
+          ['name', t('hub.sortName')],
         ]
         const toolbar = projects.length > 1 || hasActiveFilter
           ? h('div', { className: 'fm-toolbar' },
@@ -4488,20 +5696,20 @@ window.__ModuleLoader__.load({
                 }, h(Icon, { name: 'close', size: 12 }))
                 : null,
             ),
-            h('select', {
-              className: 'fm-select fm-sel',
-              'aria-label': t('hub.filterLabel'),
-              title: t('hub.filterLabel'),
+            h(SelectMenu, {
+              id: 'filter',
+              label: t('hub.filterLabel'),
               value: prefsView.filter,
-              onChange: (event) => updateViewPrefs({ filter: String(event?.target?.value ?? 'all') }),
-            }, ...stateOptions.map(([value, key]) => h('option', { key: value, value }, t(key)))),
-            h('select', {
-              className: 'fm-select fm-sel',
-              'aria-label': t('hub.sortLabel'),
-              title: t('hub.sortLabel'),
+              options: stateOptions,
+              onChange: (next) => updateViewPrefs({ filter: String(next ?? 'all') }),
+            }),
+            h(SelectMenu, {
+              id: 'sort',
+              label: t('hub.sortLabel'),
               value: prefsView.sort,
-              onChange: (event) => updateViewPrefs({ sort: String(event?.target?.value ?? 'default') }),
-            }, ...sortOptions.map(([value, key]) => h('option', { key: value, value }, t(key)))),
+              options: sortOptions,
+              onChange: (next) => updateViewPrefs({ sort: String(next ?? 'default') }),
+            }),
           )
           : null
         if (sortedProjects.length === 0) {
@@ -4662,6 +5870,7 @@ window.__ModuleLoader__.load({
               settingsBusy,
               globalMode: true,
               onSaveSettings: saveSettings,
+              onHabitsChanged: () => { load(true, false) },
               onBack: () => setHubView('projects'),
               backLabel: t('settings.backToProjects'),
               copiedKey,
@@ -4917,17 +6126,20 @@ window.__ModuleLoader__.load({
       }
 
       const copyAndFlash = useCallback(async (text, messageKey) => {
-        const ok = await copyText(text)
-        if (ok) {
+        const mode = await deliverPrompt(text)
+        if (mode !== 'failed') {
+          const hintKey = mode === 'copied'
+            ? messageKey
+            : (mode === 'appended' ? 'toast.promptAppended' : (mode === 'exists' ? 'toast.promptAlready' : 'toast.promptFilled'))
           if (menuPhase !== 'open' && menuPhase !== 'opening') {
             const prev = copiedHint
-            setCopiedHint(messageKey)
-            if (prev === messageKey && copiedTimer.current !== null) clearTimeout(copiedTimer.current)
+            setCopiedHint(hintKey)
+            if (prev === hintKey && copiedTimer.current !== null) clearTimeout(copiedTimer.current)
           } else {
-            flashCopied(messageKey)
+            flashCopied(hintKey)
           }
         }
-        return ok
+        return mode !== 'failed'
       }, [menuPhase, copiedHint])
 
       const placePopup = () => {
@@ -4964,19 +6176,25 @@ window.__ModuleLoader__.load({
       }, [guideOpen])
 
       const statusDisplay = useGlobalStatusDisplay()
-      const [kaoIndex, setKaoIndex] = useState(0)
+      const [kaoStep, setKaoStep] = useState(0)
+      const writePhase = write !== null && typeof write.phase === 'string' ? write.phase : ''
+      const kaomojiPhaseActive = statusDisplay === 'kaomoji' && KAOMOJI_BY_PHASE[writePhase] !== undefined
       useEffect(() => {
-        if (statusDisplay !== 'kaomoji') return undefined
+        if (statusDisplay !== 'kaomoji' || kaomojiPhaseActive) return undefined
         const reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
         if (reduce) return undefined
         let cancelled = false
         let timer = null
+        let step = 0
+        setKaoStep(0)
         const tick = () => {
+          const hold = KAOMOJI_HOLD_MS[step % KAOMOJI_HOLD_MS.length]
           timer = setTimeout(() => {
             if (cancelled) return
-            setKaoIndex((prev) => (Number.isFinite(Number(prev)) ? Number(prev) + 1 : 1))
+            step = (step + 1) % KAOMOJI_FACES.length
+            setKaoStep(step)
             tick()
-          }, 3200)
+          }, hold)
           if (timer && typeof timer.unref === 'function') timer.unref()
         }
         tick()
@@ -4984,7 +6202,7 @@ window.__ModuleLoader__.load({
           cancelled = true
           if (timer !== null) clearTimeout(timer)
         }
-      }, [statusDisplay])
+      }, [statusDisplay, kaomojiPhaseActive])
 
       const dismiss = () => {
         setDismissed(true)
@@ -5009,21 +6227,27 @@ window.__ModuleLoader__.load({
       if (write !== null && typeof write.phase === 'string') dotState = write.phase
       const canCreate = status.phase === 'ready' && status.enabled !== false && status.projectEnabled !== false && status.exists !== true
 
-      const safeKaoIndex = Number.isFinite(Number(kaoIndex)) ? Math.abs(Math.trunc(Number(kaoIndex))) : 0
+      const safeKaoStep = Number.isFinite(Number(kaoStep)) ? Math.abs(Math.trunc(Number(kaoStep))) : 0
       const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
       let buttonLabel = tr('tab.memory')
       let buttonFace = null
       let buttonPhase = 'text'
       if (statusDisplay === 'kaomoji') {
-        buttonFace = KAOMOJI_FACES[reducedMotion ? 0 : safeKaoIndex % KAOMOJI_FACES.length]
+        const phasePool = writePhase !== '' ? KAOMOJI_BY_PHASE[writePhase] : null
+        if (Array.isArray(phasePool) && phasePool.length > 0) {
+          buttonFace = phasePool[0]
+          buttonPhase = writePhase
+        } else {
+          buttonFace = KAOMOJI_FACES[reducedMotion ? 0 : safeKaoStep % KAOMOJI_FACES.length]
+          buttonPhase = 'cycle'
+        }
         buttonLabel = formatKaomoji(buttonFace)
-        buttonPhase = 'cycle'
-      } else if (statusDisplay === 'status' && write !== null && typeof write.phase === 'string') {
-        const phasePool = KAOMOJI_BY_PHASE[write.phase]
+      } else if (statusDisplay === 'status' && writePhase !== '') {
+        const phasePool = KAOMOJI_BY_PHASE[writePhase]
         if (Array.isArray(phasePool) && phasePool.length > 0) {
           buttonFace = phasePool[0]
           buttonLabel = formatKaomoji(buttonFace)
-          buttonPhase = write.phase
+          buttonPhase = writePhase
         }
       }
       const buttonLabelKey = `${statusDisplay}:${buttonLabel}`
@@ -5281,6 +6505,13 @@ window.__ModuleLoader__.load({
           },
         }),
       }, MemoryHeaderButton))
+      // 仅用于捕获当前会话的 inputActions/useInput，不渲染可见 DOM。
+      ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+        name: 'conversation.input.left',
+        id: 'meta-memory-composer-bridge',
+        order: 90,
+        locale: NS,
+      }, ComposerBridge))
     }
 
     module.exports.name = 'dsh-meta-memory'

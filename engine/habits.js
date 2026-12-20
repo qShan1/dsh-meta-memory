@@ -4,12 +4,13 @@
 import { readFileSync, unlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { sha1, nl, parseSections, upsertSection, deleteSection, validateEntry } from './format.js'
+import { sha1, nl, parseSections, upsertSection, deleteSection, validateEntry, SHARD_DIR } from './format.js'
 import { atomicWrite, withLock } from './fsutil.js'
 
 export const USER_HABITS_FILE = 'USER_HABITS.md'
 export const USER_HABITS_TITLE = '用户习惯'
 export const USER_HABITS_LIMIT = 1800
+export const PROJECT_HABITS_DIR = 'habits'
 
 export function habitsRoot(env = process.env) {
   const configured = typeof env?.DSH_META_MEMORY_HOME === 'string' ? env.DSH_META_MEMORY_HOME.trim() : ''
@@ -20,7 +21,18 @@ export function habitsPath(root = habitsRoot()) {
   return join(root, USER_HABITS_FILE)
 }
 
-/** 读取全局用户习惯条目；文件不存在时 exists:false。 */
+/** 项目用户习惯单独放在 .projectmemory/habits/ 子目录，避免被快照当成记忆分片读取。 */
+export function projectHabitsRoot(projectRoot) {
+  const value = typeof projectRoot === 'string' ? projectRoot.trim() : ''
+  return value === '' ? '' : join(value, SHARD_DIR, PROJECT_HABITS_DIR)
+}
+
+export function projectHabitsPath(projectRoot) {
+  const root = projectHabitsRoot(projectRoot)
+  return root === '' ? '' : habitsPath(root)
+}
+
+/** 读取全局或指定目录的用户习惯条目；文件不存在时 exists:false。 */
 export function readHabits(root = habitsRoot()) {
   const path = habitsPath(root)
   let raw = ''
@@ -34,14 +46,22 @@ export function readHabits(root = habitsRoot()) {
   return { exists, root, path, body, chars: body.length, revision: sha1(raw) }
 }
 
-/** 写入/追加/删除全局用户习惯；返回与项目记忆工具一致的 ok/message 形状。 */
-export async function saveHabits(root, input) {
+/** 读取当前项目的用户习惯；文件不存在时 exists:false。 */
+export function readProjectHabits(projectRoot) {
+  const root = projectHabitsRoot(projectRoot)
+  if (root === '') return { exists: false, root: '', path: '', body: '', chars: 0, revision: sha1('') }
+  return readHabits(root)
+}
+
+/** 写入/追加/删除用户习惯；返回与项目记忆工具一致的 ok/message 形状。 */
+export async function saveHabits(root, input, options = {}) {
   const mode = input?.mode === 'append' || input?.mode === 'delete' ? input.mode : 'upsert'
   const bodyInput = nl(input?.body).trim()
   const expectedRevision = typeof input?.expectedRevision === 'string' ? input.expectedRevision.trim() : ''
+  const lockRoot = typeof options?.lockRoot === 'string' && options.lockRoot.trim() !== '' ? options.lockRoot.trim() : root
   if (mode !== 'delete' && bodyInput === '') return { ok: false, message: '正文不能为空；要清空请用 mode: "delete"。', mode }
   try {
-    return await withLock(root, async () => {
+    return await withLock(lockRoot, async () => {
       const path = habitsPath(root)
       let raw = ''
       try { raw = readFileSync(path, 'utf8') } catch { raw = '' }
@@ -81,6 +101,13 @@ export async function saveHabits(root, input) {
   } catch (error) {
     return { ok: false, message: `写入用户习惯失败：${error instanceof Error ? error.message : String(error)}`, mode }
   }
+}
+
+/** 保存当前项目的用户习惯；文件写入 .projectmemory/habits/USER_HABITS.md，锁沿用项目根。 */
+export async function saveProjectHabits(projectRoot, input) {
+  const root = projectHabitsRoot(projectRoot)
+  if (root === '') return { ok: false, message: '缺少项目目录，无法保存项目用户习惯。', mode: input?.mode ?? 'upsert' }
+  return saveHabits(root, input, { lockRoot: projectRoot })
 }
 
 /** 截取注入用的用户习惯正文，不带文件路径。 */

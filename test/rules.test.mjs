@@ -71,7 +71,7 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(settingsView(resolveConfig({})).scene, undefined)
     assert.ok(parseSettingsPatch({ scene: 'dev' }).error.includes('scene'), '全局设置工具不再接受 scene')
 
-    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false })
+    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, exists: false })
     assert.equal(existsSync(projectSettingsPath(workspace)), false, '读取默认项目设置不会创建文件')
 
     const general = buildBlock(workspace, { maxInjectChars: 1000, scene: 'general' })

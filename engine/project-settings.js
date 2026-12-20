@@ -15,6 +15,7 @@ import {
 
 export const PROJECT_SETTINGS_FILE = 'settings.json'
 export const PROJECT_SETTINGS_VERSION = 1
+export const PROJECT_MEMORY_LIMIT_MAX = 100000
 export const INITIAL_HANDOFF_BODY = '- 目标　（待补充：当前项目要完成的目标）\n- 下一步　（待填写：从哪里开始）'
 export const INITIAL_HANDOFF_BODY_EN = '- Goal　(TBD: what this project should accomplish)\n- Next　(TBD: where to start)'
 
@@ -33,6 +34,9 @@ export function defaultProjectSettings() {
     memoryLanguage: DEFAULT_MEMORY_LANGUAGE,
     extraGuidance: '',
     captureMode: DEFAULT_CAPTURE_MODE,
+    autoHabits: false,
+    autoEvolve: false,
+    memoryLimitChars: 0,
     exists: false,
   }
 }
@@ -53,6 +57,11 @@ export function readProjectSettings(root) {
       memoryLanguage: normalizeMemoryLanguage(raw.memoryLanguage),
       extraGuidance: cleanExtraGuidance(raw.extraGuidance),
       captureMode: normalizeCaptureMode(raw.captureMode),
+      autoHabits: raw.autoHabits === true,
+      autoEvolve: raw.autoEvolve === true,
+      memoryLimitChars: typeof raw.memoryLimitChars === 'number' && Number.isFinite(raw.memoryLimitChars)
+        ? Math.max(0, Math.min(PROJECT_MEMORY_LIMIT_MAX, Math.round(raw.memoryLimitChars)))
+        : 0,
       exists: true,
     }
   } catch {
@@ -91,6 +100,18 @@ export function parseProjectSettingsPatch(input) {
     } else if (key === 'captureMode') {
       if (!CAPTURE_MODES.includes(value)) return { error: `captureMode 只能是 ${CAPTURE_MODES.join(' / ')}。` }
       patch.captureMode = value
+    } else if (key === 'autoHabits' || key === 'autoEvolve') {
+      if (typeof value !== 'boolean') return { error: `${key} 必须是布尔值。` }
+      patch[key] = value
+    } else if (key === 'memoryLimitChars') {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return { error: `memoryLimitChars 必须是 0–${PROJECT_MEMORY_LIMIT_MAX} 的整数（0 表示不限制）。` }
+      }
+      const rounded = Math.round(value)
+      if (rounded < 0 || rounded > PROJECT_MEMORY_LIMIT_MAX) {
+        return { error: `memoryLimitChars 必须在 0–${PROJECT_MEMORY_LIMIT_MAX} 之间（0 表示不限制）。` }
+      }
+      patch.memoryLimitChars = rounded
     } else {
       return { error: `不支持修改项目设置项 ${key}。` }
     }
@@ -117,6 +138,9 @@ export async function updateProjectSettings(root, input) {
         memoryLanguage: parsed.patch.memoryLanguage !== undefined ? parsed.patch.memoryLanguage : current.memoryLanguage,
         extraGuidance: parsed.patch.extraGuidance !== undefined ? parsed.patch.extraGuidance : current.extraGuidance,
         captureMode: parsed.patch.captureMode !== undefined ? parsed.patch.captureMode : current.captureMode,
+        autoHabits: parsed.patch.autoHabits !== undefined ? parsed.patch.autoHabits : current.autoHabits,
+        autoEvolve: parsed.patch.autoEvolve !== undefined ? parsed.patch.autoEvolve : current.autoEvolve,
+        memoryLimitChars: parsed.patch.memoryLimitChars !== undefined ? parsed.patch.memoryLimitChars : current.memoryLimitChars,
       }
       atomicWrite(projectSettingsPath(root), `${JSON.stringify(next, null, 2)}\n`)
       return { ok: true, projectSettings: { ...next, exists: true } }

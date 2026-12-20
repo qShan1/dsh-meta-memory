@@ -8,11 +8,12 @@
 // 架构：路由表 + 统一错误码；每次请求从 store 的不可变快照取数据，响应带 revision 供面板判断是否变化。
 // 只服务人看的面板概览与分段正文，以及右上角状态用的 SSE 写入事件；检索与写入由 AI 工具完成，不暴露 HTTP。
 
-import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, isHandoffTitle, redactLocalPaths } from '../engine/store.js'
+import { readMemory, restoreHistory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, isHandoffTitle, redactLocalPaths } from '../engine/store.js'
 import { reviewMemory } from '../engine/review.js'
 import { subscribeMemoryEvents } from '../engine/events.js'
 import { configSnapshot } from '../engine/config.js'
-import { habitsRoot, readHabits } from '../engine/habits.js'
+import { habitsRoot, readHabits, saveHabits, readProjectHabits, saveProjectHabits, USER_HABITS_LIMIT } from '../engine/habits.js'
+import { listHistory, readHistorySnapshot, diffMemorySections, HISTORY_LIMIT } from '../engine/history.js'
 import { parseSettingsPatch, updateSettings } from '../engine/settings.js'
 import { hasProjectFiles, initializeProjectMemory, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
 import { readAgentRules } from '../engine/rules.js'
@@ -23,7 +24,7 @@ import {
 } from '../engine/host.js'
 
 export const API_PREFIX = '/dsh-meta-memory/api'
-export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update'])
+export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/habits', '/history', '/history-restore'])
 
 function previewOf(body) {
   const flat = String(body ?? '').replace(/\s+/g, ' ').trim()
@@ -51,6 +52,16 @@ function habitsInfo(config) {
     return { enabled: config.autoHabits === true, exists: habits.exists, chars: habits.chars }
   } catch {
     return { enabled: config.autoHabits === true, exists: false, chars: 0 }
+  }
+}
+
+function projectHabitsInfo(root, projectSettings) {
+  const enabled = projectSettings?.autoHabits === true
+  try {
+    const habits = readProjectHabits(root)
+    return { enabled, exists: habits.exists, chars: habits.chars }
+  } catch {
+    return { enabled, exists: false, chars: 0 }
   }
 }
 
@@ -111,6 +122,7 @@ function hubPayload(ctx, config) {
         issues: review.issues.map((issue) => ({ code: issue.code, label: issue.label })),
       },
       projectSettings,
+      projectHabits: projectHabitsInfo(root, projectSettings),
     }
   })
   return { ok: true, scope: 'hub', status: statusOf(config), habits: habitsInfo(config), projects }
@@ -158,6 +170,7 @@ function table(ctx, config) {
         status: statusOf(config),
         habits: habitsInfo(config),
         projectSettings,
+        projectHabits: projectHabitsInfo(root, projectSettings),
         rules: readAgentRules(root),
       }]
     },
@@ -182,6 +195,30 @@ function table(ctx, config) {
         content: found.body,
         lines: found.lines,
         chars: found.chars,
+      }]
+    },
+
+    '/history': ({ root, query }) => {
+      const id = query.get('id') || ''
+      const memory = readMemory(root)
+      if (id === '') {
+        return [200, {
+          ok: true,
+          revision: memory.revision,
+          limit: HISTORY_LIMIT,
+          entries: listHistory(root),
+        }]
+      }
+      const snapshot = readHistorySnapshot(root, id)
+      if (snapshot === null) {
+        return [404, { ok: false, code: 'HISTORY_NOT_FOUND', message: '没有找到这条历史快照，可能已被清理。' }]
+      }
+      const { sections, ...meta } = snapshot
+      return [200, {
+        ok: true,
+        currentRevision: memory.revision,
+        snapshot: meta,
+        diff: diffMemorySections(memory.sections, sections),
       }]
     },
   }
@@ -304,6 +341,88 @@ export function apply({ ctx, config, log }) {
             return fail(res, status, initialized.code, initialized.message)
           }
           return send(res, 200, { ok: true, created: true, workspace: root })
+        }
+        if (path === '/habits') {
+          if (req.method !== 'GET' && req.method !== 'POST') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 GET 或 POST。', { allow: 'GET, POST' })
+            return
+          }
+          const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')
+          const query = url.searchParams
+          const scope = query.get('scope') === 'project' ? 'project' : 'global'
+          let root = ''
+          if (scope === 'project') {
+            root = resolveRequestWorkspace(ctx, { session: query.get('session'), workspace: query.get('workspace') })
+            if (root === null) return fail(res, 409, 'WORKSPACE_UNKNOWN', '该项目不在当前会话列表里，请从会话或设置里重新打开面板。')
+            if (root === '') return fail(res, 409, 'WORKSPACE_UNRESOLVED', '无法确定项目目录：还没有活跃会话，也没有默认工作目录。')
+            rememberWorkspace(ctx, root)
+          }
+          const enabled = () => scope === 'project'
+            ? readProjectSettings(root).autoHabits === true
+            : config.autoHabits === true
+          if (req.method === 'GET') {
+            const current = scope === 'project' ? readProjectHabits(root) : readHabits(habitsRoot())
+            return send(res, 200, {
+              ok: true,
+              scope,
+              enabled: enabled(),
+              exists: current.exists,
+              chars: current.chars,
+              revision: current.revision,
+              body: current.body,
+              limit: USER_HABITS_LIMIT,
+            })
+          }
+          const body = await readJsonBody(req)
+          if (body.error !== undefined) return fail(res, 400, 'BAD_REQUEST', body.error)
+          const payload = body.value !== null && typeof body.value === 'object' ? body.value : {}
+          const mode = payload.mode === 'delete' ? 'delete' : 'upsert'
+          const input = {
+            mode,
+            body: typeof payload.body === 'string' ? payload.body : '',
+            expectedRevision: typeof payload.expectedRevision === 'string' ? payload.expectedRevision : '',
+          }
+          const saved = scope === 'project' ? await saveProjectHabits(root, input) : await saveHabits(habitsRoot(), input)
+          if (!saved.ok) {
+            const status = saved.code === 'REVISION_CONFLICT' ? 409 : 400
+            return fail(res, status, saved.code || 'INVALID_ARGUMENT', saved.message)
+          }
+          const current = scope === 'project' ? readProjectHabits(root) : readHabits(habitsRoot())
+          return send(res, 200, {
+            ok: true,
+            scope,
+            enabled: enabled(),
+            exists: current.exists,
+            chars: current.chars,
+            revision: current.revision,
+            body: current.body,
+            limit: USER_HABITS_LIMIT,
+            message: saved.message,
+          })
+        }
+        if (path === '/history-restore') {
+          if (req.method !== 'POST') {
+            fail(res, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 POST。', { allow: 'POST' })
+            return
+          }
+          const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')
+          const query = url.searchParams
+          const root = resolveRequestWorkspace(ctx, { session: query.get('session'), workspace: query.get('workspace') })
+          if (root === null) return fail(res, 409, 'WORKSPACE_UNKNOWN', '该项目不在当前会话列表里，请从会话或设置里重新打开面板。')
+          if (root === '') return fail(res, 409, 'WORKSPACE_UNRESOLVED', '无法确定项目目录：还没有活跃会话，也没有默认工作目录。')
+          rememberWorkspace(ctx, root)
+          const body = await readJsonBody(req)
+          if (body.error !== undefined) return fail(res, 400, 'BAD_REQUEST', body.error)
+          const payload = body.value !== null && typeof body.value === 'object' ? body.value : {}
+          const id = typeof payload.id === 'string' ? payload.id : ''
+          const expectedRevision = typeof payload.expectedRevision === 'string' ? payload.expectedRevision : ''
+          if (id === '') return fail(res, 400, 'INVALID_ARGUMENT', '缺少要回滚的历史版本。')
+          const outcome = await restoreHistory(root, id, expectedRevision)
+          if (!outcome.ok) {
+            const status = outcome.code === 'HISTORY_NOT_FOUND' ? 404 : (outcome.code === 'REVISION_CONFLICT' ? 409 : 400)
+            return send(res, status, outcome)
+          }
+          return send(res, 200, { ...outcome, workspace: root })
         }
         if (path === '/settings') {
           if (req.method !== 'POST') {

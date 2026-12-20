@@ -10,9 +10,9 @@ export const CAPTURE_MODES = Object.freeze(['standard', 'explicit'])
 export const DEFAULT_CAPTURE_MODE = 'standard'
 
 const GUIDANCE = {
-  general: '只记面向智能体的目标、事实、约定、关键资料、未完成项与下一步，不写汇报、流水账或历史',
-  dev: '只记面向智能体执行的目标、决策、接口/命令、约定、坑与下一步，不写汇报、流水账或历史',
-  chat: '只记人物与关系、稳定偏好、约定、重要事件、未完成话题与下一步，不写寒暄、流水账或隐私',
+  general: '只记面向智能体的目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步，不写汇报、流水账或历史',
+  dev: '只记面向智能体执行的目标、决策、接口/命令、约定、坑、协作偏好与下一步，不写汇报、流水账或历史',
+  chat: '只记人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件、未完成话题与下一步，不写寒暄、流水账或隐私',
 }
 
 export function normalizeScene(value) {

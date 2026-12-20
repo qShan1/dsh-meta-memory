@@ -257,7 +257,7 @@ function settingsSummary(settings) {
     `- memoryLimitChars（记忆瘦身上限，0=不限制，默认 0；可改）: ${settings.memoryLimitChars === 0 ? '0（不限制）' : settings.memoryLimitChars}`,
     `- subagentMode（子智能体记忆策略 readonly/off/inherit，默认 readonly；可改）: ${settings.subagentMode}`,
     `- httpApi（面板接口；只读，修改需在 DSH 插件设置中操作并重载）: ${mark(settings.httpApi)}`,
-    '说明：项目级的记忆场景、记忆语言、补充规则与记录倾向保存在项目内的 .projectmemory/settings.json；元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
+    '说明：项目级的记忆场景、记忆语言、补充规则、记录倾向，以及项目自己的习惯开关、自进化与瘦身上限保存在项目内的 .projectmemory/settings.json；项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与全局用户习惯分开。元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
   ].join('\n')
 }
 

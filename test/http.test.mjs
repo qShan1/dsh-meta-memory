@@ -2,7 +2,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fakeHost, callRoute } from './harness.mjs'
@@ -62,7 +62,8 @@ test('overview：返回单文件概览、接手区与待整理提示', async () 
     assert.equal(res.json.hasProjectFiles, false)
     assert.deepEqual(res.json.review, { count: 0, issues: [] })
     assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' })
-    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false })
+    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, exists: false })
+    assert.deepEqual(res.json.projectHabits, { enabled: false, exists: false, chars: 0 })
     assert.equal(res.json.rules.global.scope, 'global')
     assert.ok(res.json.rules.global.path.endsWith('AGENTS.md'))
     assert.equal(res.json.rules.project.scope, 'project')
@@ -175,7 +176,7 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：不提供检索路由，搜索只走 AI 工具 meta_memory_search；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/events', '/initialize', '/overview', '/project-settings', '/section', '/settings', '/update'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/events', '/habits', '/history', '/history-restore', '/initialize', '/overview', '/project-settings', '/section', '/settings', '/update'])
   assert.equal(ROUTES.includes('/search'), false)
   assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
 })
@@ -319,18 +320,22 @@ test('项目设置接口：只接受 POST，按项目保存校验后的 scene/cu
     assert.equal((await callRoute(route, { method: 'POST', body: '{bad' })).status, 400)
     assert.equal((await callRoute(route, { method: 'POST', body: { scene: 'design' } })).status, 400)
     assert.equal((await callRoute(route, { method: 'POST', body: { enabled: 'no' } })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: { autoHabits: 'yes' } })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: { autoEvolve: 1 } })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: { memoryLimitChars: 100001 } })).status, 400)
+    assert.equal((await callRoute(route, { method: 'POST', body: { memoryLimitChars: '8000' } })).status, 400)
     assert.equal((await callRoute(route, { method: 'POST', body: { customGuidance: '字'.repeat(241) } })).status, 400)
     assert.equal((await callRoute(route, { method: 'POST', body: {} })).status, 400)
 
     const before = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
-    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false })
+    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, exists: false })
 
     const ok = await callRoute(route, { method: 'POST', body: { scene: 'custom', customGuidance: '  只记 实验参数\n和结论  ' } })
     assert.equal(ok.status, 200)
     assert.equal(ok.json.ok, true)
-    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: true })
+    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, exists: true })
     const stored = JSON.parse(readFileSync(join(s.workspace, '.projectmemory', 'settings.json'), 'utf8'))
-    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard' })
+    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
 
     const personalized = await callRoute(route, { method: 'POST', body: { memoryLanguage: 'en', extraGuidance: '  只记英文结论  ', captureMode: 'explicit' } })
     assert.equal(personalized.status, 200)
@@ -341,8 +346,16 @@ test('项目设置接口：只接受 POST，按项目保存校验后的 scene/cu
     assert.equal((await callRoute(route, { method: 'POST', body: { captureMode: 'always' } })).status, 400)
     assert.equal((await callRoute(route, { method: 'POST', body: { extraGuidance: '字'.repeat(241) } })).status, 400)
 
+    const projectHabitOpts = await callRoute(route, { method: 'POST', body: { autoHabits: true, autoEvolve: true, memoryLimitChars: 8000 } })
+    assert.equal(projectHabitOpts.status, 200)
+    assert.equal(projectHabitOpts.json.projectSettings.autoHabits, true)
+    assert.equal(projectHabitOpts.json.projectSettings.autoEvolve, true)
+    assert.equal(projectHabitOpts.json.projectSettings.memoryLimitChars, 8000)
+    assert.equal(projectHabitOpts.json.projectSettings.extraGuidance, '只记英文结论', '只改项目习惯/进化字段时保留其他个性化设置')
+    assert.equal(projectHabitOpts.json.projectSettings.memoryLanguage, 'en')
+
     const after = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
-    assert.deepEqual(after.json.projectSettings, personalized.json.projectSettings)
+    assert.deepEqual(after.json.projectSettings, projectHabitOpts.json.projectSettings)
     const partial = await callRoute(route, { method: 'POST', body: { scene: 'dev' } })
     assert.equal(partial.status, 200)
     assert.equal(partial.json.projectSettings.customGuidance, '只记 实验参数 和结论', '只改 scene 时保留自定义说明')
@@ -365,6 +378,68 @@ test('项目设置接口：只接受 POST，按项目保存校验后的 scene/cu
     const guest = await callRoute(route, { method: 'POST', body: { scene: 'dev' }, peer: { principal: { kind: 'guest' } } })
     assert.equal(guest.status, 403)
   } finally { s.cleanup() }
+})
+
+test('项目用户习惯接口：/habits?scope=project 按项目读写，与全局文件隔离；overview 返回 projectHabits', async () => {
+  const s = setup()
+  const oldHome = process.env.DSH_META_MEMORY_HOME
+  const home = join(s.root, 'habits-home')
+  process.env.DSH_META_MEMORY_HOME = home
+  try {
+    const host = boot(s)
+    const habitsRoute = host.routes.get(`${API_PREFIX}/habits`)
+    const projectUrl = `/x?scope=project&workspace=${encodeURIComponent(s.workspace)}`
+    const initial = await callRoute(habitsRoute, { url: projectUrl })
+    assert.equal(initial.status, 200)
+    assert.equal(initial.json.scope, 'project')
+    assert.equal(initial.json.enabled, false)
+    assert.equal(initial.json.body, '')
+
+    const settingsRoute = host.routes.get(`${API_PREFIX}/project-settings`)
+    const savedSettings = await callRoute(settingsRoute, { method: 'POST', body: { autoHabits: true } })
+    assert.equal(savedSettings.status, 200)
+
+    const save = await callRoute(habitsRoute, {
+      method: 'POST',
+      url: projectUrl,
+      body: { body: '- 本项目偏好：先给结论。', expectedRevision: initial.json.revision },
+    })
+    assert.equal(save.status, 200)
+    assert.equal(save.json.scope, 'project')
+    assert.equal(save.json.body, '- 本项目偏好：先给结论。')
+    const file = join(s.workspace, '.projectmemory', 'habits', 'USER_HABITS.md')
+    assert.equal(existsSync(file), true)
+    assert.equal(readFileSync(file, 'utf8').includes('先给结论'), true)
+    assert.equal(existsSync(join(home, 'USER_HABITS.md')), false, '项目习惯不写全局文件')
+
+    const overview = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.equal(overview.status, 200)
+    assert.deepEqual(overview.json.projectHabits, { enabled: true, exists: true, chars: save.json.chars })
+    assert.equal(overview.json.habits.enabled, false, '全局习惯仍默认关闭')
+    assert.equal(overview.json.habits.exists, false)
+
+    const globalHabits = await callRoute(habitsRoute, { url: '/x' })
+    assert.equal(globalHabits.status, 200)
+    assert.equal(globalHabits.json.scope, 'global')
+    assert.equal(globalHabits.json.body, '')
+
+    const clear = await callRoute(habitsRoute, {
+      method: 'POST',
+      url: projectUrl,
+      body: { mode: 'delete', expectedRevision: save.json.revision },
+    })
+    assert.equal(clear.status, 200)
+    assert.equal(clear.json.exists, false)
+    assert.equal(existsSync(file), false)
+
+    const unknown = await callRoute(habitsRoute, { url: `/x?scope=project&workspace=${encodeURIComponent('C:/not/opened')}` })
+    assert.equal(unknown.status, 409)
+    assert.equal(unknown.json.code, 'WORKSPACE_UNKNOWN')
+  } finally {
+    if (oldHome === undefined) delete process.env.DSH_META_MEMORY_HOME
+    else process.env.DSH_META_MEMORY_HOME = oldHome
+    s.cleanup()
+  }
 })
 
 test('初始化接口：只接受 POST，空项目创建最小接手模板，已有记忆返回 409 不覆盖', async () => {

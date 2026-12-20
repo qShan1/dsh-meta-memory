@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.4",
+      "date": "2026-12-20",
+      "version": "1.2.4",
+      "title": {
+        "zh": "元记忆 1.2.4 已发布",
+        "en": "Meta Memory 1.2.4 released"
+      },
+      "body": {
+        "zh": "动态颜文字换成（-v-）、（=v=）、（>ω<）等简单符号表情，括号固定不动，只让眼睛和嘴轻弹变化，按钮宽度也随表情收紧；新增记忆历史快照、差异对比与一键回滚，以及项目级用户习惯与自进化面板；沉淀与整理提示词优先填入 DeepSeek 当前输入框；各场景记录重点与整理规则补充稳定偏好、同主题合并更新；同时修复下拉框、公告折叠与全量滚动、双栏平衡和按钮果冻反馈等体验问题。",
+        "en": "Kaomoji now use simpler faces such as (-v-), (=v=) and (>ω<), with fixed brackets and only the eyes and mouth bouncing, and the button width is tightened to match. Adds memory history snapshots with diff and rollback, project-level user habits and self-evolution panels, direct insertion of capture and tidy prompts into the current DeepSeek input, stable-preference guidance and merge-on-update rules, plus fixes for dropdowns, announcement folding and scrolling, two-column balance and jelly button feedback."
+      }
+    },
+    {
       "id": "1.2.3",
       "date": "2026-12-20",
       "version": "1.2.3",

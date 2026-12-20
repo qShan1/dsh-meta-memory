@@ -47,7 +47,7 @@ const FIELD_SPECS = [
     type: 'boolean',
     default: false,
     volatile: true,
-    description: '自动累积跨项目用户习惯：注入习惯记忆，并允许智能体用习惯工具记录稳定偏好',
+    description: '自动累积跨项目用户习惯：注入习惯记忆，并允许智能体用习惯工具记录用户本人明确表达的稳定偏好',
   },
   {
     key: 'autoEvolve',

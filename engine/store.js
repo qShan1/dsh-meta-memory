@@ -11,6 +11,7 @@ import {
 import { emitMemoryEvent } from './events.js'
 import { invalidateMemory, readMemory, refreshAfterWrite, revisionAfterWrite } from './snapshot.js'
 import { atomicWrite, rollbackFiles, withLock } from './fsutil.js'
+import { recordHistory, readHistorySnapshot } from './history.js'
 
 export * from './format.js'
 export { clearMemoryCache, readMemory, getSection } from './snapshot.js'
@@ -150,6 +151,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
       currentRevision: memory.revision,
     }
   }
+  if (memory.exists === true) recordHistory(root, memory, { reason: 'write', detail: title })
   if (memory.layout === 'legacy') {
     const migrated = migrateUnderLock(root)
     if (!migrated.ok) return { ok: false, message: migrated.message, title, mode }
@@ -308,7 +310,7 @@ export async function saveMemory(root, input) {
 }
 
 /** 全量替换记忆（导入/恢复用）：校验全部条目后原子写入，失败回滚。 */
-export async function replaceAllMemory(root, sections) {
+export async function replaceAllMemory(root, sections, options = {}) {
   if (!Array.isArray(sections) || sections.length === 0) return { ok: false, message: '没有可导入的条目。' }
   const clean = []
     const seen = new Set()
@@ -333,6 +335,19 @@ export async function replaceAllMemory(root, sections) {
       cleanTempArtifacts(root)
       const rootPath = join(root, MEMORY_FILE)
       const dirPath = join(root, SHARD_DIR)
+      const current = readMemory(root)
+      const expectedRevision = typeof options?.expectedRevision === 'string' ? options.expectedRevision.trim() : ''
+      if (expectedRevision !== '' && current.revision !== expectedRevision) {
+        return {
+          ok: false,
+          code: 'REVISION_CONFLICT',
+          currentRevision: current.revision,
+          message: `记忆已被其他操作修改（当前 revision ${current.revision}）；请刷新后再试。`,
+        }
+      }
+      if (options?.skipHistory !== true && current.exists === true) {
+        recordHistory(root, current, { reason: options?.reason || 'import', detail: options?.detail || '' })
+      }
       invalidateMemory(root)
       let oldRoot = ''
       try { oldRoot = readFileSync(rootPath, 'utf8') } catch { /* 入口不存在 */ }
@@ -380,5 +395,24 @@ export async function replaceAllMemory(root, sections) {
   } catch (error) {
     if (error?.code === 'LOCK_TIMEOUT') return { ok: false, message: error.message }
     return { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}` }
+  }
+}
+
+/** 回滚到指定历史快照：先保存当前版本，再全量替换；带 revision 防止覆盖并发写入。 */
+export async function restoreHistory(root, id, expectedRevision = '') {
+  const snapshot = readHistorySnapshot(root, id)
+  if (snapshot === null) {
+    return { ok: false, code: 'HISTORY_NOT_FOUND', message: '没有找到这条历史快照，可能已被清理。' }
+  }
+  const outcome = await replaceAllMemory(root, snapshot.sections, {
+    reason: 'restore',
+    detail: new Date(snapshot.time).toISOString(),
+    expectedRevision,
+  })
+  if (!outcome.ok) return outcome
+  return {
+    ...outcome,
+    restored: { id: snapshot.id, time: snapshot.time, reason: snapshot.reason },
+    message: '已回滚到所选历史版本，回滚前的版本已自动保存。',
   }
 }
