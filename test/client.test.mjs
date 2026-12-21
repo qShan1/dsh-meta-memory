@@ -141,7 +141,8 @@ test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一�
   assert.ok(zh['settings.sceneDescChat'].includes('喜欢/不喜欢') && zh['settings.sceneDescDev'].includes('协作偏好') && zh['settings.sceneDescGeneral'].includes('用户稳定偏好'), '各场景说明同步偏好记录范围')
   const readme = readFileSync(join(root, 'README.md'), 'utf8')
   assert.equal(readme.includes('零依赖'), false, 'README 不再承诺零依赖等定位')
-  assert.ok(readme.includes('零散结论合并进原条目') && readme.includes('优先精简长期未用'), 'README 同步自进化合并与瘦身衰减优先级说明')
+  assert.ok(readme.includes('项目级长期记忆') && readme.includes('PROJECT_MEMORY.md'), 'README 保持面向用户的精简介绍')
+  assert.ok(readme.includes('快速开始') && readme.includes('隐私与许可'), 'README 保留必要的使用与许可说明')
 })
 
 test('座位：插件页 / 侧栏 / 主页面 / 会话标签 / 会话头部按钮各注册一次，参数与入口正确', () => {
@@ -644,7 +645,7 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
   assert.ok(offJson.includes('settings.initialize'), '空项目显示初始化项目记忆按钮')
   assert.ok(offJson.includes('"aria-checked":"false"'), '项目级开关反映关闭状态')
   assert.ok(source.includes("t('empty.promptTextDev')") && source.includes("t('empty.promptTextChat')") && source.includes("t('empty.promptTextCustom'"))
-  assert.ok(source.includes('function emptyPromptText()'), '空项目复制提示应读取项目场景')
+  assert.ok(source.includes('function panelEmptyPromptText(overview, t)'), '空项目复制提示应读取项目场景')
 
   const catalog = { ok: true, scope: 'hub', projects: [], status: overview.status, habits: overview.habits }
   const hubStates = ['auto', catalog, false, false, '', '', null, '', null, null, 'settings', null, false, null]

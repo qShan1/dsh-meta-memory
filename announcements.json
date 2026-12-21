@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.6",
+      "date": "2026-12-21",
+      "version": "1.2.6",
+      "title": {
+        "zh": "元记忆 1.2.6 已发布",
+        "en": "Meta Memory 1.2.6 released"
+      },
+      "body": {
+        "zh": "本版为架构与测试维护：拆分前端面板、HTTP 路由与存储迁移代码，补充真实渲染交互测试；界面功能与使用方式保持不变，同时精简 README 等公开文档。",
+        "en": "This release is architecture and test maintenance: the frontend panels, HTTP routes and storage migration code are split into smaller modules, with added render-level interaction tests. UI behavior and usage stay unchanged, and public docs such as README are kept concise."
+      }
+    },
+    {
       "id": "1.2.5",
       "date": "2026-12-20",
       "version": "1.2.5",

@@ -1,0 +1,58 @@
+    // 单项目面板的纯展示辅助函数：不持有状态，由 Panel 传入当前渲染数据。
+
+    function panelStatCard(opts, firstLoad) {
+      const value = firstLoad ? null : opts.value
+      return h('div', { className: 'fm-stat', 'data-tone': opts.tone || 'accent', style: { '--fm-i': opts.index }, title: opts.title },
+        h('span', { className: 'fm-stat-icon' }, h(Icon, { name: opts.icon, size: 15 })),
+        h('span', { className: 'fm-stat-body' },
+          h('span', { className: 'fm-stat-top' }, h('span', null, opts.label)),
+          firstLoad
+            ? h('div', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
+            : h('div', { className: `n${opts.small ? ' small' : ''}` }, value),
+        ),
+      )
+    }
+
+    function panelEmptyState(icon, title, hint) {
+      return h('div', { className: 'fm-empty' },
+        h('div', { className: 'fm-empty-icon' }, h(Icon, { name: icon, size: 18 })),
+        h('div', { className: 'fm-empty-title' }, title),
+        hint ? h('div', { className: 'fm-empty-hint' }, hint) : null,
+      )
+    }
+
+    function panelCopyButton(c, key, label, onClick, extraClass = '') {
+      const { copiedKey, t } = c
+      const done = copiedKey === key
+      return h('button', {
+        type: 'button',
+        key,
+        className: `fm-btn${extraClass ? ` ${extraClass}` : ''}${done ? ' done' : ''}`,
+        onClick,
+      }, h(Icon, { name: done ? 'check' : 'copy', size: done ? 13 : 13 }), done ? t('action.copied') : label)
+    }
+
+    function panelEmptyPromptText(overview, t) {
+      const ps = overview?.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
+      const scene = ps.scene === 'dev' || ps.scene === 'chat' || ps.scene === 'custom' ? ps.scene : 'general'
+      if (scene === 'custom') {
+        const guidance = typeof ps.customGuidance === 'string' ? ps.customGuidance.trim() : ''
+        return guidance !== '' ? t('empty.promptTextCustom', { guidance }) : t('empty.promptText')
+      }
+      if (scene === 'dev') return t('empty.promptTextDev')
+      if (scene === 'chat') return t('empty.promptTextChat')
+      return t('empty.promptText')
+    }
+
+    function panelSkeletonCard(lines) {
+      return h('div', { className: 'fm-card fm-anim' },
+        h('div', { className: 'fm-skeleton', style: { width: '38%', marginBottom: '14px', height: '14px' } }),
+        h('div', { className: 'fm-skel-lines' },
+          Array.from({ length: lines }, (_, index) => h('span', {
+            key: index,
+            className: 'fm-skeleton',
+            style: { width: `${92 - (index % 3) * 14}%` },
+          })),
+        ),
+      )
+    }

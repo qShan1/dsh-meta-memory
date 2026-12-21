@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.5'
+    const PLUGIN_VERSION = '1.2.6'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
     const PREFS_KEY_PREFIX = 'dsh-meta-memory:ui-prefs:'
@@ -5989,408 +5989,13 @@ window.__ModuleLoader__.load({
       const hasDirFilter = query !== '' || activeCat !== 'all'
       const matchedCount = filteredGroups.reduce((total, group) => total + group.sections.length, 0)
       const collapsedMap = collapsed !== null && typeof collapsed === 'object' ? collapsed : {}
-
-      function pill(key, on, onText, offText) {
-        return h('span', { className: `fm-pill${on ? ' live' : ''}`, key },
-          h('span', { className: 'fm-orb', 'aria-hidden': 'true' }),
-          on ? onText : offText,
-        )
+      const panelContext = {
+        overview, t, tree, status, prefs, copiedKey, workspace, resolvedWorkspaceRef, withParams,
+        handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery,
+        initializeBusy, initializeMemory, closeDetail,
+        firstLoad, groups, sections, healthCodes, reviewIssues,
+        activeCat, dirQuery, filteredGroups, detail, collapsedMap, setCollapsed, hasDirFilter, matchedCount,
       }
-
-      function statCard(opts) {
-        const value = firstLoad ? null : opts.value
-        return h('div', { className: 'fm-stat', 'data-tone': opts.tone || 'accent', style: { '--fm-i': opts.index }, title: opts.title },
-          h('span', { className: 'fm-stat-icon' }, h(Icon, { name: opts.icon, size: 15 })),
-          h('span', { className: 'fm-stat-body' },
-            h('span', { className: 'fm-stat-top' }, h('span', null, opts.label)),
-            firstLoad
-              ? h('div', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
-              : h('div', { className: `n${opts.small ? ' small' : ''}` }, value),
-          ),
-        )
-      }
-
-      function emptyState(icon, title, hint) {
-        return h('div', { className: 'fm-empty' },
-          h('div', { className: 'fm-empty-icon' }, h(Icon, { name: icon, size: 18 })),
-          h('div', { className: 'fm-empty-title' }, title),
-          hint ? h('div', { className: 'fm-empty-hint' }, hint) : null,
-        )
-      }
-
-      function copyButton(key, label, promptKey, onClick, extraClass = '') {
-        const done = copiedKey === key
-        return h('button', {
-          type: 'button',
-          key,
-          className: `fm-btn${extraClass ? ` ${extraClass}` : ''}${done ? ' done' : ''}`,
-          onClick,
-        }, h(Icon, { name: done ? 'check' : 'copy', size: done ? 13 : 13 }), done ? t('action.copied') : label)
-      }
-
-      function emptyPromptText() {
-        const ps = overview?.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
-        const scene = ps.scene === 'dev' || ps.scene === 'chat' || ps.scene === 'custom' ? ps.scene : 'general'
-        if (scene === 'custom') {
-          const guidance = typeof ps.customGuidance === 'string' ? ps.customGuidance.trim() : ''
-          return guidance !== '' ? t('empty.promptTextCustom', { guidance }) : t('empty.promptText')
-        }
-        if (scene === 'dev') return t('empty.promptTextDev')
-        if (scene === 'chat') return t('empty.promptTextChat')
-        return t('empty.promptText')
-      }
-
-      function missingGuide() {
-        const hasFiles = overview?.hasProjectFiles === true
-        return h('div', { className: 'fm-card fm-anim' },
-          emptyState('inbox', t('empty.noMemory'), t('empty.noMemoryHint')),
-          h('div', { style: { display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap', paddingBottom: '6px' } },
-            h('button', {
-              type: 'button',
-              className: 'fm-btn primary',
-              disabled: initializeBusy,
-              onClick: () => { if (!initializeBusy) initializeMemory() },
-            }, h(Icon, { name: initializeBusy ? 'refresh' : 'book', size: 13 }),
-            initializeBusy ? t('settings.initializing') : t('settings.initialize')),
-            h('button', {
-              type: 'button',
-              className: `fm-btn${copiedKey === 'writePrompt' ? ' done' : ''}`,
-              onClick: () => handleCopy(emptyPromptText(), 'writePrompt', 'toast.writePromptCopied', true),
-            }, h(Icon, { name: copiedKey === 'writePrompt' ? 'check' : 'copy', size: 13 }),
-            copiedKey === 'writePrompt' ? t('action.copied') : t('empty.copyPrompt')),
-            hasFiles
-              ? h('button', {
-                type: 'button',
-                className: `fm-btn${copiedKey === 'seedPrompt' ? ' done' : ''}`,
-                onClick: () => handleCopy(t('empty.seedPrompt'), 'seedPrompt', 'empty.seedCopied'),
-              }, h(Icon, { name: copiedKey === 'seedPrompt' ? 'check' : 'spark', size: 13 }),
-              copiedKey === 'seedPrompt' ? t('action.copied') : t('empty.seedFromProject'))
-              : null,
-          ),
-          hasFiles
-            ? h('div', { style: { textAlign: 'center', color: 'var(--dsw-alias-label-tertiary,#8b949e)', fontSize: '11.5px', paddingBottom: '8px' } }, t('empty.seedHint'))
-            : h('div', { style: { textAlign: 'center', color: 'var(--dsw-alias-label-tertiary,#8b949e)', fontSize: '11.5px', paddingBottom: '8px' } }, t('empty.copyHint')),
-        )
-      }
-
-      function healthCard() {
-        if (overview === null || healthCodes.length === 0) return null
-        const labels = healthCodes.map((code) => {
-          const item = reviewIssues.find((issue) => issue?.code === code)
-          return healthLabel(t, code, item?.label ?? '')
-        })
-        return h('div', { className: 'fm-health', 'data-tone': 'attention' },
-          h('span', { className: 'fm-health-icon' }, h(Icon, { name: 'alert', size: 15 })),
-          h('div', { className: 'fm-health-body' },
-            h('div', { className: 'fm-health-title' }, t('health.attention', { count: labels.length })),
-            h('ul', { className: 'fm-health-list' }, ...labels.map((label, index) => h('li', { key: `${label}-${index}` }, label))),
-            h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
-            h('div', { className: 'fm-recipient' },
-              h(Icon, { name: 'send', size: 13 }),
-              h('span', null, t('health.recipient')),
-            ),
-            h('div', { className: 'fm-health-actions' },
-              copyButton('healthPrompt', t('health.copyPrompt'), '', () => handleCopy(
-                tidyPrompt(t, overview.workspace ?? workspace, labels), 'healthPrompt', 'toast.promptCopied',
-              ), 'primary'),
-            ),
-            h('div', { className: 'fm-health-hint' }, t('health.copyHint')),
-          ),
-        )
-      }
-
-      function overviewTab() {
-        if (overview === null) return null
-        const flowAnimated = prefs.motion !== 'reduced'
-        const wrapOverview = (...children) => h('div', { className: 'fm-main fm-anim' }, ...children)
-        if (tree.unreadable) return wrapOverview(h('div', { className: 'fm-card fm-anim' }, emptyState('alert', t('state.error'), t('error.unreadable'))))
-        const updatedTitle = tree.updatedAt > 0 ? new Date(tree.updatedAt).toLocaleString() : undefined
-        const projectDisabled = overview.projectSettings?.enabled === false
-        const disabledNotice = projectDisabled
-          ? h('div', { className: 'fm-card fm-anim fm-project-off', role: 'status' },
-              h('div', { className: 'fm-card-head' },
-                h('div', null,
-                  h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'alert', size: 14 }), t('settings.projectDisabledHint')),
-                ),
-                h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => selectTab('settings') }, t('onboard.goSettings')),
-              ),
-            )
-          : null
-        const statsBar = h('div', { className: 'fm-stats' },
-          statCard({ index: 0, icon: 'layers', label: t('status.entries'), value: tree.entries }),
-          statCard({ index: 1, icon: 'text', label: t('status.chars'), value: tree.chars }),
-          statCard({ index: 2, icon: 'list', label: t('status.lines'), value: tree.totalLines }),
-          statCard({
-            index: 3,
-            icon: 'clock',
-            label: t('status.updatedAt'),
-            value: tree.exists ? (formatTime(tree.updatedAt) || t('time.never')) : t('time.never'),
-            small: true,
-            title: updatedTitle,
-          }),
-        )
-        if (!tree.exists && sections.length === 0) {
-          return wrapOverview(statsBar, disabledNotice, missingGuide())
-        }
-        const healthBlock = healthCard()
-        if (sections.length === 0) {
-          return wrapOverview(
-            statsBar,
-            disabledNotice,
-            healthBlock,
-            h(InjectionPreviewCard, { key: 'inject', t, buildParams: withParams }),
-            h('div', { className: 'fm-card fm-anim' }, emptyState('layers', t('overview.noSections'), t('outline.hint'))),
-            h(RulesCard, { key: 'rules', t, scope: 'project', rules: overview.rules ?? {}, buildParams: withParams, onSaved: () => load(true, false) }),
-          )
-        }
-        const ps = overview.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
-        const decayEnabled = ps.decayEnabled !== false
-        const tidyRaw = Number(ps.tidyReminderDays)
-        const tidyDays = Number.isFinite(tidyRaw) && tidyRaw >= 0 ? tidyRaw : 10
-        const fallbackUpdated = Number.isFinite(tree.updatedAt) ? tree.updatedAt : 0
-        const now = Date.now()
-        const decayItems = sections.map((section) => {
-          const base = Number(section?.updatedAt) > 0 ? Number(section.updatedAt) : fallbackUpdated
-          const age = base > 0 ? Math.max(0, Math.floor((now - base) / 86400000)) : 0
-          return { title: String(section?.title ?? '').trim() || '—', age }
-        })
-        const ages = decayItems.map((item) => item.age)
-        const freshItems = decayItems.filter((item) => item.age < 14)
-        const fadingItems = decayItems.filter((item) => item.age >= 14 && item.age < 45)
-        const dormantItems = decayItems.filter((item) => item.age >= 45)
-        const latestAge = ages.length > 0 ? Math.min(...ages) : 0
-        const decayOverdue = tidyDays > 0 && ages.length > 0 && latestAge >= tidyDays
-        const openDecayItem = (title) => {
-          setCatFilter('all')
-          setDirQuery('')
-          selectTab('tree')
-          openSection(title)
-        }
-        const decayBar = decayEnabled
-          ? h(DecayBar, {
-            key: 'decay',
-            t,
-            latestAge,
-            overdue: decayOverdue,
-            copied: copiedKey === 'decayPrompt',
-            buckets: [
-              { id: 'fresh', labelKey: 'overview.decayFresh', className: '', items: freshItems },
-              { id: 'fading', labelKey: 'overview.decayFading', className: 'is-fading', items: fadingItems },
-              { id: 'dormant', labelKey: 'overview.decayDormant', className: 'is-dormant', items: dormantItems },
-            ],
-            onOpenItem: openDecayItem,
-            onCopy: () => handleCopy(
-              tidyPrompt(t, overview.workspace ?? workspace, [t('overview.decayOverdue', { days: latestAge })]),
-              'decayPrompt',
-              'toast.promptCopied',
-            ),
-          })
-          : null
-        const openCategory = (id) => {
-          setCatFilter(id)
-          setDirQuery('')
-          selectTab('tree')
-        }
-        const categoryFlow = h(OverviewCategories, {
-          key: 'flow',
-          t,
-          groups,
-          animated: flowAnimated,
-          onOpenCategory: openCategory,
-          buildParams: withParams,
-          workspace: typeof resolvedWorkspaceRef.current === 'string' && resolvedWorkspaceRef.current !== ''
-            ? resolvedWorkspaceRef.current
-            : (typeof overview.workspace === 'string' ? overview.workspace : workspace),
-          onWrite: refreshQuiet,
-        })
-        return wrapOverview(
-          statsBar,
-          disabledNotice,
-          healthBlock,
-          decayBar,
-          h(InjectionPreviewCard, { key: 'inject', t, buildParams: withParams }),
-          categoryFlow,
-          h(RulesCard, { key: 'rules', t, scope: 'project', rules: overview.rules ?? {}, buildParams: withParams, onSaved: refreshQuiet }),
-        )
-      }
-
-      function handoffTab() {
-        if (overview === null) return null
-        if (tree.unreadable) return h('div', { className: 'fm-main fm-anim' }, emptyState('alert', t('state.error'), t('error.unreadable')))
-        const handoff = overview.handoff ?? ''
-        if (handoff.trim() === '') {
-          return tree.entries > 0
-            ? h('div', { className: 'fm-main fm-anim' }, h('div', { className: 'fm-card' }, emptyState('inbox', t('tab.handoff'), t('outline.hint'))))
-            : h('div', { className: 'fm-main fm-anim' }, missingGuide())
-        }
-        const note = status.maxInjectChars !== undefined
-          ? h('div', { className: 'fm-note' }, h(Icon, { name: 'send', size: 13 }), t('handoff.injectNote', { count: status.maxInjectChars }))
-          : null
-        return h('div', { className: 'fm-main fm-anim' },
-          note,
-          h('div', { className: 'fm-card' },
-            h('div', { className: 'fm-card-head' },
-              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), (overview.file ?? 'PROJECT_MEMORY.md') + ' · ' + t('tab.handoff')),
-              copyButton('handoff', t('detail.copy'), '', () => handleCopy(handoff, 'handoff', 'toast.detailCopied'), 'ghost'),
-            ),
-            h('pre', { className: 'fm-pre' }, handoff),
-          ),
-        )
-      }
-
-      function outlineTab() {
-        if (tree.unreadable) return h('div', { className: 'fm-card fm-anim' }, emptyState('alert', t('state.error'), t('error.unreadable')))
-        if (sections.length === 0) return missingGuide()
-        const chips = [
-          { id: 'all', name: t('cat.all'), count: sections.length },
-          ...groups.map((group) => ({ id: group.id, name: t(group.key), count: group.sections.length })),
-        ]
-        const filterBar = h('div', null,
-          h('div', { className: 'fm-filter', style: { marginBottom: '8px' } },
-            h(Icon, { name: 'search', size: 13 }),
-            h('input', {
-              type: 'text',
-              className: 'fm-input',
-              value: dirQuery ?? '',
-              placeholder: t('dir.filterPlaceholder'),
-              'aria-label': t('dir.filterPlaceholder'),
-              onChange: (event) => setDirQuery(String(event?.target?.value ?? '')),
-            }),
-            (dirQuery ?? '') !== ''
-              ? h('button', {
-                type: 'button',
-                className: 'fm-filter-clear',
-                title: t('dir.clear'),
-                'aria-label': t('dir.clear'),
-                onClick: () => setDirQuery(''),
-              }, h(Icon, { name: 'close', size: 12 }))
-              : null,
-          ),
-          h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
-            ...chips.map((chip) => h('button', {
-              key: chip.id,
-              type: 'button',
-              role: 'tab',
-              'aria-selected': activeCat === chip.id ? 'true' : 'false',
-              className: `fm-chip${activeCat === chip.id ? ' on' : ''}`,
-              onClick: () => setCatFilter(chip.id),
-            }, chip.name, h('span', { className: 'fm-chip-n' }, chip.count))),
-          ),
-        )
-        let body
-        if (filteredGroups.length === 0) {
-          body = h('div', { className: 'fm-empty' },
-            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
-            h('div', { className: 'fm-empty-title' }, t('dir.noMatch')),
-            h('div', { className: 'fm-empty-hint' }, t('dir.noMatchHint')),
-            h('button', {
-              type: 'button',
-              className: 'fm-btn ghost',
-              onClick: () => { setCatFilter('all'); setDirQuery('') },
-            }, t('dir.clear')),
-          )
-        } else {
-          let counter = 0
-          const searchQ = (dirQuery ?? '').trim().toLowerCase()
-          const decayOn = overview?.projectSettings?.decayEnabled !== false
-          const fallbackUpdated = Number.isFinite(tree?.updatedAt) ? tree.updatedAt : 0
-          body = h('div', { className: 'fm-outline-list' },
-            ...filteredGroups.map((group) => {
-              const isCollapsed = collapsedMap[group.id] === true
-              return h('div', { key: group.id, className: `fm-group${isCollapsed ? ' collapsed' : ''}` },
-                h('button', {
-                  type: 'button',
-                  className: 'fm-group-head',
-                  'aria-expanded': isCollapsed ? 'false' : 'true',
-                  onClick: () => setCollapsed((prev) => ({ ...(prev !== null && typeof prev === 'object' ? prev : {}), [group.id]: !(prev?.[group.id] === true) })),
-                },
-                h(Icon, { name: group.icon, size: 13 }),
-                h('span', { className: 'fm-group-name' }, t(group.key)),
-                h('span', { className: 'fm-badge' }, t('dir.groupCount', { count: group.sections.length })),
-                h('span', { className: 'fm-group-chevron' }, h(Icon, { name: 'down', size: 12 })),
-                ),
-                isCollapsed
-                  ? null
-                  : h('div', { className: 'fm-group-items' },
-                    ...group.sections.map((section) => {
-                      const index = counter
-                      counter += 1
-                      const titleHit = searchQ !== '' && String(section.title ?? '').toLowerCase().includes(searchQ)
-                      const previewHit = searchQ !== '' && String(section.preview ?? '').toLowerCase().includes(searchQ)
-                      const hitKey = titleHit && previewHit ? 'overview.hitBoth' : (titleHit ? 'overview.hitTitle' : (previewHit ? 'overview.hitPreview' : ''))
-                      const ageBase = Number(section.updatedAt) > 0 ? Number(section.updatedAt) : fallbackUpdated
-                      const ageDays = decayOn && ageBase > 0 ? Math.max(0, Math.floor((Date.now() - ageBase) / 86400000)) : 0
-                      return h('button', {
-                        key: `${section.title}-${index}`,
-                        type: 'button',
-                        className: `fm-item${detail?.title === section.title ? ' on' : ''}`,
-                        style: { '--fm-i': Math.min(index, 12) },
-                        onClick: () => openSection(section.title),
-                      },
-                      h('span', { className: 'fm-item-row' },
-                        h('span', { className: 'fm-item-main' },
-                          h('span', { className: 'fm-item-title' }, section.title),
-                        ),
-                        h('span', { className: 'fm-item-side' },
-                          hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
-                          ageDays >= 14 ? h('span', { className: 'fm-item-age' }, t('overview.itemAge', { days: ageDays })) : null,
-                          h('span', { className: 'fm-badge' }, t('detail.lines', { count: section.lines })),
-                          h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
-                        ),
-                      ),
-                      section.preview ? h('span', { className: 'fm-excerpt' }, section.preview) : null,
-                      )
-                    }),
-                  ),
-              )
-            }),
-          )
-        }
-        return h('div', { className: 'fm-card fm-anim' },
-          h('div', { className: 'fm-card-head' },
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('tab.tree')),
-            h('span', { className: 'fm-badge' }, hasDirFilter
-              ? t('dir.showingCount', { shown: matchedCount, total: sections.length })
-              : t('outline.count', { count: sections.length })),
-          ),
-          filterBar,
-          body,
-        )
-      }
-
-      function detailCard() {
-        if (detail === null) {
-          return h('div', { className: 'fm-card' }, emptyState('list', t('tab.tree'), t('outline.hint')))
-        }
-        return h('div', { className: 'fm-card fm-detail fm-anim', key: `detail-${detail.title}` },
-          h('div', { className: 'fm-card-head' },
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), h('span', { className: 'fm-detail-title' }, detail.title)),
-            h('div', { className: 'fm-detail-actions' },
-              h('button', {
-                type: 'button',
-                className: 'fm-btn ghost fm-detail-back',
-                title: t('detail.close'),
-                onClick: closeDetail,
-              }, h(Icon, { name: 'back', size: 13 }), t('tab.tree')),
-              copyButton(`detail-${detail.title}`, t('detail.copy'), '', () => handleCopy(detail.content, `detail-${detail.title}`, 'toast.detailCopied'), 'ghost'),
-              h('button', {
-                type: 'button',
-                className: 'fm-btn ghost',
-                title: t('detail.close'),
-                'aria-label': t('detail.close'),
-                onClick: closeDetail,
-              }, h(Icon, { name: 'close', size: 13 })),
-            ),
-          ),
-          h('div', { className: 'fm-meta' },
-            h('span', null, t('detail.file') + ' ' + (detail.file || overview?.file || 'PROJECT_MEMORY.md')),
-            h('span', null, t('detail.lines', { count: detail.lines })),
-            h('span', null, t('detail.chars', { count: detail.chars })),
-          ),
-          h('pre', { className: 'fm-pre' }, detail.content),
-        )
-      }
-
       const split = tab === 'tree'
       const tabIndex = Math.max(0, TAB_IDS.indexOf(tab))
       const stateLabel = healthCodes.length > 0 && state === 'ready'
@@ -6466,9 +6071,9 @@ window.__ModuleLoader__.load({
             id: `fm-panel-${tab}`,
             role: 'tabpanel',
             'aria-labelledby': `fm-tab-${tab}`,
-          }, outlineTab()),
+          }, panelOutlineTab(panelContext)),
           h('div', { className: 'fm-side' },
-            detailLoading !== null ? skeletonCard(6) : detailCard(),
+            detailLoading !== null ? panelSkeletonCard(6) : panelDetailCard(panelContext),
           ),
         )
       } else {
@@ -6478,20 +6083,7 @@ window.__ModuleLoader__.load({
           id: `fm-panel-${tab}`,
           role: 'tabpanel',
           'aria-labelledby': `fm-tab-${tab}`,
-        }, tab === 'overview' ? overviewTab() : handoffTab())
-      }
-
-      function skeletonCard(lines) {
-        return h('div', { className: 'fm-card fm-anim' },
-          h('div', { className: 'fm-skeleton', style: { width: '38%', marginBottom: '14px', height: '14px' } }),
-          h('div', { className: 'fm-skel-lines' },
-            Array.from({ length: lines }, (_, index) => h('span', {
-              key: index,
-              className: 'fm-skeleton',
-              style: { width: `${92 - (index % 3) * 14}%` },
-            })),
-          ),
-        )
+        }, tab === 'overview' ? panelOverviewTab(panelContext) : panelHandoffTab(panelContext))
       }
 
       return h('div', {
@@ -6600,6 +6192,436 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // 单项目面板的纯展示辅助函数：不持有状态，由 Panel 传入当前渲染数据。
+
+    function panelStatCard(opts, firstLoad) {
+      const value = firstLoad ? null : opts.value
+      return h('div', { className: 'fm-stat', 'data-tone': opts.tone || 'accent', style: { '--fm-i': opts.index }, title: opts.title },
+        h('span', { className: 'fm-stat-icon' }, h(Icon, { name: opts.icon, size: 15 })),
+        h('span', { className: 'fm-stat-body' },
+          h('span', { className: 'fm-stat-top' }, h('span', null, opts.label)),
+          firstLoad
+            ? h('div', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
+            : h('div', { className: `n${opts.small ? ' small' : ''}` }, value),
+        ),
+      )
+    }
+
+    function panelEmptyState(icon, title, hint) {
+      return h('div', { className: 'fm-empty' },
+        h('div', { className: 'fm-empty-icon' }, h(Icon, { name: icon, size: 18 })),
+        h('div', { className: 'fm-empty-title' }, title),
+        hint ? h('div', { className: 'fm-empty-hint' }, hint) : null,
+      )
+    }
+
+    function panelCopyButton(c, key, label, onClick, extraClass = '') {
+      const { copiedKey, t } = c
+      const done = copiedKey === key
+      return h('button', {
+        type: 'button',
+        key,
+        className: `fm-btn${extraClass ? ` ${extraClass}` : ''}${done ? ' done' : ''}`,
+        onClick,
+      }, h(Icon, { name: done ? 'check' : 'copy', size: done ? 13 : 13 }), done ? t('action.copied') : label)
+    }
+
+    function panelEmptyPromptText(overview, t) {
+      const ps = overview?.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
+      const scene = ps.scene === 'dev' || ps.scene === 'chat' || ps.scene === 'custom' ? ps.scene : 'general'
+      if (scene === 'custom') {
+        const guidance = typeof ps.customGuidance === 'string' ? ps.customGuidance.trim() : ''
+        return guidance !== '' ? t('empty.promptTextCustom', { guidance }) : t('empty.promptText')
+      }
+      if (scene === 'dev') return t('empty.promptTextDev')
+      if (scene === 'chat') return t('empty.promptTextChat')
+      return t('empty.promptText')
+    }
+
+    function panelSkeletonCard(lines) {
+      return h('div', { className: 'fm-card fm-anim' },
+        h('div', { className: 'fm-skeleton', style: { width: '38%', marginBottom: '14px', height: '14px' } }),
+        h('div', { className: 'fm-skel-lines' },
+          Array.from({ length: lines }, (_, index) => h('span', {
+            key: index,
+            className: 'fm-skeleton',
+            style: { width: `${92 - (index % 3) * 14}%` },
+          })),
+        ),
+      )
+    }
+    // 单项目面板的标签页与详情渲染：通过 c 读取 Panel 当前状态与回调，避免嵌套大函数。
+
+    function panelMissingGuide(c) {
+      const { overview, t, initializeBusy, initializeMemory, copiedKey, handleCopy } = c
+      const emptyState = panelEmptyState
+      const emptyPromptText = () => panelEmptyPromptText(overview, t)
+      const hasFiles = overview?.hasProjectFiles === true
+      return h('div', { className: 'fm-card fm-anim' },
+        emptyState('inbox', t('empty.noMemory'), t('empty.noMemoryHint')),
+        h('div', { style: { display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap', paddingBottom: '6px' } },
+          h('button', {
+            type: 'button',
+            className: 'fm-btn primary',
+            disabled: initializeBusy,
+            onClick: () => { if (!initializeBusy) initializeMemory() },
+          }, h(Icon, { name: initializeBusy ? 'refresh' : 'book', size: 13 }),
+          initializeBusy ? t('settings.initializing') : t('settings.initialize')),
+          h('button', {
+            type: 'button',
+            className: `fm-btn${copiedKey === 'writePrompt' ? ' done' : ''}`,
+            onClick: () => handleCopy(emptyPromptText(), 'writePrompt', 'toast.writePromptCopied', true),
+          }, h(Icon, { name: copiedKey === 'writePrompt' ? 'check' : 'copy', size: 13 }),
+          copiedKey === 'writePrompt' ? t('action.copied') : t('empty.copyPrompt')),
+          hasFiles
+            ? h('button', {
+              type: 'button',
+              className: `fm-btn${copiedKey === 'seedPrompt' ? ' done' : ''}`,
+              onClick: () => handleCopy(t('empty.seedPrompt'), 'seedPrompt', 'empty.seedCopied'),
+            }, h(Icon, { name: copiedKey === 'seedPrompt' ? 'check' : 'spark', size: 13 }),
+            copiedKey === 'seedPrompt' ? t('action.copied') : t('empty.seedFromProject'))
+            : null,
+        ),
+        hasFiles
+          ? h('div', { style: { textAlign: 'center', color: 'var(--dsw-alias-label-tertiary,#8b949e)', fontSize: '11.5px', paddingBottom: '8px' } }, t('empty.seedHint'))
+          : h('div', { style: { textAlign: 'center', color: 'var(--dsw-alias-label-tertiary,#8b949e)', fontSize: '11.5px', paddingBottom: '8px' } }, t('empty.copyHint')),
+      )
+    }
+
+    function panelHealthCard(c) {
+      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey } = c
+      const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
+      if (overview === null || healthCodes.length === 0) return null
+      const labels = healthCodes.map((code) => {
+        const item = reviewIssues.find((issue) => issue?.code === code)
+        return healthLabel(t, code, item?.label ?? '')
+      })
+      return h('div', { className: 'fm-health', 'data-tone': 'attention' },
+        h('span', { className: 'fm-health-icon' }, h(Icon, { name: 'alert', size: 15 })),
+        h('div', { className: 'fm-health-body' },
+          h('div', { className: 'fm-health-title' }, t('health.attention', { count: labels.length })),
+          h('ul', { className: 'fm-health-list' }, ...labels.map((label, index) => h('li', { key: `${label}-${index}` }, label))),
+          h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
+          h('div', { className: 'fm-recipient' },
+            h(Icon, { name: 'send', size: 13 }),
+            h('span', null, t('health.recipient')),
+          ),
+          h('div', { className: 'fm-health-actions' },
+            copyButton('healthPrompt', t('health.copyPrompt'), '', () => handleCopy(
+              tidyPrompt(t, overview.workspace ?? workspace, labels), 'healthPrompt', 'toast.promptCopied',
+            ), 'primary'),
+          ),
+          h('div', { className: 'fm-health-hint' }, t('health.copyHint')),
+        ),
+      )
+    }
+
+    function panelOverviewTab(c) {
+      const { overview, t, tree, prefs, copiedKey, workspace, resolvedWorkspaceRef, withParams, handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery, firstLoad, groups, sections } = c
+      const statCard = (opts) => panelStatCard(opts, firstLoad)
+      const emptyState = panelEmptyState
+      const missingGuide = () => panelMissingGuide(c)
+      const healthCard = () => panelHealthCard(c)
+      if (overview === null) return null
+      const flowAnimated = prefs.motion !== 'reduced'
+      const wrapOverview = (...children) => h('div', { className: 'fm-main fm-anim' }, ...children)
+      if (tree.unreadable) return wrapOverview(h('div', { className: 'fm-card fm-anim' }, emptyState('alert', t('state.error'), t('error.unreadable'))))
+      const updatedTitle = tree.updatedAt > 0 ? new Date(tree.updatedAt).toLocaleString() : undefined
+      const projectDisabled = overview.projectSettings?.enabled === false
+      const disabledNotice = projectDisabled
+        ? h('div', { className: 'fm-card fm-anim fm-project-off', role: 'status' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'alert', size: 14 }), t('settings.projectDisabledHint')),
+              ),
+              h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => selectTab('settings') }, t('onboard.goSettings')),
+            ),
+          )
+        : null
+      const statsBar = h('div', { className: 'fm-stats' },
+        statCard({ index: 0, icon: 'layers', label: t('status.entries'), value: tree.entries }),
+        statCard({ index: 1, icon: 'text', label: t('status.chars'), value: tree.chars }),
+        statCard({ index: 2, icon: 'list', label: t('status.lines'), value: tree.totalLines }),
+        statCard({
+          index: 3,
+          icon: 'clock',
+          label: t('status.updatedAt'),
+          value: tree.exists ? (formatTime(tree.updatedAt) || t('time.never')) : t('time.never'),
+          small: true,
+          title: updatedTitle,
+        }),
+      )
+      if (!tree.exists && sections.length === 0) {
+        return wrapOverview(statsBar, disabledNotice, missingGuide())
+      }
+      const healthBlock = healthCard()
+      if (sections.length === 0) {
+        return wrapOverview(
+          statsBar,
+          disabledNotice,
+          healthBlock,
+          h(InjectionPreviewCard, { key: 'inject', t, buildParams: withParams }),
+          h('div', { className: 'fm-card fm-anim' }, emptyState('layers', t('overview.noSections'), t('outline.hint'))),
+          h(RulesCard, { key: 'rules', t, scope: 'project', rules: overview.rules ?? {}, buildParams: withParams, onSaved: () => load(true, false) }),
+        )
+      }
+      const ps = overview.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
+      const decayEnabled = ps.decayEnabled !== false
+      const tidyRaw = Number(ps.tidyReminderDays)
+      const tidyDays = Number.isFinite(tidyRaw) && tidyRaw >= 0 ? tidyRaw : 10
+      const fallbackUpdated = Number.isFinite(tree.updatedAt) ? tree.updatedAt : 0
+      const now = Date.now()
+      const decayItems = sections.map((section) => {
+        const base = Number(section?.updatedAt) > 0 ? Number(section.updatedAt) : fallbackUpdated
+        const age = base > 0 ? Math.max(0, Math.floor((now - base) / 86400000)) : 0
+        return { title: String(section?.title ?? '').trim() || '—', age }
+      })
+      const ages = decayItems.map((item) => item.age)
+      const freshItems = decayItems.filter((item) => item.age < 14)
+      const fadingItems = decayItems.filter((item) => item.age >= 14 && item.age < 45)
+      const dormantItems = decayItems.filter((item) => item.age >= 45)
+      const latestAge = ages.length > 0 ? Math.min(...ages) : 0
+      const decayOverdue = tidyDays > 0 && ages.length > 0 && latestAge >= tidyDays
+      const openDecayItem = (title) => {
+        setCatFilter('all')
+        setDirQuery('')
+        selectTab('tree')
+        openSection(title)
+      }
+      const decayBar = decayEnabled
+        ? h(DecayBar, {
+          key: 'decay',
+          t,
+          latestAge,
+          overdue: decayOverdue,
+          copied: copiedKey === 'decayPrompt',
+          buckets: [
+            { id: 'fresh', labelKey: 'overview.decayFresh', className: '', items: freshItems },
+            { id: 'fading', labelKey: 'overview.decayFading', className: 'is-fading', items: fadingItems },
+            { id: 'dormant', labelKey: 'overview.decayDormant', className: 'is-dormant', items: dormantItems },
+          ],
+          onOpenItem: openDecayItem,
+          onCopy: () => handleCopy(
+            tidyPrompt(t, overview.workspace ?? workspace, [t('overview.decayOverdue', { days: latestAge })]),
+            'decayPrompt',
+            'toast.promptCopied',
+          ),
+        })
+        : null
+      const openCategory = (id) => {
+        setCatFilter(id)
+        setDirQuery('')
+        selectTab('tree')
+      }
+      const categoryFlow = h(OverviewCategories, {
+        key: 'flow',
+        t,
+        groups,
+        animated: flowAnimated,
+        onOpenCategory: openCategory,
+        buildParams: withParams,
+        workspace: typeof resolvedWorkspaceRef.current === 'string' && resolvedWorkspaceRef.current !== ''
+          ? resolvedWorkspaceRef.current
+          : (typeof overview.workspace === 'string' ? overview.workspace : workspace),
+        onWrite: refreshQuiet,
+      })
+      return wrapOverview(
+        statsBar,
+        disabledNotice,
+        healthBlock,
+        decayBar,
+        h(InjectionPreviewCard, { key: 'inject', t, buildParams: withParams }),
+        categoryFlow,
+        h(RulesCard, { key: 'rules', t, scope: 'project', rules: overview.rules ?? {}, buildParams: withParams, onSaved: refreshQuiet }),
+      )
+    }
+
+    function panelHandoffTab(c) {
+      const { overview, tree, t, status, copiedKey, handleCopy } = c
+      const emptyState = panelEmptyState
+      const missingGuide = () => panelMissingGuide(c)
+      const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
+      if (overview === null) return null
+      if (tree.unreadable) return h('div', { className: 'fm-main fm-anim' }, emptyState('alert', t('state.error'), t('error.unreadable')))
+      const handoff = overview.handoff ?? ''
+      if (handoff.trim() === '') {
+        return tree.entries > 0
+          ? h('div', { className: 'fm-main fm-anim' }, h('div', { className: 'fm-card' }, emptyState('inbox', t('tab.handoff'), t('outline.hint'))))
+          : h('div', { className: 'fm-main fm-anim' }, missingGuide())
+      }
+      const note = status.maxInjectChars !== undefined
+        ? h('div', { className: 'fm-note' }, h(Icon, { name: 'send', size: 13 }), t('handoff.injectNote', { count: status.maxInjectChars }))
+        : null
+      return h('div', { className: 'fm-main fm-anim' },
+        note,
+        h('div', { className: 'fm-card' },
+          h('div', { className: 'fm-card-head' },
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), (overview.file ?? 'PROJECT_MEMORY.md') + ' · ' + t('tab.handoff')),
+            copyButton('handoff', t('detail.copy'), '', () => handleCopy(handoff, 'handoff', 'toast.detailCopied'), 'ghost'),
+          ),
+          h('pre', { className: 'fm-pre' }, handoff),
+        ),
+      )
+    }
+
+    function panelOutlineTab(c) {
+      const { tree, sections, groups, t, activeCat, dirQuery, setDirQuery, setCatFilter, filteredGroups, detail, openSection, overview, collapsedMap, setCollapsed, hasDirFilter, matchedCount } = c
+      const emptyState = panelEmptyState
+      const missingGuide = () => panelMissingGuide(c)
+      if (tree.unreadable) return h('div', { className: 'fm-card fm-anim' }, emptyState('alert', t('state.error'), t('error.unreadable')))
+      if (sections.length === 0) return missingGuide()
+      const chips = [
+        { id: 'all', name: t('cat.all'), count: sections.length },
+        ...groups.map((group) => ({ id: group.id, name: t(group.key), count: group.sections.length })),
+      ]
+      const filterBar = h('div', null,
+        h('div', { className: 'fm-filter', style: { marginBottom: '8px' } },
+          h(Icon, { name: 'search', size: 13 }),
+          h('input', {
+            type: 'text',
+            className: 'fm-input',
+            value: dirQuery ?? '',
+            placeholder: t('dir.filterPlaceholder'),
+            'aria-label': t('dir.filterPlaceholder'),
+            onChange: (event) => setDirQuery(String(event?.target?.value ?? '')),
+          }),
+          (dirQuery ?? '') !== ''
+            ? h('button', {
+              type: 'button',
+              className: 'fm-filter-clear',
+              title: t('dir.clear'),
+              'aria-label': t('dir.clear'),
+              onClick: () => setDirQuery(''),
+            }, h(Icon, { name: 'close', size: 12 }))
+            : null,
+        ),
+        h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
+          ...chips.map((chip) => h('button', {
+            key: chip.id,
+            type: 'button',
+            role: 'tab',
+            'aria-selected': activeCat === chip.id ? 'true' : 'false',
+            className: `fm-chip${activeCat === chip.id ? ' on' : ''}`,
+            onClick: () => setCatFilter(chip.id),
+          }, chip.name, h('span', { className: 'fm-chip-n' }, chip.count))),
+        ),
+      )
+      let body
+      if (filteredGroups.length === 0) {
+        body = h('div', { className: 'fm-empty' },
+          h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
+          h('div', { className: 'fm-empty-title' }, t('dir.noMatch')),
+          h('div', { className: 'fm-empty-hint' }, t('dir.noMatchHint')),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost',
+            onClick: () => { setCatFilter('all'); setDirQuery('') },
+          }, t('dir.clear')),
+        )
+      } else {
+        let counter = 0
+        const searchQ = (dirQuery ?? '').trim().toLowerCase()
+        const decayOn = overview?.projectSettings?.decayEnabled !== false
+        const fallbackUpdated = Number.isFinite(tree?.updatedAt) ? tree.updatedAt : 0
+        body = h('div', { className: 'fm-outline-list' },
+          ...filteredGroups.map((group) => {
+            const isCollapsed = collapsedMap[group.id] === true
+            return h('div', { key: group.id, className: `fm-group${isCollapsed ? ' collapsed' : ''}` },
+              h('button', {
+                type: 'button',
+                className: 'fm-group-head',
+                'aria-expanded': isCollapsed ? 'false' : 'true',
+                onClick: () => setCollapsed((prev) => ({ ...(prev !== null && typeof prev === 'object' ? prev : {}), [group.id]: !(prev?.[group.id] === true) })),
+              },
+              h(Icon, { name: group.icon, size: 13 }),
+              h('span', { className: 'fm-group-name' }, t(group.key)),
+              h('span', { className: 'fm-badge' }, t('dir.groupCount', { count: group.sections.length })),
+              h('span', { className: 'fm-group-chevron' }, h(Icon, { name: 'down', size: 12 })),
+              ),
+              isCollapsed
+                ? null
+                : h('div', { className: 'fm-group-items' },
+                  ...group.sections.map((section) => {
+                    const index = counter
+                    counter += 1
+                    const titleHit = searchQ !== '' && String(section.title ?? '').toLowerCase().includes(searchQ)
+                    const previewHit = searchQ !== '' && String(section.preview ?? '').toLowerCase().includes(searchQ)
+                    const hitKey = titleHit && previewHit ? 'overview.hitBoth' : (titleHit ? 'overview.hitTitle' : (previewHit ? 'overview.hitPreview' : ''))
+                    const ageBase = Number(section.updatedAt) > 0 ? Number(section.updatedAt) : fallbackUpdated
+                    const ageDays = decayOn && ageBase > 0 ? Math.max(0, Math.floor((Date.now() - ageBase) / 86400000)) : 0
+                    return h('button', {
+                      key: `${section.title}-${index}`,
+                      type: 'button',
+                      className: `fm-item${detail?.title === section.title ? ' on' : ''}`,
+                      style: { '--fm-i': Math.min(index, 12) },
+                      onClick: () => openSection(section.title),
+                    },
+                    h('span', { className: 'fm-item-row' },
+                      h('span', { className: 'fm-item-main' },
+                        h('span', { className: 'fm-item-title' }, section.title),
+                      ),
+                      h('span', { className: 'fm-item-side' },
+                        hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
+                        ageDays >= 14 ? h('span', { className: 'fm-item-age' }, t('overview.itemAge', { days: ageDays })) : null,
+                        h('span', { className: 'fm-badge' }, t('detail.lines', { count: section.lines })),
+                        h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
+                      ),
+                    ),
+                    section.preview ? h('span', { className: 'fm-excerpt' }, section.preview) : null,
+                    )
+                  }),
+                ),
+            )
+          }),
+        )
+      }
+      return h('div', { className: 'fm-card fm-anim' },
+        h('div', { className: 'fm-card-head' },
+          h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('tab.tree')),
+          h('span', { className: 'fm-badge' }, hasDirFilter
+            ? t('dir.showingCount', { shown: matchedCount, total: sections.length })
+            : t('outline.count', { count: sections.length })),
+        ),
+        filterBar,
+        body,
+      )
+    }
+
+    function panelDetailCard(c) {
+      const { detail, overview, t, closeDetail, handleCopy, copiedKey } = c
+      const emptyState = panelEmptyState
+      const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
+      if (detail === null) {
+        return h('div', { className: 'fm-card' }, emptyState('list', t('tab.tree'), t('outline.hint')))
+      }
+      return h('div', { className: 'fm-card fm-detail fm-anim', key: `detail-${detail.title}` },
+        h('div', { className: 'fm-card-head' },
+          h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), h('span', { className: 'fm-detail-title' }, detail.title)),
+          h('div', { className: 'fm-detail-actions' },
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost fm-detail-back',
+              title: t('detail.close'),
+              onClick: closeDetail,
+            }, h(Icon, { name: 'back', size: 13 }), t('tab.tree')),
+            copyButton(`detail-${detail.title}`, t('detail.copy'), '', () => handleCopy(detail.content, `detail-${detail.title}`, 'toast.detailCopied'), 'ghost'),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              title: t('detail.close'),
+              'aria-label': t('detail.close'),
+              onClick: closeDetail,
+            }, h(Icon, { name: 'close', size: 13 })),
+          ),
+        ),
+        h('div', { className: 'fm-meta' },
+          h('span', null, t('detail.file') + ' ' + (detail.file || overview?.file || 'PROJECT_MEMORY.md')),
+          h('span', null, t('detail.lines', { count: detail.lines })),
+          h('span', null, t('detail.chars', { count: detail.chars })),
+        ),
+        h('pre', { className: 'fm-pre' }, detail.content),
+      )
+    }
     /** 左侧栏主面板：项目级总控台 + 设置。 */
     function HubPanel(props) {
       const [t, uiLocale] = usePluginT(props?.t)
@@ -6897,242 +6919,12 @@ window.__ModuleLoader__.load({
                 ? 'empty'
                 : stateOf(projects[0])
 
-      function pill(key, on, onText, offText) {
-        return h('span', { className: `fm-pill${on ? ' live' : ''}`, key },
-          h('span', { className: 'fm-orb', 'aria-hidden': 'true' }),
-          on ? onText : offText,
-        )
-      }
-
-      function statCard(opts) {
-        const value = firstLoad ? null : opts.value
-        return h('div', { className: 'fm-stat', 'data-tone': opts.tone || 'accent', style: { '--fm-i': opts.index }, title: opts.title },
-          h('span', { className: 'fm-stat-icon' }, h(Icon, { name: opts.icon, size: 15 })),
-          h('span', { className: 'fm-stat-body' },
-            h('span', { className: 'fm-stat-top' }, h('span', null, opts.label)),
-            firstLoad
-              ? h('div', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
-              : h('div', { className: `n${opts.small ? ' small' : ''}` }, value),
-          ),
-        )
-      }
-
       const queueProjects = sortedProjects.filter((project) => stateOf(project) === 'attention')
-
-      function attentionQueue() {
-        if (queueProjects.length === 0 || hubView !== 'projects') return null
-        const attentionOpen = prefsView.attentionOpen !== false
-        const toggleAttention = () => updateViewPrefs({ attentionOpen: !attentionOpen })
-        return h('div', { className: `fm-card fm-queue fm-anim${attentionOpen ? '' : ' is-collapsed'}`, 'data-open': attentionOpen ? 'true' : 'false' },
-          h('div', { className: 'fm-card-head fm-queue-head' },
-            h('button', {
-              type: 'button',
-              className: 'fm-queue-toggle',
-              'aria-expanded': attentionOpen ? 'true' : 'false',
-              'aria-label': t(attentionOpen ? 'hub.attentionCollapse' : 'hub.attentionExpand'),
-              title: t(attentionOpen ? 'hub.attentionCollapse' : 'hub.attentionExpand'),
-              onClick: toggleAttention,
-            },
-              h('span', { className: 'fm-queue-head-text' },
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'alert', size: 14 }), t('hub.attentionTitle')),
-                h('p', { className: 'fm-card-sub' }, t('hub.attentionHint')),
-              ),
-              h('span', { className: 'fm-queue-head-side' },
-                h('span', { className: 'fm-badge fm-queue-badge' }, t('hub.attentionBadge', { count: queueProjects.length })),
-                h('span', { className: 'fm-queue-caret', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
-              ),
-            ),
-          ),
-          h('div', {
-            className: 'fm-queue-collapse',
-            'data-open': attentionOpen ? 'true' : 'false',
-            'aria-hidden': attentionOpen ? 'false' : 'true',
-          },
-            h('div', { className: 'fm-queue-collapse-inner' },
-              ...queueProjects.map((project) => {
-                const path = project.workspace ?? ''
-                const codes = issueCodesOf(project)
-                const labels = codes.map((code) => healthLabel(t, code)).filter(Boolean)
-                const key = `hub-copy-${path}`
-                const done = copiedKey === key
-                return h('div', { className: 'fm-queue-row', key: path },
-                  h('button', { type: 'button', className: 'fm-queue-main', title: path, onClick: () => { setOpenIntent(null); setSelected(path) } },
-                    h('span', { className: 'fm-queue-name' }, projectName(path) || path, h(Icon, { name: 'chevron', size: 12 })),
-                    h('span', { className: 'fm-queue-issues' }, labels.length > 0 ? labels.join(' · ') : t('hub.attentionUnlabeled')),
-                  ),
-                  h('button', {
-                    type: 'button',
-                    className: `fm-btn${done ? ' done' : ''}`,
-                    onClick: () => handleCopy(tidyPrompt(t, path, labels), key, 'toast.promptCopied'),
-                  }, h(Icon, { name: done ? 'check' : 'copy', size: 13 }), done ? t('action.copied') : t('health.copyPrompt')),
-                )
-              }),
-            ),
-          ),
-        )
-      }
-
-      function projectsCard() {
-        const hiddenCount = Number.isFinite(catalog?.hiddenCount) ? catalog.hiddenCount : 0
-        const head = h('div', { className: 'fm-card-head' },
-          h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('hub.projects')),
-          h('div', { className: 'fm-hero-actions' },
-            hiddenCount > 0
-              ? h('button', {
-                type: 'button',
-                className: 'fm-btn ghost fm-restore-hidden',
-                onClick: restoreHidden,
-              }, h(Icon, { name: 'refresh', size: 12 }), t('hub.restoreHidden', { count: hiddenCount }))
-              : null,
-            h('span', { className: 'fm-badge' }, hasActiveFilter
-              ? t('hub.showingCount', { shown: sortedProjects.length, total: projects.length })
-              : t('hub.projectCount', { count: projects.length })),
-          ),
-        )
-        if (projects.length === 0) {
-          return h('div', { className: 'fm-card fm-anim' }, head,
-            h('div', { className: 'fm-empty' },
-              h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'inbox', size: 18 })),
-              h('div', { className: 'fm-empty-title' }, t('hub.empty')),
-              h('div', { className: 'fm-empty-hint' }, t('hub.emptyHint')),
-            ),
-          )
-        }
-        const stateOptions = [
-          ['all', t('hub.filterAll')],
-          ['attention', t('hub.filterAttention')],
-          ['ready', t('hub.filterReady')],
-          ['missing', t('hub.filterMissing')],
-          ['disabled', t('hub.filterDisabled')],
-          ['other', t('hub.filterOther')],
-        ]
-        const sortOptions = [
-          ['default', t('hub.sortDefault')],
-          ['recent', t('hub.sortRecent')],
-          ['attention', t('hub.sortAttention')],
-          ['name', t('hub.sortName')],
-        ]
-        const toolbar = projects.length > 1 || hasActiveFilter
-          ? h('div', { className: 'fm-toolbar' },
-            h('div', { className: 'fm-filter' },
-              h(Icon, { name: 'search', size: 13 }),
-              h('input', {
-                type: 'text',
-                className: 'fm-input',
-                value: prefsView.query,
-                placeholder: t('hub.filterPlaceholder'),
-                'aria-label': t('hub.filterPlaceholder'),
-                onChange: (event) => updateViewPrefs({ query: String(event?.target?.value ?? '') }),
-              }),
-              prefsView.query !== ''
-                ? h('button', {
-                  type: 'button',
-                  className: 'fm-filter-clear',
-                  title: t('hub.clearFilters'),
-                  'aria-label': t('hub.clearFilters'),
-                  onClick: () => updateViewPrefs({ query: '' }),
-                }, h(Icon, { name: 'close', size: 12 }))
-                : null,
-            ),
-            h(SelectMenu, {
-              id: 'filter',
-              label: t('hub.filterLabel'),
-              value: prefsView.filter,
-              options: stateOptions,
-              onChange: (next) => updateViewPrefs({ filter: String(next ?? 'all') }),
-            }),
-            h(SelectMenu, {
-              id: 'sort',
-              label: t('hub.sortLabel'),
-              value: prefsView.sort,
-              options: sortOptions,
-              onChange: (next) => updateViewPrefs({ sort: String(next ?? 'default') }),
-            }),
-          )
-          : null
-        if (sortedProjects.length === 0) {
-          return h('div', { className: 'fm-card fm-anim' }, head, toolbar,
-            h('div', { className: 'fm-empty' },
-              h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
-              h('div', { className: 'fm-empty-title' }, t('hub.noMatch')),
-              h('div', { className: 'fm-empty-hint' }, t('hub.noMatchHint')),
-              h('button', {
-                type: 'button',
-                className: 'fm-btn ghost',
-                onClick: () => updateViewPrefs({ query: '', filter: 'all' }),
-              }, t('hub.clearFilters')),
-            ),
-          )
-        }
-        return h('div', { className: 'fm-card fm-anim' }, head, toolbar,
-          h('div', { className: 'fm-projects-grid' },
-            ...sortedProjects.map((project, index) => {
-              const path = project.workspace ?? ''
-              const rowState = stateOf(project)
-              const projectDisabled = project.projectSettings?.enabled === false
-              const projectScene = project.projectSettings?.scene ?? 'general'
-              const sceneLabel = projectScene === 'dev' ? t('settings.sceneDev')
-                : projectScene === 'chat' ? t('settings.sceneChat')
-                  : projectScene === 'custom' ? t('settings.sceneCustom')
-                    : t('settings.sceneGeneral')
-              const updated = project.updatedAt > 0 ? formatTime(project.updatedAt) : ''
-              const issueCodes = issueCodesOf(project)
-              const issueLabels = issueCodes.map((code) => healthLabel(t, code))
-              const issueText = issueLabels.length > 0
-                ? `${t('hub.issuePrefix')}${issueLabels.slice(0, 2).join('、')}${issueLabels.length > 2 ? '…' : ''}`
-                : ''
-              return h('div', {
-                key: path || String(index),
-                className: 'fm-project-shell',
-                style: { '--fm-i': Math.min(index, 12) },
-              },
-              h('button', {
-                type: 'button',
-                className: 'fm-item fm-project',
-                'data-state': rowState,
-                title: path,
-                onClick: () => { setOpenIntent(null); setSelected(path) },
-              },
-              h('span', { className: 'fm-item-row' },
-                h('span', { className: 'fm-item-main' },
-                  h('span', { className: 'fm-orb', 'aria-hidden': 'true' }),
-                  h('span', { className: 'fm-item-title' }, projectName(path) || path),
-                  h('span', { className: 'fm-badge fm-badge-state' }, t(STATES[rowState] ?? 'state.missing')),
-                  projectDisabled ? h('span', { className: 'fm-badge fm-badge-off' }, t('hub.disabledBadge')) : null,
-                ),
-                h('span', { className: 'fm-item-side' },
-                  rowState === 'attention' ? h('span', { className: 'fm-project-open' }, t('action.open')) : null,
-                  h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
-                ),
-              ),
-              h('span', { className: 'fm-project-path', title: path }, path),
-              h('span', { className: 'fm-project-meta' },
-                issueText !== ''
-                  ? h('span', { className: 'fm-project-issue' }, issueText)
-                  : null,
-                h('span', null, t('hub.projectEntries', { count: project.entries ?? 0 })),
-                h('span', null, t('hub.projectChars', { count: project.chars ?? 0 })),
-                projectScene !== 'general' ? h('span', null, t('hub.projectScene', { scene: sceneLabel })) : null,
-                updated === ''
-                  ? null
-                  : h('span', null, updated),
-              ),
-              ),
-              h('button', {
-                type: 'button',
-                className: 'fm-project-remove',
-                title: t('hub.removeHint'),
-                'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
-                onClick: (event) => {
-                  event?.stopPropagation?.()
-                  event?.preventDefault?.()
-                  hideWorkspace(path)
-                },
-              }, h(Icon, { name: 'close', size: 12 })),
-            )
-            }),
-          ),
-        )
+      const statCard = (opts) => panelStatCard(opts, firstLoad)
+      const hubContext = {
+        t, prefsView, updateViewPrefs, hubView, catalog, projects, sortedProjects, queueProjects,
+        hasActiveFilter, stateOf, issueCodesOf, restoreHidden, hideWorkspace, setOpenIntent, setSelected,
+        copiedKey, handleCopy,
       }
 
       const noteText = refreshMeta(t, refreshNote)
@@ -7251,8 +7043,8 @@ window.__ModuleLoader__.load({
               ))
               : catalog !== null
                 ? h('div', null,
-                  attentionQueue(),
-                  projectsCard(),
+                  hubAttentionQueue(hubContext),
+                  hubProjectsCard(hubContext),
                   h(RulesCard, {
                     key: 'hubRules',
                     t,
@@ -7274,6 +7066,225 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // 总控台卡片：通过 c 读取 HubPanel 当前数据与回调。
+
+    function hubAttentionQueue(c) {
+      const { queueProjects, hubView, prefsView, updateViewPrefs, t, copiedKey, handleCopy, setOpenIntent, setSelected, issueCodesOf } = c
+      if (queueProjects.length === 0 || hubView !== 'projects') return null
+      const attentionOpen = prefsView.attentionOpen !== false
+      const toggleAttention = () => updateViewPrefs({ attentionOpen: !attentionOpen })
+      return h('div', { className: `fm-card fm-queue fm-anim${attentionOpen ? '' : ' is-collapsed'}`, 'data-open': attentionOpen ? 'true' : 'false' },
+        h('div', { className: 'fm-card-head fm-queue-head' },
+          h('button', {
+            type: 'button',
+            className: 'fm-queue-toggle',
+            'aria-expanded': attentionOpen ? 'true' : 'false',
+            'aria-label': t(attentionOpen ? 'hub.attentionCollapse' : 'hub.attentionExpand'),
+            title: t(attentionOpen ? 'hub.attentionCollapse' : 'hub.attentionExpand'),
+            onClick: toggleAttention,
+          },
+            h('span', { className: 'fm-queue-head-text' },
+              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'alert', size: 14 }), t('hub.attentionTitle')),
+              h('p', { className: 'fm-card-sub' }, t('hub.attentionHint')),
+            ),
+            h('span', { className: 'fm-queue-head-side' },
+              h('span', { className: 'fm-badge fm-queue-badge' }, t('hub.attentionBadge', { count: queueProjects.length })),
+              h('span', { className: 'fm-queue-caret', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
+            ),
+          ),
+        ),
+        h('div', {
+          className: 'fm-queue-collapse',
+          'data-open': attentionOpen ? 'true' : 'false',
+          'aria-hidden': attentionOpen ? 'false' : 'true',
+        },
+          h('div', { className: 'fm-queue-collapse-inner' },
+            ...queueProjects.map((project) => {
+              const path = project.workspace ?? ''
+              const codes = issueCodesOf(project)
+              const labels = codes.map((code) => healthLabel(t, code)).filter(Boolean)
+              const key = `hub-copy-${path}`
+              const done = copiedKey === key
+              return h('div', { className: 'fm-queue-row', key: path },
+                h('button', { type: 'button', className: 'fm-queue-main', title: path, onClick: () => { setOpenIntent(null); setSelected(path) } },
+                  h('span', { className: 'fm-queue-name' }, projectName(path) || path, h(Icon, { name: 'chevron', size: 12 })),
+                  h('span', { className: 'fm-queue-issues' }, labels.length > 0 ? labels.join(' · ') : t('hub.attentionUnlabeled')),
+                ),
+                h('button', {
+                  type: 'button',
+                  className: `fm-btn${done ? ' done' : ''}`,
+                  onClick: () => handleCopy(tidyPrompt(t, path, labels), key, 'toast.promptCopied'),
+                }, h(Icon, { name: done ? 'check' : 'copy', size: 13 }), done ? t('action.copied') : t('health.copyPrompt')),
+              )
+            }),
+          ),
+        ),
+      )
+    }
+
+    function hubProjectsCard(c) {
+      const { catalog, restoreHidden, hasActiveFilter, sortedProjects, projects, t, prefsView, updateViewPrefs, stateOf, setOpenIntent, setSelected, hideWorkspace, issueCodesOf } = c
+      const hiddenCount = Number.isFinite(catalog?.hiddenCount) ? catalog.hiddenCount : 0
+      const head = h('div', { className: 'fm-card-head' },
+        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('hub.projects')),
+        h('div', { className: 'fm-hero-actions' },
+          hiddenCount > 0
+            ? h('button', {
+              type: 'button',
+              className: 'fm-btn ghost fm-restore-hidden',
+              onClick: restoreHidden,
+            }, h(Icon, { name: 'refresh', size: 12 }), t('hub.restoreHidden', { count: hiddenCount }))
+            : null,
+          h('span', { className: 'fm-badge' }, hasActiveFilter
+            ? t('hub.showingCount', { shown: sortedProjects.length, total: projects.length })
+            : t('hub.projectCount', { count: projects.length })),
+        ),
+      )
+      if (projects.length === 0) {
+        return h('div', { className: 'fm-card fm-anim' }, head,
+          h('div', { className: 'fm-empty' },
+            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'inbox', size: 18 })),
+            h('div', { className: 'fm-empty-title' }, t('hub.empty')),
+            h('div', { className: 'fm-empty-hint' }, t('hub.emptyHint')),
+          ),
+        )
+      }
+      const stateOptions = [
+        ['all', t('hub.filterAll')],
+        ['attention', t('hub.filterAttention')],
+        ['ready', t('hub.filterReady')],
+        ['missing', t('hub.filterMissing')],
+        ['disabled', t('hub.filterDisabled')],
+        ['other', t('hub.filterOther')],
+      ]
+      const sortOptions = [
+        ['default', t('hub.sortDefault')],
+        ['recent', t('hub.sortRecent')],
+        ['attention', t('hub.sortAttention')],
+        ['name', t('hub.sortName')],
+      ]
+      const toolbar = projects.length > 1 || hasActiveFilter
+        ? h('div', { className: 'fm-toolbar' },
+          h('div', { className: 'fm-filter' },
+            h(Icon, { name: 'search', size: 13 }),
+            h('input', {
+              type: 'text',
+              className: 'fm-input',
+              value: prefsView.query,
+              placeholder: t('hub.filterPlaceholder'),
+              'aria-label': t('hub.filterPlaceholder'),
+              onChange: (event) => updateViewPrefs({ query: String(event?.target?.value ?? '') }),
+            }),
+            prefsView.query !== ''
+              ? h('button', {
+                type: 'button',
+                className: 'fm-filter-clear',
+                title: t('hub.clearFilters'),
+                'aria-label': t('hub.clearFilters'),
+                onClick: () => updateViewPrefs({ query: '' }),
+              }, h(Icon, { name: 'close', size: 12 }))
+              : null,
+          ),
+          h(SelectMenu, {
+            id: 'filter',
+            label: t('hub.filterLabel'),
+            value: prefsView.filter,
+            options: stateOptions,
+            onChange: (next) => updateViewPrefs({ filter: String(next ?? 'all') }),
+          }),
+          h(SelectMenu, {
+            id: 'sort',
+            label: t('hub.sortLabel'),
+            value: prefsView.sort,
+            options: sortOptions,
+            onChange: (next) => updateViewPrefs({ sort: String(next ?? 'default') }),
+          }),
+        )
+        : null
+      if (sortedProjects.length === 0) {
+        return h('div', { className: 'fm-card fm-anim' }, head, toolbar,
+          h('div', { className: 'fm-empty' },
+            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
+            h('div', { className: 'fm-empty-title' }, t('hub.noMatch')),
+            h('div', { className: 'fm-empty-hint' }, t('hub.noMatchHint')),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              onClick: () => updateViewPrefs({ query: '', filter: 'all' }),
+            }, t('hub.clearFilters')),
+          ),
+        )
+      }
+      return h('div', { className: 'fm-card fm-anim' }, head, toolbar,
+        h('div', { className: 'fm-projects-grid' },
+          ...sortedProjects.map((project, index) => {
+            const path = project.workspace ?? ''
+            const rowState = stateOf(project)
+            const projectDisabled = project.projectSettings?.enabled === false
+            const projectScene = project.projectSettings?.scene ?? 'general'
+            const sceneLabel = projectScene === 'dev' ? t('settings.sceneDev')
+              : projectScene === 'chat' ? t('settings.sceneChat')
+                : projectScene === 'custom' ? t('settings.sceneCustom')
+                  : t('settings.sceneGeneral')
+            const updated = project.updatedAt > 0 ? formatTime(project.updatedAt) : ''
+            const issueCodes = issueCodesOf(project)
+            const issueLabels = issueCodes.map((code) => healthLabel(t, code))
+            const issueText = issueLabels.length > 0
+              ? `${t('hub.issuePrefix')}${issueLabels.slice(0, 2).join('、')}${issueLabels.length > 2 ? '…' : ''}`
+              : ''
+            return h('div', {
+              key: path || String(index),
+              className: 'fm-project-shell',
+              style: { '--fm-i': Math.min(index, 12) },
+            },
+            h('button', {
+              type: 'button',
+              className: 'fm-item fm-project',
+              'data-state': rowState,
+              title: path,
+              onClick: () => { setOpenIntent(null); setSelected(path) },
+            },
+            h('span', { className: 'fm-item-row' },
+              h('span', { className: 'fm-item-main' },
+                h('span', { className: 'fm-orb', 'aria-hidden': 'true' }),
+                h('span', { className: 'fm-item-title' }, projectName(path) || path),
+                h('span', { className: 'fm-badge fm-badge-state' }, t(STATES[rowState] ?? 'state.missing')),
+                projectDisabled ? h('span', { className: 'fm-badge fm-badge-off' }, t('hub.disabledBadge')) : null,
+              ),
+              h('span', { className: 'fm-item-side' },
+                rowState === 'attention' ? h('span', { className: 'fm-project-open' }, t('action.open')) : null,
+                h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
+              ),
+            ),
+            h('span', { className: 'fm-project-path', title: path }, path),
+            h('span', { className: 'fm-project-meta' },
+              issueText !== ''
+                ? h('span', { className: 'fm-project-issue' }, issueText)
+                : null,
+              h('span', null, t('hub.projectEntries', { count: project.entries ?? 0 })),
+              h('span', null, t('hub.projectChars', { count: project.chars ?? 0 })),
+              projectScene !== 'general' ? h('span', null, t('hub.projectScene', { scene: sceneLabel })) : null,
+              updated === ''
+                ? null
+                : h('span', null, updated),
+            ),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'fm-project-remove',
+              title: t('hub.removeHint'),
+              'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
+              onClick: (event) => {
+                event?.stopPropagation?.()
+                event?.preventDefault?.()
+                hideWorkspace(path)
+              },
+            }, h(Icon, { name: 'close', size: 12 })),
+          )
+          }),
+        ),
+      )
+    }
     function MemoryView(props) {
       const sessionId = props?.sessionId
       if (typeof sessionId === 'string' && sessionId !== '') return h(Panel, props ?? {})
@@ -7282,7 +7293,6 @@ window.__ModuleLoader__.load({
 
     function noSessions() { return undefined }
     function noPortal() { return null }
-
     /** 当前对话页右上角的「元记忆」按钮：点击展开丝滑菜单，圆点显示状态，带主动沉淀入口。 */
     function MemoryHeaderButton(props) {
       const [tr, uiLocale] = usePluginT(props?.t)
@@ -7807,7 +7817,6 @@ window.__ModuleLoader__.load({
         menuNode !== null ? (Portal !== null ? h(Portal, null, menuNode) : menuNode) : null,
       )
     }
-
     /** 侧栏入口图标：书签式记忆图标，跟随主题前景色。 */
     function MemoryIcon({ size = 16 }) {
       return h('svg', {
@@ -7819,7 +7828,6 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M9 12h7M9 15.5h7M9 18h4' }),
       )
     }
-
     const inject = ['slots', 'locale', 'layout']
 
     function apply(ctx) {
