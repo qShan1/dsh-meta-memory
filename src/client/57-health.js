@@ -1,0 +1,152 @@
+    /** 本地注入预览：只读展示当前配置下会拼进智能体上下文的完整文本。 */
+    /** 概览里的记忆新鲜度条：按最近更新时间分档，可点击分段查看具体条目并在目录中打开。 */
+    function DecayBar(props) {
+      const t = props.t
+      const [openState, setOpen] = useState('')
+      const open = openState === 'fresh' || openState === 'fading' || openState === 'dormant' ? openState : ''
+      const buckets = Array.isArray(props.buckets) ? props.buckets : []
+      const active = open !== '' ? (buckets.find((bucket) => bucket.id === open) ?? null) : null
+      const overdue = props.overdue === true
+      const latestAge = Number.isFinite(props.latestAge) ? props.latestAge : 0
+      const copied = props.copied === true
+      const onCopy = typeof props.onCopy === 'function' ? props.onCopy : () => {}
+      const onOpenItem = typeof props.onOpenItem === 'function' ? props.onOpenItem : () => {}
+      const subText = overdue
+        ? `${t('overview.decayOverdue', { days: latestAge })} · ${t('overview.decayHint')}`
+        : (latestAge > 0 && latestAge < 14 ? `${t('overview.decayHealthy')} · ${t('overview.decayHint')}` : t('overview.decayHint'))
+      const toggle = (id) => setOpen(open === id ? '' : id)
+      return h('div', { className: `fm-decay${overdue ? ' is-overdue' : ''}`, role: 'status' },
+        h('div', { className: 'fm-decay-head' },
+          h('div', { className: 'fm-decay-main' },
+            h('span', { className: 'fm-decay-icon' }, h(Icon, { name: overdue ? 'alert' : 'clock', size: 14 })),
+            h('div', { className: 'fm-decay-text' },
+              h('div', { className: 'fm-decay-title' }, t('overview.decayTitle')),
+              h('div', { className: 'fm-decay-sub' }, subText),
+            ),
+          ),
+          h('div', { className: 'fm-decay-side' },
+            h('div', { className: 'fm-decay-chips', role: 'group', 'aria-label': t('overview.decayTitle') },
+              ...buckets.map((bucket) => {
+                const count = Array.isArray(bucket.items) ? bucket.items.length : 0
+                const expanded = open === bucket.id
+                return h('button', {
+                  key: bucket.id,
+                  type: 'button',
+                  className: `fm-decay-chip${bucket.className ? ` ${bucket.className}` : ''}`,
+                  disabled: count === 0,
+                  'aria-expanded': expanded ? 'true' : 'false',
+                  title: t('overview.decayChipTitle'),
+                  onClick: () => toggle(bucket.id),
+                }, t(bucket.labelKey, { count }))
+              }),
+            ),
+            overdue
+              ? h('button', {
+                type: 'button',
+                className: `fm-btn primary fm-decay-btn${copied ? ' done' : ''}`,
+                onClick: onCopy,
+              }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }),
+              copied ? t('action.copied') : t('overview.decayCopy'))
+              : null,
+          ),
+        ),
+        active
+          ? h('div', { className: 'fm-decay-detail' },
+            h('div', { className: 'fm-decay-detail-label' }, t('overview.decayDetail')),
+            active.items.length > 0
+              ? h('div', { className: 'fm-decay-detail-list' },
+                ...active.items.map((item, index) => h('button', {
+                  key: `${item.title}-${index}`,
+                  type: 'button',
+                  className: 'fm-decay-item',
+                  title: item.title,
+                  onClick: () => onOpenItem(item.title),
+                },
+                h('span', null, item.title),
+                h('span', { className: 'fm-decay-item-age' }, item.age === 0 ? t('overview.itemToday') : t('overview.itemAge', { days: item.age })),
+                )),
+              )
+              : h('div', { className: 'fm-decay-detail-empty' }, t('overview.decayNone')),
+          )
+          : null,
+      )
+    }
+
+    function InjectionPreviewCard(props) {
+      const t = props.t
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const [openState, setOpen] = useState(false)
+      const [loadingState, setLoading] = useState(false)
+      const [dataState, setData] = useState(null)
+      const [errorState, setError] = useState('')
+      const open = openState === true
+      const loading = loadingState === true
+      const data = dataState !== null && typeof dataState === 'object' ? dataState : null
+      const error = typeof errorState === 'string' ? errorState : ''
+      const seq = useRef(0)
+      const load = useCallback(async () => {
+        const mine = ++seq.current
+        setLoading(true)
+        setError('')
+        try {
+          const next = await request(`${API}/injection-preview${buildParams()}`)
+          if (mine === seq.current) setData(next)
+        } catch (failure) {
+          if (mine === seq.current) setError(failure?.message || t('error.network'))
+        } finally {
+          if (mine === seq.current) setLoading(false)
+        }
+      }, [buildParams, t])
+      const toggle = () => {
+        if (open) {
+          setOpen(false)
+          return
+        }
+        setOpen(true)
+        load()
+      }
+      let body = null
+      if (open) {
+        if (loading && data === null) {
+          body = h('div', { className: 'fm-inject-empty', role: 'status' }, t('overview.injectLoading'))
+        } else if (error !== '') {
+          body = h('div', { className: 'fm-note fm-set-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error)
+        } else if (data !== null) {
+          const text = typeof data.text === 'string' ? data.text : ''
+          const chars = Number.isFinite(data.chars) ? data.chars : text.length
+          const budget = Number.isFinite(data.budget) ? data.budget : 0
+          const entries = Number.isFinite(data.entries) ? data.entries : 0
+          const warnings = []
+          if (data.injectEnabled === false) warnings.push(t('overview.injectOffInject'))
+          if (data.projectEnabled === false) warnings.push(t('overview.injectOffProject'))
+          if (data.memoryExists === false) warnings.push(t('overview.injectNoMemory'))
+          body = h('div', null,
+            h('div', { className: 'fm-inject-meta' },
+              h('span', null, t('overview.injectChars', { chars, budget })),
+              h('span', null, t('overview.injectEntries', { count: entries })),
+              data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
+            ),
+            ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
+            text.trim() !== ''
+              ? h('pre', { className: 'fm-inject-pre' }, text)
+              : h('div', { className: 'fm-inject-empty' }, t('overview.injectEmpty')),
+          )
+        }
+      }
+      return h('div', { className: 'fm-card fm-anim fm-inject-card' },
+        h('div', { className: 'fm-card-head' },
+          h('div', null,
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'send', size: 14 }), t('overview.injectPreview')),
+            h('p', { className: 'fm-card-sub' }, t('overview.injectPreviewHint')),
+          ),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost',
+            'aria-expanded': open ? 'true' : 'false',
+            onClick: toggle,
+          }, h(Icon, { name: open ? 'down' : 'chevron', size: 12 }), t(open ? 'overview.injectHide' : 'overview.injectToggle')),
+        ),
+        body,
+      )
+    }
+

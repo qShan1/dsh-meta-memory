@@ -1,0 +1,329 @@
+    function pickAnnouncementText(value, english) {
+      const item = value !== null && typeof value === 'object' ? value : { zh: typeof value === 'string' ? value : '', en: '' }
+      const zh = typeof item.zh === 'string' ? item.zh : ''
+      const en = typeof item.en === 'string' ? item.en : ''
+      return english ? (en || zh) : (zh || en)
+    }
+
+    /** 全局设置里的公告栏与版本更新：公告默认读取本地文件，仅点击检测更新时请求 /update。 */
+    function UpdatesCard(props) {
+      const t = props.t
+      const [annState, setAnnState] = useState(null)
+      const [updating, setUpdating] = useState(false)
+      const [result, setResult] = useState(null)
+      // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
+      const [annOpen, setAnnOpen] = useState(false)
+      const annExpanded = annOpen === true
+      useEffect(() => {
+        let alive = true
+        ;(async () => {
+          try {
+            const data = await request(`${API}/announcements`, 10000)
+            if (alive) setAnnState({ current: typeof data?.current === 'string' && data.current !== '' ? data.current : PLUGIN_VERSION, items: Array.isArray(data?.items) ? data.items : [] })
+          } catch {
+            if (alive) setAnnState({ current: PLUGIN_VERSION, items: [], failed: true })
+          }
+        })()
+        return () => { alive = false }
+      }, [])
+      const checkUpdate = useCallback(async () => {
+        if (updating) return
+        setUpdating(true)
+        setResult(null)
+        try {
+          const data = await request(`${API}/update`, 12000)
+          setResult({
+            ok: true,
+            latest: typeof data.latest === 'string' ? data.latest : '',
+            current: typeof data.current === 'string' ? data.current : '',
+            hasUpdate: data.hasUpdate === true,
+            url: typeof data.url === 'string' ? data.url : '',
+          })
+          if (Array.isArray(data.announcements) && data.announcements.length > 0) {
+            setAnnState((prev) => ({
+              current: typeof data.current === 'string' && data.current !== ''
+                ? data.current
+                : (prev !== null && typeof prev === 'object' ? prev.current : ''),
+              items: data.announcements,
+            }))
+          }
+        } catch (failure) {
+          setResult({
+            ok: false,
+            code: typeof failure?.code === 'string' ? failure.code : 'NETWORK',
+            status: typeof failure?.status === 'number' ? failure.status : 0,
+          })
+        } finally {
+          setUpdating(false)
+        }
+      }, [updating])
+      const ann = annState !== null && typeof annState === 'object' ? annState : {}
+      const updateResult = result !== null && typeof result === 'object' ? result : null
+      const annLoading = annState === null
+      const annFailed = ann.failed === true
+      const items = Array.isArray(ann.items) ? ann.items : []
+      const current = updateResult !== null && updateResult.ok === true && typeof updateResult.current === 'string' && updateResult.current !== ''
+        ? updateResult.current
+        : (typeof ann.current === 'string' && ann.current !== '' ? ann.current : PLUGIN_VERSION)
+      const english = props.uiLocale === 'en' || (props.uiLocale !== 'zh' && t('meta.title') === 'Meta Memory')
+      let statusText = t('settings.updateIdle')
+      if (updating) statusText = t('settings.checkingUpdate')
+      else if (updateResult !== null && updateResult.ok === true) {
+        statusText = updateResult.hasUpdate
+          ? t('settings.updateAvailable', { version: updateResult.latest || '', current: updateResult.current || current || '' })
+          : t('settings.updateLatest', { version: updateResult.latest || current || '' })
+      } else if (updateResult !== null && updateResult.ok === false) {
+        const code = updateResult.code
+        statusText = code === 'UPDATE_TIMEOUT' || code === 'TIMEOUT'
+          ? t('settings.updateTimeout')
+          : (code === 'NOT_FOUND' || code === 'METHOD_NOT_ALLOWED' || updateResult.status === 404
+            ? t('settings.updateRouteMissing')
+            : t('settings.updateCheckFailed'))
+      }
+      const versionText = `${t('settings.currentVersion')} v${current}`
+      let announceContent
+      if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
+      else if (annFailed) announceContent = h('div', { className: 'fm-announce-empty bad' }, t('settings.announcementsFailed'))
+      else if (items.length === 0) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsEmpty'))
+      else {
+        announceContent = items.map((item, index) => {
+          const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
+          const title = pickAnnouncementText(item?.title, english)
+          const body = pickAnnouncementText(item?.body, english)
+          const meta = [
+            typeof item?.version === 'string' && item.version !== '' ? `v${item.version.replace(/^v/i, '')}` : '',
+            typeof item?.date === 'string' ? item.date : '',
+          ].filter(Boolean).join(' · ')
+          return h('article', { className: 'fm-announce-item', key },
+            h('div', { className: 'fm-announce-top' },
+              h('div', { className: 'fm-announce-title' }, title),
+              meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
+            ),
+            body !== '' ? h('div', { className: 'fm-announce-body' }, body) : null,
+          )
+        })
+      }
+      return h('div', { className: 'fm-card fm-anim fm-updates', 'data-open': annExpanded ? 'true' : 'false' },
+        h('div', { className: 'fm-card-head' },
+          h('div', null,
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'bell', size: 14 }), t('settings.updates')),
+            h('p', { className: 'fm-card-sub' }, t('settings.updatesHint')),
+          ),
+          h('div', { className: 'fm-updates-head-side' },
+            h('span', { className: 'fm-badge fm-update-version' }, versionText),
+            h('button', {
+              type: 'button',
+              className: 'fm-announce-toggle',
+              'aria-expanded': annExpanded ? 'true' : 'false',
+              'aria-controls': 'fm-announce-list',
+              'aria-label': t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow'),
+              title: t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow'),
+              onClick: () => setAnnOpen(!annExpanded),
+            },
+              h('span', null, t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow')),
+              h('span', { className: 'fm-announce-caret', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 11 })),
+            ),
+          ),
+        ),
+        h('div', { className: 'fm-update-row' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('settings.versionUpdate')),
+            h('div', {
+              className: `fm-set-hint fm-update-state${updateResult?.ok === true ? ' ok' : ''}${updateResult?.ok === false ? ' bad' : ''}`,
+              role: 'status',
+              'aria-live': 'polite',
+            }, statusText),
+          ),
+          h('div', { className: 'fm-update-actions' },
+            updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
+              ? h('a', {
+                className: 'fm-btn ghost fm-update-link',
+                href: updateResult.url,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+              }, t('settings.updateView'))
+              : null,
+            h('button', {
+              type: 'button',
+              className: `fm-btn fm-refresh fm-update-btn${updating ? ' fm-spinning' : ''}`,
+              disabled: updating,
+              'aria-busy': updating ? 'true' : 'false',
+              onClick: checkUpdate,
+            },
+            h('span', { className: 'fm-icon-btn' }, h(Icon, { name: 'refresh', size: 12 })),
+            h('span', null, updating ? t('settings.checkingUpdate') : t('settings.checkUpdate')),
+            ),
+          ),
+        ),
+        h('div', {
+          id: 'fm-announce-list',
+          className: 'fm-announce-collapse',
+          'data-open': annExpanded ? 'true' : 'false',
+          'aria-hidden': annExpanded ? 'false' : 'true',
+        },
+          h('div', { className: 'fm-announce-collapse-inner' },
+            h('div', { className: 'fm-announce-list', 'aria-label': t('settings.announcements') }, announceContent),
+          ),
+        ),
+      )
+    }
+
+    /** 更新后首次打开插件视图时弹出的更新公告；每个版本只弹一次，关闭后可在全局设置公告栏查看。 */
+    function AnnouncementPopup(props) {
+      const [tr, uiLocale] = usePluginT(props?.t)
+      const [popup, setPopup] = useState(null)
+      const dialogRef = useRef(null)
+      const bodyRef = useRef(null)
+      useEffect(() => {
+        if (typeof localStorage === 'undefined') return undefined
+        if (announcementPopupClaimed) return undefined
+        if (readAnnouncementSeen() === PLUGIN_VERSION) return undefined
+        announcementPopupClaimed = true
+        let alive = true
+        let settled = false
+        ;(async () => {
+          try {
+            const data = await request(`${API}/announcements`, 10000)
+            if (!alive) return
+            const current = typeof data?.current === 'string' && data.current !== '' ? data.current : PLUGIN_VERSION
+            const items = Array.isArray(data?.items) ? data.items : []
+            settled = true
+            if (readAnnouncementSeen() === current) return
+            markAnnouncementSeen(current)
+            setPopup({ current, items })
+          } catch {
+            settled = true
+            announcementPopupClaimed = false
+          }
+        })()
+        return () => {
+          alive = false
+          if (!settled) announcementPopupClaimed = false
+        }
+      }, [])
+      const close = useCallback(() => setPopup(null), [])
+      useEffect(() => {
+        if (popup === null || popup === undefined || typeof document === 'undefined') return undefined
+        const dialog = dialogRef.current
+        try {
+          if (dialog && typeof dialog.showModal === 'function' && dialog.open !== true) dialog.showModal()
+        } catch { /* 无法进入顶层时仍由 CSS 固定定位兜底 */ }
+        const body = bodyRef.current
+        if (body) body.scrollTop = body.scrollHeight
+        const onKeyDown = (event) => {
+          if (event?.key === 'Escape') {
+            event.preventDefault()
+            close()
+          }
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => {
+          document.removeEventListener('keydown', onKeyDown)
+          try {
+            if (dialog && typeof dialog.close === 'function' && dialog.open === true) dialog.close()
+          } catch { /* 忽略关闭异常 */ }
+        }
+      }, [popup, close])
+      if (popup === null || popup === undefined || typeof popup !== 'object') return null
+      const english = uiLocale === 'en' || (uiLocale !== 'zh' && tr('meta.title') === 'Meta Memory')
+      const current = typeof popup.current === 'string' && popup.current !== '' ? popup.current : PLUGIN_VERSION
+      const items = popupAnnouncements(popup.items, current)
+      const currentNorm = current.replace(/^v/i, '')
+      const jumpToAnnouncement = (index) => {
+        const body = bodyRef.current
+        const nodes = body && typeof body.querySelectorAll === 'function' ? body.querySelectorAll('.fm-announce-item') : null
+        const target = nodes && nodes[index]
+        if (!target || typeof target.scrollIntoView !== 'function') return
+        let reduced = false
+        try {
+          reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        } catch { /* 无法读取媒体查询时使用默认平滑滚动 */ }
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+      }
+      const timelineItems = items.map((item, index) => {
+        const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
+        return {
+          index,
+          label: itemVersion !== '' ? `v${itemVersion}` : `#${index + 1}`,
+          isCurrent: itemVersion !== '' && itemVersion === currentNorm,
+        }
+      })
+      return h('dialog', {
+        ref: dialogRef,
+        className: 'fm-announce-root',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': tr('announce.popupTitle', { version: current }),
+        onCancel: (event) => {
+          event?.preventDefault?.()
+          close()
+        },
+      },
+        h('div', { className: 'fm-announce-scrim', onClick: close, 'aria-hidden': 'true' }),
+        h('div', {
+          className: 'fm-announce-modal',
+        },
+          h('div', { className: 'fm-announce-modal-head' },
+            h('div', { className: 'fm-announce-modal-mark', 'aria-hidden': 'true' }, h(Icon, { name: 'bell', size: 17 })),
+            h('div', { className: 'fm-announce-modal-title-wrap' },
+              h('div', { className: 'fm-announce-eyebrow' }, tr('announce.badge')),
+              h('h3', { className: 'fm-announce-modal-title' }, tr('announce.popupTitle', { version: current })),
+              h('p', { className: 'fm-announce-modal-hint' }, tr('announce.popupHint')),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'fm-announce-close',
+              'aria-label': tr('announce.close'),
+              title: tr('announce.close'),
+              onClick: close,
+            }, h(Icon, { name: 'close', size: 14 })),
+          ),
+          h('div', { className: 'fm-announce-layout' },
+            h('div', { className: 'fm-announce-modal-body', ref: bodyRef, tabIndex: 0, role: 'region', 'aria-label': tr('announce.popupTitle', { version: current }) },
+              items.length === 0
+                ? h('div', { className: 'fm-announce-empty' }, tr('announce.popupEmpty', { version: current }))
+                : items.map((item, index) => {
+                  const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
+                  const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
+                  const isCurrent = itemVersion !== '' && itemVersion === currentNorm
+                  const title = pickAnnouncementText(item?.title, english)
+                  const body = pickAnnouncementText(item?.body, english)
+                  const meta = [
+                    typeof item?.version === 'string' && item.version !== '' ? `v${item.version.replace(/^v/i, '')}` : '',
+                    typeof item?.date === 'string' ? item.date : '',
+                  ].filter(Boolean).join(' · ')
+                  return h('article', { className: 'fm-announce-item', key, 'data-current': isCurrent ? 'true' : 'false', style: { '--fm-i': Math.min(index, 8) } },
+                    h('div', { className: 'fm-announce-top' },
+                      h('div', { className: 'fm-announce-title-wrap' },
+                        h('div', { className: 'fm-announce-title' }, title),
+                        isCurrent ? h('span', { className: 'fm-announce-latest' }, tr('announce.latestTag')) : null,
+                      ),
+                      meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
+                    ),
+                    body !== '' ? h('div', { className: 'fm-announce-body' }, body) : null,
+                  )
+                }),
+            ),
+            items.length > 1
+              ? h('nav', { className: 'fm-announce-rail', 'aria-label': tr('announce.timeline') },
+                ...timelineItems.map((entry) => h('button', {
+                  key: `rail-${entry.index}`,
+                  type: 'button',
+                  className: `fm-announce-rail-btn${entry.isCurrent ? ' is-current' : ''}`,
+                  'aria-label': tr('announce.jumpTo', { version: entry.label }),
+                  title: tr('announce.jumpTo', { version: entry.label }),
+                  onClick: () => jumpToAnnouncement(entry.index),
+                },
+                  h('span', { className: 'fm-announce-rail-dot', 'aria-hidden': 'true' }),
+                  h('span', { className: 'fm-announce-rail-label' }, entry.label),
+                )),
+              )
+              : null,
+          ),
+          h('div', { className: 'fm-announce-modal-foot' },
+            h('button', { type: 'button', className: 'fm-btn primary', onClick: close }, tr('announce.close')),
+          ),
+        ),
+      )
+    }
+

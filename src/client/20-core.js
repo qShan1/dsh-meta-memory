@@ -1,0 +1,224 @@
+    // 会话视图只拿得到 sessionId：缓存最近一次概览，重开面板时直接显示项目名与内容，再静默刷新。
+    const SESSION_OVERVIEW_CACHE = new Map()
+    function rememberSessionOverview(sessionId, overview) {
+      if (typeof sessionId !== 'string' || sessionId === '' || overview === null || typeof overview !== 'object') return
+      try {
+        SESSION_OVERVIEW_CACHE.delete(sessionId)
+        SESSION_OVERVIEW_CACHE.set(sessionId, overview)
+        while (SESSION_OVERVIEW_CACHE.size > 24) {
+          const oldest = SESSION_OVERVIEW_CACHE.keys().next().value
+          SESSION_OVERVIEW_CACHE.delete(oldest)
+        }
+      } catch { /* 忽略缓存异常 */ }
+    }
+    function peekSessionOverview(sessionId) {
+      if (typeof sessionId !== 'string' || sessionId === '') return null
+      const hit = SESSION_OVERVIEW_CACHE.get(sessionId)
+      return hit !== null && typeof hit === 'object' ? hit : null
+    }
+
+    /** 全局状态按钮显示方式：同一浏览器里的所有项目共享；默认固定显示「元记忆」。 */
+    function useGlobalStatusDisplay() {
+      const [value, setValue] = useState(() => readGlobalUiPrefs().statusDisplay)
+      useEffect(() => {
+        const sync = () => setValue(readGlobalUiPrefs().statusDisplay)
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        window.addEventListener(GLOBAL_UI_EVENT, sync)
+        window.addEventListener('storage', sync)
+        return () => {
+          window.removeEventListener?.(GLOBAL_UI_EVENT, sync)
+          window.removeEventListener?.('storage', sync)
+        }
+      }, [])
+      return normalizeStatusDisplay(value)
+    }
+
+    const HEALTH_CODES = new Set([
+      'duplicate_titles', 'duplicate_content', 'no_handoff', 'handoff_too_long',
+      'report_like', 'long_sections', 'long_memory', 'sensitive',
+    ])
+
+    function healthLabel(t, code, fallback = '') {
+      return HEALTH_CODES.has(code) ? t(`health.code.${code}`) : (fallback || code || '')
+    }
+
+    function normalizePrefs(raw) {
+      const value = raw !== null && typeof raw === 'object' ? raw : {}
+      const defaultTab = ['overview', 'handoff', 'tree'].includes(value.defaultTab) ? value.defaultTab : UI_DEFAULTS.defaultTab
+      const density = value.density === 'compact' ? 'compact' : 'comfortable'
+      const motion = value.motion === 'reduced' ? 'reduced' : 'full'
+      const accent = ['theme', 'violet', 'amber'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
+      const autoRefresh = value.autoRefresh !== false
+      const motionCards = value.motionCards !== false
+      const motionTabs = value.motionTabs !== false
+      const motionButtons = value.motionButtons !== false
+      const motionLoading = value.motionLoading !== false
+      const motionToast = value.motionToast !== false
+      return { defaultTab, density, motion, accent, autoRefresh, motionCards, motionTabs, motionButtons, motionLoading, motionToast }
+    }
+
+    /** 项目路径的存储键归一化：统一斜杠、去尾斜杠、Windows 盘符路径转小写。 */
+    function normalizedWorkspacePath(workspace) {
+      let path = typeof workspace === 'string' ? workspace.trim().replace(/\\/g, '/') : ''
+      if (path === '') return ''
+      if (path.length > 1) path = path.replace(/\/+$/, '')
+      if (/^[A-Za-z]:\//.test(path)) path = path.toLowerCase()
+      return path
+    }
+
+    /** 按项目路径生成偏好存储键；没有项目路径时返回空串，只用内存默认值，不读写全局键。 */
+    function prefsStorageKey(workspace) {
+      return PREFS_KEY_PREFIX + normalizedWorkspacePath(workspace)
+    }
+
+    function onboardingSeen(workspace) {
+      const path = normalizedWorkspacePath(workspace)
+      if (path === '') return false
+      try {
+        return typeof localStorage !== 'undefined' && localStorage.getItem(ONBOARDING_KEY_PREFIX + path) === '1'
+      } catch {
+        return false
+      }
+    }
+
+    function markOnboardingSeen(workspace) {
+      const path = normalizedWorkspacePath(workspace)
+      if (path === '') return
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(ONBOARDING_KEY_PREFIX + path, '1')
+      } catch { /* 存储不可用时只隐藏本次弹窗 */ }
+    }
+
+    /** 记住已经弹出过更新公告的版本；每次更新后只自动弹出一次。 */
+    function readAnnouncementSeen() {
+      try {
+        if (typeof localStorage === 'undefined') return ''
+        return String(localStorage.getItem(ANNOUNCEMENT_SEEN_KEY) ?? '')
+      } catch {
+        return ''
+      }
+    }
+
+    function markAnnouncementSeen(version) {
+      const value = String(version ?? '').trim()
+      if (value === '') return
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(ANNOUNCEMENT_SEEN_KEY, value)
+      } catch { /* 存储不可用时忽略 */ }
+    }
+
+    /** 弹窗按时间从旧到新展示全部公告：最新公告在最下方，打开时滚到底部，可向上滑动查看历史。 */
+    function popupAnnouncements(items, current) {
+      const list = Array.isArray(items) ? items.slice() : []
+      const normalize = (value) => String(value ?? '').trim().replace(/^v/i, '')
+      const currentIndex = list.findIndex((item) => normalize(item?.version) === normalize(current))
+      if (currentIndex > 0) {
+        const [latest] = list.splice(currentIndex, 1)
+        list.unshift(latest)
+      }
+      return list.reverse()
+    }
+
+    /** 请求主面板打开指定项目的设置页；先记下意图，再通知已挂载的总控台。 */
+    function requestProjectIntent(workspace, tab = 'settings') {
+      const path = typeof workspace === 'string' ? workspace.trim() : ''
+      if (path === '') return null
+      const intent = { workspace: path, tab, nonce: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` }
+      pendingProjectIntent = intent
+      try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT, { detail: intent }))
+        }
+      } catch { /* 事件不可用时由挂载后的总控台读取 pending 意图 */ }
+      return intent
+    }
+
+    function readPrefs(workspace) {
+      const key = prefsStorageKey(workspace)
+      try {
+        if (key === '' || typeof localStorage === 'undefined') return { ...UI_DEFAULTS }
+        const raw = localStorage.getItem(key)
+        if (!raw) return { ...UI_DEFAULTS }
+        return normalizePrefs(JSON.parse(raw))
+      } catch {
+        return { ...UI_DEFAULTS }
+      }
+    }
+
+    function writePrefs(workspace, prefs) {
+      const key = prefsStorageKey(workspace)
+      try {
+        if (key !== '' && typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(prefs))
+      } catch { /* 存储不可用时只在当前会话生效 */ }
+    }
+
+    function clearPrefs(workspace) {
+      const key = prefsStorageKey(workspace)
+      try {
+        if (key !== '' && typeof localStorage !== 'undefined') localStorage.removeItem(key)
+      } catch { /* 存储不可用时忽略 */ }
+    }
+
+    function useUiPrefs(workspace) {
+      const key = prefsStorageKey(workspace)
+      const [state, setState] = useState(() => ({ key, prefs: readPrefs(workspace) }))
+      const current = state !== null && typeof state === 'object' && state.key === key ? state.prefs : readPrefs(workspace)
+      useEffect(() => {
+        setState((prev) => (prev !== null && typeof prev === 'object' && prev.key === key ? prev : { key, prefs: readPrefs(workspace) }))
+      }, [key, workspace])
+      const prefs = normalizePrefs(current)
+      const updatePrefs = useCallback((patch) => {
+        setState((prev) => {
+          const base = prev !== null && typeof prev === 'object' && prev.key === key ? prev.prefs : readPrefs(workspace)
+          const next = normalizePrefs({ ...normalizePrefs(base), ...(patch ?? {}) })
+          writePrefs(workspace, next)
+          return { key, prefs: next }
+        })
+      }, [key, workspace])
+      const resetPrefs = useCallback(() => {
+        clearPrefs(workspace)
+        setState({ key, prefs: { ...UI_DEFAULTS } })
+      }, [key, workspace])
+      return [prefs, updatePrefs, resetPrefs]
+    }
+
+    function categoryOf(section) {
+      const title = String(section?.title ?? '')
+      for (const category of CATEGORIES) {
+        if (category.re.test(title)) return category.id
+      }
+      return 'other'
+    }
+
+    function groupedSections(sections) {
+      const buckets = new Map(CATEGORIES.map((category) => [category.id, []]))
+      for (const section of Array.isArray(sections) ? sections : []) {
+        const id = categoryOf(section)
+        buckets.get(id).push(section)
+      }
+      return CATEGORIES
+        .map((category) => ({ ...category, sections: buckets.get(category.id) }))
+        .filter((group) => group.sections.length > 0)
+    }
+
+    function clockOf(ms) {
+      try {
+        const date = new Date(ms)
+        return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+      } catch {
+        return ''
+      }
+    }
+
+    function formatTime(ms) {
+      if (!Number.isFinite(ms) || ms <= 0) return ''
+      try {
+        return new Intl.DateTimeFormat(undefined, {
+          year: '2-digit', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+        }).format(new Date(ms))
+      } catch {
+        try { return new Date(ms).toLocaleString() } catch { return '' }
+      }
+    }
+
+    // 样式只用 --dsw-alias-* / --dsh-* 主题令牌（带主题回退值）；强调色可在设置里切换。

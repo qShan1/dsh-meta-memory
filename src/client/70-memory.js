@@ -1,0 +1,546 @@
+    function MemoryView(props) {
+      const sessionId = props?.sessionId
+      if (typeof sessionId === 'string' && sessionId !== '') return h(Panel, props ?? {})
+      return h(HubPanel, props ?? {})
+    }
+
+    function noSessions() { return undefined }
+    function noPortal() { return null }
+
+    /** 当前对话页右上角的「元记忆」按钮：点击展开丝滑菜单，圆点显示状态，带主动沉淀入口。 */
+    function MemoryHeaderButton(props) {
+      const [tr, uiLocale] = usePluginT(props?.t)
+      const open = props?.open
+      const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
+      const useSessionsHook = typeof props?.useSessions === 'function' ? props.useSessions : noSessions
+      const sessionBlank = useSessionsHook((state) => state?.byId?.[sessionId]?.blank === true) === true
+      const sessionCwd = useSessionsHook((state) => {
+        const row = state?.byId?.[sessionId]
+        const value = row?.cwd ?? row?.projectionValues?.workingDirectory
+        return typeof value === 'string' ? value : ''
+      }) || ''
+      const usePortalHook = typeof props?.useDocumentPortal === 'function' ? props.useDocumentPortal : noPortal
+      const Portal = usePortalHook()
+      const anchorRef = useRef(null)
+      const menuRef = useRef(null)
+      const inputRef = useRef(null)
+      const menuTimer = useRef(null)
+      const writeTimer = useRef(null)
+      const copiedTimer = useRef(null)
+      const [guideOpen, setGuideOpen] = useState(false)
+      const [dismissed, setDismissed] = useState(false)
+      const [portalPos, setPortalPos] = useState(null)
+      const [menuPhase, setMenuPhase] = useState('closed')
+      const [menuPos, setMenuPos] = useState(null)
+      const [status, setStatus] = useState({ phase: 'loading', enabled: true, projectEnabled: true, exists: false, entries: 0, updatedAt: 0, reviewCodes: [], workspace: '' })
+      const statusRef = useRef(status)
+      statusRef.current = status
+      const [write, setWrite] = useState(null)
+      const [rememberOpen, setRememberOpen] = useState(false)
+      const [rememberText, setRememberText] = useState('')
+      const [rememberError, setRememberError] = useState('')
+      const [copiedHint, setCopiedHint] = useState('')
+
+      const placeMenu = useCallback(() => {
+        try {
+          const rect = anchorRef.current?.getBoundingClientRect?.()
+          if (!rect) return
+          const width = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth : rect.right
+          setMenuPos({
+            top: Math.max(8, Math.round(rect.bottom + 8)),
+            right: Math.max(8, Math.round(width - rect.right)),
+          })
+        } catch { /* 位置算不出来时使用默认 fixed 坐标 */ }
+      }, [])
+
+      const refreshStatus = useCallback(async () => {
+        if (sessionId === '') return
+        const params = new URLSearchParams({ session: sessionId })
+        if (sessionCwd !== '') params.set('workspace', sessionCwd)
+        try {
+          const data = await request(`${API}/overview?${params.toString()}`)
+          const issues = Array.isArray(data?.review?.issues) ? data.review.issues : []
+          setStatus({
+            phase: 'ready',
+            enabled: data?.projectSettings?.enabled !== false,
+            projectEnabled: data?.projectSettings?.enabled !== false,
+            exists: data?.tree?.exists === true,
+            entries: Number.isFinite(data?.tree?.entries) ? data.tree.entries : 0,
+            updatedAt: Number.isFinite(data?.tree?.updatedAt) ? data.tree.updatedAt : 0,
+            reviewCodes: issues.map((item) => (typeof item === 'string' ? item : item?.code)).filter(Boolean),
+            workspace: typeof data?.workspace === 'string' ? data.workspace : sessionCwd,
+          })
+        } catch {
+          setStatus((prev) => prev.phase === 'ready' ? prev : { ...prev, phase: 'error' })
+        }
+      }, [sessionId, sessionCwd])
+
+      useEffect(() => {
+        if (sessionId === '') return undefined
+        let cancelled = false
+        refreshStatus().then(() => { if (cancelled) return })
+        return () => { cancelled = true }
+      }, [sessionId, sessionCwd, refreshStatus])
+
+      const activeWorkspace = status.workspace || sessionCwd
+
+      // 写入状态事件：本地 SSE 推送，不轮询；SSE 不可用时保持普通状态刷新。
+      useEffect(() => {
+        if (sessionId === '' || typeof EventSource === 'undefined') return undefined
+        let source = null
+        try {
+          source = new EventSource(`${API}/events?session=${encodeURIComponent(sessionId)}`)
+        } catch { return undefined }
+        const matches = (workspace) => {
+          const current = statusRef.current.workspace || sessionCwd
+          if (current === '') return true
+          return normalizedWorkspacePath(String(workspace ?? '')) === normalizedWorkspacePath(current)
+        }
+        const clearWriteTimer = () => {
+          if (writeTimer.current !== null) {
+            clearTimeout(writeTimer.current)
+            writeTimer.current = null
+          }
+        }
+        source.onmessage = (event) => {
+          let payload = null
+          try { payload = JSON.parse(String(event?.data ?? '')) } catch { return }
+          if (payload === null || typeof payload !== 'object' || !matches(payload.workspace)) return
+          if (payload.type === 'write-start') {
+            clearWriteTimer()
+            setWrite({ phase: 'writing', title: typeof payload.title === 'string' ? payload.title : '' })
+          } else if (payload.type === 'write-end') {
+            clearWriteTimer()
+            const title = typeof payload.title === 'string' ? payload.title : ''
+            if (payload.ok === true) {
+              setWrite({ phase: 'success', title })
+              writeTimer.current = setTimeout(() => { writeTimer.current = null; setWrite(null) }, 1600)
+            } else {
+              setWrite({ phase: 'failed', title })
+              writeTimer.current = setTimeout(() => { writeTimer.current = null; setWrite(null) }, 2800)
+            }
+            refreshStatus()
+          }
+        }
+        source.onerror = () => {
+          // 宿主不支持长连接时不重连、不退化成轮询。
+          try { source?.close?.() } catch { /* 忽略 */ }
+        }
+        return () => {
+          try { source?.close?.() } catch { /* 忽略 */ }
+        }
+      }, [sessionId, sessionCwd, refreshStatus])
+
+      useEffect(() => () => {
+        if (menuTimer.current !== null) clearTimeout(menuTimer.current)
+        if (writeTimer.current !== null) clearTimeout(writeTimer.current)
+        if (copiedTimer.current !== null) clearTimeout(copiedTimer.current)
+      }, [])
+
+      const closeMenu = useCallback(() => {
+        setRememberOpen(false)
+        setRememberError('')
+        setMenuPhase((prev) => {
+          if (prev === 'closed' || prev === 'closing') return prev
+          if (menuTimer.current !== null) clearTimeout(menuTimer.current)
+          menuTimer.current = setTimeout(() => {
+            menuTimer.current = null
+            setMenuPhase('closed')
+          }, 130)
+          return 'closing'
+        })
+      }, [])
+
+      const toggleMenu = useCallback(() => {
+        if (menuPhase === 'open' || menuPhase === 'opening') {
+          closeMenu()
+          return
+        }
+        if (menuTimer.current !== null) { clearTimeout(menuTimer.current); menuTimer.current = null }
+        placeMenu()
+        refreshStatus()
+        setGuideOpen(false)
+        setDismissed(true)
+        if (sessionCwd !== '') markOnboardingSeen(sessionCwd)
+        setMenuPhase('opening')
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => requestAnimationFrame(() => setMenuPhase('open')))
+        } else {
+          setTimeout(() => setMenuPhase('open'), 0)
+        }
+      }, [menuPhase, closeMenu, placeMenu, refreshStatus, sessionCwd])
+
+      useEffect(() => {
+        if (menuPhase === 'closed' || typeof document === 'undefined') return undefined
+        const onPointerDown = (event) => {
+          const target = event?.target
+          if (anchorRef.current?.contains?.(target) || menuRef.current?.contains?.(target)) return
+          closeMenu()
+        }
+        const onKeyDown = (event) => {
+          if (event?.key === 'Escape') {
+            event.preventDefault()
+            closeMenu()
+            if (anchorRef.current?.querySelector?.('button')) anchorRef.current.querySelector('button').focus()
+          }
+        }
+        const onLayout = () => placeMenu()
+        document.addEventListener('pointerdown', onPointerDown, true)
+        document.addEventListener('keydown', onKeyDown, true)
+        window.addEventListener('resize', onLayout)
+        window.addEventListener('scroll', onLayout, true)
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true)
+          document.removeEventListener('keydown', onKeyDown, true)
+          window.removeEventListener('resize', onLayout)
+          window.removeEventListener('scroll', onLayout, true)
+        }
+      }, [menuPhase, closeMenu, placeMenu])
+
+      useEffect(() => {
+        if (rememberOpen && menuPhase === 'open' && inputRef.current && typeof inputRef.current.focus === 'function') {
+          inputRef.current.focus()
+        }
+      }, [rememberOpen, menuPhase])
+
+      useEffect(() => {
+        if (copiedHint === '') return undefined
+        if (copiedTimer.current !== null) clearTimeout(copiedTimer.current)
+        copiedTimer.current = setTimeout(() => { copiedTimer.current = null; setCopiedHint('') }, 2600)
+        return () => { if (copiedTimer.current !== null) clearTimeout(copiedTimer.current) }
+      }, [copiedHint])
+
+      function flashCopied(key) {
+        setCopiedHint(key)
+      }
+
+      const copyAndFlash = useCallback(async (text, messageKey) => {
+        const mode = await deliverPrompt(text)
+        if (mode !== 'failed') {
+          const hintKey = mode === 'copied'
+            ? messageKey
+            : (mode === 'appended' ? 'toast.promptAppended' : (mode === 'exists' ? 'toast.promptAlready' : 'toast.promptFilled'))
+          if (menuPhase !== 'open' && menuPhase !== 'opening') {
+            const prev = copiedHint
+            setCopiedHint(hintKey)
+            if (prev === hintKey && copiedTimer.current !== null) clearTimeout(copiedTimer.current)
+          } else {
+            flashCopied(hintKey)
+          }
+        }
+        return mode !== 'failed'
+      }, [menuPhase, copiedHint])
+
+      const placePopup = () => {
+        try {
+          const rect = anchorRef.current?.getBoundingClientRect?.()
+          if (!rect) return
+          const width = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth : rect.right
+          setPortalPos({
+            top: Math.max(8, Math.round(rect.bottom + 8)),
+            right: Math.max(8, Math.round(width - rect.right)),
+          })
+        } catch { /* 位置算不出来时使用默认 fixed 坐标 */ }
+      }
+
+      useEffect(() => {
+        if (sessionId === '' || sessionCwd === '' || dismissed || onboardingSeen(sessionCwd)) {
+          setGuideOpen(false)
+          return undefined
+        }
+        if (status.phase === 'loading') return undefined
+        if (status.phase === 'ready' && status.exists !== true && status.projectEnabled !== false) {
+          placePopup()
+          setGuideOpen(true)
+        } else {
+          setGuideOpen(false)
+        }
+        return undefined
+      }, [sessionId, sessionCwd, dismissed, status.phase, status.exists, status.projectEnabled, status.workspace])
+      useEffect(() => {
+        if (!guideOpen || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const onResize = () => placePopup()
+        window.addEventListener('resize', onResize)
+        return () => window.removeEventListener('resize', onResize)
+      }, [guideOpen])
+
+      const statusDisplay = useGlobalStatusDisplay()
+      const [kaoStep, setKaoStep] = useState(0)
+      const writePhase = write !== null && typeof write.phase === 'string' ? write.phase : ''
+      const kaomojiPhaseActive = statusDisplay === 'kaomoji' && KAOMOJI_BY_PHASE[writePhase] !== undefined
+      useEffect(() => {
+        if (statusDisplay !== 'kaomoji' || kaomojiPhaseActive) return undefined
+        const reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (reduce) return undefined
+        let cancelled = false
+        let timer = null
+        let step = 0
+        setKaoStep(0)
+        const tick = () => {
+          const hold = KAOMOJI_HOLD_MS[step % KAOMOJI_HOLD_MS.length]
+          timer = setTimeout(() => {
+            if (cancelled) return
+            step = (step + 1) % KAOMOJI_FACES.length
+            setKaoStep(step)
+            tick()
+          }, hold)
+          if (timer && typeof timer.unref === 'function') timer.unref()
+        }
+        tick()
+        return () => {
+          cancelled = true
+          if (timer !== null) clearTimeout(timer)
+        }
+      }, [statusDisplay, kaomojiPhaseActive])
+
+      const dismiss = () => {
+        setDismissed(true)
+        setGuideOpen(false)
+        markOnboardingSeen(sessionCwd)
+      }
+      const goSettings = () => {
+        setDismissed(true)
+        setGuideOpen(false)
+        markOnboardingSeen(sessionCwd)
+        requestProjectIntent(sessionCwd, 'settings')
+        if (typeof open === 'function') open()
+      }
+
+      let dotState = 'empty'
+      if (status.phase === 'ready') {
+        if (!status.enabled) dotState = 'disabled'
+        else if (!status.exists) dotState = 'missing'
+        else if (status.entries > 0) dotState = 'ready'
+        else dotState = 'empty'
+      }
+      if (write !== null && typeof write.phase === 'string') dotState = write.phase
+      const canCreate = status.phase === 'ready' && status.enabled !== false && status.projectEnabled !== false && status.exists !== true
+
+      const safeKaoStep = Number.isFinite(Number(kaoStep)) ? Math.abs(Math.trunc(Number(kaoStep))) : 0
+      const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      let buttonLabel = tr('tab.memory')
+      let buttonFace = null
+      let buttonPhase = 'text'
+      if (statusDisplay === 'kaomoji') {
+        const phasePool = writePhase !== '' ? KAOMOJI_BY_PHASE[writePhase] : null
+        if (Array.isArray(phasePool) && phasePool.length > 0) {
+          buttonFace = phasePool[0]
+          buttonPhase = writePhase
+        } else {
+          buttonFace = KAOMOJI_FACES[reducedMotion ? 0 : safeKaoStep % KAOMOJI_FACES.length]
+          buttonPhase = 'cycle'
+        }
+        buttonLabel = formatKaomoji(buttonFace)
+      } else if (statusDisplay === 'status' && writePhase !== '') {
+        const phasePool = KAOMOJI_BY_PHASE[writePhase]
+        if (Array.isArray(phasePool) && phasePool.length > 0) {
+          buttonFace = phasePool[0]
+          buttonLabel = formatKaomoji(buttonFace)
+          buttonPhase = writePhase
+        }
+      }
+      const buttonLabelKey = `${statusDisplay}:${buttonLabel}`
+
+      const reviewLabels = (status.reviewCodes ?? []).map((code) => healthLabel(tr, code)).filter(Boolean)
+      let statusText = tr('menu.statusEmpty')
+      if (write?.phase === 'writing') statusText = tr('menu.statusWriting', { title: write.title || '…' })
+      else if (write?.phase === 'success') statusText = tr('menu.statusSuccess', { title: write.title || '…' })
+      else if (write?.phase === 'failed') statusText = tr('menu.statusFailed')
+      else if (status.phase === 'loading') statusText = tr('loading')
+      else if (status.phase === 'error') statusText = tr('menu.statusFailed')
+      else if (status.enabled === false) statusText = tr('menu.statusDisabled')
+      else if (!status.exists) statusText = tr('menu.statusMissing')
+      else if (status.entries === 0) statusText = tr('menu.statusEmpty')
+      else {
+        const time = formatTime(status.updatedAt)
+        statusText = time === ''
+          ? tr('menu.statusReadyNoTime', { count: status.entries })
+          : tr('menu.statusReady', { count: status.entries, time })
+      }
+
+      const submitRemember = async () => {
+        const value = rememberText.replace(/\s+/g, ' ').trim()
+        if (value === '') {
+          setRememberError(tr('menu.rememberEmpty'))
+          return
+        }
+        setRememberError('')
+        const ok = await copyAndFlash(tr('menu.rememberPrompt', { text: value }), 'menu.copiedRemember')
+        if (ok) {
+          setRememberText('')
+          setRememberOpen(false)
+        }
+      }
+
+      const closeThenOpen = () => {
+        closeMenu()
+        if (typeof open === 'function') open()
+      }
+
+      const menuNode = menuPhase === 'closed'
+        ? null
+        : h('div', {
+          ref: menuRef,
+          className: 'fm-hmenu',
+          role: 'menu',
+          'aria-label': tr('menu.label'),
+          'data-open': menuPhase === 'open' ? 'true' : (menuPhase === 'closing' ? 'closing' : 'false'),
+          style: menuPos !== null
+            ? { position: 'fixed', top: `${menuPos.top}px`, right: `${menuPos.right}px`, zIndex: 1200 }
+            : undefined,
+        },
+        h('div', { className: 'fm-hmenu-status', role: 'status', 'aria-live': 'polite' },
+          h('span', { className: `fm-hmenu-status-dot`, 'data-state': dotState, 'aria-hidden': 'true' }),
+          h('span', { className: 'fm-hmenu-status-text' }, statusText),
+        ),
+        h('div', { className: 'fm-hmenu-sep', role: 'separator' }),
+        h('button', { type: 'button', role: 'menuitem', className: 'fm-hmenu-item', onClick: closeThenOpen },
+          h(Icon, { name: 'layers', size: 14 }),
+          h('span', { className: 'fm-hmenu-item-label' }, tr('menu.open')),
+        ),
+        h('button', {
+          type: 'button',
+          role: 'menuitem',
+          className: 'fm-hmenu-item',
+          disabled: sessionBlank,
+          title: sessionBlank ? tr('menu.sedimentBlank') : undefined,
+          onClick: async () => {
+            if (sessionBlank) return
+            await copyAndFlash(tr('menu.sedimentPrompt'), 'menu.copiedSediment')
+          },
+        },
+          h(Icon, { name: 'send', size: 14 }),
+          h('span', { className: 'fm-hmenu-item-label' },
+            tr('menu.sediment'),
+            sessionBlank ? h('span', { className: 'fm-hmenu-item-sub' }, tr('menu.sedimentBlank')) : null,
+          ),
+        ),
+        h('button', {
+          type: 'button',
+          role: 'menuitem',
+          className: 'fm-hmenu-item',
+          'aria-expanded': rememberOpen ? 'true' : 'false',
+          onClick: () => { setRememberOpen((value) => !value); setRememberError('') },
+        },
+          h(Icon, { name: 'copy', size: 14 }),
+          h('span', { className: 'fm-hmenu-item-label' }, tr('menu.remember')),
+        ),
+        rememberOpen
+          ? h('div', { className: 'fm-hmenu-form' },
+            h('input', {
+              ref: inputRef,
+              type: 'text',
+              className: 'fm-hmenu-input',
+              value: rememberText,
+              placeholder: tr('menu.rememberPlaceholder'),
+              'aria-label': tr('menu.rememberPlaceholder'),
+              onChange: (event) => { setRememberText(String(event?.target?.value ?? '')); if (rememberError !== '') setRememberError('') },
+              onKeyDown: (event) => {
+                if (event?.key === 'Enter') {
+                  event.preventDefault()
+                  submitRemember()
+                }
+              },
+            }),
+            h('button', { type: 'button', className: 'fm-hmenu-submit', onClick: submitRemember }, tr('menu.rememberSubmit')),
+          )
+          : null,
+        rememberOpen && rememberError !== ''
+          ? h('div', { className: 'fm-hmenu-copied', style: { color: 'var(--dsw-alias-state-error-primary,#cf222e)' }, role: 'alert' }, rememberError)
+          : null,
+        canCreate
+          ? h('div', { className: 'fm-hmenu-create' },
+            h('div', { className: 'fm-hmenu-create-row' },
+              h(Icon, { name: 'book', size: 13 }),
+              h('span', null, tr('menu.statusMissing')),
+            ),
+            h('div', { className: 'fm-hmenu-create-hint' }, tr('menu.createHint')),
+            h('div', { className: 'fm-hmenu-create-actions' },
+              h('button', {
+                type: 'button',
+                className: 'fm-btn primary fm-hmenu-create-btn',
+                onClick: closeThenOpen,
+              }, h(Icon, { name: 'book', size: 12 }), tr('menu.createOpen')),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost fm-hmenu-create-btn',
+                onClick: async () => {
+                  await copyAndFlash(createPrompt(tr, activeWorkspace), 'menu.createCopied')
+                },
+              }, h(Icon, { name: 'copy', size: 12 }), tr('menu.createCopy')),
+            ),
+          )
+          : null,
+        status.reviewCodes.length > 0
+          ? h('div', { className: 'fm-hmenu-tidy' },
+            h('div', { className: 'fm-hmenu-tidy-row' },
+              h(Icon, { name: 'alert', size: 13 }),
+              h('span', null, tr('menu.statusTidy', { count: status.reviewCodes.length })),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost fm-hmenu-tidy-btn',
+              onClick: async () => {
+                await copyAndFlash(tidyPrompt(tr, activeWorkspace, reviewLabels), 'tidy.copied')
+              },
+            }, h(Icon, { name: 'copy', size: 12 }), tr('menu.tidy')),
+          )
+          : null,
+        copiedHint !== ''
+          ? h('div', { className: 'fm-hmenu-copied', role: 'status', 'aria-live': 'polite' }, tr(copiedHint))
+          : null,
+        )
+
+      const popup = guideOpen
+        ? h('div', {
+          className: 'fm-onboard',
+          role: 'dialog',
+          'aria-label': tr('onboard.title'),
+          style: Portal !== null ? { position: 'fixed', top: `${portalPos?.top ?? 64}px`, right: `${portalPos?.right ?? 24}px`, zIndex: 1200 } : undefined,
+        },
+        h('div', { className: 'fm-onboard-title' }, tr('onboard.title')),
+        h('div', { className: 'fm-onboard-text' }, tr('onboard.text')),
+        h('div', { className: 'fm-onboard-actions' },
+          h('button', { type: 'button', className: 'fm-btn', onClick: goSettings }, tr('onboard.goSettings')),
+          h('button', { type: 'button', className: 'fm-btn ghost', onClick: dismiss }, tr('onboard.dismiss')),
+        ),
+        )
+        : null
+      return h('span', { className: 'fm-hbtn-wrap', ref: anchorRef },
+        h('button', {
+          type: 'button',
+          className: 'fm-hbtn',
+          title: tr('menu.label'),
+          'aria-label': tr('menu.label'),
+          'aria-haspopup': 'menu',
+          'aria-expanded': menuPhase === 'open' || menuPhase === 'opening' ? 'true' : 'false',
+          'data-display': statusDisplay,
+          'data-phase': buttonPhase,
+          'data-label': buttonLabel,
+          onClick: toggleMenu,
+        },
+        h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),
+        h('span', { className: 'fm-hbtn-label' },
+          buttonFace !== null
+            ? kaomojiFaceNode(buttonFace)
+            : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel),
+        ),
+        h('span', { className: 'fm-hbtn-chevron', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
+        ),
+        Portal !== null && popup !== null ? h(Portal, null, popup) : popup,
+        menuNode !== null ? (Portal !== null ? h(Portal, null, menuNode) : menuNode) : null,
+      )
+    }
+
+    /** 侧栏入口图标：书签式记忆图标，跟随主题前景色。 */
+    function MemoryIcon({ size = 16 }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+      },
+      h('path', { d: 'M6 3.5h9.5L19 7v13.5H6z' }),
+      h('path', { d: 'M15 3.5V7h4' }),
+      h('path', { d: 'M9 12h7M9 15.5h7M9 18h4' }),
+      )
+    }
+

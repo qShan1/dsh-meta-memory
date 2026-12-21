@@ -79,6 +79,37 @@ test('安装/卸载/doctor：临时 profile 可安装、自检并卸载，保留
   }
 })
 
+test('doctor：npm 包安装模式应识别 profile 内的同版本真实包目录，版本不一致时给出提示', () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-doctor-npm-'))
+  const profile = join(sandbox, 'profile')
+  const installedDir = join(profile, 'node_modules', 'dsh-meta-memory')
+  mkdirSync(installedDir, { recursive: true })
+  const sourcePkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({
+    name: 'temp-dsh-profile',
+    dependencies: { 'dsh-meta-memory': sourcePkg.version },
+    dsh: { profile: { bundles: ['dsh-meta-memory'] } },
+  }, null, 2) + '\n', 'utf8')
+  const writeInstalledPkg = (version) => writeFileSync(join(installedDir, 'package.json'), JSON.stringify({
+    name: 'dsh-meta-memory',
+    version,
+  }, null, 2) + '\n', 'utf8')
+  try {
+    writeInstalledPkg(sourcePkg.version)
+    const ok = runScript('doctor.mjs', ['--profile', profile])
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr)
+    assert.ok(ok.stdout.includes('全部通过'), ok.stdout)
+    assert.ok(ok.stdout.includes('npm 包'), ok.stdout)
+
+    writeInstalledPkg('0.0.0-mismatch')
+    const mismatch = runScript('doctor.mjs', ['--profile', profile])
+    assert.notEqual(mismatch.status, 0, mismatch.stdout + mismatch.stderr)
+    assert.ok(mismatch.stdout.includes('版本不一致'), mismatch.stdout)
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+})
+
 test('安装/卸载：profile JSON 损坏时返回可读错误，不改动原文件', () => {
   const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-scripts-bad-'))
   const profile = join(sandbox, 'profile')

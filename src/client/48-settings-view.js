@@ -1,0 +1,823 @@
+    function SettingsView(props) {
+      const t = props.t
+      const prefs = normalizePrefs(props.prefs)
+      const update = typeof props.updatePrefs === 'function' ? props.updatePrefs : () => {}
+      const globalStatusDisplay = normalizeStatusDisplay(
+        typeof props.globalStatusDisplay === 'string'
+          ? props.globalStatusDisplay
+          : readGlobalUiPrefs().statusDisplay,
+      )
+      const changeGlobalStatusDisplay = typeof props.onChangeGlobalStatusDisplay === 'function'
+        ? props.onChangeGlobalStatusDisplay
+        : () => {}
+      const globalNeuralFlow = typeof props.globalNeuralFlow === 'boolean'
+        ? props.globalNeuralFlow
+        : readGlobalUiPrefs().neuralFlow !== false
+      const changeGlobalNeuralFlow = typeof props.onChangeGlobalNeuralFlow === 'function'
+        ? props.onChangeGlobalNeuralFlow
+        : () => {}
+      const saveSettings = typeof props.onSaveSettings === 'function' ? props.onSaveSettings : () => {}
+      const saveProjectSettings = typeof props.onSaveProjectSettings === 'function' ? props.onSaveProjectSettings : () => {}
+      const initializeProject = typeof props.onInitialize === 'function' ? props.onInitialize : () => {}
+      const deleteProjectMemory = typeof props.onDeleteMemory === 'function' ? props.onDeleteMemory : () => {}
+      const busy = props.settingsBusy === true
+      const projectBusy = props.projectSettingsBusy === true
+      const initializeBusy = props.initializeBusy === true
+      const status = props.status ?? {}
+      const habits = props.habits ?? {}
+      const projectSettings = props.projectSettings && typeof props.projectSettings === 'object'
+        ? props.projectSettings
+        : { enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
+      const savedCustom = typeof projectSettings.customGuidance === 'string' ? projectSettings.customGuidance : ''
+      const [customDraftState, setCustomDraft] = useState(savedCustom)
+      useEffect(() => { setCustomDraft(savedCustom) }, [savedCustom, props.workspace])
+      const customDraft = typeof customDraftState === 'string' ? customDraftState : savedCustom
+      const savedExtra = typeof projectSettings.extraGuidance === 'string' ? projectSettings.extraGuidance : ''
+      const [extraDraftState, setExtraDraft] = useState(savedExtra)
+      useEffect(() => { setExtraDraft(savedExtra) }, [savedExtra, props.workspace])
+      const extraDraft = typeof extraDraftState === 'string' ? extraDraftState : savedExtra
+      const [tidyCopied, setTidyCopied] = useState('')
+      useEffect(() => {
+        if (!tidyCopied) return undefined
+        const timer = setTimeout(() => setTidyCopied(''), 1800)
+        return () => clearTimeout(timer)
+      }, [tidyCopied])
+      const flashTimerRef = useRef(null)
+      useEffect(() => () => {
+        if (flashTimerRef.current !== null) {
+          clearTimeout(flashTimerRef.current)
+          flashTimerRef.current = null
+        }
+      }, [])
+      const uiLocale = props.uiLocale === 'zh' || props.uiLocale === 'en' ? props.uiLocale : 'auto'
+      const changeUiLocale = typeof props.onChangeUiLocale === 'function' ? props.onChangeUiLocale : () => {}
+      const memoryLanguage = ['auto', 'zh', 'en'].includes(projectSettings.memoryLanguage) ? projectSettings.memoryLanguage : 'auto'
+      const captureMode = projectSettings.captureMode === 'explicit' ? 'explicit' : 'standard'
+      const decayEnabled = projectSettings.decayEnabled !== false
+      const tidyReminderDays = [0, 7, 10, 14, 30].includes(Number(projectSettings.tidyReminderDays))
+        ? Number(projectSettings.tidyReminderDays)
+        : 10
+      const subagentMode = ['readonly', 'off', 'inherit'].includes(status.subagentMode) ? status.subagentMode : 'readonly'
+      const on = (value) => value === true
+      function row(key, label, hint, control) {
+        return h('div', { className: 'fm-set-row', key },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, label),
+            hint ? h('div', { className: 'fm-set-hint' }, hint) : null,
+          ),
+          control,
+        )
+      }
+      function toggleRow(key, label, hint, checked, onChange, disabled = false) {
+        return row(key, label, hint, h('button', {
+          type: 'button',
+          role: 'switch',
+          className: 'fm-switch',
+          'aria-checked': checked ? 'true' : 'false',
+          'aria-label': label,
+          disabled: disabled || busy,
+          onClick: () => { if (!disabled && !busy) onChange(!checked) },
+        }))
+      }
+      function statusItem(key, label, enabled, textOn, textOff) {
+        return h('div', { className: 'fm-status-item', key },
+          h('span', null, label),
+          h('span', { className: `fm-status-value${enabled ? '' : ' off'}` },
+            h(Icon, { name: enabled ? 'check' : 'close', size: 12 }),
+            enabled ? textOn : textOff,
+          ),
+        )
+      }
+      const accentOptions = [
+        ['theme', 'settings.accentTheme'],
+        ['violet', 'settings.accentViolet'],
+        ['amber', 'settings.accentAmber'],
+      ]
+      const motionDetail = prefs.motion === 'full'
+      const motionRows = [
+        ['motionCards', 'settings.motionCards'],
+        ['motionTabs', 'settings.motionTabs'],
+        ['motionButtons', 'settings.motionButtons'],
+        ['motionLoading', 'settings.motionLoading'],
+        ['motionToast', 'settings.motionToast'],
+      ]
+      const budget = Number.isFinite(status.maxInjectChars) ? status.maxInjectChars : 600
+      const budgetPresets = [400, 600, 800, 1200, 2000]
+      const projectMemoryLimit = Number.isFinite(projectSettings.memoryLimitChars) ? projectSettings.memoryLimitChars : 0
+      const memoryLimitPresets = [0, 4000, 8000, 16000]
+      const scenePresets = [
+        ['general', 'settings.sceneGeneral', 'settings.sceneDescGeneral'],
+        ['dev', 'settings.sceneDev', 'settings.sceneDescDev'],
+        ['chat', 'settings.sceneChat', 'settings.sceneDescChat'],
+        ['custom', 'settings.sceneCustom', 'settings.sceneDescCustom'],
+      ]
+      const scene = scenePresets.some(([value]) => value === projectSettings.scene) ? projectSettings.scene : 'general'
+      const currentSceneDesc = scenePresets.find(([value]) => value === scene)?.[2] ?? 'settings.sceneDescGeneral'
+      const hasWorkspace = typeof props.workspace === 'string' && props.workspace !== ''
+      const habitState = on(status.autoHabits)
+        ? (habits.exists === true && habits.chars > 0
+          ? t('settings.habitsStoreOn', { chars: habits.chars })
+          : t('settings.habitsStoreEmpty'))
+        : t('settings.habitsStoreOff')
+      const projectAutoHabits = projectSettings.autoHabits === true
+      const projectAutoEvolve = projectSettings.autoEvolve === true
+      const projectHabitState = projectAutoHabits
+        ? (habits.exists === true && habits.chars > 0
+          ? t('settings.habitsStoreOn', { chars: habits.chars })
+          : t('settings.habitsStoreEmpty'))
+        : t('settings.habitsStoreOff')
+      const projectCard = typeof props.workspace === 'string' && props.workspace !== ''
+        ? h('div', { className: 'fm-card fm-anim' },
+          h('div', { className: 'fm-card-head' },
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), t('settings.project')),
+          ),
+          h('div', { className: 'fm-meta' },
+            h('span', null, `${t('settings.projectFile')} ${props.file || 'PROJECT_MEMORY.md'}`),
+          ),
+          h('div', { className: 'fm-path-box' },
+            h('span', { className: 'fm-path-text', title: props.workspace }, props.workspace),
+            h('button', {
+              type: 'button',
+              className: `fm-btn ghost${props.copiedKey === 'path' ? ' done' : ''}`,
+              onClick: () => { if (typeof props.onCopyPath === 'function') props.onCopyPath() },
+            }, h(Icon, { name: props.copiedKey === 'path' ? 'check' : 'copy', size: 12 }),
+            props.copiedKey === 'path' ? t('action.copied') : t('action.copy')),
+          ),
+        )
+        : null
+      const budgetRow = h('div', { className: 'fm-set-row', key: 'budget' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.budget')),
+          h('div', { className: 'fm-set-hint' }, t('settings.budgetHint')),
+          h('div', { className: 'fm-preset-row' },
+            ...budgetPresets.map((value) => h('button', {
+              key: value,
+              type: 'button',
+              className: `fm-preset${budget === value ? ' on' : ''}`,
+              disabled: busy,
+              onClick: () => { if (!busy && budget !== value) saveSettings({ maxInjectChars: value }) },
+            }, String(value))),
+          ),
+        ),
+        h('div', { className: 'fm-budget' },
+          h('input', {
+            key: `budget-${budget}`,
+            type: 'number',
+            className: 'fm-input fm-num',
+            min: 200,
+            max: 4000,
+            step: 50,
+            defaultValue: String(budget),
+            disabled: busy,
+            'aria-label': t('settings.budget'),
+            onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+            onBlur: (event) => {
+              if (busy) return
+              const raw = Number(event?.target?.value)
+              const next = Number.isFinite(raw) ? Math.max(200, Math.min(4000, Math.round(raw))) : budget
+              if (next !== budget) saveSettings({ maxInjectChars: next })
+              else if (event?.target) event.target.value = String(next)
+            },
+          }),
+          h('span', { className: 'fm-budget-unit' }, t('settings.charsUnit')),
+        ),
+      )
+      const sceneRow = h('div', { className: 'fm-set-row', key: 'scene' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.scene')),
+          h('div', { className: 'fm-set-hint' }, t('settings.sceneHint')),
+          h('div', { className: 'fm-preset-row' },
+            ...scenePresets.map(([value, labelKey]) => h('button', {
+              key: value,
+              type: 'button',
+              className: `fm-preset${scene === value ? ' on' : ''}`,
+              disabled: busy || projectBusy,
+              onClick: () => { if (!busy && !projectBusy && scene !== value) saveProjectSettings({ scene: value }) },
+            }, t(labelKey))),
+          ),
+          h('div', { className: 'fm-scene-desc' }, t(currentSceneDesc)),
+        ),
+      )
+      const customDraftClean = customDraft.replace(/\s+/g, ' ').trim()
+      const customChanged = customDraftClean !== savedCustom
+      const customRow = scene === 'custom'
+        ? h('div', { className: 'fm-set-row fm-set-row-col', key: 'customGuidance' },
+            h('div', { className: 'fm-set-info' },
+              h('div', { className: 'fm-set-label' }, t('settings.sceneCustomLabel')),
+              h('div', { className: 'fm-set-hint' }, t('settings.sceneDescCustom')),
+            ),
+            h('textarea', {
+              className: 'fm-input fm-textarea',
+              rows: 2,
+              maxLength: 240,
+              value: customDraft,
+              placeholder: t('settings.sceneCustomPlaceholder'),
+              disabled: busy || projectBusy,
+              'aria-label': t('settings.sceneCustomLabel'),
+              onChange: (event) => { if (event?.target) setCustomDraft(String(event.target.value)) },
+              onKeyDown: (event) => {
+                if (event?.key === 'Enter' && (event.ctrlKey || event.metaKey) && customChanged && !busy && !projectBusy) {
+                  event.preventDefault()
+                  saveProjectSettings({ customGuidance: customDraft })
+                }
+              },
+            }),
+            h('div', { className: 'fm-scene-custom-foot' },
+              h('span', { className: 'fm-set-hint' }, `${Array.from(customDraftClean).length}/240`),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost',
+                disabled: busy || projectBusy || !customChanged,
+                onClick: () => { if (!busy && !projectBusy && customChanged) saveProjectSettings({ customGuidance: customDraft }) },
+              }, t('action.save')),
+            ),
+          )
+        : null
+      const projectEnabled = projectSettings.enabled !== false
+      const enabledRow = h('div', { className: 'fm-set-row', key: 'projectEnabled' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.projectEnabled')),
+          h('div', { className: 'fm-set-hint' }, t('settings.projectEnabledHint')),
+          projectEnabled ? null : h('div', { className: 'fm-set-hint fm-set-warn' }, t('settings.projectDisabledHint')),
+        ),
+        h('button', {
+          type: 'button',
+          role: 'switch',
+          className: 'fm-switch',
+          'aria-checked': projectEnabled ? 'true' : 'false',
+          'aria-label': t('settings.projectEnabled'),
+          disabled: busy || projectBusy,
+          onClick: () => { if (!busy && !projectBusy) saveProjectSettings({ enabled: !projectEnabled }) },
+        }),
+      )
+      const initializeRow = props.hasMemory === false
+        ? h('div', { className: 'fm-set-row', key: 'initialize' },
+            h('div', { className: 'fm-set-info' },
+              h('div', { className: 'fm-set-label' }, t('settings.initialize')),
+              h('div', { className: 'fm-set-hint' }, t('settings.initializeHint')),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn',
+              disabled: busy || projectBusy || initializeBusy,
+              onClick: () => { if (!busy && !projectBusy && !initializeBusy) initializeProject() },
+            }, initializeBusy ? t('settings.initializing') : t('settings.initialize')),
+          )
+        : null
+      const extraDraftClean = extraDraft.replace(/\s+/g, ' ').trim()
+      const extraChanged = extraDraftClean !== savedExtra
+      const memoryLanguageRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'memoryLanguage' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.memoryLanguage')),
+          h('div', { className: 'fm-set-hint' }, t('settings.memoryLanguageHint')),
+        ),
+        h(SettingSegmented, {
+          label: t('settings.memoryLanguage'),
+          value: memoryLanguage,
+          options: [
+            { value: 'auto', label: t('settings.memoryLanguageAuto') },
+            { value: 'zh', label: t('settings.memoryLanguageZh') },
+            { value: 'en', label: t('settings.memoryLanguageEn') },
+          ],
+          onChange: (value) => { if (!busy && !projectBusy && memoryLanguage !== value) saveProjectSettings({ memoryLanguage: value }) },
+        }),
+      )
+      const extraGuidanceRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'extraGuidance' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.extraGuidance')),
+          h('div', { className: 'fm-set-hint' }, t('settings.extraGuidanceHint')),
+        ),
+        h('textarea', {
+          className: 'fm-input fm-textarea',
+          rows: 2,
+          maxLength: 240,
+          value: extraDraft,
+          placeholder: t('settings.extraGuidancePlaceholder'),
+          disabled: busy || projectBusy,
+          'aria-label': t('settings.extraGuidance'),
+          onChange: (event) => { if (event?.target) setExtraDraft(String(event.target.value)) },
+          onKeyDown: (event) => {
+            if (event?.key === 'Enter' && (event.ctrlKey || event.metaKey) && extraChanged && !busy && !projectBusy) {
+              event.preventDefault()
+              saveProjectSettings({ extraGuidance: extraDraft })
+            }
+          },
+        }),
+        h('div', { className: 'fm-scene-custom-foot' },
+          h('span', { className: 'fm-set-hint' }, `${Array.from(extraDraftClean).length}/240`),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost',
+            disabled: busy || projectBusy || !extraChanged,
+            onClick: () => { if (!busy && !projectBusy && extraChanged) saveProjectSettings({ extraGuidance: extraDraft }) },
+          }, t('action.save')),
+        ),
+      )
+      const captureModeRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'captureMode' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.captureMode')),
+          h('div', { className: 'fm-set-hint' }, t('settings.captureModeHint')),
+        ),
+        h(SettingSegmented, {
+          label: t('settings.captureMode'),
+          value: captureMode,
+          options: [
+            { value: 'standard', label: t('settings.captureStandard') },
+            { value: 'explicit', label: t('settings.captureExplicit') },
+          ],
+          onChange: (value) => { if (!busy && !projectBusy && captureMode !== value) saveProjectSettings({ captureMode: value }) },
+        }),
+      )
+      const subagentModeRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'subagentMode' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.subagent')),
+          h('div', { className: 'fm-set-hint' }, t('settings.subagentHint')),
+          h('div', { className: 'fm-set-hint' }, t(subagentMode === 'off'
+            ? 'settings.subagentDescOff'
+            : (subagentMode === 'inherit' ? 'settings.subagentDescInherit' : 'settings.subagentDescReadonly'))),
+        ),
+        h(SettingSegmented, {
+          label: t('settings.subagent'),
+          value: subagentMode,
+          options: [
+            { value: 'readonly', label: t('settings.subagentReadonly') },
+            { value: 'off', label: t('settings.subagentOff') },
+            { value: 'inherit', label: t('settings.subagentInherit') },
+          ],
+          onChange: (value) => { if (!busy && subagentMode !== value) saveSettings({ subagentMode: value }) },
+        }),
+      )
+      const tidyPresets = [
+        { id: 'standard', icon: 'wrench', title: t('settings.tidyPresetStandard'), hint: t('settings.tidyPresetStandardHint') },
+        { id: 'slim', icon: 'flow', title: t('settings.tidyPresetSlim'), hint: t('settings.tidyPresetSlimHint') },
+        { id: 'conflict', icon: 'alert', title: t('settings.tidyPresetConflict'), hint: t('settings.tidyPresetConflictHint') },
+        { id: 'handoff', icon: 'book', title: t('settings.tidyPresetHandoff'), hint: t('settings.tidyPresetHandoffHint') },
+      ]
+      const tidyWorkspace = props.workspace || ''
+      const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
+        h('div', { className: 'fm-card-head' },
+          h('div', null,
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt')),
+            h('p', { className: 'fm-card-sub' }, t('settings.tidyPromptHint')),
+          ),
+          h('span', { className: 'fm-badge' }, t('settings.tidyPresetCount', { count: tidyPresets.length })),
+        ),
+        h('div', { className: 'fm-tidy-list' },
+          ...tidyPresets.map((preset) => {
+            const copied = tidyCopied === preset.id
+            return h('div', { className: 'fm-tidy-row', key: preset.id },
+              h('div', { className: 'fm-tidy-info' },
+                h('div', { className: 'fm-tidy-title' }, h(Icon, { name: preset.icon, size: 12 }), preset.title),
+                h('div', { className: 'fm-tidy-hint' }, preset.hint),
+              ),
+              h('button', {
+                type: 'button',
+                className: `fm-btn ghost fm-tidy-btn${copied ? ' done' : ''}`,
+                'aria-label': `${preset.title} · ${copied ? t('action.copied') : t('action.copy')}`,
+                onClick: async () => {
+                  const mode = await deliverPrompt(tidyPresetPrompt(t, preset.id, tidyWorkspace))
+                  if (mode !== 'failed') setTidyCopied(preset.id)
+                },
+              }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), copied ? t('action.copied') : t('action.copy')),
+            )
+          }),
+        ),
+      )
+      const projectSettingsCard = hasWorkspace
+        ? h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
+                h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsHint')),
+              ),
+            ),
+            enabledRow,
+            initializeRow,
+            sceneRow,
+            customRow,
+            h('div', { className: 'fm-set-group', key: 'memory-personalization' }, t('settings.memoryPersonalization')),
+            h('div', { className: 'fm-set-group-hint', key: 'memory-personalization-hint' }, t('settings.memoryPersonalizationHint')),
+            memoryLanguageRow,
+            extraGuidanceRow,
+            captureModeRow,
+            h('div', { className: 'fm-set-group', key: 'decay' }, t('settings.decayGroup')),
+            toggleRow('decayEnabled', t('settings.decayEnabled'), t('settings.decayHint'),
+              decayEnabled,
+              (value) => saveProjectSettings({ decayEnabled: value }),
+              projectBusy,
+            ),
+            row('tidyReminderDays', t('settings.tidyReminderDays'), t('settings.tidyReminderDaysHint'),
+              h(SettingSegmented, {
+                label: t('settings.tidyReminderDays'),
+                value: String(tidyReminderDays),
+                options: [0, 7, 10, 14, 30].map((value) => ({ value: String(value), label: t(`settings.tidyReminder.${value}`) })),
+                onChange: (value) => {
+                  const next = Number(value)
+                  if (!projectBusy && Number.isFinite(next) && next !== tidyReminderDays) saveProjectSettings({ tidyReminderDays: next })
+                },
+              }),
+            ),
+            h('div', { className: 'fm-set-group', key: 'danger' }, t('settings.dangerZone')),
+            h(DeleteMemoryRow, { key: 'deleteMemory', t, onDelete: deleteProjectMemory }),
+          )
+        : h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
+                h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsHint')),
+              ),
+            ),
+            h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsNoProject')),
+          )
+      const projectHabitsCard = hasWorkspace
+        ? h('div', { className: 'fm-card fm-anim fm-project-habits', key: 'projectHabits', id: 'fm-set-project-habits' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.projectHabits')),
+                h('p', { className: 'fm-card-sub' }, t('settings.projectHabitsHint')),
+              ),
+              h('span', { className: 'fm-badge' }, projectHabitState),
+            ),
+            toggleRow('projectAutoHabits', t('settings.projectAutoHabits'), t('settings.projectAutoHabitsHint'),
+              projectAutoHabits,
+              (value) => saveProjectSettings({ autoHabits: value }),
+              projectBusy,
+            ),
+            toggleRow('projectAutoEvolve', t('settings.projectAutoEvolve'), t('settings.projectAutoEvolveHint'),
+              projectAutoEvolve,
+              (value) => saveProjectSettings({ autoEvolve: value }),
+              projectBusy,
+            ),
+            h('div', { className: 'fm-set-row', key: 'projectMemoryLimit' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.projectMemoryLimit')),
+                h('div', { className: 'fm-set-hint' }, t('settings.projectMemoryLimitHint')),
+                h('div', { className: 'fm-preset-row' },
+                  ...memoryLimitPresets.map((value) => h('button', {
+                    key: value,
+                    type: 'button',
+                    className: `fm-preset${projectMemoryLimit === value ? ' on' : ''}`,
+                    disabled: busy || projectBusy,
+                    onClick: () => { if (!busy && !projectBusy && projectMemoryLimit !== value) saveProjectSettings({ memoryLimitChars: value }) },
+                  }, value === 0 ? t('settings.unlimited') : String(value))),
+                ),
+              ),
+              h('div', { className: 'fm-budget' },
+                h('input', {
+                  key: `project-memory-limit-${projectMemoryLimit}`,
+                  type: 'number',
+                  className: 'fm-input fm-num',
+                  min: 0,
+                  max: 100000,
+                  step: 1000,
+                  defaultValue: String(projectMemoryLimit),
+                  disabled: busy || projectBusy,
+                  'aria-label': t('settings.projectMemoryLimit'),
+                  onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+                  onBlur: (event) => {
+                    if (busy || projectBusy) return
+                    const raw = Number(event?.target?.value)
+                    const next = Number.isFinite(raw) ? Math.max(0, Math.min(100000, Math.round(raw))) : projectMemoryLimit
+                    if (next !== projectMemoryLimit) saveProjectSettings({ memoryLimitChars: next })
+                    else if (event?.target) event.target.value = String(next)
+                  },
+                }),
+                h('span', { className: 'fm-budget-unit' }, t('settings.charsUnit')),
+              ),
+            ),
+            h('div', { className: 'fm-habit-line' },
+              h(Icon, { name: 'book', size: 13 }),
+              h('span', null, t('settings.projectHabitsPathHint')),
+            ),
+            h(HabitsManager, {
+              t,
+              scope: 'project',
+              buildParams: props.buildParams,
+              onChanged: props.onHabitsChanged,
+            }),
+          )
+        : null
+      const appearanceCard = hasWorkspace
+        ? h('div', { className: 'fm-card fm-anim' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
+                h('p', { className: 'fm-card-sub' }, props.subtitle || t('settings.subtitle')),
+                h('div', { className: 'fm-prefs-scope', title: props.workspace }, t('settings.prefsScope'), h('span', { className: 'fm-prefs-path' }, props.workspace)),
+              ),
+            ),
+            row('defaultTab', t('settings.defaultTab'), t('settings.defaultTabHint'),
+              h(SettingSegmented, {
+                label: t('settings.defaultTab'),
+                value: prefs.defaultTab,
+                options: [
+                  { value: 'overview', label: t('tab.overview') },
+                  { value: 'handoff', label: t('tab.handoff') },
+                  { value: 'tree', label: t('tab.tree') },
+                ],
+                onChange: (value) => update({ defaultTab: value }),
+              }),
+            ),
+            row('density', t('settings.density'), '',
+              h(SettingSegmented, {
+                label: t('settings.density'),
+                value: prefs.density,
+                options: [
+                  { value: 'comfortable', label: t('settings.densityComfortable') },
+                  { value: 'compact', label: t('settings.densityCompact') },
+                ],
+                onChange: (value) => update({ density: value }),
+              }),
+            ),
+            row('motion', t('settings.motion'), t('settings.motionHint'),
+              h(SettingSegmented, {
+                label: t('settings.motion'),
+                value: prefs.motion,
+                options: [
+                  { value: 'full', label: t('settings.motionFull') },
+                  { value: 'reduced', label: t('settings.motionReduced') },
+                ],
+                onChange: (value) => update({ motion: value }),
+              }),
+            ),
+            ...motionRows.map(([key, labelKey]) => toggleRow(
+              key,
+              t(labelKey),
+              motionDetail ? '' : t('settings.motionDisabledHint'),
+              prefs[key],
+              (value) => update({ [key]: value }),
+              !motionDetail,
+            )),
+            row('accent', t('settings.accent'), '',
+              h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
+                ...accentOptions.map(([value, key]) => h('button', {
+                  key: value,
+                  type: 'button',
+                  role: 'radio',
+                  'aria-checked': prefs.accent === value ? 'true' : 'false',
+                  'data-swatch': value,
+                  className: `fm-swatch${prefs.accent === value ? ' on' : ''}`,
+                  onClick: () => update({ accent: value }),
+                }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
+              ),
+            ),
+            row('autoRefresh', t('settings.autoRefresh'), t('settings.autoRefreshHint'),
+              h('button', {
+                type: 'button',
+                role: 'switch',
+                className: 'fm-switch',
+                'aria-checked': prefs.autoRefresh ? 'true' : 'false',
+                'aria-label': t('settings.autoRefresh'),
+                onClick: () => update({ autoRefresh: !prefs.autoRefresh }),
+              }),
+            ),
+          )
+        : h('div', { className: 'fm-card fm-anim' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
+                h('p', { className: 'fm-card-sub' }, props.subtitle || t('settings.subtitle')),
+              ),
+            ),
+            h('p', { className: 'fm-card-sub' }, t('settings.prefsNoProject')),
+          )
+      const languageCard = h('div', { className: 'fm-card fm-anim fm-lang-card', id: 'fm-set-language' },
+        h('div', { className: 'fm-card-head' },
+          h('div', null,
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'globe', size: 14 }), t('settings.language')),
+            h('p', { className: 'fm-card-sub' }, t('settings.languageHint')),
+          ),
+        ),
+        row('language', t('settings.languageLabel'), '',
+          h(SettingSegmented, {
+            label: t('settings.languageLabel'),
+            value: uiLocale,
+            options: [
+              { value: 'auto', label: t('settings.languageAuto') },
+              { value: 'zh', label: t('settings.languageZh') },
+              { value: 'en', label: t('settings.languageEn') },
+            ],
+            onChange: (value) => changeUiLocale(value),
+          }),
+        ),
+      )
+      const statusDisplayKey = globalStatusDisplay === 'kaomoji'
+        ? 'settings.statusDisplayKaomoji'
+        : (globalStatusDisplay === 'status' ? 'settings.statusDisplayStatus' : 'settings.statusDisplayText')
+      const statusDescKey = globalStatusDisplay === 'kaomoji'
+        ? 'settings.statusDisplayDescKaomoji'
+        : (globalStatusDisplay === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')
+      const statusPreviewLabel = globalStatusDisplay === 'kaomoji'
+        ? kaomojiFaceNode(KAOMOJI_FACES[0])
+        : t('tab.memory')
+      const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
+        mode,
+        text: t(mode === 'kaomoji'
+          ? 'settings.statusDisplayDescKaomoji'
+          : (mode === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')),
+      }))
+      const statusDotLegendItems = [
+        ['ready', 'settings.statusLegendReady'],
+        ['writing', 'settings.statusLegendWriting'],
+        ['success', 'settings.statusLegendSuccess'],
+        ['failed', 'settings.statusLegendFailed'],
+        ['missing', 'settings.statusLegendMissing'],
+        ['empty', 'settings.statusLegendEmpty'],
+        ['disabled', 'settings.statusLegendDisabled'],
+      ]
+      const globalAppearanceCard = props.globalMode === true
+        ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('settings.globalAppearance')),
+                h('p', { className: 'fm-card-sub' }, t('settings.globalAppearanceHint')),
+              ),
+              h('span', { className: 'fm-badge' }, t(statusDisplayKey)),
+            ),
+            h('div', { className: 'fm-set-row fm-set-row-col', key: 'statusDisplay' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.statusDisplay')),
+                h('div', { className: 'fm-set-hint' }, t('settings.statusDisplayHint')),
+              ),
+              h(SettingSegmented, {
+                label: t('settings.statusDisplay'),
+                value: globalStatusDisplay,
+                options: [
+                  { value: 'text', label: t('settings.statusDisplayText') },
+                  { value: 'kaomoji', label: t('settings.statusDisplayKaomoji') },
+                  { value: 'status', label: t('settings.statusDisplayStatus') },
+                ],
+                onChange: (value) => { if (globalStatusDisplay !== value) changeGlobalStatusDisplay(value) },
+              }),
+            ),
+            h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
+              h('span', { className: 'fm-status-preview-pill' },
+                h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
+                h('span', { className: 'fm-status-preview-label' },
+                  h('span', {
+                    key: `${globalStatusDisplay}:${globalStatusDisplay === 'kaomoji' ? '-v-' : 'text'}`,
+                    className: 'fm-status-preview-label-in',
+                  }, statusPreviewLabel),
+                ),
+                h(Icon, { name: 'down', size: 11 }),
+              ),
+              h('div', { className: 'fm-status-preview-copy' },
+                h('div', { className: 'fm-status-preview-title' }, t('settings.statusPreview')),
+                h('div', { className: 'fm-status-copy-stack' },
+                  ...statusPreviewCopies.map((item) => h('div', {
+                    key: item.mode,
+                    className: `fm-status-preview-sub${item.mode === globalStatusDisplay ? ' is-on' : ''}`,
+                    'aria-hidden': item.mode === globalStatusDisplay ? 'false' : 'true',
+                  }, item.text)),
+                ),
+              ),
+            ),
+            h('p', { className: 'fm-card-sub fm-status-scope-note' }, t('settings.prefsNoProject')),
+            h('div', { className: 'fm-status-dot-legend', role: 'list', 'aria-label': t('settings.statusDotLegend') },
+              ...statusDotLegendItems.map(([state, labelKey]) => h('span', { className: 'fm-dot-legend-item', role: 'listitem', key: state },
+                h('span', { className: 'fm-hbtn-dot', 'data-state': state, 'aria-hidden': 'true' }),
+                t(labelKey),
+              )),
+            ),
+          )
+        : null
+      const supportQrs = [
+        { key: 'wechat', src: REWARD_QR_WECHAT_DATA_URL, label: t('settings.supportWechat'), alt: t('settings.supportWechatAlt') },
+        { key: 'alipay', src: REWARD_QR_ALIPAY_DATA_URL, label: t('settings.supportAlipay'), alt: t('settings.supportAlipayAlt') },
+      ]
+      const supportCard = h('details', { className: 'fm-support', key: 'support' },
+        h('summary', { className: 'fm-support-summary' },
+          h('span', { className: 'fm-support-heart', 'aria-hidden': 'true' }, h(Icon, { name: 'heart', size: 13 })),
+          h('span', { className: 'fm-support-label' }, t('settings.support')),
+          h('span', { className: 'fm-support-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
+        ),
+        h('div', { className: 'fm-support-panel' },
+          h('div', { className: 'fm-support-glow', 'aria-hidden': 'true' }),
+          h('div', { className: 'fm-support-text' },
+            h('div', { className: 'fm-support-title' }, t('settings.supportTitle')),
+            h('div', { className: 'fm-support-desc' }, t('settings.supportDesc')),
+          ),
+          h('div', { className: 'fm-support-qrs' }, supportQrs.map((item) => h('div', { className: 'fm-support-qr-box', key: item.key },
+            typeof item.src === 'string' && item.src !== ''
+              ? h('img', { className: 'fm-support-qr', src: item.src, alt: item.alt, width: 112, height: 112, loading: 'lazy' })
+              : h('div', { className: 'fm-support-qr fm-support-qr-empty', role: 'img', 'aria-label': item.alt }, item.alt),
+            h('div', { className: 'fm-support-qr-cap' },
+              h('span', { className: `fm-support-qr-dot fm-support-qr-dot-${item.key}`, 'aria-hidden': 'true' }),
+              item.label,
+            ),
+          ))),
+        ),
+      )
+      const globalMode = props.globalMode === true
+      const updatesCard = globalMode ? h(UpdatesCard, { t, uiLocale }) : null
+      // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
+      const globalHabitsSection = globalMode
+        ? h('div', { className: 'fm-set-subsection', id: 'fm-set-habits', key: 'globalHabits' },
+            h('div', { className: 'fm-set-group fm-set-group-row' },
+              h('span', { className: 'fm-set-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.habits')),
+              h('span', { className: 'fm-badge' }, habitState),
+            ),
+            h('div', { className: 'fm-set-group-hint' }, t('settings.habitsHint')),
+            toggleRow('autoHabits', t('settings.autoHabits'), t('settings.autoHabitsHint'),
+              on(status.autoHabits),
+              (value) => saveSettings({ autoHabits: value }),
+            ),
+            h('div', { className: 'fm-habit-line' },
+              h(Icon, { name: 'book', size: 13 }),
+              h('span', null, t('settings.habitsPathHint')),
+            ),
+            h(HabitsManager, { t, scope: 'global', onChanged: props.onHabitsChanged }),
+          )
+        : null
+      const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
+        h('div', { className: 'fm-card-head' },
+          h('div', null,
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.plugin')),
+            h('p', { className: 'fm-card-sub' }, t('settings.pluginHint')),
+          ),
+        ),
+        toggleRow('inject', t('settings.inject'), t('settings.injectHint'),
+          on(status.inject),
+          (value) => saveSettings({ inject: value }),
+        ),
+        toggleRow('tools', t('settings.tools'), t('settings.toolsHint'),
+          on(status.tools),
+          (value) => saveSettings({ tools: value }),
+        ),
+        budgetRow,
+        subagentModeRow,
+        globalHabitsSection,
+        h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
+      )
+      const scrollToSettingsSection = (id, event) => {
+        event?.preventDefault?.()
+        const root = event?.currentTarget?.closest?.('.fm-root')
+        const target = root && typeof root.querySelector === 'function' ? root.querySelector(`#${id}`) : null
+        if (!target || typeof target.scrollIntoView !== 'function') return
+        let reduced = false
+        try {
+          reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        } catch { /* 无法读取媒体查询时使用平滑滚动 */ }
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+        if (target.classList && typeof target.classList.add === 'function') {
+          target.classList.remove('fm-set-flash')
+          void target.offsetWidth
+          target.classList.add('fm-set-flash')
+          if (flashTimerRef.current !== null) clearTimeout(flashTimerRef.current)
+          flashTimerRef.current = setTimeout(() => {
+            flashTimerRef.current = null
+            target.classList.remove('fm-set-flash')
+          }, 1250)
+        }
+      }
+      const globalSectionNav = globalMode
+        ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
+          ...([
+            ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
+            ['fm-set-language', 'globe', 'settings.language'],
+            ['fm-set-plugin', 'shield', 'settings.plugin'],
+            ['fm-set-habits', 'flow', 'settings.habits'],
+            ['fm-set-project', 'book', 'settings.projectSettings'],
+            ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+          ]).map(([id, icon, labelKey]) => h('button', {
+            key: id,
+            type: 'button',
+            className: 'fm-set-nav-link',
+            onClick: (event) => scrollToSettingsSection(id, event),
+          }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
+        )
+        : null
+      const settingsMain = globalMode
+        ? [globalAppearanceCard, languageCard, tidyCopyCard]
+        : [projectSettingsCard, projectHabitsCard, pluginCard]
+      const settingsSide = globalMode
+        ? [pluginCard, projectSettingsCard]
+        : [languageCard, appearanceCard, tidyCopyCard, projectCard]
+      const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
+        typeof props.onBack === 'function'
+          ? h('button', {
+            type: 'button',
+            className: 'fm-btn ghost',
+            onClick: props.onBack,
+          }, h(Icon, { name: 'back', size: 12 }), props.backLabel || t('settings.back'))
+          : null,
+        h('button', {
+          type: 'button',
+          className: 'fm-btn ghost',
+          onClick: () => { if (typeof props.onReset === 'function') props.onReset() },
+        }, h(Icon, { name: 'refresh', size: 12 }), t('settings.reset')),
+      )
+      return h('div', { className: 'fm-settings' },
+        updatesCard,
+        globalSectionNav,
+        globalMode
+          ? h('div', { className: 'fm-settings-grid' },
+            h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
+            h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
+          )
+          : h('div', { className: 'fm-settings-masonry' }, ...settingsMain, ...settingsSide),
+        settingsActions,
+        supportCard,
+      )
+    }
+

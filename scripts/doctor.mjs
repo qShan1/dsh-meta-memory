@@ -54,13 +54,29 @@ check('DSH profile 存在', profile !== null, profileFile)
 check(`dependencies 含 ${PACKAGE_NAME}`, Boolean(profile?.dependencies?.[PACKAGE_NAME]), String(profile?.dependencies?.[PACKAGE_NAME] ?? '未安装'))
 check(`bundles 含 ${PACKAGE_NAME}`, (profile?.dsh?.profile?.bundles ?? []).includes(PACKAGE_NAME))
 const linkPath = join(profileDir, 'node_modules', ...PACKAGE_NAME.split('/'))
-let linkOk = false
+let installedOk = false
+let installedDetail = linkPath
 try {
   const st = lstatSync(linkPath)
   const target = st.isSymbolicLink() ? resolve(dirname(linkPath), readlinkSync(linkPath)) : linkPath
-  linkOk = process.platform === 'win32' ? target.toLowerCase() === pluginDir.toLowerCase() : target === pluginDir
-} catch { /* 没有链接 */ }
-check('node_modules 链接指向本插件', linkOk, linkPath)
+  const samePath = process.platform === 'win32' ? target.toLowerCase() === pluginDir.toLowerCase() : target === pluginDir
+  if (samePath) {
+    installedOk = true
+    installedDetail = `源码链接 ${linkPath}`
+  } else {
+    // npm / pnpm 安装是真实包目录（或指向包存储的链接），不再指向当前仓库源码。
+    const installedPkg = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'))
+    if (installedPkg?.name !== PACKAGE_NAME) {
+      installedDetail = `包名不一致：${String(installedPkg?.name ?? '无法解析')}（${linkPath}）`
+    } else if (installedPkg?.version !== pkg?.version) {
+      installedDetail = `npm 包版本不一致：已安装 ${String(installedPkg?.version ?? '未知')}，当前源码 ${String(pkg?.version ?? '未知')}（${linkPath}）`
+    } else {
+      installedOk = true
+      installedDetail = `npm 包 v${installedPkg.version}（与当前源码一致）`
+    }
+  }
+} catch { /* 没有安装 */ }
+check('profile 已安装本插件（源码链接或 npm 包）', installedOk, installedDetail)
 // 宿主按 cordis.patch.yml 里的 name 解析插件模块；写错名字会让后端整块不加载、接口全 404。
 try {
   const patchText = readFileSync(join(pluginDir, 'cordis.patch.yml'), 'utf8')
