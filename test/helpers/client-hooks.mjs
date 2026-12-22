@@ -15,7 +15,7 @@ export const STATE_SLOTS = {
   },
   SettingsView: { customDraft: 0, extraDraft: 1, tidyCopied: 2 },
   RulesCard: { previewOpen: 0, editing: 1, draft: 2, busy: 3, note: 4 },
-  UpdatesCard: { annState: 0, updating: 1, result: 2, annOpen: 3, autoCheck: 4 },
+  UpdatesCard: { annState: 0, updating: 1, result: 2, annOpen: 3, commandCopied: 4, autoCheck: 5 },
   SelectMenu: { open: 0, activeIndex: 1 },
   HabitsManager: {
     open: 0, loading: 1, loaded: 2, body: 3, savedBody: 4, revision: 5,
@@ -28,7 +28,7 @@ export const STATE_SLOTS = {
   },
   DeleteMemoryRow: { confirm: 0, busy: 1 },
   DecayBar: { open: 0 },
-  AnnouncementPopup: { locale: 0, popup: 1 },
+  AnnouncementPopup: { locale: 0, popup: 1, activeRail: 2 },
 }
 
 function normalizeOverrides(overrides) {

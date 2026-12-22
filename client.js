@@ -325,7 +325,7 @@ window.__ModuleLoader__.load({
       'settings.languageEn': 'English',
       'settings.updates': '公告栏',
       'settings.versionUpdate': '版本更新',
-      'settings.updatesHint': '版本动态与使用公告；可按下方周期自动检测 npm，也可随时手动检测；发现新版本时可在本页一键安装（源码链接安装不覆盖源码），安装后需完全重启 DSH。',
+      'settings.updatesHint': '版本动态与使用公告；可按下方周期自动检测 npm，也可随时手动检测。发现新版本时优先通过 DSH 插件市场在当前宿主内安装，按结果提示刷新或重启生效；没有插件市场时才回退自更新（源码链接安装不覆盖源码）。',
       'settings.currentVersion': '当前版本',
       'settings.checkUpdate': '检测更新',
       'settings.checkingUpdate': '检测中…',
@@ -340,6 +340,9 @@ window.__ModuleLoader__.load({
       'settings.updateInstalledRefresh': '已更新 v{version}，刷新页面后生效。',
       'settings.updateInstalledLive': '已更新 v{version}，已热生效。',
       'settings.updateInstallForce': '强制更新',
+      'settings.updateRefreshNow': '立即刷新',
+      'settings.updateProgressLabel': '更新进度',
+      'settings.updateCopyCommand': '复制命令',
       'settings.updateInstallFailed': '安装失败：{message}',
       'settings.updateErrBusy': '已有安装任务进行中，请等待当前安装结束。',
       'settings.updateErrAgentsRunning': '有智能体正在运行，插件市场暂不替换文件；请等当前任务结束后再更新。',
@@ -924,7 +927,7 @@ window.__ModuleLoader__.load({
       'settings.languageEn': 'English',
       'settings.updates': 'Announcements',
       'settings.versionUpdate': 'Version update',
-      'settings.updatesHint': 'Release notes and announcements; can check npm automatically on a schedule, or check manually. When an update is available you can install it from this page (source-link installs are never overwritten); fully restart DSH after installing.',
+      'settings.updatesHint': 'Release notes and announcements; can check npm automatically on a schedule, or check manually. When an update is available, install it through the DSH plugin market in the current host when possible, then refresh or restart as prompted; the previous self-update path is only a fallback (source-link installs are never overwritten).',
       'settings.currentVersion': 'Current version',
       'settings.checkUpdate': 'Check for updates',
       'settings.checkingUpdate': 'Checking…',
@@ -939,6 +942,9 @@ window.__ModuleLoader__.load({
       'settings.updateInstalledRefresh': 'Updated to v{version}. Refresh the page to apply.',
       'settings.updateInstalledLive': 'Updated to v{version}. Applied live.',
       'settings.updateInstallForce': 'Force update',
+      'settings.updateRefreshNow': 'Refresh now',
+      'settings.updateProgressLabel': 'Update progress',
+      'settings.updateCopyCommand': 'Copy command',
       'settings.updateInstallFailed': 'Install failed: {message}',
       'settings.updateErrBusy': 'Another installation is already running. Wait for it to finish.',
       'settings.updateErrAgentsRunning': 'An agent is running, so the plugin market will not replace files yet. Wait for the current task to finish, then try again.',
@@ -2103,7 +2109,16 @@ window.__ModuleLoader__.load({
 .fm-update-state.ok,.fm-update-install-state.ok{color:var(--fm-accent)}
 .fm-update-state.bad,.fm-update-install-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-update-install-state.warn{color:var(--dsw-alias-state-warning-primary,#9a6700)}
-.fm-update-command{margin:6px 0 0;padding:8px 10px;overflow-x:auto;border:1px solid var(--dsw-alias-border-secondary,rgba(0,0,0,.12));border-radius:8px;background:var(--dsw-alias-bg-secondary,rgba(0,0,0,.04));color:var(--dsw-alias-label-primary,#1f2328);font-size:11px;line-height:1.55;white-space:pre;user-select:text}
+.fm-update-command{margin:0;padding:8px 10px;overflow-x:auto;border:1px solid var(--dsw-alias-border-secondary,rgba(0,0,0,.12));border-radius:8px;background:var(--dsw-alias-bg-secondary,rgba(0,0,0,.04));color:var(--dsw-alias-label-primary,#1f2328);font-size:11px;line-height:1.55;white-space:pre;user-select:text}
+.fm-update-command-wrap{display:flex;align-items:flex-start;gap:6px;margin-top:6px;max-width:100%}
+.fm-update-command-wrap .fm-update-command{flex:1 1 auto;min-width:0}
+.fm-update-command-copy{flex:none;min-height:28px;padding:0 8px;font-size:11.5px;gap:4px}
+.fm-update-progress{position:relative;width:min(100%,320px);height:5px;margin-top:7px;border-radius:999px;overflow:hidden;background:var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-update-progress-bar{display:block;height:100%;min-width:8px;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--fm-accent) 82%,#fff),var(--fm-accent));transition:width .28s var(--fm-ease,ease)}
+.fm-update-progress.is-indeterminate .fm-update-progress-bar{width:38%;animation:fm-update-progress-slide 1.15s ease-in-out infinite}
+.fm-update-progress-detail{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,#8b949e)}
+@keyframes fm-update-progress-slide{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+.fm-update-refresh-now{min-height:28px;padding:0 10px;font-size:12px;gap:4px}
 .fm-update-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none}
 .fm-update-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
 .fm-update-last{font-variant-numeric:tabular-nums}
@@ -2122,6 +2137,14 @@ window.__ModuleLoader__.load({
 .fm-announce-title{font-size:12.5px;font-weight:650;color:var(--dsw-alias-label-primary,#1f2328);overflow-wrap:anywhere}
 .fm-announce-meta{flex:none;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fm-announce-body{margin-top:4px;color:var(--dsw-alias-label-secondary,#57606a);font-size:11.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.fm-announce-para{margin:0}
+.fm-announce-para+.fm-announce-para,.fm-announce-para+.fm-announce-points,.fm-announce-points+.fm-announce-para,.fm-announce-points+.fm-announce-points{margin-top:5px}
+.fm-announce-points{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+.fm-announce-points>li{position:relative;padding-left:11px}
+.fm-announce-points>li::before{content:"";position:absolute;left:1px;top:.66em;width:4px;height:4px;border-radius:50%;background:var(--fm-accent);opacity:.72}
+.fm-announce-lead{color:var(--dsw-alias-label-primary,#1f2328);font-weight:650}
+.fm-updates .fm-announce-item[data-current="true"]{border-color:var(--fm-accent-line);background:color-mix(in srgb,var(--fm-accent-soft) 42%,var(--dsw-alias-bg-layer-2,#f6f8fa))}
+.fm-announce-count{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--fm-accent-soft);color:var(--fm-accent);font-size:10px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums}
 .fm-announce-empty{padding:6px 0;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
 .fm-announce-empty.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-habit-line{display:flex;align-items:center;gap:7px;margin-top:8px;padding:7px 9px;border-radius:9px;
@@ -4277,7 +4300,20 @@ window.__ModuleLoader__.load({
       }
     }
 
-    async function runMarketUpdate(api, force) {
+    function normalizeMarketProgress(operation) {
+      const progress = operation !== null && typeof operation === 'object' && operation.progress !== null && typeof operation.progress === 'object'
+        ? operation.progress
+        : null
+      const rawPercent = progress === null ? NaN : Number(progress.percent)
+      return {
+        state: operation !== null && typeof operation === 'object' && typeof operation.state === 'string' ? operation.state : '',
+        percent: Number.isFinite(rawPercent) ? Math.max(0, Math.min(100, Math.round(rawPercent))) : null,
+        phase: progress !== null && typeof progress.phase === 'string' ? progress.phase : '',
+        detail: progress !== null && typeof progress.detail === 'string' ? progress.detail.trim().slice(0, 120) : '',
+      }
+    }
+
+    async function runMarketUpdate(api, force, onProgress) {
       let accepted
       try {
         accepted = await request(api.updates, 20000, {
@@ -4295,6 +4331,7 @@ window.__ModuleLoader__.load({
       }
       let operation = accepted?.operation
       if (!operation || typeof operation !== 'object' || typeof operation.operationId !== 'string') return { fallback: true }
+      if (typeof onProgress === 'function') onProgress(normalizeMarketProgress(operation))
       const deadline = Date.now() + 180000
       while (true) {
         const state = typeof operation.state === 'string' ? operation.state : ''
@@ -4321,6 +4358,7 @@ window.__ModuleLoader__.load({
           const polled = await request(`${api.operations}?operationId=${encodeURIComponent(operation.operationId)}`, 10000)
           operation = polled?.operation
           if (!operation || typeof operation !== 'object') return { ok: false, code: 'UPDATE_BAD_RESPONSE', message: '' }
+          if (typeof onProgress === 'function') onProgress(normalizeMarketProgress(operation))
         } catch (failure) {
           return {
             ok: false,
@@ -4353,6 +4391,64 @@ window.__ModuleLoader__.load({
       UPDATE_CANCELLED: 'settings.updateErrCancelled',
     }
 
+    /** 把公告正文拆成段落与要点列表：兼容原有纯文本，同时支持以 - / * / • / 1. 开头的行更易扫读。 */
+    function announcementBlocks(value) {
+      const lines = String(value ?? '').replace(/\r\n?/g, '\n').split('\n')
+      const blocks = []
+      let paragraph = []
+      let list = []
+      const flushParagraph = () => {
+        if (paragraph.length > 0) {
+          blocks.push({ type: 'p', text: paragraph.join('\n') })
+          paragraph = []
+        }
+      }
+      const flushList = () => {
+        if (list.length > 0) {
+          blocks.push({ type: 'list', items: list })
+          list = []
+        }
+      }
+      for (const raw of lines) {
+        const line = raw.trim()
+        if (line === '') {
+          flushParagraph()
+          flushList()
+          continue
+        }
+        const bullet = /^(?:[-*•·]\s+|\d+[.、)]\s+)(.+)$/.exec(line)
+        if (bullet !== null) {
+          flushParagraph()
+          list.push(bullet[1].trim())
+          continue
+        }
+        flushList()
+        paragraph.push(line)
+      }
+      flushParagraph()
+      flushList()
+      return blocks
+    }
+
+    /** 要点开头的“小标题：正文”加粗，提升公告与更新说明的可扫读性。 */
+    function announcementBullet(item) {
+      const text = String(item ?? '')
+      const separator = /^([^：:\n]{1,18})[：:]\s*([\s\S]+)$/.exec(text)
+      if (separator === null) return [text]
+      return [h('strong', { className: 'fm-announce-lead' }, separator[1]), ` ${separator[2]}`]
+    }
+
+    function AnnouncementBody(props) {
+      const blocks = announcementBlocks(props.text)
+      return h('div', { className: 'fm-announce-body' },
+        ...blocks.map((block, index) => block.type === 'list'
+          ? h('ul', { className: 'fm-announce-points', key: `list-${index}` },
+              ...block.items.map((item, itemIndex) => h('li', { key: `item-${itemIndex}` }, ...announcementBullet(item))),
+            )
+          : h('p', { className: 'fm-announce-para', key: `p-${index}` }, block.text)),
+      )
+    }
+
     /** 全局设置里的公告栏与版本更新：公告默认读取本地文件；更新可按周期自动检测，也可手动检测。 */
     function UpdatesCard(props) {
       const t = props.t
@@ -4373,8 +4469,14 @@ window.__ModuleLoader__.load({
         : { phase: 'idle', message: '', version: '' }
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
       const [annOpen, setAnnOpen] = useState(false)
+      const [commandCopied, setCommandCopied] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
       const annExpanded = annOpen === true
+      useEffect(() => {
+        if (!commandCopied) return undefined
+        const timer = setTimeout(() => setCommandCopied(false), 1800)
+        return () => clearTimeout(timer)
+      }, [commandCopied])
       useEffect(() => {
         let alive = true
         ;(async () => {
@@ -4426,10 +4528,25 @@ window.__ModuleLoader__.load({
         if (installState.phase === 'installing') return
         const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
         const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
-        withInstall({ phase: 'installing', message: '', code: '', warningCode: '', command: '', version, canForce: false })
+        const reportInstall = (next) => withInstall({
+          phase: 'installing',
+          message: '',
+          code: '',
+          warningCode: '',
+          command: '',
+          version,
+          canForce: false,
+          refreshRequired: false,
+          restartRequired: null,
+          progress: { state: 'queued', percent: null, phase: '', detail: '' },
+          ...next,
+        })
+        const reportProgress = (progress) => reportInstall({ progress })
+        reportInstall({})
+        setCommandCopied(false)
         const market = await detectMarketUpdateApi()
         if (market !== null) {
-          const marketResult = await runMarketUpdate(market, force === true)
+          const marketResult = await runMarketUpdate(market, force === true, reportProgress)
           if (!marketResult.fallback) {
             if (marketResult.ok) {
               const installed = typeof marketResult.installedVersion === 'string' && marketResult.installedVersion !== '' ? marketResult.installedVersion : version
@@ -4443,6 +4560,7 @@ window.__ModuleLoader__.load({
                 refreshRequired: marketResult.outcome?.refreshRequired === true,
                 restartRequired: marketResult.outcome?.restartRequired === true,
                 canForce: false,
+                progress: null,
               })
             } else {
               withInstall({
@@ -4453,6 +4571,7 @@ window.__ModuleLoader__.load({
                 command: '',
                 version,
                 canForce: marketResult.canForce === true,
+                progress: null,
               })
             }
             return
@@ -4469,6 +4588,7 @@ window.__ModuleLoader__.load({
             command: '',
             version: installed,
             canForce: false,
+            progress: null,
           })
         } catch (failure) {
           withInstall({
@@ -4479,6 +4599,7 @@ window.__ModuleLoader__.load({
             command: typeof failure?.command === 'string' ? failure.command : '',
             version,
             canForce: false,
+            progress: null,
           })
         }
       }, [installState.phase, result])
@@ -4515,6 +4636,13 @@ window.__ModuleLoader__.load({
       const installVersion = installState !== null && typeof installState === 'object' && typeof installState.version === 'string' && installState.version !== ''
         ? installState.version
         : (updateResult?.ok === true && typeof updateResult.latest === 'string' ? updateResult.latest : '')
+      const installProgress = installPhase === 'installing' && installState.progress !== null && typeof installState.progress === 'object'
+        ? installState.progress
+        : null
+      const progressPercent = installProgress !== null && Number.isFinite(Number(installProgress.percent))
+        ? Math.max(0, Math.min(100, Math.round(Number(installProgress.percent))))
+        : null
+      const progressDetail = installProgress !== null && typeof installProgress.detail === 'string' ? installProgress.detail : ''
       let installText = ''
       let installWarning = ''
       if (installPhase === 'installing') installText = installVersion !== ''
@@ -4536,8 +4664,10 @@ window.__ModuleLoader__.load({
       const installCommand = installPhase === 'failed' && typeof installState.command === 'string' && installState.command !== ''
         ? installState.command
         : ''
+      const showRefreshAction = installPhase === 'installed' && installState.refreshRequired === true
       const forceUpdate = installPhase === 'failed' && installState.canForce === true
       const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
+      const currentNorm = String(current).replace(/^v/i, '')
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
       else if (annFailed) announceContent = h('div', { className: 'fm-announce-empty bad' }, t('settings.announcementsFailed'))
@@ -4547,16 +4677,21 @@ window.__ModuleLoader__.load({
           const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
           const title = pickAnnouncementText(item?.title, english)
           const body = pickAnnouncementText(item?.body, english)
+          const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
+          const isCurrent = itemVersion !== '' && itemVersion === currentNorm
           const meta = [
-            typeof item?.version === 'string' && item.version !== '' ? `v${item.version.replace(/^v/i, '')}` : '',
+            itemVersion !== '' ? `v${itemVersion}` : '',
             typeof item?.date === 'string' ? item.date : '',
           ].filter(Boolean).join(' · ')
-          return h('article', { className: 'fm-announce-item', key },
+          return h('article', { className: 'fm-announce-item', key, 'data-current': isCurrent ? 'true' : 'false' },
             h('div', { className: 'fm-announce-top' },
-              h('div', { className: 'fm-announce-title' }, title),
+              h('div', { className: 'fm-announce-title-wrap' },
+                h('div', { className: 'fm-announce-title' }, title),
+                isCurrent ? h('span', { className: 'fm-announce-latest' }, t('announce.latestTag')) : null,
+              ),
               meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
             ),
-            body !== '' ? h('div', { className: 'fm-announce-body' }, body) : null,
+            body !== '' ? h(AnnouncementBody, { text: body }) : null,
           )
         })
       }
@@ -4577,7 +4712,8 @@ window.__ModuleLoader__.load({
               title: t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow'),
               onClick: () => setAnnOpen(!annExpanded),
             },
-              h('span', null, t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow')),
+              h('span', { className: 'fm-announce-toggle-text' }, t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow')),
+              items.length > 0 ? h('span', { className: 'fm-announce-count', 'aria-hidden': 'true' }, String(items.length)) : null,
               h('span', { className: 'fm-announce-caret', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 11 })),
             ),
           ),
@@ -4597,6 +4733,22 @@ window.__ModuleLoader__.load({
                 'aria-live': 'polite',
               }, installText)
               : null,
+            installPhase === 'installing'
+              ? h('div', {
+                className: `fm-update-progress${progressPercent === null ? ' is-indeterminate' : ''}`,
+                role: 'progressbar',
+                'aria-label': t('settings.updateProgressLabel'),
+                'aria-valuemin': 0,
+                'aria-valuemax': 100,
+                ...(progressPercent === null ? {} : { 'aria-valuenow': progressPercent }),
+              }, h('span', {
+                className: 'fm-update-progress-bar',
+                style: progressPercent === null ? undefined : { width: `${progressPercent}%` },
+              }))
+              : null,
+            progressDetail !== ''
+              ? h('div', { className: 'fm-set-hint fm-update-progress-detail', role: 'status' }, progressDetail)
+              : null,
             installWarning !== ''
               ? h('div', {
                 className: 'fm-set-hint fm-update-install-state warn',
@@ -4604,7 +4756,19 @@ window.__ModuleLoader__.load({
               }, installWarning)
               : null,
             installCommand !== ''
-              ? h('pre', { className: 'fm-update-command', 'aria-label': t('settings.updatePnpmCommandLabel') }, installCommand)
+              ? h('div', { className: 'fm-update-command-wrap' },
+                  h('pre', { className: 'fm-update-command', 'aria-label': t('settings.updatePnpmCommandLabel') }, installCommand),
+                  h('button', {
+                    type: 'button',
+                    className: `fm-btn ghost fm-update-command-copy${commandCopied ? ' done' : ''}`,
+                    'aria-label': commandCopied ? t('action.copied') : t('settings.updateCopyCommand'),
+                    onClick: async () => {
+                      const ok = await copyText(installCommand)
+                      if (ok) setCommandCopied(true)
+                    },
+                  }, h(Icon, { name: commandCopied ? 'check' : 'copy', size: 12 }),
+                  commandCopied ? t('action.copied') : t('settings.updateCopyCommand')),
+                )
               : null,
             h('div', { className: 'fm-set-hint fm-update-last' }, lastCheckedText),
           ),
@@ -4625,6 +4789,17 @@ window.__ModuleLoader__.load({
                 'aria-busy': installPhase === 'installing' ? 'true' : 'false',
                 onClick: () => installUpdate(forceUpdate),
               }, forceUpdate ? t('settings.updateInstallForce') : (installPhase === 'installing' ? t('settings.updateInstallingShort') : t('settings.updateInstall')))
+              : null,
+            showRefreshAction
+              ? h('button', {
+                type: 'button',
+                className: 'fm-btn primary fm-update-refresh-now',
+                onClick: () => {
+                  try {
+                    if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') window.location.reload()
+                  } catch { /* 无法自动刷新时由上方提示引导用户手动刷新 */ }
+                },
+              }, h(Icon, { name: 'refresh', size: 12 }), t('settings.updateRefreshNow'))
               : null,
             h('button', {
               type: 'button',
@@ -4676,6 +4851,7 @@ window.__ModuleLoader__.load({
     function AnnouncementPopup(props) {
       const [tr, uiLocale] = usePluginT(props?.t)
       const [popup, setPopup] = useState(null)
+      const [activeRail, setActiveRail] = useState(-1)
       const dialogRef = useRef(null)
       const bodyRef = useRef(null)
       useEffect(() => {
@@ -4713,7 +4889,23 @@ window.__ModuleLoader__.load({
           if (dialog && typeof dialog.showModal === 'function' && dialog.open !== true) dialog.showModal()
         } catch { /* 无法进入顶层时仍由 CSS 固定定位兜底 */ }
         const body = bodyRef.current
-        if (body) body.scrollTop = body.scrollHeight
+        let onScroll = null
+        if (body) {
+          body.scrollTop = body.scrollHeight
+          if (typeof body.addEventListener === 'function') {
+            onScroll = () => {
+              const nodes = typeof body.querySelectorAll === 'function' ? body.querySelectorAll('.fm-announce-item') : null
+              const count = nodes ? nodes.length : 0
+              if (count <= 1) return
+              const maxScroll = Math.max(0, (body.scrollHeight || 0) - (body.clientHeight || 0))
+              if (maxScroll <= 0) return
+              const ratio = Math.max(0, Math.min(1, (body.scrollTop || 0) / maxScroll))
+              setActiveRail(Math.round(ratio * (count - 1)))
+            }
+            body.addEventListener('scroll', onScroll, { passive: true })
+            onScroll()
+          }
+        }
         const onKeyDown = (event) => {
           if (event?.key === 'Escape') {
             event.preventDefault()
@@ -4723,6 +4915,7 @@ window.__ModuleLoader__.load({
         document.addEventListener('keydown', onKeyDown)
         return () => {
           document.removeEventListener('keydown', onKeyDown)
+          if (body && onScroll && typeof body.removeEventListener === 'function') body.removeEventListener('scroll', onScroll)
           try {
             if (dialog && typeof dialog.close === 'function' && dialog.open === true) dialog.close()
           } catch { /* 忽略关闭异常 */ }
@@ -4734,6 +4927,7 @@ window.__ModuleLoader__.load({
       const items = popupAnnouncements(popup.items, current)
       const currentNorm = current.replace(/^v/i, '')
       const jumpToAnnouncement = (index) => {
+        setActiveRail(index)
         const body = bodyRef.current
         const nodes = body && typeof body.querySelectorAll === 'function' ? body.querySelectorAll('.fm-announce-item') : null
         const target = nodes && nodes[index]
@@ -4752,6 +4946,10 @@ window.__ModuleLoader__.load({
           isCurrent: itemVersion !== '' && itemVersion === currentNorm,
         }
       })
+      const currentIndex = timelineItems.findIndex((entry) => entry.isCurrent)
+      const highlightedIndex = activeRail >= 0 && activeRail < timelineItems.length
+        ? activeRail
+        : (currentIndex >= 0 ? currentIndex : Math.max(0, timelineItems.length - 1))
       return h('dialog', {
         ref: dialogRef,
         className: 'fm-announce-root',
@@ -4804,7 +5002,7 @@ window.__ModuleLoader__.load({
                       ),
                       meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
                     ),
-                    body !== '' ? h('div', { className: 'fm-announce-body' }, body) : null,
+                    body !== '' ? h(AnnouncementBody, { text: body }) : null,
                   )
                 }),
             ),
@@ -4813,7 +5011,8 @@ window.__ModuleLoader__.load({
                 ...timelineItems.map((entry) => h('button', {
                   key: `rail-${entry.index}`,
                   type: 'button',
-                  className: `fm-announce-rail-btn${entry.isCurrent ? ' is-current' : ''}`,
+                  className: `fm-announce-rail-btn${entry.index === highlightedIndex ? ' is-current' : ''}${entry.isCurrent ? ' is-latest' : ''}`,
+                  'aria-current': entry.index === highlightedIndex ? 'true' : undefined,
                   'aria-label': tr('announce.jumpTo', { version: entry.label }),
                   title: tr('announce.jumpTo', { version: entry.label }),
                   onClick: () => jumpToAnnouncement(entry.index),

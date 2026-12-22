@@ -866,6 +866,76 @@ test('更新优先走 DSH 插件市场公共 API：探测能力、提交更新�
   assert.ok(JSON.stringify(marketFailed).includes('settings.updateErrAgentsRunning'), '智能体运行中拦截时显示可读提示')
 })
 
+test('更新与公告前端交互升级：进度条、立即刷新、命令复制与结构化公告', () => {
+  const catalog = { ok: true, scope: 'hub', projects: [], status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' }, habits: { enabled: false, exists: false, chars: 0 } }
+  const result = { ok: true, latest: '1.2.13', current: '1.2.12', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v1.2.13' }
+  const announcements = [
+    {
+      id: '1.2.13', version: '1.2.13', date: '2026-12-22',
+      title: { zh: '元记忆 1.2.13 已发布' },
+      body: { zh: '更新体验升级：\n- 更新方式：优先在插件市场内完成\n- 旧版备份：只保留最近一份\n1. 数值冲突检测更完整' },
+    },
+    { id: '1.2.12', version: '1.2.12', date: '2026-12-22', title: { zh: '元记忆 1.2.12 已发布' }, body: { zh: '旧版正文' } },
+  ]
+  const mountSettings = (updates = {}) => mountClientView({
+    t: (key) => key,
+    overrides: {
+      HubPanel: { catalog, loading: false, hubView: 'settings' },
+      UpdatesCard: { annState: { current: '1.2.12', items: announcements }, updating: false, result, ...updates },
+    },
+  }).tree
+  const walk = (node, predicate, out = []) => {
+    if (Array.isArray(node)) { node.forEach((child) => walk(child, predicate, out)); return out }
+    if (!node || typeof node !== 'object') return out
+    if (predicate(node)) out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((child) => walk(child, predicate, out))
+    return out
+  }
+  const textOf = (node) => {
+    if (node === null || node === undefined) return ''
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    if (Array.isArray(node)) return node.map(textOf).join('')
+    if (typeof node === 'object') return textOf(node.children)
+    return ''
+  }
+
+  const installing = mountSettings({ result: { ...result, install: { phase: 'installing', version: '1.2.13', progress: { state: 'running', percent: 42, detail: 'dsh-meta-memory 1.2.13' } } } })
+  const progress = walk(installing, (node) => node.props?.role === 'progressbar')
+  assert.equal(progress.length, 1, '插件市场安装中显示进度条')
+  assert.equal(progress[0].props['aria-valuenow'], 42, '进度条同步插件市场返回的百分比')
+  assert.ok(JSON.stringify(installing).includes('dsh-meta-memory 1.2.13'), '进度条下方显示当前进度明细')
+
+  const installed = mountSettings({ result: { ...result, install: { phase: 'installed', version: '1.2.13', refreshRequired: true, restartRequired: false } } })
+  assert.equal(walk(installed, (node) => node.props?.className === 'fm-btn primary fm-update-refresh-now').length, 1, '市场内更新完成后提供立即刷新按钮')
+  assert.ok(JSON.stringify(installed).includes('settings.updateRefreshNow'), '立即刷新按钮带本地化文案')
+
+  const failed = mountSettings({ result: { ...result, install: { phase: 'failed', code: 'PNPM_RESTART_REQUIRED', version: '1.2.13', command: 'pnpm add dsh-meta-memory@1.2.13 --save-exact' } } })
+  assert.equal(walk(failed, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-update-command-copy')).length, 1, '回退更新命令提供一键复制按钮')
+  assert.ok(JSON.stringify(failed).includes('settings.updateCopyCommand'), '复制命令按钮带本地化文案')
+
+  const settingsTree = mountSettings({ annOpen: true })
+  const currentItems = walk(settingsTree, (node) => node.props?.className === 'fm-announce-item' && node.props?.['data-current'] === 'true')
+  assert.equal(currentItems.length, 1, '设置页公告列表也高亮当前版本')
+  assert.ok(JSON.stringify(currentItems[0]).includes('announce.latestTag'), '设置页当前版本公告带最新标记')
+  const points = walk(settingsTree, (node) => node.props?.className === 'fm-announce-points')
+  assert.equal(points.length, 1, '公告正文支持要点列表')
+  assert.equal(points[0].children.length, 3, '公告要点按行拆分为列表项')
+  assert.ok(JSON.stringify(points[0]).includes('fm-announce-lead') && JSON.stringify(points[0]).includes('更新方式'), '要点小标题加粗显示')
+  assert.ok(walk(settingsTree, (node) => node.props?.className === 'fm-announce-count').length >= 1, '公告折叠按钮展示公告条数')
+
+  const popupTree = mountClientView({
+    t: (key) => key,
+    overrides: {
+      HubPanel: { catalog, loading: false, hubView: 'projects' },
+      AnnouncementPopup: { locale: 'zh', popup: { current: '1.2.13', items: announcements } },
+      UpdatesCard: { annState: { current: '1.2.13', items: announcements } },
+    },
+  }).tree
+  assert.equal(walk(popupTree, (node) => node.props?.className === 'fm-announce-points').length, 1, '公告弹窗复用结构化要点渲染')
+  assert.equal(walk(popupTree, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-announce-rail-btn') && node.props?.['aria-current'] === 'true').length, 1, '公告时间轴标记当前滚动位置')
+  assert.ok(source.includes("addEventListener('scroll'") && source.includes('setActiveRail'), '公告弹窗滚动时同步时间轴高亮')
+})
+
 test('自动检查更新：按天周期调度，未到期不联网，到期自动检测，关闭后不调度', async () => {
   const DAY = 24 * 60 * 60 * 1000
   const overview = { ok: true, tree: { exists: true }, projectSettings: { enabled: true } }
