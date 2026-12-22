@@ -37,13 +37,25 @@ export function toolSearch(root, args) {
   }
   const top = Number.isInteger(args?.top) ? Math.min(Math.max(args.top, 1), 20) : 5
   const result = searchMemory(root, query, top)
-  if (!result.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [] }
-  if (result.items.length === 0) return { ok: true, message: `没有命中「${query}」（共 ${result.total} 条）。`, items: [] }
-  const listing = result.items.map((item, index) => `${index + 1}. ${kindPrefix(item.kind, item.appliesTo)}${item.title}（${item.score} 分，${item.lines} 行）\n   ${item.excerpt}`)
+  if (!result.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [], explanation: result.explanation }
+  if (result.items.length === 0) {
+    const info = result.explanation ?? {}
+    const searched = Array.isArray(info.queryTerms) && info.queryTerms.length > 0 ? `；检索词：${info.queryTerms.slice(0, 8).join('、')}` : ''
+    if (info.reason === 'identifiers_not_found') {
+      const ids = Array.isArray(info.identifiers) ? info.identifiers.join('、') : ''
+      return { ok: true, message: `没有命中「${query}」：标识符「${ids}」没有匹配到条目（共 ${result.total} 条${searched}）。`, items: [], explanation: info }
+    }
+    return { ok: true, message: `没有命中「${query}」（共 ${result.total} 条${searched}）。`, items: [], explanation: info }
+  }
+  const listing = result.items.map((item, index) => {
+    const reason = typeof item.reason === 'string' && item.reason !== '' ? `；命中原因：${item.reason}` : ''
+    return `${index + 1}. ${kindPrefix(item.kind, item.appliesTo)}${item.title}（${item.score} 分，${item.lines} 行${reason}）\n   ${item.excerpt}`
+  })
   return {
     ok: true,
     message: `命中 ${result.items.length} 条（共 ${result.total} 条）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。`,
     items: result.items,
+    explanation: result.explanation,
   }
 }
 

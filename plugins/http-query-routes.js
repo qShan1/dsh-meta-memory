@@ -32,7 +32,9 @@ export function queryRoutes(ctx, config) {
         hasProjectFiles: hasProjectFiles(root),
         review: {
           count: review.issues.length,
-          issues: review.issues.map((issue) => ({ code: issue.code, label: issue.label })),
+          issues: review.issues.map((issue) => ({ code: issue.code, label: issue.label, message: issue.message })),
+          conflicts: Array.isArray(review.conflicts) ? review.conflicts.slice(0, 30) : [],
+          conflictCount: Array.isArray(review.conflicts) ? review.conflicts.length : 0,
         },
         tree: {
           exists: memory.exists,

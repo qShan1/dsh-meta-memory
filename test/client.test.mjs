@@ -2388,3 +2388,57 @@ test('历史快照搜索与差异折叠、习惯编辑器快捷保存', () => {
   assert.equal(typeof editor[0].props.onKeyDown, 'function', '习惯编辑器绑定快捷键处理')
   assert.ok(habitsJson.includes('habits.saveShortcut') && habitsJson.includes('habits.discard') && habitsJson.includes('habits.unsaved'), '习惯编辑器展示快捷保存、撤销与未保存状态')
 })
+
+test('冲突面板、健康风险与注入预算去向', async () => {
+  assert.ok(zh['conflict.title'] && zh['conflict.keepA'] && zh['conflict.keepB'] && zh['conflict.edit'], '冲突处理中文词条齐全')
+  assert.ok(en['conflict.title'] && en['conflict.keepA'] && en['conflict.keepB'] && en['conflict.edit'], '冲突处理英文词条齐全')
+  assert.ok(zh['health.riskTitle'] && zh['health.risk.injectOff'] && zh['health.risk.toolsOff'], '健康风险提示词条齐全')
+  assert.ok(zh['overview.injectBreakdown'] && zh['overview.injectPart.handoff'] && zh['overview.injectPart.titles'], '注入预算去向词条齐全')
+  assert.ok(source.includes('/conflict-resolve') && source.includes('function ConflictPanel'), '客户端提供冲突处理面板与接口调用')
+
+  const overview = {
+    ok: true, revision: 'rev-c', workspace: 'E:/demo', file: 'PROJECT_MEMORY.md', state: 'ready',
+    handoff: '', projectSettings: { enabled: true, decayEnabled: true, tidyReminderDays: 10, memoryStyle: 'standard' },
+    review: {
+      count: 1,
+      issues: [{ code: 'conflicting_values', label: '数值可能冲突' }],
+      conflicts: [{ titles: ['配置', '部署'], aLine: '- 请求超时 30 秒，最多重试 3 次。', bLine: '- 请求超时 60 秒，最多重试 3 次。', sameEntry: false }],
+      conflictCount: 1,
+    },
+    tree: {
+      exists: true, unreadable: false, entries: 2, chars: 90, totalLines: 4, updatedAt: Date.now(),
+      sections: [{ title: '配置', preview: '超时 30 秒', lines: 1, chars: 20, updatedAt: Date.now() }, { title: '部署', preview: '超时 60 秒', lines: 1, chars: 20, updatedAt: Date.now() }],
+    },
+    status: { enabled: true, inject: true, tools: false, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+    rules: {},
+  }
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), init })
+    return { ok: true, status: 200, json: async () => ({ ok: true, revision: 'rev-next' }) }
+  }
+  const mounted = mountClientView({
+    slot: 'main',
+    props: { workspace: 'E:/demo', sessionId: 'sess-1' },
+    clientOptions: { fetch: fetchImpl, AbortController },
+    overrides: {
+      Panel: { tab: 'overview', overview, loading: false },
+      InjectionPreviewCard: {
+        open: true,
+        data: {
+          text: '- 目标：登录', chars: 90, budget: 120, entries: 1, truncated: true,
+          parts: [ { id: 'rules', chars: 100, visibleChars: 60, truncated: true }, { id: 'handoff', chars: 40, visibleChars: 30, truncated: true } ],
+        },
+      },
+    },
+  })
+  const treeJson = JSON.stringify(mounted.tree)
+  assert.ok(treeJson.includes('fm-health-risks') && treeJson.includes('health.riskTitle') && treeJson.includes('health.risk.toolsOff'), '健康面板展示未接线开关风险')
+  assert.ok(treeJson.includes('fm-conflicts') && treeJson.includes('fm-conflict-item'), '概览渲染冲突处理列表')
+  const keepA = mounted.hooks.find(mounted.tree, (node) => node.type === 'button' && mounted.hooks.text(node).includes('conflict.keepA'))
+  assert.equal(keepA.length, 1, '冲突项提供保留 A 按钮')
+  await keepA[0].props.onClick()
+  assert.ok(calls.some((call) => call.url.includes('/conflict-resolve')), '点击保留 A 调用冲突处理接口')
+  assert.ok(calls.some((call) => call.url.includes('/overview')), '冲突处理后刷新概览')
+  assert.ok(treeJson.includes('fm-inject-breakdown') && treeJson.includes('fm-inject-part is-cut') && treeJson.includes('overview.injectPart.rules'), '注入预览展示预算分段与截断标记')
+})

@@ -2,6 +2,7 @@
 // 服务器注册、鉴权、method 兜底与 JSON 封包在 plugins/http.js；共享工具在 http-shared.js；只读查询在 http-query-routes.js。
 
 import { restoreHistory } from '../engine/store.js'
+import { resolveConflict } from '../engine/conflicts.js'
 import { subscribeMemoryEvents } from '../engine/events.js'
 import { configSnapshot } from '../engine/config.js'
 import { habitsRoot, readHabits, saveHabits, readProjectHabits, saveProjectHabits, USER_HABITS_LIMIT } from '../engine/habits.js'
@@ -19,7 +20,7 @@ import {
   failedSave, sameWorkspace, habitsInfo,
 } from './http-shared.js'
 
-export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview'])
+export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview', '/conflict-resolve'])
 
 /** 每个路由的 method 约束与处理函数；handler 返回 [status, payload]，SSE 返回 null。 */
 function endpoints(ctx, config, queries) {
@@ -55,6 +56,21 @@ function endpoints(ctx, config, queries) {
         const workspace = workspaceOrFailure(ctx, query)
         if (workspace.reply) return workspace.reply
         return queries['/injection-preview']({ root: workspace.root, query })
+      },
+    },
+    '/conflict-resolve': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const outcome = await resolveConflict(workspace.root, objectPayload(body.value))
+        if (!outcome.ok) {
+          const status = outcome.code === 'REVISION_CONFLICT' ? 409 : (outcome.code === 'NOT_FOUND' ? 404 : 400)
+          return [status, outcome]
+        }
+        return [200, { ...outcome, workspace: workspace.root }]
       },
     },
     '/events': {

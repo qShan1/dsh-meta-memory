@@ -37,18 +37,44 @@
     }
 
     function panelHealthCard(c) {
-      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey } = c
+      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey, withParams, load } = c
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
-      if (overview === null || healthCodes.length === 0) return null
-      const labels = healthCodes.map((code) => {
+      if (overview === null) return null
+      const conflicts = Array.isArray(overview.review?.conflicts) ? overview.review.conflicts : []
+      const status = overview.status !== null && typeof overview.status === 'object' ? overview.status : {}
+      const risks = []
+      if (status.enabled === false || status.inject === false) risks.push(t('health.risk.injectOff'))
+      if (status.tools === false) risks.push(t('health.risk.toolsOff'))
+      if (overview.projectSettings?.enabled === false) risks.push(t('health.risk.projectOff'))
+      if (healthCodes.length === 0 && risks.length === 0 && conflicts.length === 0) return null
+      const labels = [...new Set(healthCodes)].map((code) => {
         const item = reviewIssues.find((issue) => issue?.code === code)
         return healthLabel(t, code, item?.label ?? '')
       })
+      const totalCount = labels.length + risks.length
       return h('div', { className: 'fm-health', 'data-tone': 'attention' },
         h('span', { className: 'fm-health-icon' }, h(Icon, { name: 'alert', size: 15 })),
         h('div', { className: 'fm-health-body' },
-          h('div', { className: 'fm-health-title' }, t('health.attention', { count: labels.length })),
-          h('ul', { className: 'fm-health-list' }, ...labels.map((label, index) => h('li', { key: `${label}-${index}` }, label))),
+          h('div', { className: 'fm-health-title' }, t('health.attention', { count: totalCount })),
+          labels.length > 0
+            ? h('ul', { className: 'fm-health-list' }, ...labels.map((label, index) => h('li', { key: `${label}-${index}` }, label)))
+            : null,
+          risks.length > 0
+            ? h('div', { className: 'fm-health-risks' },
+              h('div', { className: 'fm-health-subtitle' }, t('health.riskTitle')),
+              h('ul', { className: 'fm-health-list fm-risk-list' }, ...risks.map((risk, index) => h('li', { key: `${risk}-${index}` }, risk))),
+            )
+            : null,
+          conflicts.length > 0
+            ? h(ConflictPanel, {
+              key: 'conflicts',
+              t,
+              conflicts,
+              revision: overview.revision,
+              buildParams: typeof withParams === 'function' ? withParams : () => '',
+              onResolved: () => { if (typeof load === 'function') load(true, false) },
+            })
+            : null,
           h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
           h('div', { className: 'fm-recipient' },
             h(Icon, { name: 'send', size: 13 }),

@@ -29,6 +29,7 @@ export const STATE_SLOTS = {
   },
   DeleteMemoryRow: { confirm: 0, busy: 1 },
   DecayBar: { open: 0 },
+  ConflictPanel: { editing: 0, draft: 1, busy: 2, note: 3, error: 4 },
   InjectionPreviewCard: { open: 0, loading: 1, data: 2, error: 3, copied: 4 },
   AnnouncementPopup: { locale: 0, popup: 1, activeRail: 2 },
 }

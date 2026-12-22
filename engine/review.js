@@ -161,7 +161,7 @@ function conflictingValues(memory) {
 const reviewCache = new WeakMap()
 
 function computeReview(memory) {
-  const base = { issues: [], entries: memory.sections.length, chars: memory.chars, lines: memory.totalLines, revision: memory.revision, unreadable: memory.unreadable === true }
+  const base = { issues: [], conflicts: [], entries: memory.sections.length, chars: memory.chars, lines: memory.totalLines, revision: memory.revision, unreadable: memory.unreadable === true }
   if (memory.unreadable || !memory.exists || memory.sections.length === 0) return base
 
   const issues = []
@@ -228,7 +228,7 @@ function computeReview(memory) {
     issues.push(issue('sensitive', '疑似敏感信息', `疑似包含${secrets.join('、')}；不要保留敏感信息，提醒用户处理。`))
   }
 
-  return { ...base, issues, issueCount: issues.length }
+  return { ...base, issues, issueCount: issues.length, conflicts }
 }
 
 /** 写入后的非阻塞提醒：仅针对本次写入条目，提示缺少类型、重复内容、汇报式信号与体积/接手区长度。 */

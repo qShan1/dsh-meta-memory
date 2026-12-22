@@ -142,21 +142,42 @@ export function searchMemory(root, query, top = 5) {
   const queryText = String(query ?? '').trim()
   const raw = queryText.toLowerCase()
   const normalized = normalizeSearch(queryText)
+  const terms = queryTokensOf(normalized)
+  const identifiers = queryIdentifiers(queryText).slice(0, 32)
   const memory = readMemory(root)
   if (raw === '' || memory.sections.length === 0) {
-    return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: [] }
+    return {
+      exists: memory.exists,
+      revision: memory.revision,
+      total: memory.sections.length,
+      items: [],
+      explanation: {
+        queryTerms: terms,
+        identifiers,
+        reason: raw === '' ? 'empty_query' : 'no_memory',
+        scanned: memory.sections.length,
+        candidates: 0,
+        matched: 0,
+      },
+    }
   }
   const limit = Number.isInteger(top) && top > 0 ? Math.min(top, 20) : 5
   let cache = resultCache.get(memory)
   if (cache === undefined) { cache = new Map(); resultCache.set(memory, cache) }
   const cacheKey = `${limit}\u0000${raw}`
   const cached = cache.get(cacheKey)
-  if (cached !== undefined) return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: cached.slice() }
+  if (cached !== undefined) {
+    return {
+      exists: memory.exists,
+      revision: memory.revision,
+      total: memory.sections.length,
+      items: cached.items.slice(),
+      explanation: cached.explanation,
+    }
+  }
 
   const index = indexCache.get(memory) ?? buildIndex(memory)
   const docs = index.docs
-  const terms = queryTokensOf(normalized)
-  const identifiers = queryIdentifiers(queryText).slice(0, 32)
   const baseScores = index.bm25.scores(terms)
   const candidates = []
   for (let i = 0; i < docs.length; i += 1) candidates.push({ doc: docs[i], base: baseScores[i] })
@@ -168,9 +189,17 @@ export function searchMemory(root, query, top = 5) {
       return identifiers.every((identifier) => identifierPattern(identifier)?.test(doc.idHay) ?? false)
     })
     if (pool.length === 0) {
+      const explanation = {
+        queryTerms: terms,
+        identifiers,
+        reason: 'identifiers_not_found',
+        scanned: docs.length,
+        candidates: 0,
+        matched: 0,
+      }
       if (cache.size >= MAX_RESULTS) cache.delete(cache.keys().next().value)
-      cache.set(cacheKey, [])
-      return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: [] }
+      cache.set(cacheKey, { items: [], explanation })
+      return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: [], explanation }
     }
   }
 
@@ -178,27 +207,55 @@ export function searchMemory(root, query, top = 5) {
   const matches = []
   for (const { doc, base } of pool) {
     let score = base
+    let phrase = ''
     if (normalized !== '') {
-      if (doc.normTitle.includes(normalized)) score += phraseWeight * 2
-      else if (doc.normBody.includes(normalized)) score += phraseWeight
+      if (doc.normTitle.includes(normalized)) { score += phraseWeight * 2; phrase = 'title' }
+      else if (doc.normBody.includes(normalized)) { score += phraseWeight; phrase = 'body' }
     }
-    if (score > 0) matches.push({ doc, score })
+    if (score > 0) matches.push({ doc, score, phrase })
   }
   matches.sort((a, b) => b.score - a.score || a.doc.section.title.localeCompare(b.doc.section.title))
 
   const idf = new Map(terms.map((term) => [term, idfOf(index.bm25.stats, term)]))
   const anchors = [...new Set([normalized, ...terms.slice().sort((a, b) => (idf.get(b) ?? 0) - (idf.get(a) ?? 0))])]
-  const items = matches.slice(0, limit).map((match) => ({
-    title: match.doc.section.title,
-    score: Number(match.score.toFixed(2)),
-    excerpt: excerpt(match.doc, anchors),
-    lines: match.doc.section.lines,
-    kind: match.doc.kind,
-    appliesTo: match.doc.appliesTo,
-  }))
+  const items = matches.slice(0, limit).map((match) => {
+    const titleMatched = terms.filter((term) => match.doc.normTitle.includes(term))
+    const bodyMatched = terms.filter((term) => match.doc.normBody.includes(term))
+    const bodyOnly = bodyMatched.filter((term) => !titleMatched.includes(term))
+    const matchedTerms = [...new Set([...titleMatched, ...bodyMatched])]
+    const reasons = []
+    if (match.phrase === 'title') reasons.push(`标题命中「${queryText}」`)
+    else if (match.phrase === 'body') reasons.push(`正文命中「${queryText}」`)
+    if (titleMatched.length > 0) reasons.push(`标题词：${titleMatched.slice(0, 4).join('、')}`)
+    if (bodyOnly.length > 0) reasons.push(`正文词：${bodyOnly.slice(0, 4).join('、')}`)
+    if (identifiers.length > 0) reasons.push(`标识符：${identifiers.slice(0, 4).join('、')}`)
+    return {
+      title: match.doc.section.title,
+      score: Number(match.score.toFixed(2)),
+      excerpt: excerpt(match.doc, anchors),
+      lines: match.doc.section.lines,
+      kind: match.doc.kind,
+      appliesTo: match.doc.appliesTo,
+      reason: reasons.join('；'),
+      matchedTerms,
+      titleMatched,
+      bodyMatched,
+      phraseMatch: match.phrase,
+      identifierMatched: identifiers.length > 0,
+    }
+  })
+  const explanation = {
+    queryTerms: terms,
+    identifiers,
+    reason: matches.length === 0 ? 'no_term_match' : 'matched',
+    scanned: docs.length,
+    candidates: pool.length,
+    matched: matches.length,
+    returned: items.length,
+  }
   if (cache.size >= MAX_RESULTS) cache.delete(cache.keys().next().value)
-  cache.set(cacheKey, items)
-  return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: items.slice() }
+  cache.set(cacheKey, { items, explanation })
+  return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: items.slice(), explanation }
 }
 
 /** 显式丢弃快照并重建派生索引（来源仍是 Markdown，可随时重建）。 */

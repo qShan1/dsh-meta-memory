@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { fakeHost, callRoute } from './harness.mjs'
 import * as plugin from '../index.js'
 import { API_PREFIX, ROUTES } from '../plugins/http.js'
-import { MEMORY_FILE, saveMemory } from '../engine/store.js'
+import { MEMORY_FILE, readMemory, saveMemory } from '../engine/store.js'
 import { CURRENT_VERSION, REGISTRY_LATEST_URL, ANNOUNCEMENTS_URL } from '../engine/updates.js'
 
 function setup() {
@@ -60,7 +60,7 @@ test('overview：返回单文件概览、接手区与待整理提示', async () 
     assert.equal('health' in res.json, false)
     assert.equal(res.json.handoffTitle, '接手')
     assert.equal(res.json.hasProjectFiles, false)
-    assert.deepEqual(res.json.review, { count: 0, issues: [] })
+    assert.deepEqual(res.json.review, { count: 0, issues: [], conflicts: [], conflictCount: 0 })
     assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' })
     assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.deepEqual(res.json.projectHabits, { enabled: false, exists: false, chars: 0 })
@@ -91,7 +91,45 @@ test('overview：带 session 参数按会话解析；无参数时优先活跃会
     assert.equal(auto.status, 200)
     assert.equal(auto.json.workspace, s.workspace)
     assert.deepEqual(auto.json.projects, [s.workspace], '默认 profile 不能算作已知项目')
-    assert.deepEqual(auto.json.review, { count: 0, issues: [] })
+    assert.deepEqual(auto.json.review, { count: 0, issues: [], conflicts: [], conflictCount: 0 })
+  } finally { s.cleanup() }
+})
+
+test('冲突处理接口：概览列出数值冲突，/conflict-resolve 按选择处理并拒绝过期 revision', async () => {
+  const s = setup()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), [
+      '# 项目记忆', '', '## 接手', '- 目标　验证冲突处理。', '',
+      '## 服务端口', '- 服务默认监听端口是 8080。', '',
+      '## 新端口', '- 服务默认监听端口是 9090。', '',
+    ].join('\n'), 'utf8')
+    const host = boot(s)
+    const overview = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.equal(overview.status, 200)
+    assert.equal(overview.json.review.conflictCount, 1)
+    const conflict = overview.json.review.conflicts[0]
+    assert.deepEqual(conflict.titles, ['服务端口', '新端口'])
+    assert.equal(conflict.aLine.includes('8080'), true)
+    assert.equal(conflict.bLine.includes('9090'), true)
+
+    const route = host.routes.get(`${API_PREFIX}/conflict-resolve`)
+    const body = {
+      action: 'keepA', aTitle: conflict.titles[0], bTitle: conflict.titles[1],
+      aLine: conflict.aLine, bLine: conflict.bLine,
+    }
+    const stale = await callRoute(route, { method: 'POST', body: { ...body, expectedRevision: 'stale-rev' } })
+    assert.equal(stale.status, 409)
+    assert.equal(stale.json.code, 'REVISION_CONFLICT')
+
+    const resolved = await callRoute(route, { method: 'POST', body: { ...body, expectedRevision: overview.json.revision } })
+    assert.equal(resolved.status, 200)
+    assert.equal(resolved.json.ok, true)
+    const memory = readMemory(s.workspace)
+    const titles = memory.sections.map((section) => section.title)
+    assert.equal(titles.includes('新端口'), false, '保留 A 后删除只含 B 的冲突条目')
+    assert.ok(memory.sections.find((section) => section.title === '服务端口')?.body.includes('8080'))
+    const after = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.equal(after.json.review.conflictCount, 0)
   } finally { s.cleanup() }
 })
 
@@ -176,7 +214,7 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：不提供检索路由，搜索只走 AI 工具 meta_memory_search；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/memory-delete', '/overview', '/project-settings', '/rules', '/section', '/settings', '/update', '/update-install', '/workspace-hide'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/conflict-resolve', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/memory-delete', '/overview', '/project-settings', '/rules', '/section', '/settings', '/update', '/update-install', '/workspace-hide'])
   assert.equal(ROUTES.includes('/search'), false)
   assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
 })

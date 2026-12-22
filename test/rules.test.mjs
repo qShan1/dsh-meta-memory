@@ -9,7 +9,7 @@ import { readAgentRules, rulesPaths, RULES_FILE } from '../engine/rules.js'
 import { resolveConfig } from '../engine/config.js'
 import { parseSettingsPatch, settingsView } from '../engine/settings.js'
 import { Config } from '../engine/config-schema.js'
-import { buildBlock } from '../plugins/inject.js'
+import { buildBlock, buildBlockDetailed, previewProjectInjection } from '../plugins/inject.js'
 import { INITIAL_HANDOFF_BODY, hasProjectFiles, initializeProjectMemory, projectSettingsPath, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
 import { readMemory, saveMemory, isHandoffTitle } from '../engine/store.js'
 
@@ -251,6 +251,34 @@ test('hasProjectFiles：空目录或只有元记忆自身不算有项目内容�
     assert.equal(hasProjectFiles(workspace), false, '.git / node_modules 不算项目内容')
     writeFileSync(join(workspace, 'package.json'), '{}\n', 'utf8')
     assert.equal(hasProjectFiles(workspace), true, '有普通项目文件才显示初稿入口')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('注入预算明细：预览返回分段字符数、可见字符与截断原因', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dfm-inject-parts-'))
+  const workspace = join(root, 'ws')
+  try {
+    mkdirSync(workspace, { recursive: true })
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), [
+      '# 项目记忆', '',
+      '## 接手', '- 目标：验证注入分段预算与截断原因。', '- 下一步：跑通全量测试。', '',
+      '## 决定', '- 数据库选用 SQLite，查询集中在 repo.ts。', '',
+      '## 排错', '- robocopy 跨盘复制失败时先关闭目标句柄。', '',
+    ].join('\n'), 'utf8')
+    const detailed = buildBlockDetailed(workspace, { maxInjectChars: 120 })
+    assert.ok(detailed.text.length <= 120)
+    assert.ok(detailed.parts.some((part) => part.id === 'rules'))
+    assert.ok(detailed.parts.some((part) => part.truncated === true), '小预算下应标记被截断的分段')
+    const preview = previewProjectInjection(workspace, { enabled: true, inject: true, maxInjectChars: 120 })
+    assert.equal(preview.chars, preview.text.length)
+    assert.ok(Array.isArray(preview.parts) && preview.parts.length > 0)
+    assert.equal(preview.parts.reduce((sum, part) => sum + part.chars, 0) > preview.chars, true, '原始分段总字符数大于实际注入字符数')
+    const fullPreview = previewProjectInjection(workspace, { enabled: true, inject: true, maxInjectChars: 500 })
+    assert.ok(fullPreview.parts.some((part) => part.id === 'handoff') && fullPreview.parts.some((part) => part.id === 'titles'), '预算足够时包含接手区与标题分段')
+    assert.ok(fullPreview.parts.every((part) => part.truncated === false && part.visibleChars === part.chars), '预算充足时各分段完整展示')
+    assert.ok(fullPreview.parts.reduce((sum, part) => sum + part.chars, 0) <= fullPreview.chars, '分段字符数不含换行，合计不超过注入字符数')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

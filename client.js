@@ -240,6 +240,22 @@ window.__ModuleLoader__.load({
       'health.recipient': '发给谁：当前项目对话里的智能体',
       'health.copyHint': '复制维护提示词，粘贴到当前项目对话发送；智能体会判断并维护。',
       'health.copyPrompt': '复制维护提示词',
+      'health.riskTitle': '风险提示',
+      'health.risk.injectOff': '全局注入已关闭：记忆不会进入新会话。',
+      'health.risk.toolsOff': '记忆工具已关闭：智能体无法检索或写入记忆。',
+      'health.risk.projectOff': '当前项目已关闭元记忆。',
+      'conflict.title': '冲突处理',
+      'conflict.count': '{count} 组冲突',
+      'conflict.sameEntry': '同一条目内',
+      'conflict.crossEntry': '跨条目',
+      'conflict.keepA': '保留 A',
+      'conflict.keepB': '保留 B',
+      'conflict.edit': '编辑 / 合并',
+      'conflict.cancel': '取消',
+      'conflict.save': '保存处理结果',
+      'conflict.busy': '处理中…',
+      'conflict.done': '冲突已处理，可在历史里回滚',
+      'conflict.keepBothHint': '若两条都有效，可改成两条并标明各自适用条件；保存后会删掉冲突的另一行。',
       'tidy.projectLabel': '「{project}」',
       'tidy.genericPrompt': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（事实确实重复→合并进一条，相似但不同→保留并区分适用条件）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。记忆健康就说明无需维护，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
       'tidy.promptIssues': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n已知待维护项（{count} 项）：{issues}。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容，并核对这些已知项。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（事实确实重复→合并进一条，相似但不同→保留并区分适用条件）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。若检查后无需维护，说明原因，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
@@ -746,6 +762,18 @@ window.__ModuleLoader__.load({
       'overview.injectRefresh': '重新生成注入预览',
       'overview.injectEntries': '{count} 条记忆',
       'overview.injectTruncated': '已按预算截断',
+      'overview.injectBreakdown': '预算去向',
+      'overview.injectRemaining': '剩余 {chars} 字符',
+      'overview.injectDropped': '被截断：{parts}',
+      'overview.injectPart.header': '标题',
+      'overview.injectPart.rules': '规则与用法',
+      'overview.injectPart.maintenance': '维护提示',
+      'overview.injectPart.hygiene': '写入卫生',
+      'overview.injectPart.habits_instruction': '习惯指令',
+      'overview.injectPart.habits': '用户习惯',
+      'overview.injectPart.handoff': '接手区',
+      'overview.injectPart.titles': '条目标题索引',
+      'overview.injectPart.truncated': '已截断 {chars} 字符',
       'overview.injectMaintenanceDue': '记忆维护：将提示（债务 {score} 分：{reasons}）',
       'overview.injectMaintenanceCooling': '记忆维护：冷却中（约 {hours} 小时后可再次提示；债务 {score} 分）',
       'overview.injectMaintenanceWaiting': '记忆维护：暂不提示（债务 {score} 分；新增写入 {writes}/{writeTarget} 次或 {chars}/{charTarget} 字符后触发）',
@@ -860,6 +888,22 @@ window.__ModuleLoader__.load({
       'health.recipient': 'Recipient: the agent in this project\'s conversation',
       'health.copyHint': 'Copy the maintenance prompt and paste it into this project\'s conversation; the agent will diagnose and maintain memory.',
       'health.copyPrompt': 'Copy maintenance prompt',
+      'health.riskTitle': 'Risks',
+      'health.risk.injectOff': 'Global injection is off: memory will not enter new sessions.',
+      'health.risk.toolsOff': 'Memory tools are off: agents cannot search or write memory.',
+      'health.risk.projectOff': 'Meta memory is off for this project.',
+      'conflict.title': 'Resolve conflicts',
+      'conflict.count': '{count} conflict group(s)',
+      'conflict.sameEntry': 'Within one entry',
+      'conflict.crossEntry': 'Across entries',
+      'conflict.keepA': 'Keep A',
+      'conflict.keepB': 'Keep B',
+      'conflict.edit': 'Edit / merge',
+      'conflict.cancel': 'Cancel',
+      'conflict.save': 'Save resolution',
+      'conflict.busy': 'Resolving…',
+      'conflict.done': 'Conflict resolved; you can roll it back in History',
+      'conflict.keepBothHint': 'If both lines are valid, keep both and state when each applies; saving removes the other conflicting line.',
       'tidy.projectLabel': ' "{project}"',
       'tidy.genericPrompt': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (only truly duplicated facts → one entry; similar but distinct facts → keep and distinguish applicability), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If memory is healthy, say so and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
       'tidy.promptIssues': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nKnown items to maintain ({count}): {issues}.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content, and check these known items.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (only truly duplicated facts → one entry; similar but distinct facts → keep and distinguish applicability), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If nothing needs maintenance, explain why and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
@@ -1366,6 +1410,18 @@ window.__ModuleLoader__.load({
       'overview.injectRefresh': 'Regenerate injection preview',
       'overview.injectEntries': '{count} entries',
       'overview.injectTruncated': 'Truncated to budget',
+      'overview.injectBreakdown': 'Budget breakdown',
+      'overview.injectRemaining': '{chars} chars left',
+      'overview.injectDropped': 'Cut: {parts}',
+      'overview.injectPart.header': 'Header',
+      'overview.injectPart.rules': 'Rules & usage',
+      'overview.injectPart.maintenance': 'Maintenance cue',
+      'overview.injectPart.hygiene': 'Write hygiene',
+      'overview.injectPart.habits_instruction': 'Habit rules',
+      'overview.injectPart.habits': 'User habits',
+      'overview.injectPart.handoff': 'Handoff',
+      'overview.injectPart.titles': 'Title index',
+      'overview.injectPart.truncated': '{chars} chars cut',
       'overview.injectMaintenanceDue': 'Memory maintenance: will prompt (debt {score}: {reasons})',
       'overview.injectMaintenanceCooling': 'Memory maintenance: cooling down (can prompt again in about {hours}h; debt {score})',
       'overview.injectMaintenanceWaiting': 'Memory maintenance: waiting (debt {score}; triggers after {writes}/{writeTarget} new writes or {chars}/{charTarget} chars)',
@@ -3260,6 +3316,36 @@ window.__ModuleLoader__.load({
 .fm-habits-meta{display:flex;align-items:center;gap:6px 9px;flex-wrap:wrap;min-width:0}
 .fm-habits-dirty{display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:6px;background:rgba(217,154,43,.13);color:#986510;font-size:10.5px;font-weight:600;white-space:nowrap}
 .fm-habits-shortcut{font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
+.fm-health-risks{margin-top:8px;padding-top:8px;border-top:1px dashed var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-health-subtitle{font-size:11.5px;font-weight:650;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-risk-list{margin-top:3px;color:#9a6714}
+.fm-conflicts{margin-top:10px;padding:10px;border-radius:11px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-conflicts-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.fm-conflicts-title{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-conflicts-title .fm-icon{color:#b7791f}
+.fm-conflicts-count{font-size:11px;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-conflict-list{display:flex;flex-direction:column;gap:8px}
+.fm-conflict-item{padding:9px;border-radius:10px;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-conflict-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;font-size:11px;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-conflict-kind{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;background:rgba(217,154,43,.14);color:#986510;font-weight:600}
+.fm-conflict-titles{font-weight:600;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-conflict-line{display:flex;align-items:flex-start;gap:6px;margin-top:4px;font-size:11.5px;line-height:1.55}
+.fm-conflict-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:var(--fm-accent-soft);color:var(--fm-accent);font-size:10px;font-weight:700}
+.fm-conflict-line code{min-width:0;padding:2px 5px;border-radius:5px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-primary,#1f2328);font-size:11.5px;white-space:pre-wrap;word-break:break-word}
+.fm-conflict-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+.fm-conflict-actions .fm-btn{min-height:26px;height:26px;padding:0 8px;font-size:11px}
+.fm-conflict-edit{margin-top:7px;padding-top:7px;border-top:1px dashed var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-conflict-textarea{width:100%;min-height:72px;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.12));background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1f2328);font:inherit;font-size:11.5px;line-height:1.55;resize:vertical}
+.fm-conflict-hint{margin-top:4px;font-size:10.5px;line-height:1.5;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-conflict-note{margin:0 0 8px}
+.fm-inject-breakdown{margin-top:8px;padding:7px 9px;border-radius:9px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
+.fm-inject-breakdown-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:10.5px;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-inject-remaining{color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
+.fm-inject-part-list{display:flex;flex-wrap:wrap;gap:5px}
+.fm-inject-part{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));font-size:10.5px;color:var(--dsw-alias-label-secondary,#57606a);white-space:nowrap}
+.fm-inject-part.is-cut{border-color:rgba(210,153,34,.45);background:rgba(210,153,34,.10);color:#986510}
+.fm-inject-part-num{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-inject-cut-note{margin-top:5px;font-size:10.5px;line-height:1.45;color:#986510}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -6825,6 +6911,129 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function ConflictPanel(props) {
+      const t = props.t
+      const conflicts = Array.isArray(props.conflicts)
+        ? props.conflicts.filter((item) => item !== null && typeof item === 'object' && typeof item.aLine === 'string' && typeof item.bLine === 'string')
+        : []
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const onResolved = typeof props.onResolved === 'function' ? props.onResolved : () => {}
+      const revision = typeof props.revision === 'string' ? props.revision : ''
+      const [editingState, setEditing] = useState('')
+      const [draftState, setDraft] = useState('')
+      const [busyState, setBusy] = useState('')
+      const [noteState, setNote] = useState('')
+      const [errorState, setError] = useState('')
+      const editingKey = typeof editingState === 'string' ? editingState : ''
+      const draft = typeof draftState === 'string' ? draftState : ''
+      const busyKey = typeof busyState === 'string' ? busyState : ''
+      const note = typeof noteState === 'string' ? noteState : ''
+      const error = typeof errorState === 'string' ? errorState : ''
+      if (conflicts.length === 0) return null
+      const keyOf = (item, index) => `${item.sameEntry === true ? 'same' : 'cross'}|${(Array.isArray(item.titles) ? item.titles : []).join('|')}|${item.aLine}|${item.bLine}|${index}`
+      const resolve = async (item, index, action, replacement = '') => {
+        const key = keyOf(item, index)
+        if (busyKey !== '') return
+        const titles = Array.isArray(item.titles) ? item.titles : []
+        const aTitle = typeof titles[0] === 'string' ? titles[0] : ''
+        const bTitle = typeof titles[1] === 'string' ? titles[1] : aTitle
+        setBusy(key)
+        setError('')
+        setNote('')
+        try {
+          const result = await request(`${API}/conflict-resolve${buildParams()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              action,
+              aTitle,
+              bTitle,
+              aLine: item.aLine,
+              bLine: item.bLine,
+              replacement,
+              expectedRevision: revision,
+            }),
+          })
+          if (result !== null && typeof result === 'object' && result.ok === false) {
+            throw new Error(result.message || t('error.network'))
+          }
+          setNote(t('conflict.done'))
+          setEditing('')
+          setDraft('')
+          onResolved()
+        } catch (failure) {
+          setError(failure?.message || t('error.network'))
+        } finally {
+          setBusy('')
+        }
+      }
+      return h('div', { className: 'fm-conflicts' },
+        h('div', { className: 'fm-conflicts-head' },
+          h('div', { className: 'fm-conflicts-title' }, h(Icon, { name: 'alert', size: 13 }), t('conflict.title')),
+          h('span', { className: 'fm-conflicts-count' }, t('conflict.count', { count: conflicts.length })),
+        ),
+        note !== ''
+          ? h('div', { className: 'fm-note fm-conflict-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), note)
+          : null,
+        error !== ''
+          ? h('div', { className: 'fm-note fm-set-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error)
+          : null,
+        h('div', { className: 'fm-conflict-list' }, ...conflicts.map((item, index) => {
+          const key = keyOf(item, index)
+          const titles = Array.isArray(item.titles) ? item.titles : []
+          const editing = editingKey === key
+          const busy = busyKey === key
+          return h('div', { className: 'fm-conflict-item', key },
+            h('div', { className: 'fm-conflict-meta' },
+              h('span', { className: 'fm-conflict-kind' }, t(item.sameEntry === true ? 'conflict.sameEntry' : 'conflict.crossEntry')),
+              h('span', { className: 'fm-conflict-titles' }, titles.join(' ↔ ')),
+            ),
+            h('div', { className: 'fm-conflict-line' },
+              h('span', { className: 'fm-conflict-badge' }, 'A'),
+              h('code', null, item.aLine),
+            ),
+            h('div', { className: 'fm-conflict-line' },
+              h('span', { className: 'fm-conflict-badge' }, 'B'),
+              h('code', null, item.bLine),
+            ),
+            h('div', { className: 'fm-conflict-actions' },
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepA') }, t('conflict.keepA')),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepB') }, t('conflict.keepB')),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost',
+                disabled: busy,
+                onClick: () => {
+                  if (editing) { setEditing(''); setDraft('') }
+                  else { setEditing(key); setDraft(`${item.aLine}\n${item.bLine}`) }
+                },
+              }, t(editing ? 'conflict.cancel' : 'conflict.edit')),
+            ),
+            editing
+              ? h('div', { className: 'fm-conflict-edit' },
+                h('textarea', {
+                  className: 'fm-conflict-textarea',
+                  rows: 3,
+                  value: draft,
+                  'aria-label': t('conflict.edit'),
+                  onChange: (event) => setDraft(event?.target?.value ?? ''),
+                }),
+                h('div', { className: 'fm-conflict-hint' }, t('conflict.keepBothHint')),
+                h('div', { className: 'fm-conflict-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'fm-btn primary',
+                    disabled: busy || draft.trim() === '',
+                    onClick: () => resolve(item, index, 'replace', draft),
+                  }, busy ? t('conflict.busy') : t('conflict.save')),
+                ),
+              )
+              : null,
+          )
+        })),
+      )
+    }
+
     function InjectionPreviewCard(props) {
       const t = props.t
       const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
@@ -6889,6 +7098,11 @@ window.__ModuleLoader__.load({
           const entries = Number.isFinite(data.entries) ? data.entries : 0
           const percent = budget > 0 ? Math.min(100, Math.round((chars / budget) * 100)) : 0
           const meterWarn = data.truncated === true || (budget > 0 && chars >= budget)
+          const parts = Array.isArray(data.parts)
+            ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
+            : []
+          const cutParts = parts.filter((part) => part.truncated === true)
+          const remaining = budget > 0 ? Math.max(0, budget - chars) : 0
           const warnings = []
           if (data.injectEnabled === false) warnings.push(t('overview.injectOffInject'))
           if (data.projectEnabled === false) warnings.push(t('overview.injectOffProject'))
@@ -6946,6 +7160,32 @@ window.__ModuleLoader__.load({
                 'aria-valuenow': Math.min(chars, budget),
                 title: t('overview.injectPercent', { percent }),
               }, h('span', { className: 'fm-inject-meter-fill', style: { width: `${percent}%` } }))
+              : null,
+            parts.length > 0
+              ? h('div', { className: 'fm-inject-breakdown' },
+                h('div', { className: 'fm-inject-breakdown-head' },
+                  h('span', null, t('overview.injectBreakdown')),
+                  budget > 0 ? h('span', { className: 'fm-inject-remaining' }, t('overview.injectRemaining', { chars: remaining })) : null,
+                ),
+                h('div', { className: 'fm-inject-part-list' }, ...parts.map((part) => {
+                  const label = t(`overview.injectPart.${part.id}`)
+                  const visibleChars = Number.isFinite(part.visibleChars) ? part.visibleChars : part.chars
+                  const cut = Math.max(0, part.chars - visibleChars)
+                  return h('span', {
+                    key: part.id,
+                    className: `fm-inject-part${part.truncated === true ? ' is-cut' : ''}`,
+                    title: part.truncated === true ? t('overview.injectPart.truncated', { chars: cut }) : label,
+                  },
+                  h('span', { className: 'fm-inject-part-name' }, label),
+                  h('span', { className: 'fm-inject-part-num' }, `${visibleChars}/${part.chars}`),
+                  )
+                })),
+                cutParts.length > 0
+                  ? h('div', { className: 'fm-inject-cut-note' }, t('overview.injectDropped', {
+                    parts: cutParts.map((part) => t(`overview.injectPart.${part.id}`)).join('、'),
+                  }))
+                  : null,
+              )
               : null,
             ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
             text.trim() !== ''
@@ -7913,18 +8153,44 @@ window.__ModuleLoader__.load({
     }
 
     function panelHealthCard(c) {
-      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey } = c
+      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey, withParams, load } = c
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
-      if (overview === null || healthCodes.length === 0) return null
-      const labels = healthCodes.map((code) => {
+      if (overview === null) return null
+      const conflicts = Array.isArray(overview.review?.conflicts) ? overview.review.conflicts : []
+      const status = overview.status !== null && typeof overview.status === 'object' ? overview.status : {}
+      const risks = []
+      if (status.enabled === false || status.inject === false) risks.push(t('health.risk.injectOff'))
+      if (status.tools === false) risks.push(t('health.risk.toolsOff'))
+      if (overview.projectSettings?.enabled === false) risks.push(t('health.risk.projectOff'))
+      if (healthCodes.length === 0 && risks.length === 0 && conflicts.length === 0) return null
+      const labels = [...new Set(healthCodes)].map((code) => {
         const item = reviewIssues.find((issue) => issue?.code === code)
         return healthLabel(t, code, item?.label ?? '')
       })
+      const totalCount = labels.length + risks.length
       return h('div', { className: 'fm-health', 'data-tone': 'attention' },
         h('span', { className: 'fm-health-icon' }, h(Icon, { name: 'alert', size: 15 })),
         h('div', { className: 'fm-health-body' },
-          h('div', { className: 'fm-health-title' }, t('health.attention', { count: labels.length })),
-          h('ul', { className: 'fm-health-list' }, ...labels.map((label, index) => h('li', { key: `${label}-${index}` }, label))),
+          h('div', { className: 'fm-health-title' }, t('health.attention', { count: totalCount })),
+          labels.length > 0
+            ? h('ul', { className: 'fm-health-list' }, ...labels.map((label, index) => h('li', { key: `${label}-${index}` }, label)))
+            : null,
+          risks.length > 0
+            ? h('div', { className: 'fm-health-risks' },
+              h('div', { className: 'fm-health-subtitle' }, t('health.riskTitle')),
+              h('ul', { className: 'fm-health-list fm-risk-list' }, ...risks.map((risk, index) => h('li', { key: `${risk}-${index}` }, risk))),
+            )
+            : null,
+          conflicts.length > 0
+            ? h(ConflictPanel, {
+              key: 'conflicts',
+              t,
+              conflicts,
+              revision: overview.revision,
+              buildParams: typeof withParams === 'function' ? withParams : () => '',
+              onResolved: () => { if (typeof load === 'function') load(true, false) },
+            })
+            : null,
           h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
           h('div', { className: 'fm-recipient' },
             h(Icon, { name: 'send', size: 13 }),

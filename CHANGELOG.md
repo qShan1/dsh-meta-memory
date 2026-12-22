@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- **数值冲突可直接处理**：健康面板的数值冲突项新增「保留 A / 保留 B / 编辑合并」操作，不再只提示手工修改；处理时用一次原子替换写入全量记忆并记录 `conflict-resolve` 历史，可回滚；过期 revision、重复标题或已变化的行会拒绝并说明原因。新增 `POST /conflict-resolve` 接口、`engine/conflicts.js` 与对应引擎 / HTTP / 客户端测试。
+- **检索解释与未命中诊断**：`meta_memory_search` 返回 `explanation`（查询词、技术标识符、匹配原因、扫描/候选/命中/返回数量），每条命中补充命中原因、命中词、标题/正文/短语/标识符标记；未命中时区分「标识符未找到」与「没有词项匹配」，工具返回文本同步展示命中原因。
+- **注入预算明细**：注入构建拆出 `buildBlockDetailed`，按 `header / rules / maintenance / hygiene / habits / handoff / titles` 分段记录原始字符数、实际展示字符数与是否截断；注入预览返回 `parts`，面板展示预算去向与截断原因，预算缺省按 600 字符计算。
+- **健康面板风险提示**：概览健康区汇总全局注入关闭、记忆工具关闭、项目元记忆关闭等风险提示；概览接口返回风险条目说明、结构化冲突列表与冲突数量，前端直接渲染冲突处理卡片与注入分段明细。
 - **Windows pnpm 桌面更新路径修正**：检测到 Windows 下 profile 存在 `pnpm-lock.yaml` 时，不再在 DSH 运行期间直接替换插件目录，而是返回需完全退出 DSH 后执行的更新命令；命令优先调用 DSH 自带 CLI，并为用户明确发起的单次更新传入 `--config.minimum-release-age=0`，避免 pnpm 11 新包冷却策略与桌面管理器回调差异导致安装失败。前端按错误码显示中英文操作说明和可复制命令，避免 `ERR_PNPM_EPERM` 文件占用、`package.json` 与锁文件不一致以及第三方插件管理器后续重建时回退。
 - **发布流程同步校验**：Publish 工作流只在 `v*` 标签上执行 `npm publish`，发布后轮询 npm registry 确认目标版本可见，再创建 GitHub Release；若 registry 未出现版本则失败而不创建发布页，避免 GitHub Release 早于 npm 版本出现。README 的 Windows 手动升级命令同步为 DSH CLI 与 `--config.minimum-release-age=0`。
 - **数值冲突检测索引化**：写入后提醒与待整理共用的数值冲突检测改为按“去掉数字后的结构骨架”建立倒排索引，避免条目与行之间的平方级两两扫描；保持跨条目、同条目、适用条件区分与结构去重口径不变。

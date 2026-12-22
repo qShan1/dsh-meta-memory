@@ -72,6 +72,129 @@
       )
     }
 
+    function ConflictPanel(props) {
+      const t = props.t
+      const conflicts = Array.isArray(props.conflicts)
+        ? props.conflicts.filter((item) => item !== null && typeof item === 'object' && typeof item.aLine === 'string' && typeof item.bLine === 'string')
+        : []
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const onResolved = typeof props.onResolved === 'function' ? props.onResolved : () => {}
+      const revision = typeof props.revision === 'string' ? props.revision : ''
+      const [editingState, setEditing] = useState('')
+      const [draftState, setDraft] = useState('')
+      const [busyState, setBusy] = useState('')
+      const [noteState, setNote] = useState('')
+      const [errorState, setError] = useState('')
+      const editingKey = typeof editingState === 'string' ? editingState : ''
+      const draft = typeof draftState === 'string' ? draftState : ''
+      const busyKey = typeof busyState === 'string' ? busyState : ''
+      const note = typeof noteState === 'string' ? noteState : ''
+      const error = typeof errorState === 'string' ? errorState : ''
+      if (conflicts.length === 0) return null
+      const keyOf = (item, index) => `${item.sameEntry === true ? 'same' : 'cross'}|${(Array.isArray(item.titles) ? item.titles : []).join('|')}|${item.aLine}|${item.bLine}|${index}`
+      const resolve = async (item, index, action, replacement = '') => {
+        const key = keyOf(item, index)
+        if (busyKey !== '') return
+        const titles = Array.isArray(item.titles) ? item.titles : []
+        const aTitle = typeof titles[0] === 'string' ? titles[0] : ''
+        const bTitle = typeof titles[1] === 'string' ? titles[1] : aTitle
+        setBusy(key)
+        setError('')
+        setNote('')
+        try {
+          const result = await request(`${API}/conflict-resolve${buildParams()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              action,
+              aTitle,
+              bTitle,
+              aLine: item.aLine,
+              bLine: item.bLine,
+              replacement,
+              expectedRevision: revision,
+            }),
+          })
+          if (result !== null && typeof result === 'object' && result.ok === false) {
+            throw new Error(result.message || t('error.network'))
+          }
+          setNote(t('conflict.done'))
+          setEditing('')
+          setDraft('')
+          onResolved()
+        } catch (failure) {
+          setError(failure?.message || t('error.network'))
+        } finally {
+          setBusy('')
+        }
+      }
+      return h('div', { className: 'fm-conflicts' },
+        h('div', { className: 'fm-conflicts-head' },
+          h('div', { className: 'fm-conflicts-title' }, h(Icon, { name: 'alert', size: 13 }), t('conflict.title')),
+          h('span', { className: 'fm-conflicts-count' }, t('conflict.count', { count: conflicts.length })),
+        ),
+        note !== ''
+          ? h('div', { className: 'fm-note fm-conflict-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), note)
+          : null,
+        error !== ''
+          ? h('div', { className: 'fm-note fm-set-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error)
+          : null,
+        h('div', { className: 'fm-conflict-list' }, ...conflicts.map((item, index) => {
+          const key = keyOf(item, index)
+          const titles = Array.isArray(item.titles) ? item.titles : []
+          const editing = editingKey === key
+          const busy = busyKey === key
+          return h('div', { className: 'fm-conflict-item', key },
+            h('div', { className: 'fm-conflict-meta' },
+              h('span', { className: 'fm-conflict-kind' }, t(item.sameEntry === true ? 'conflict.sameEntry' : 'conflict.crossEntry')),
+              h('span', { className: 'fm-conflict-titles' }, titles.join(' ↔ ')),
+            ),
+            h('div', { className: 'fm-conflict-line' },
+              h('span', { className: 'fm-conflict-badge' }, 'A'),
+              h('code', null, item.aLine),
+            ),
+            h('div', { className: 'fm-conflict-line' },
+              h('span', { className: 'fm-conflict-badge' }, 'B'),
+              h('code', null, item.bLine),
+            ),
+            h('div', { className: 'fm-conflict-actions' },
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepA') }, t('conflict.keepA')),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepB') }, t('conflict.keepB')),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost',
+                disabled: busy,
+                onClick: () => {
+                  if (editing) { setEditing(''); setDraft('') }
+                  else { setEditing(key); setDraft(`${item.aLine}\n${item.bLine}`) }
+                },
+              }, t(editing ? 'conflict.cancel' : 'conflict.edit')),
+            ),
+            editing
+              ? h('div', { className: 'fm-conflict-edit' },
+                h('textarea', {
+                  className: 'fm-conflict-textarea',
+                  rows: 3,
+                  value: draft,
+                  'aria-label': t('conflict.edit'),
+                  onChange: (event) => setDraft(event?.target?.value ?? ''),
+                }),
+                h('div', { className: 'fm-conflict-hint' }, t('conflict.keepBothHint')),
+                h('div', { className: 'fm-conflict-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'fm-btn primary',
+                    disabled: busy || draft.trim() === '',
+                    onClick: () => resolve(item, index, 'replace', draft),
+                  }, busy ? t('conflict.busy') : t('conflict.save')),
+                ),
+              )
+              : null,
+          )
+        })),
+      )
+    }
+
     function InjectionPreviewCard(props) {
       const t = props.t
       const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
@@ -136,6 +259,11 @@
           const entries = Number.isFinite(data.entries) ? data.entries : 0
           const percent = budget > 0 ? Math.min(100, Math.round((chars / budget) * 100)) : 0
           const meterWarn = data.truncated === true || (budget > 0 && chars >= budget)
+          const parts = Array.isArray(data.parts)
+            ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
+            : []
+          const cutParts = parts.filter((part) => part.truncated === true)
+          const remaining = budget > 0 ? Math.max(0, budget - chars) : 0
           const warnings = []
           if (data.injectEnabled === false) warnings.push(t('overview.injectOffInject'))
           if (data.projectEnabled === false) warnings.push(t('overview.injectOffProject'))
@@ -193,6 +321,32 @@
                 'aria-valuenow': Math.min(chars, budget),
                 title: t('overview.injectPercent', { percent }),
               }, h('span', { className: 'fm-inject-meter-fill', style: { width: `${percent}%` } }))
+              : null,
+            parts.length > 0
+              ? h('div', { className: 'fm-inject-breakdown' },
+                h('div', { className: 'fm-inject-breakdown-head' },
+                  h('span', null, t('overview.injectBreakdown')),
+                  budget > 0 ? h('span', { className: 'fm-inject-remaining' }, t('overview.injectRemaining', { chars: remaining })) : null,
+                ),
+                h('div', { className: 'fm-inject-part-list' }, ...parts.map((part) => {
+                  const label = t(`overview.injectPart.${part.id}`)
+                  const visibleChars = Number.isFinite(part.visibleChars) ? part.visibleChars : part.chars
+                  const cut = Math.max(0, part.chars - visibleChars)
+                  return h('span', {
+                    key: part.id,
+                    className: `fm-inject-part${part.truncated === true ? ' is-cut' : ''}`,
+                    title: part.truncated === true ? t('overview.injectPart.truncated', { chars: cut }) : label,
+                  },
+                  h('span', { className: 'fm-inject-part-name' }, label),
+                  h('span', { className: 'fm-inject-part-num' }, `${visibleChars}/${part.chars}`),
+                  )
+                })),
+                cutParts.length > 0
+                  ? h('div', { className: 'fm-inject-cut-note' }, t('overview.injectDropped', {
+                    parts: cutParts.map((part) => t(`overview.injectPart.${part.id}`)).join('、'),
+                  }))
+                  : null,
+              )
               : null,
             ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
             text.trim() !== ''
