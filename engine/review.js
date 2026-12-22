@@ -170,7 +170,7 @@ function computeReview(memory) {
       if (item.sameEntry) return `「${item.titles[0]}」里同时写了「${a}」和「${b}」`
       return `「${item.titles.join('」「')}」分别写了「${a}」和「${b}」`
     }).join('；')
-    issues.push(issue('conflicting_values', '数值可能冲突', `发现 ${conflicts.length} 处结构相同但数值不同的内容：${detail}。确认是新结论应更新旧条目，还是适用条件不同需要保留并区分，避免新旧数值并存。`))
+    issues.push(issue('conflicting_values', '数值可能冲突', `发现 ${conflicts.length} 处结构相同但数值不同的内容：${detail}。确认是新结论就更新为当前值（同一条目里删掉旧说法），还是适用条件不同需要保留并区分，避免新旧数值并存。`))
   }
 
   const handoff = memory.sections.find((section) => isHandoffTitle(section.title))
