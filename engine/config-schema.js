@@ -54,7 +54,7 @@ const FIELD_SPECS = [
     type: 'boolean',
     default: false,
     volatile: true,
-    description: '会话中自动更新记忆：写入时提示查重、同主题就地合并；仅当记忆债务累积并满足新增写入与冷却条件时提示维护（非后台任务）',
+    description: '会话中自动更新记忆：写入时提示查重、事实确实重复时就地合并，相似但不同保留并区分适用条件；仅当记忆债务累积并满足新增写入与冷却条件时提示维护（非后台任务）',
   },
   {
     key: 'memoryLimitChars',

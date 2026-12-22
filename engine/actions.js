@@ -151,8 +151,12 @@ export async function toolUpdate(root, args) {
   const hasBodyArg = body !== undefined && body !== null
   if (mode === 'upsert') {
     const existing = findExistingSection(root, title)
-    if (existing === null && (!hasBodyArg || String(body).trim() === '')) {
-      return { ok: false, message: '新建条目需要提供正文 body。', title, mode, lines: 0 }
+    const bodyHasContent = hasBodyArg && parseBoundaryMeta(String(body)).content.trim() !== ''
+    if (existing === null && !bodyHasContent) {
+      return { ok: false, message: '新建条目需要提供正文 body（类型/适用条件元信息不算正文）。', title, mode, lines: 0 }
+    }
+    if (existing !== null && hasBodyArg && !bodyHasContent) {
+      return { ok: false, message: '正文不能为空（类型/适用条件元信息不算正文）；要删除请传 mode: "delete"。', title, mode, lines: 0 }
     }
     if (existing !== null && !hasBodyArg && !hasKindArg && appliesInput === undefined) {
       return { ok: false, message: '没有提供要更新的正文、kind 或 appliesTo。', title, mode, lines: 0 }

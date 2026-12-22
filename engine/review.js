@@ -42,6 +42,10 @@ function repeatedContentLines(body) {
   return [...counts.entries()].filter(([, count]) => count > 1).map(([line]) => line)
 }
 
+function maskNumbers(line) {
+  return line.replace(/\d+(?:\.\d+)?/g, '#')
+}
+
 function compatibleApplies(a, b) {
   return a === '' || b === '' || a === b
 }
@@ -181,23 +185,43 @@ export function reviewWriteWarnings(memory, title) {
     const ownLines = new Set(targets.flatMap((section) => normalizedContentLines(section.body)))
     const ownApplies = new Set(targets.map((section) => parseBoundaryMeta(section.body).appliesTo).filter((value) => value !== ''))
     const matches = []
+    const conflicts = []
     const seen = new Set()
+    const seenConflicts = new Set()
     for (const section of memory.sections) {
       if (section.title === targetTitle || isHandoffTitle(section.title)) continue
       const otherApplies = parseBoundaryMeta(section.body).appliesTo
       if (otherApplies !== '' && ownApplies.size > 0 && !ownApplies.has(otherApplies)) continue
       for (const line of normalizedContentLines(section.body)) {
-        if (!ownLines.has(line)) continue
-        const key = `${section.title}\n${line}`
-        if (seen.has(key)) continue
-        seen.add(key)
-        matches.push({ title: section.title, line })
+        if (ownLines.has(line)) {
+          const key = `${section.title}\n${line}`
+          if (!seen.has(key)) {
+            seen.add(key)
+            matches.push({ title: section.title, line })
+          }
+          continue
+        }
+        const otherSkeleton = maskNumbers(line)
+        if (!/\d/.test(line)) continue
+        for (const ownLine of ownLines) {
+          if (ownLine === line || maskNumbers(ownLine) !== otherSkeleton) continue
+          const key = `${section.title}\n${ownLine}\n${line}`
+          if (seenConflicts.has(key)) continue
+          seenConflicts.add(key)
+          conflicts.push({ title: section.title, ownLine, otherLine: line })
+        }
       }
     }
     if (matches.length > 0) {
       const otherTitles = [...new Set(matches.map((item) => item.title))].slice(0, 3)
       const sample = matches[0].line.length > 28 ? `${matches[0].line.slice(0, 27)}…` : matches[0].line
       warnings.push(`提醒：这条内容与「${otherTitles.join('」「')}」有重复内容（「${sample}」）；确认后合并到同一条（若适用条件不同则保留并区分），避免重复记忆或新旧说法并存。`)
+    }
+    if (conflicts.length > 0) {
+      const otherTitles = [...new Set(conflicts.map((item) => item.title))].slice(0, 3)
+      const ownSample = conflicts[0].ownLine.length > 28 ? `${conflicts[0].ownLine.slice(0, 27)}…` : conflicts[0].ownLine
+      const otherSample = conflicts[0].otherLine.length > 28 ? `${conflicts[0].otherLine.slice(0, 27)}…` : conflicts[0].otherLine
+      warnings.push(`提醒：这条内容与「${otherTitles.join('」「')}」结构相同但数值不同（「${ownSample}」↔「${otherSample}」）；确认是新结论应更新旧条目，还是适用条件不同需要保留并区分，避免新旧数值并存。`)
     }
   }
   return warnings

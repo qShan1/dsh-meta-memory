@@ -132,6 +132,15 @@ test('记忆边界：共享类型元信息不算重复内容，写入重复/汇�
     })
     assert.equal(internalDup.ok, true)
     assert.ok(internalDup.warnings.some((line) => line.includes('重复行')), '同一条目内的重复行返回提醒')
+
+    const metaOnly = await toolUpdate(workspace, { title: '只有元信息', body: '> 类型：决策', kind: 'decision' })
+    assert.equal(metaOnly.ok, false, '只有类型元信息的正文不算有效正文')
+    const beforeBlank = await toolUpdate(workspace, { title: '空白保护', body: '- 已有有效结论。', kind: 'decision' })
+    assert.equal(beforeBlank.ok, true)
+    const blankUpdate = await toolUpdate(workspace, { title: '空白保护', body: '   ', kind: 'decision' })
+    assert.equal(blankUpdate.ok, false, '空正文更新被拒绝，不会留下只有类型头的空条目')
+    const afterBlankRead = await toolRead(workspace, { title: '空白保护' })
+    assert.ok(afterBlankRead.content.includes('已有有效结论'), '拒绝空更新后原正文保持不变')
   } finally {
     rmSync(workspace, { recursive: true, force: true })
   }
@@ -147,6 +156,25 @@ test('记忆边界：明确且不同的适用条件不算重复内容', async ()
     assert.equal(prod.ok, true)
     assert.equal('warnings' in prod, false, '适用条件明确不同时不提示重复内容')
     assert.equal(reviewMemory(readMemory(workspace)).issues.some((issue) => issue.code === 'duplicate_content'), false, '待整理不把不同适用条件的相同正文算重复')
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+  }
+})
+
+test('记忆边界：数值不同但结构相同的结论提示可能更新', async () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'dfm-boundary-conflict-'))
+  try {
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), '# 项目记忆\n\n## 接手\n\n- 目标：验证数值冲突提醒。\n', 'utf8')
+    const first = await toolUpdate(workspace, { title: '服务端口', body: '- 服务默认监听端口是 8080。', kind: 'fact' })
+    assert.equal(first.ok, true)
+    const second = await toolUpdate(workspace, { title: '新端口', body: '- 服务默认监听端口是 9090。', kind: 'fact' })
+    assert.equal(second.ok, true)
+    assert.ok(second.warnings?.some((line) => line.includes('数值不同') && line.includes('服务端口')), '数值不同但结构相同提示确认是否更新旧条目')
+    const devPort = await toolUpdate(workspace, { title: '开发端口', body: '- 后台管理端口是 7000。', kind: 'fact', appliesTo: '开发环境' })
+    assert.equal(devPort.ok, true)
+    const prodPort = await toolUpdate(workspace, { title: '生产端口', body: '- 后台管理端口是 8000。', kind: 'fact', appliesTo: '生产环境' })
+    assert.equal(prodPort.ok, true)
+    assert.equal('warnings' in prodPort, false, '适用条件明确不同时数值差异不算冲突提醒')
   } finally {
     rmSync(workspace, { recursive: true, force: true })
   }

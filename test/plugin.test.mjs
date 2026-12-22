@@ -377,7 +377,7 @@ test('用户习惯与自动更新：默认关闭不注入；开启后工具写�
     assert.ok(injected.includes('变化时更新旧说法') && injected.includes('不并列冲突项'), '用户习惯提示只记用户明确表达的偏好并在变化时更新')
     assert.ok(injected.includes('偏好：回复直接给结论'))
     assert.ok(injected.includes('写入净化'), '自动更新改为写入时就地净化')
-    assert.ok(injected.includes('同主题就地合并更新') && injected.includes('不并列旧说法'), '写入净化要求同主题合并，不只追加')
+    assert.ok(injected.includes('事实确实重复时就地合并更新') && injected.includes('相似但不同的结论保留并区分适用条件') && injected.includes('不并列旧说法'), '写入净化要求只在重复时合并并保留相似但不同的适用条件')
     assert.ok(injected.length <= 1200)
     const cleared = await tool.execute({ mode: 'delete' }, exec)
     assert.equal(cleared.ok, true)

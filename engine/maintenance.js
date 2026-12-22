@@ -14,7 +14,7 @@ export const MAINTENANCE_SEVERE_DEBT = 6
 export const MAINTENANCE_DIRTY_WRITES = 3
 export const MAINTENANCE_DIRTY_CHARS = 600
 
-export const WRITE_HYGIENE_INSTRUCTION = '写入净化：写入前先查重，同主题就地合并更新；用户纠正或偏好变化时改原条目，不并列旧说法，不追加流水账。'
+export const WRITE_HYGIENE_INSTRUCTION = '写入净化：写入前先查重，事实确实重复时就地合并更新，相似但不同的结论保留并区分适用条件；用户纠正或偏好变化时改原条目，不并列旧说法，不追加流水账。'
 export const WRITE_HYGIENE_INSTRUCTION_EN = 'Write-time hygiene: check for duplicates first; merge updates in place by topic; when the user corrects a fact or preference, update the existing entry instead of keeping both versions or appending a log.'
 
 const ISSUE_RULES = Object.freeze({
