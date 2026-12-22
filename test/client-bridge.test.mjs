@@ -6,13 +6,10 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import { createClientHooks } from './helpers/client-hooks.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const source = readFileSync(join(root, 'client.js'), 'utf8')
-
-const HUB_BASE_STATES = [
-  'auto', null, false, false, '', '', null, '', null, null, 'projects', null, false, null,
-]
 
 function createEditor({ containerSession = '', visible = true, connected = true, display = 'block' } = {}) {
   const focusCalls = []
@@ -84,22 +81,21 @@ function createHarness({ editors = [], withComposerQuery = true, throwOnQuery = 
   vm.runInNewContext(source, sandbox, { filename: 'client.js' })
   assert.ok(mod !== null)
 
-  const dom = (type, props, ...children) => (typeof type === 'function'
-    ? type({ ...(props ?? {}), children })
-    : { type, props: props ?? {}, children })
-  let currentStates = []
-  let stateIndex = 0
-  const react = {
-    createElement: dom,
-    useState: () => {
-      const value = currentStates[stateIndex]
-      stateIndex += 1
-      return [value, () => {}]
+  const hooks = createClientHooks({
+    HubPanel: {
+      catalog: {
+        ok: true,
+        scope: 'hub',
+        projects: [],
+        status: { inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+        habits: { enabled: false, exists: false, chars: 0 },
+      },
+      loading: false,
+      hubView: 'settings',
     },
-    useEffect: () => {},
-    useCallback: (fn) => fn,
-    useRef: (initial) => ({ current: initial }),
-  }
+    UpdatesCard: { annState: { items: [] } },
+  })
+  const react = hooks.react
   const plugin = mod.factory(() => react)
   const registrations = []
   const ctx = {
@@ -120,26 +116,8 @@ function createHarness({ editors = [], withComposerQuery = true, throwOnQuery = 
   const bridgeComponent = registrations.find((entry) => entry.options.name === 'conversation.input.left').component
   const mainComponent = registrations.find((entry) => entry.options.name === 'main').component
 
-  const renderSettings = () => {
-    currentStates = [...HUB_BASE_STATES]
-    currentStates.length = 40
-    currentStates[1] = {
-      ok: true,
-      projects: [],
-      status: { inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
-      habits: { enabled: false, exists: false, chars: 0 },
-    }
-    currentStates[10] = 'settings'
-    stateIndex = 0
-    return mainComponent({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) })
-  }
-  const find = (node, predicate, out = []) => {
-    if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
-    if (node === null || typeof node !== 'object') return out
-    if (predicate(node)) out.push(node)
-    if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
-    return out
-  }
+  const renderSettings = () => hooks.mount(mainComponent, { t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) })
+  const find = hooks.find
   const clickTidy = async () => {
     const buttons = find(renderSettings(), (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-tidy-btn'))
     assert.equal(buttons.length, 6, '设置页保留智能维护主按钮与五个手动专项按钮')

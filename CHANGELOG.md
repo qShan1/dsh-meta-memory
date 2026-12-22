@@ -5,6 +5,9 @@
 ## Unreleased
 
 - **Windows pnpm 桌面更新路径修正**：检测到 Windows 下 profile 存在 `pnpm-lock.yaml` 时，不再在 DSH 运行期间直接替换插件目录，而是返回需完全退出 DSH 后执行的更新命令；命令优先调用 DSH 自带 CLI，并为用户明确发起的单次更新传入 `--config.minimum-release-age=0`，避免 pnpm 11 新包冷却策略与桌面管理器回调差异导致安装失败。前端按错误码显示中英文操作说明和可复制命令，避免 `ERR_PNPM_EPERM` 文件占用、`package.json` 与锁文件不一致以及第三方插件管理器后续重建时回退。
+- **发布流程同步校验**：Publish 工作流只在 `v*` 标签上执行 `npm publish`，发布后轮询 npm registry 确认目标版本可见，再创建 GitHub Release；若 registry 未出现版本则失败而不创建发布页，避免 GitHub Release 早于 npm 版本出现。README 的 Windows 手动升级命令同步为 DSH CLI 与 `--config.minimum-release-age=0`。
+- **数值冲突检测索引化**：写入后提醒与待整理共用的数值冲突检测改为按“去掉数字后的结构骨架”建立倒排索引，避免条目与行之间的平方级两两扫描；保持跨条目、同条目、适用条件区分与结构去重口径不变。
+- **客户端测试运行时去硬编码**：新增按组件实例隔离状态的轻量测试运行时，用语义槽位覆盖替代整棵渲染树共享的位置数组；迁移渲染、桥接与客户端交互测试，后续增删子组件或条件挂载不再导致状态槽位整体错位。
 
 ## 1.2.12
 

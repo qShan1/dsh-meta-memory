@@ -53,6 +53,45 @@ function hasNumericCue(skeleton) {
   return NUMERIC_CUES.test(skeleton)
 }
 
+function numericSkeleton(line) {
+  if (!/\d/.test(line)) return null
+  const skeleton = maskNumbers(line)
+  return hasNumericCue(skeleton) ? skeleton : null
+}
+
+// 按“去掉数字后的骨架”建倒排索引，避免条目两两配对扫描全部行。
+function indexNumericLines(sections) {
+  const groups = new Map()
+  for (const section of sections) {
+    for (const line of section.lines) {
+      const skeleton = numericSkeleton(line)
+      if (skeleton === null) continue
+      let entries = groups.get(skeleton)
+      if (entries === undefined) {
+        entries = []
+        groups.set(skeleton, entries)
+      }
+      entries.push({ sectionId: section.id, title: section.title, appliesTo: section.appliesTo, line })
+    }
+  }
+  return groups
+}
+
+function numericSections(memory) {
+  const sections = []
+  for (let index = 0; index < memory.sections.length; index += 1) {
+    const section = memory.sections[index]
+    if (isHandoffTitle(section.title)) continue
+    sections.push({
+      id: index,
+      title: section.title,
+      appliesTo: parseBoundaryMeta(section.body).appliesTo,
+      lines: normalizedContentLines(section.body),
+    })
+  }
+  return sections
+}
+
 function compatibleApplies(a, b) {
   return a === '' || b === '' || a === b
 }
@@ -94,49 +133,29 @@ function duplicateContent(memory) {
 }
 
 function conflictingValues(memory) {
-  const sections = memory.sections
-    .filter((section) => !isHandoffTitle(section.title))
-    .map((section) => ({
-      title: section.title,
-      appliesTo: parseBoundaryMeta(section.body).appliesTo,
-      lines: normalizedContentLines(section.body),
-    }))
-  const conflicts = []
+  const groups = indexNumericLines(numericSections(memory))
+  const crossConflicts = []
+  const sameEntryConflicts = []
   const seen = new Set()
-  for (let i = 0; i < sections.length; i += 1) {
-    for (let j = i + 1; j < sections.length; j += 1) {
-      const a = sections[i]
-      const b = sections[j]
-      if (a.title === b.title || !compatibleApplies(a.appliesTo, b.appliesTo)) continue
-      for (const aLine of a.lines) {
-        if (!/\d/.test(aLine)) continue
-        const skeleton = maskNumbers(aLine)
-        if (!hasNumericCue(skeleton)) continue
+  for (const [skeleton, entries] of groups) {
+    for (let i = 0; i < entries.length; i += 1) {
+      for (let j = i + 1; j < entries.length; j += 1) {
+        const a = entries[i]
+        const b = entries[j]
+        if (a.line === b.line) continue
+        if (a.sectionId === b.sectionId) {
+          sameEntryConflicts.push({ titles: [a.title, b.title], aLine: a.line, bLine: b.line, sameEntry: true })
+          continue
+        }
+        if (a.title === b.title || !compatibleApplies(a.appliesTo, b.appliesTo)) continue
         const key = `${a.title}\n${b.title}\n${skeleton}`
         if (seen.has(key)) continue
-        for (const bLine of b.lines) {
-          if (aLine === bLine || !/\d/.test(bLine) || maskNumbers(bLine) !== skeleton) continue
-          seen.add(key)
-          conflicts.push({ titles: [a.title, b.title], aLine, bLine, sameEntry: false })
-          break
-        }
+        seen.add(key)
+        crossConflicts.push({ titles: [a.title, b.title], aLine: a.line, bLine: b.line, sameEntry: false })
       }
     }
   }
-  for (const section of sections) {
-    for (let i = 0; i < section.lines.length; i += 1) {
-      const aLine = section.lines[i]
-      if (!/\d/.test(aLine)) continue
-      const skeleton = maskNumbers(aLine)
-      if (!hasNumericCue(skeleton)) continue
-      for (let j = i + 1; j < section.lines.length; j += 1) {
-        const bLine = section.lines[j]
-        if (aLine === bLine || !/\d/.test(bLine) || maskNumbers(bLine) !== skeleton) continue
-        conflicts.push({ titles: [section.title, section.title], aLine, bLine, sameEntry: true })
-      }
-    }
-  }
-  return conflicts
+  return [...crossConflicts, ...sameEntryConflicts]
 }
 
 const reviewCache = new WeakMap()
@@ -246,17 +265,20 @@ export function reviewWriteWarnings(memory, title) {
       const sample = internalRepeats[0].length > 28 ? `${internalRepeats[0].slice(0, 27)}…` : internalRepeats[0]
       warnings.push(`提醒：这条内容里有重复行（「${sample}」）；合并为一条表述，避免同一结论反复出现。`)
     }
+    const targetSections = targets.map((section, index) => ({
+      id: index,
+      title: targetTitle,
+      appliesTo: parseBoundaryMeta(section.body).appliesTo,
+      lines: normalizedContentLines(section.body),
+    }))
+    const targetGroups = indexNumericLines(targetSections)
     const internalConflicts = []
-    for (const section of targets) {
-      const lines = normalizedContentLines(section.body)
-      for (let i = 0; i < lines.length; i += 1) {
-        if (!/\d/.test(lines[i])) continue
-        const skeleton = maskNumbers(lines[i])
-        if (!hasNumericCue(skeleton)) continue
-        for (let j = i + 1; j < lines.length; j += 1) {
-          if (lines[j] !== lines[i] && /\d/.test(lines[j]) && maskNumbers(lines[j]) === skeleton) {
-            internalConflicts.push({ aLine: lines[i], bLine: lines[j] })
-          }
+    for (const entries of targetGroups.values()) {
+      for (let i = 0; i < entries.length; i += 1) {
+        for (let j = i + 1; j < entries.length; j += 1) {
+          const a = entries[i]
+          const b = entries[j]
+          if (a.sectionId === b.sectionId && a.line !== b.line) internalConflicts.push({ aLine: a.line, bLine: b.line })
         }
       }
     }
@@ -266,7 +288,7 @@ export function reviewWriteWarnings(memory, title) {
       warnings.push(`提醒：这条内容里有结构相同但数值不同的行（「${ownSample}」↔「${otherSample}」）；若是更新后的结论，删掉旧说法只保留当前值；若适用条件不同，拆成两条并标明适用条件。`)
     }
     const ownLines = new Set(targets.flatMap((section) => normalizedContentLines(section.body)))
-    const ownApplies = new Set(targets.map((section) => parseBoundaryMeta(section.body).appliesTo).filter((value) => value !== ''))
+    const ownApplies = new Set(targetSections.map((section) => section.appliesTo).filter((value) => value !== ''))
     const matches = []
     const conflicts = []
     const seen = new Set()
@@ -284,14 +306,14 @@ export function reviewWriteWarnings(memory, title) {
           }
           continue
         }
-        const otherSkeleton = maskNumbers(line)
-        if (!/\d/.test(line) || !hasNumericCue(otherSkeleton)) continue
-        for (const ownLine of ownLines) {
-          if (ownLine === line || maskNumbers(ownLine) !== otherSkeleton) continue
-          const key = `${section.title}\n${ownLine}\n${line}`
+        const otherSkeleton = numericSkeleton(line)
+        if (otherSkeleton === null) continue
+        for (const ownEntry of targetGroups.get(otherSkeleton) ?? []) {
+          if (ownEntry.line === line) continue
+          const key = `${section.title}\n${ownEntry.line}\n${line}`
           if (seenConflicts.has(key)) continue
           seenConflicts.add(key)
-          conflicts.push({ title: section.title, ownLine, otherLine: line })
+          conflicts.push({ title: section.title, ownLine: ownEntry.line, otherLine: line })
         }
       }
     }

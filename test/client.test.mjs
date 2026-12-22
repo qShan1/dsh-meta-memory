@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import { createClientHooks } from './helpers/client-hooks.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const source = readFileSync(join(root, 'client.js'), 'utf8')
@@ -23,25 +24,7 @@ function fakeReact() {
   }
 }
 
-// 组件状态队列的完整默认值（含 usePluginT 的界面语言偏好槽位），测试按槽位覆盖。
-const PANEL_BASE_STATES = [
-  'auto', 'overview', null, false, false, '', null, null, null, '', null, null,
-  'all', '', {}, false, false, false,
-]
-const HUB_BASE_STATES = [
-  'auto', null, false, false, '', '', null, '', null, null, 'projects', null, false, null,
-]
-function withStates(base, overrides = {}) {
-  const next = [...base]
-  for (const [index, value] of Object.entries(overrides)) next[Number(index)] = value
-  return next
-}
-function panelStates(overrides = {}) {
-  return withStates(PANEL_BASE_STATES, overrides)
-}
-function hubStates(overrides = {}) {
-  return withStates(HUB_BASE_STATES, overrides)
-}
+// 组件状态通过 test/helpers/client-hooks.mjs 的语义槽位注入，按组件实例隔离，不再维护整棵树的位置数组。
 
 const insertedStyles = []
 
@@ -99,6 +82,18 @@ function makeCtx() {
       },
     },
   }
+}
+
+const defaultT = (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key)
+
+function mountClientView({ slot = 'main', props = {}, overrides = {}, clientOptions = {}, ctxBundle = makeCtx(), t = defaultT } = {}) {
+  const mod = loadClient(clientOptions)
+  const hooks = createClientHooks(overrides)
+  const plugin = mod.factory(() => hooks.react)
+  plugin.apply(ctxBundle.ctx)
+  const component = ctxBundle.registrations.find((entry) => entry.options.name === slot).component
+  const render = (nextProps = {}) => hooks.mount(component, { t, ...props, ...nextProps })
+  return { tree: render(), hooks, render, ctxBundle, registrations: ctxBundle.registrations }
 }
 
 test('客户端：id 与包名一致，inject 声明 slots/locale/layout，factory 返回插件形状', () => {
@@ -558,40 +553,20 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
       project: { scope: 'project', path: 'E:/demo/project/AGENTS.md', exists: false, chars: 0, lines: 0, content: '' },
     },
   }
-  const states = ['auto', 'settings', overview, false, false, '', null, null, null, '', null, null, 'all', '', {}, false, false, false, '只记接口命令']
-  let stateIndex = 0
-  const createElement = (type, props, ...children) => (typeof type === 'function'
-    ? type({ ...(props ?? {}), children })
-    : { type, props: props ?? {}, children })
-  const react = {
-    createElement,
-    useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-    useEffect: () => {},
-    useCallback: (fn) => fn,
-    useRef: () => ({ current: null }),
-  }
-  const mod = loadClient()
-  const plugin = mod.factory(() => react)
-  const { ctx, registrations, localeCalls } = makeCtx()
-  plugin.apply(ctx)
-  const view = registrations.find((entry) => entry.options.name === 'conversation.view').component
-  const tree = view({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), sessionId: 'sess-1', workspace: 'E:/demo/project' })
+  const settings = mountClientView({
+    slot: 'conversation.view',
+    props: { sessionId: 'sess-1', workspace: 'E:/demo/project' },
+    overrides: { Panel: { tab: 'settings', overview, loading: false } },
+  })
+  const tree = settings.tree
   const json = JSON.stringify(tree)
   assert.equal(json.includes('settings.rules'), false, '规则文件不再放在项目设置里')
   assert.equal(json.includes('C:/Users/demo/.dsh/AGENTS.md'), false, '设置页不再重复展示 AGENTS.md 路径')
-  const overviewStates = [...states]
-  overviewStates[1] = 'overview'
-  let overviewIndex = 0
-  const overviewReact = {
-    ...react,
-    useState: () => { const value = overviewStates[overviewIndex]; overviewIndex += 1; return [value, () => {}] },
-  }
-  const overviewMod = loadClient()
-  const overviewPlugin = overviewMod.factory(() => overviewReact)
-  const overviewCtx = makeCtx()
-  overviewPlugin.apply(overviewCtx.ctx)
-  const overviewView = overviewCtx.registrations.find((entry) => entry.options.name === 'conversation.view').component
-  const overviewTree = overviewView({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), sessionId: 'sess-1', workspace: 'E:/demo/project' })
+  const overviewTree = mountClientView({
+    slot: 'conversation.view',
+    props: { sessionId: 'sess-1', workspace: 'E:/demo/project' },
+    overrides: { Panel: { tab: 'overview', overview, loading: false } },
+  }).tree
   const overviewJson = JSON.stringify(overviewTree)
   assert.ok(overviewJson.includes('settings.rules') && overviewJson.includes('fm-rules-card'), '概览展示规则文件卡片')
   assert.ok(overviewJson.includes('settings.rulesProject'), '项目概览规则卡片直接绑定项目级规则，不再切换全局/项目')
@@ -640,7 +615,7 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
   const enButton = radioButtons.find((button) => JSON.stringify(button.children).includes('settings.languageEn'))
   assert.ok(enButton, '语言设置提供 English 选项')
   enButton.props.onClick()
-  assert.deepEqual(localeCalls, [], '切换插件语言不调用 DSH 全局语言服务，不会把整个软件改成英文')
+  assert.deepEqual(settings.ctxBundle.localeCalls, [], '切换插件语言不调用 DSH 全局语言服务，不会把整个软件改成英文')
   assert.ok(source.includes('UI_LOCALE_KEY') && source.includes('writeUiLocalePref'), '插件语言保存在本地偏好里')
   assert.ok(json.includes('settings.projectSettings'))
   assert.ok(json.includes('settings.projectEnabled'), '设置页提供项目级启用开关')
@@ -655,20 +630,11 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
     tree: { exists: false, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] },
     projectSettings: { version: 1, enabled: false, scene: 'general', customGuidance: '', exists: true },
   }
-  const offStates = ['auto', 'settings', emptyOverview, false, false, '', null, null, null, '', null, null, 'all', '', {}, false, false, false, '']
-  let offIndex = 0
-  const offReact = {
-    createElement,
-    useState: () => { const value = offStates[offIndex]; offIndex += 1; return [value, () => {}] },
-    useEffect: () => {},
-    useCallback: (fn) => fn,
-    useRef: () => ({ current: null }),
-  }
-  const offPlugin = mod.factory(() => offReact)
-  const offRegistrations = makeCtx()
-  offPlugin.apply(offRegistrations.ctx)
-  const offView = offRegistrations.registrations.find((entry) => entry.options.name === 'conversation.view').component
-  const offTree = offView({ t: (key) => key, sessionId: 'sess-1', workspace: 'E:/demo/project' })
+  const offTree = mountClientView({
+    slot: 'conversation.view',
+    props: { sessionId: 'sess-1', workspace: 'E:/demo/project' },
+    overrides: { Panel: { tab: 'settings', overview: emptyOverview, loading: false } },
+  }).tree
   const offJson = JSON.stringify(offTree)
   assert.ok(offJson.includes('settings.projectDisabledHint'), '项目关闭时显示警告提示')
   assert.ok(offJson.includes('settings.initialize'), '空项目显示初始化项目记忆按钮')
@@ -677,21 +643,12 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
   assert.ok(source.includes('function panelEmptyPromptText(overview, t)'), '空项目复制提示应读取项目场景')
 
   const catalog = { ok: true, scope: 'hub', projects: [], status: overview.status, habits: overview.habits }
-  const hubStates = ['auto', catalog, false, false, '', '', null, '', null, null, 'settings', null, false, null]
-  let hubIndex = 0
-  const hubReact = {
-    createElement,
-    useState: () => { const value = hubStates[hubIndex]; hubIndex += 1; return [value, () => {}] },
-    useEffect: () => {},
-    useCallback: (fn) => fn,
-    useRef: () => ({ current: null }),
-  }
-  const hubMod = loadClient()
-  const hubPlugin = hubMod.factory(() => hubReact)
-  const hubCtx = makeCtx()
-  hubPlugin.apply(hubCtx.ctx)
-  const hubMain = hubCtx.registrations.find((entry) => entry.options.name === 'main').component
-  const hubTree = hubMain({ t: (key) => key })
+  const hubTree = mountClientView({
+    overrides: {
+      HubPanel: { catalog, loading: false, hubView: 'settings' },
+      UpdatesCard: { annState: { current: pkg.version, items: [] } },
+    },
+  }).tree
   const hubJson = JSON.stringify(hubTree)
   assert.ok(hubJson.includes('settings.prefsNoProject'), '总控设置页没有项目路径时不读写全局偏好')
   assert.ok(hubJson.includes('settings.projectSettingsNoProject'), '总控设置页提示项目设置需进入具体项目修改')
@@ -731,25 +688,15 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
       },
     }
   }
-  const createElement = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
-  const renderHub = (overrides = {}) => {
-    const states = ['auto', catalog, false, false, '', '', null, '', null, null, 'settings', null, false, null, '', '', false, annState, false, null]
-    for (const [index, value] of Object.entries(overrides)) states[Number(index)] = value
-    let stateIndex = 0
-    const react = {
-      createElement,
-      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-      useEffect: () => {},
-      useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: initial }),
-    }
-    const mod = loadClient({ fetch: fakeFetch, localStorage: prefStore, AbortController })
-    const plugin = mod.factory(() => react)
-    const { ctx, registrations } = makeCtx()
-    plugin.apply(ctx)
-    const hubMain = registrations.find((entry) => entry.options.name === 'main').component
-    return hubMain({ t: (key) => key })
-  }
+  const renderHub = ({ hub = {}, updates = {}, menus = null } = {}) => mountClientView({
+    clientOptions: { fetch: fakeFetch, localStorage: prefStore, AbortController },
+    t: (key) => key,
+    overrides: {
+      HubPanel: { catalog, loading: false, hubView: 'settings', ...hub },
+      UpdatesCard: { annState, updating: false, result: null, ...updates },
+      ...(menus === null ? {} : { 'SelectMenu#0': menus }),
+    },
+  }).tree
   const tree = renderHub()
   const json = JSON.stringify(tree)
   assert.ok(json.includes('元记忆 1.2.0 已发布'), '公告栏显示中文公告标题')
@@ -772,9 +719,9 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
   assert.equal(fetchCalls.length, 1)
   assert.equal(fetchCalls[0].url, '/dsh-meta-memory/api/update')
   assert.equal(fetchCalls[0].init.method, undefined, '检测更新使用 GET')
-  const checking = renderHub({ 18: true })
+  const checking = renderHub({ updates: { updating: true } })
   assert.ok(JSON.stringify(checking).includes('settings.checkingUpdate'), '检测中按钮显示检测中状态')
-  const available = renderHub({ 19: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9' } })
+  const available = renderHub({ updates: { result: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9' } } })
   const availableJson = JSON.stringify(available)
   assert.ok(availableJson.includes('settings.updateAvailable'), '已有结果时显示发现新版本')
   assert.ok(availableJson.includes('fm-update-link'), '发现新版本时提供版本页链接')
@@ -796,29 +743,29 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
   assert.equal(fetchCalls[1].url, '/dsh-meta-memory/api/update-install')
   assert.equal(fetchCalls[1].init.method, 'POST')
   assert.ok(source.includes('`${API}/update-install`'), '安装按钮调用 /update-install')
-  const installed = renderHub({ 19: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'installed', message: '', version: '9.9.9' } } })
+  const installed = renderHub({ updates: { result: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'installed', message: '', version: '9.9.9' } } } })
   assert.ok(JSON.stringify(installed).includes('settings.updateInstalled'), '安装完成后显示已安装并提示重启')
-  const pnpmWarn = renderHub({ 19: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'installed', warningCode: 'PNPM_LOCKFILE_STALE', version: '9.9.9' } } })
+  const pnpmWarn = renderHub({ updates: { result: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'installed', warningCode: 'PNPM_LOCKFILE_STALE', version: '9.9.9' } } } })
   assert.ok(JSON.stringify(pnpmWarn).includes('settings.updatePnpmWarn'), 'pnpm 锁文件未同步时显示非阻断警告')
-  const linkedFailed = renderHub({ 19: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'failed', code: 'LINKED_INSTALL', message: '后端中文细节', version: '9.9.9' } } })
+  const linkedFailed = renderHub({ updates: { result: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'failed', code: 'LINKED_INSTALL', message: '后端中文细节', version: '9.9.9' } } } })
   const linkedJson = JSON.stringify(linkedFailed)
   assert.ok(linkedJson.includes('settings.updateErrLinked'), '已知安装错误使用前端本地化文案')
   assert.ok(!linkedJson.includes('后端中文细节'), '已知错误不直接拼接后端中文 message')
-  const pnpmRestart = renderHub({ 19: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'failed', code: 'PNPM_RESTART_REQUIRED', command: "pnpm add dsh-meta-memory@9.9.9 --save-exact --ignore-scripts", version: '9.9.9' } } })
+  const pnpmRestart = renderHub({ updates: { result: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'failed', code: 'PNPM_RESTART_REQUIRED', command: "pnpm add dsh-meta-memory@9.9.9 --save-exact --ignore-scripts", version: '9.9.9' } } } })
   const pnpmRestartJson = JSON.stringify(pnpmRestart)
   assert.ok(pnpmRestartJson.includes('settings.updateErrPnpmRestart'), 'Windows pnpm 桌面 profile 显示退出后更新说明')
   assert.ok(pnpmRestartJson.includes('pnpm add dsh-meta-memory@9.9.9 --save-exact --ignore-scripts'), '展示可复制的 pnpm 更新命令')
-  const failed = renderHub({ 19: { ok: false, code: 'UPDATE_TIMEOUT' } })
+  const failed = renderHub({ updates: { result: { ok: false, code: 'UPDATE_TIMEOUT' } } })
   assert.ok(JSON.stringify(failed).includes('settings.updateTimeout'), '超时显示可读错误')
-  const routeMissing = renderHub({ 19: { ok: false, code: 'NOT_FOUND', status: 404 } })
+  const routeMissing = renderHub({ updates: { result: { ok: false, code: 'NOT_FOUND', status: 404 } } })
   assert.ok(JSON.stringify(routeMissing).includes('settings.updateRouteMissing'), '后端未加载新接口时提示重启 DSH，不误报网络失败')
-  const annLoading = renderHub({ 17: null })
+  const annLoading = renderHub({ updates: { annState: null } })
   assert.ok(JSON.stringify(annLoading).includes('settings.announcementsLoading'), '公告未返回时显示加载中')
-  const annFailed = renderHub({ 17: { current: pkg.version, items: [], failed: true } })
+  const annFailed = renderHub({ updates: { annState: { current: pkg.version, items: [], failed: true } } })
   const annFailedJson = JSON.stringify(annFailed)
   assert.ok(annFailedJson.includes('settings.announcementsFailed'), '公告接口失败时显示读取失败而不是暂无公告')
   assert.ok(annFailedJson.includes(`currentVersion v${pkg.version}`), '公告接口失败时仍显示内置当前版本')
-  const english = renderHub({ 0: 'en', 17: { ...annState }, 19: { ok: true, latest: '1.2.0', current: '1.2.0', hasUpdate: false, url: 'https://www.npmjs.com/package/dsh-meta-memory' } })
+  const english = renderHub({ hub: { locale: 'en' }, updates: { annState: { ...annState }, result: { ok: true, latest: '1.2.0', current: '1.2.0', hasUpdate: false, url: 'https://www.npmjs.com/package/dsh-meta-memory' } } })
   const englishJson = JSON.stringify(english)
   assert.ok(englishJson.includes('Meta Memory 1.2.0 released'), 'English 界面显示英文公告')
   assert.ok(englishJson.includes('You are up to date'), '已是最新版本时显示对应文案')
@@ -827,8 +774,8 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
     mode: 'startup', lastCheckedAt: Date.parse('2026-12-20T08:00:00'), lastResult: null, lastAnnouncements: [],
   }))
   const autoOpen = renderHub({
-    21: { mode: 'startup', lastCheckedAt: Date.parse('2026-12-20T08:00:00'), lastResult: null, lastAnnouncements: [] },
-    22: true,
+    updates: { autoCheck: { mode: 'startup', lastCheckedAt: Date.parse('2026-12-20T08:00:00'), lastResult: null, lastAnnouncements: [] } },
+    menus: { open: true, activeIndex: -1 },
   })
   const autoJson = JSON.stringify(autoOpen)
   assert.ok(autoJson.includes('settings.autoCheckLabel'), '全局设置提供自动检查更新设置')
@@ -1035,44 +982,27 @@ test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可�
     status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, subagentMode: 'readonly' },
   }
 
-  function makeRenderer(states) {
-    let stateIndex = 0
-    const createElement = (type, props, ...children) => {
-      if (typeof type === 'function') return type({ ...(props ?? {}), children })
-      return { type, props: props ?? {}, children }
-    }
-    const react = {
-      createElement,
-      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-      useEffect: () => {},
-      useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: initial }),
-    }
-    return { react }
-  }
-
   const scenarios = [
-    ['handoff', 'ready', panelStates({ 1: 'handoff', 2: OVERVIEW })],
-    ['tree', 'ready', panelStates({ 1: 'tree', 2: OVERVIEW, 6: { title: '决定', content: '- 用 SQLite', lines: 1, chars: 12 } })],
-    ['tree', 'ready', panelStates({ 1: 'tree', 2: OVERVIEW, 7: '决定' })],
-    ['review', 'ready', panelStates({ 1: 'overview', 2: { ...OVERVIEW, review: { count: 1, issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] } } })],
-    ['disabled', 'disabled', panelStates({ 1: 'handoff', 2: { ...OVERVIEW, projectSettings: { ...OVERVIEW.projectSettings, enabled: false } } })],
-    ['empty', 'empty', panelStates({ 1: 'handoff', 2: { ...OVERVIEW, tree: { ...OVERVIEW.tree, entries: 0, sections: [] } } })],
-    ['missing', 'missing', panelStates({ 1: 'handoff', 2: { ...OVERVIEW, handoff: '', tree: { ...OVERVIEW.tree, exists: false, entries: 0, sections: [] } } })],
-    ['error', 'error', panelStates({ 1: 'handoff', 2: { ...OVERVIEW, handoff: '', tree: { ...OVERVIEW.tree, unreadable: true, sections: [] } } })],
-    ['loading', 'missing', panelStates({ 1: 'handoff', 2: null, 3: true })],
-    ['error', 'missing', panelStates({ 1: 'handoff', 2: null, 5: '加载失败：HTTP 404' })],
-    ['toast', 'ready', panelStates({ 1: 'tree', 2: OVERVIEW, 4: true, 8: { text: '已复制到剪贴板', bad: false } })],
+    ['handoff', 'ready', { tab: 'handoff', overview: OVERVIEW }],
+    ['tree', 'ready', { tab: 'tree', overview: OVERVIEW, detail: { title: '决定', content: '- 用 SQLite', lines: 1, chars: 12 } }],
+    ['tree', 'ready', { tab: 'tree', overview: OVERVIEW, detailLoading: '决定' }],
+    ['review', 'ready', { tab: 'overview', overview: { ...OVERVIEW, review: { count: 1, issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] } } }],
+    ['disabled', 'disabled', { tab: 'handoff', overview: { ...OVERVIEW, projectSettings: { ...OVERVIEW.projectSettings, enabled: false } } }],
+    ['empty', 'empty', { tab: 'handoff', overview: { ...OVERVIEW, tree: { ...OVERVIEW.tree, entries: 0, sections: [] } } }],
+    ['missing', 'missing', { tab: 'handoff', overview: { ...OVERVIEW, handoff: '', tree: { ...OVERVIEW.tree, exists: false, entries: 0, sections: [] } } }],
+    ['error', 'error', { tab: 'handoff', overview: { ...OVERVIEW, handoff: '', tree: { ...OVERVIEW.tree, unreadable: true, sections: [] } } }],
+    ['loading', 'missing', { tab: 'handoff', overview: null, loading: true }],
+    ['error', 'missing', { tab: 'handoff', overview: null, error: '加载失败：HTTP 404' }],
+    ['toast', 'ready', { tab: 'tree', overview: OVERVIEW, refreshing: true, toast: { text: '已复制到剪贴板', bad: false } }],
   ]
 
-  for (const [tab, expectedState, states] of scenarios) {
-    const mod = loadClient()
-    const renderer = makeRenderer(states)
-    const plugin = mod.factory(() => renderer.react)
-    const { ctx, registrations } = makeCtx()
-    plugin.apply(ctx)
-    const view = registrations.find((entry) => entry.options.name === 'main').component
-    const tree = view({ t: (fallbackKey) => fallbackKey, sessionId: 'sess-1' })
+  for (const [tab, expectedState, panel] of scenarios) {
+    const { tree } = mountClientView({
+      slot: 'main',
+      props: { sessionId: 'sess-1' },
+      t: (key) => key,
+      overrides: { Panel: { loading: false, ...panel } },
+    })
     assert.ok(tree && tree.type === 'div', `场景 ${tab} 应渲染出根节点`)
     assert.equal(tree.props['data-state'], expectedState, `场景 ${tab} 的派生状态`)
   }
@@ -1103,29 +1033,16 @@ test('状态检查：总控与详情都显示可读的待整理原因', () => {
     }],
     status: OVERVIEW.status,
   }
-  function renderWith(states, opts = {}) {
-    let stateIndex = 0
-    const createElement = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
-    const react = {
-      createElement,
-      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-      useEffect: () => {},
-      useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: initial }),
-    }
-    const mod = loadClient()
-    const plugin = mod.factory(() => react)
-    const { ctx, registrations } = makeCtx()
-    plugin.apply(ctx)
-    const component = registrations.find((entry) => entry.options.name === 'main').component
-    return component({ t: (key) => key, ...opts })
-  }
-
-  const hubTree = renderWith(hubStates({ 1: CATALOG }), {})
+  const hubTree = mountClientView({
+    overrides: { HubPanel: { catalog: CATALOG, loading: false } },
+  }).tree
   assert.ok(JSON.stringify(hubTree).includes('hub.issuePrefix'), '总控行应说明待整理原因')
   assert.ok(JSON.stringify(hubTree).includes('health.code.handoff_too_long'))
 
-  const detailTree = renderWith(panelStates({ 1: 'overview', 2: OVERVIEW }), { sessionId: 'sess-1' })
+  const detailTree = mountClientView({
+    props: { sessionId: 'sess-1' },
+    overrides: { Panel: { tab: 'overview', overview: OVERVIEW, loading: false } },
+  }).tree
   const detailJson = JSON.stringify(detailTree)
   assert.ok(detailJson.includes('health.attention'), '详情应显示待整理卡片标题')
   assert.ok(detailJson.includes('health.code.handoff_too_long'))
@@ -1150,23 +1067,13 @@ test('总控筛选与排序：按名称/路径和状态筛选，支持排序与�
       { workspace: 'E:/work/beta', state: 'missing', exists: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 200, issues: [], projectSettings: { enabled: false, scene: 'chat' } },
     ],
   }
-  function renderHub(prefs, extra = {}) {
-    const states = hubStates({ 1: catalog, 6: prefs, ...extra })
-    let stateIndex = 0
-    const createElement = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
-    const react = {
-      createElement,
-      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-      useEffect: () => {},
-      useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: initial }),
-    }
-    const mod = loadClient()
-    const plugin = mod.factory(() => react)
-    const { ctx, registrations } = makeCtx()
-    plugin.apply(ctx)
-    const main = registrations.find((entry) => entry.options.name === 'main').component
-    return main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) })
+  function renderHub(prefs, menus = null) {
+    return mountClientView({
+      overrides: {
+        HubPanel: { catalog, loading: false, viewPrefs: prefs },
+        ...(menus === null ? {} : { 'SelectMenu#0': menus }),
+      },
+    }).tree
   }
 
   const defaultJson = JSON.stringify(renderHub(null))
@@ -1180,8 +1087,8 @@ test('总控筛选与排序：按名称/路径和状态筛选，支持排序与�
   assert.equal(source.includes("h('select'"), false, '筛选与排序不再使用原生 select 的方形系统弹层')
   assert.ok(source.includes('function SelectMenu') && source.includes('fm-select-menu') && source.includes('fm-select-option'), '筛选与排序使用自定义圆角下拉菜单')
   assert.ok(source.includes('.fm-select-menu{') && source.includes('border-radius:13px') && source.includes('.fm-select-option{') && source.includes('border-radius:9px'), '自定义下拉浮层与选项采用圆角样式')
-  // 展开筛选菜单：14=open、15=activeIndex；第二个下拉占用 16/17
-  const openFilterTree = renderHub(null, { 14: true, 15: 1 })
+  // 展开第一个筛选下拉（SelectMenu#0）；第二个排序下拉是另一个实例。
+  const openFilterTree = renderHub(null, { open: true, activeIndex: 1 })
   const openFilterJson = JSON.stringify(openFilterTree)
   assert.ok(openFilterJson.includes('fm-select-menu'), '展开后渲染自定义下拉浮层')
   assert.ok(openFilterJson.includes('"role":"listbox"'), '下拉浮层具备 listbox 语义')
@@ -1255,48 +1162,28 @@ test('总控：侧栏 main（无 sessionId）渲染项目总控台并可进入�
     status: OVERVIEW.status,
   }
 
-  function makeRenderer(states) {
-    let stateIndex = 0
-    const createElement = (type, props, ...children) => {
-      if (typeof type === 'function') return type({ ...(props ?? {}), children })
-      return { type, props: props ?? {}, children }
-    }
-    const react = {
-      createElement,
-      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-      useEffect: () => {},
-      useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: initial }),
-    }
-    return { react }
-  }
-
   const cases = [
-    ['加载中', hubStates({}), (tree) => tree.props['data-view'] === 'hub' && tree.props['data-state'] === 'missing'],
-    ['空目录', hubStates({ 1: { ok: true, scope: 'hub', projects: [], status: OVERVIEW.status } }), (tree) => JSON.stringify(tree).includes('hub.empty')],
-    ['项目列表', hubStates({ 1: CATALOG }), (tree) => tree.props['data-state'] === 'attention' && JSON.stringify(tree).includes('E:/demo/project')],
-    ['进入项目详情', [...hubStates({ 1: CATALOG, 5: 'E:/demo/project' }), ...panelStates({ 1: 'overview', 2: OVERVIEW })], (tree) => tree.props['data-state'] === 'ready' && JSON.stringify(tree).includes('hub.back')],
+    ['加载中', { HubPanel: { catalog: null, loading: false } }, (tree) => tree.props['data-view'] === 'hub' && tree.props['data-state'] === 'missing'],
+    ['空目录', { HubPanel: { catalog: { ok: true, scope: 'hub', projects: [], status: OVERVIEW.status }, loading: false } }, (tree) => JSON.stringify(tree).includes('hub.empty')],
+    ['项目列表', { HubPanel: { catalog: CATALOG, loading: false } }, (tree) => tree.props['data-state'] === 'attention' && JSON.stringify(tree).includes('E:/demo/project')],
+    ['进入项目详情', {
+      HubPanel: { catalog: CATALOG, loading: false, selected: 'E:/demo/project' },
+      Panel: { tab: 'overview', overview: OVERVIEW, loading: false },
+    }, (tree) => tree.props['data-state'] === 'ready' && JSON.stringify(tree).includes('hub.back')],
   ]
-  for (const [label, states, verify] of cases) {
-    const mod = loadClient()
-    const renderer = makeRenderer(states)
-    const plugin = mod.factory(() => renderer.react)
-    const { ctx, registrations } = makeCtx()
-    plugin.apply(ctx)
-    const main = registrations.find((entry) => entry.options.name === 'main').component
-    const tree = main({ t: (key) => key })
+  for (const [label, overrides, verify] of cases) {
+    const { tree } = mountClientView({ t: (key) => key, overrides })
     assert.ok(tree && tree.type === 'div', `${label} 应渲染出根节点`)
     assert.equal(verify(tree), true, `${label} 渲染结果不符合预期`)
   }
 
   // 对话内视图带 sessionId，仍然直接渲染当前项目的单项目视图。
-  const mod = loadClient()
-  const renderer = makeRenderer(panelStates({ 1: 'handoff', 2: OVERVIEW }))
-  const plugin = mod.factory(() => renderer.react)
-  const { ctx, registrations } = makeCtx()
-  plugin.apply(ctx)
-  const view = registrations.find((entry) => entry.options.name === 'conversation.view').component
-  const tree = view({ t: (key) => key, sessionId: 'sess-1' })
+  const { tree } = mountClientView({
+    slot: 'conversation.view',
+    props: { sessionId: 'sess-1' },
+    t: (key) => key,
+    overrides: { Panel: { tab: 'handoff', overview: OVERVIEW, loading: false } },
+  })
   assert.equal(tree.props['data-view'], undefined)
   assert.equal(tree.props['data-state'], 'ready')
   assert.equal(JSON.stringify(tree).includes('hub.title'), false)
@@ -1327,24 +1214,8 @@ test('失败路径与口径：错误码文案统一、不可读不误报 404、�
     tree: { exists: true, unreadable: true, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] },
     status,
   }
-  function mount(states, props) {
-    let stateIndex = 0
-    const createElement = (type, props2, ...children) => (typeof type === 'function'
-      ? type({ ...(props2 ?? {}), children })
-      : { type, props: props2 ?? {}, children })
-    const react = {
-      createElement,
-      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-      useEffect: () => {},
-      useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: initial }),
-    }
-    const mod = loadClient()
-    const plugin = mod.factory(() => react)
-    const { ctx, registrations } = makeCtx()
-    plugin.apply(ctx)
-    const main = registrations.find((entry) => entry.options.name === 'main').component
-    return main({ t: (key) => key, ...(props ?? {}) })
+  function mount(overrides, props) {
+    return mountClientView({ t: (key) => key, props, overrides }).tree
   }
   function walk(node, visit) {
     if (node === null || typeof node !== 'object') return
@@ -1352,14 +1223,14 @@ test('失败路径与口径：错误码文案统一、不可读不误报 404、�
     for (const child of node.children ?? []) walk(child, visit)
   }
 
-  const unreadable = JSON.stringify(mount(panelStates({ 1: 'handoff', 2: base }), { sessionId: 's1' }))
+  const unreadable = JSON.stringify(mount({ Panel: { tab: 'handoff', overview: base, loading: false } }, { sessionId: 's1' }))
   assert.ok(unreadable.includes('error.unreadable'))
   assert.equal(unreadable.includes('error.route'), false, '记忆不可读不应提示接口 404')
 
   const errorProject = { workspace: 'E:/work/bad', state: 'error', exists: true, entries: 0, chars: 0, totalLines: 0, updatedAt: 1, issues: [] }
   const attentionProject = { workspace: 'E:/work/todo', state: 'ready', exists: true, entries: 2, chars: 30, totalLines: 2, updatedAt: 2, issues: ['handoff_too_long'], review: { count: 1, issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] } }
   const catalog = { ok: true, scope: 'hub', status, projects: [attentionProject, errorProject] }
-  const hub = mount(hubStates({ 1: catalog, 6: { query: '', filter: 'attention', sort: 'default' } }))
+  const hub = mount({ HubPanel: { catalog, loading: false, viewPrefs: { query: '', filter: 'attention', sort: 'default' } } })
   assert.equal(hub.props['data-state'], 'attention')
   const hubJson = JSON.stringify(hub)
   assert.ok(hubJson.includes('E:/work/todo'))
@@ -1376,9 +1247,9 @@ test('失败路径与口径：错误码文案统一、不可读不误报 404、�
   })
   assert.equal(attentionValue, 1, '需整理统计只计算 attention，不把 error 算进去')
 
-  const errorOnly = mount(hubStates({ 1: { ...catalog, projects: [errorProject] } }))
+  const errorOnly = mount({ HubPanel: { catalog: { ...catalog, projects: [errorProject] }, loading: false } })
   assert.equal(errorOnly.props['data-state'], 'error')
-  const errorFiltered = JSON.stringify(mount(hubStates({ 1: catalog, 6: { query: '', filter: 'other', sort: 'default' } })))
+  const errorFiltered = JSON.stringify(mount({ HubPanel: { catalog, loading: false, viewPrefs: { query: '', filter: 'other', sort: 'default' } } }))
   assert.ok(errorFiltered.includes('E:/work/bad'))
   assert.equal(errorFiltered.includes('E:/work/todo'), false)
 })
@@ -1390,28 +1261,18 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
     setItem(key, value) { store.set(key, String(value)) },
     removeItem(key) { store.delete(key) },
   }
-  const states = [
-    'auto', null, false, false, '', '',
-    { query: '', filter: 'all', sort: 'default', statusDisplay: 'text' },
-    '', null, null, 'settings', null, false, null,
-    '', '', false,
-    null, false, null,
-  ]
-  let stateIndex = 0
-  const createElement = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
-  const react = {
-    createElement,
-    useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-    useEffect: () => {},
-    useCallback: (fn) => fn,
-    useRef: (initial) => ({ current: initial }),
-  }
-  const mod = loadClient({ AbortController, localStorage })
-  const plugin = mod.factory(() => react)
-  const { ctx, registrations } = makeCtx()
-  plugin.apply(ctx)
-  const hubMain = registrations.find((entry) => entry.options.name === 'main').component
-  const tree = hubMain({ t: (key) => key })
+  const { tree } = mountClientView({
+    clientOptions: { AbortController, localStorage },
+    t: (key) => key,
+    overrides: {
+      HubPanel: {
+        catalog: null,
+        loading: false,
+        hubView: 'settings',
+        viewPrefs: { query: '', filter: 'all', sort: 'default', statusDisplay: 'text' },
+      },
+    },
+  })
   const json = JSON.stringify(tree)
   assert.ok(json.includes('fm-status-card'), '全局设置包含外观与动效卡片')
   assert.ok(json.includes('fm-status-preview-pill'), '提供状态按钮预览')
@@ -1714,30 +1575,18 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
     ...catalog,
     projects: [{ workspace: 'E:/work/alpha', state: 'attention', exists: true, entries: 2, chars: 20, totalLines: 2, updatedAt: 300, issues: ['handoff_too_long'], projectSettings: { enabled: true, scene: 'general' } }],
   }
-  const renderMain = (overrides = {}) => {
-    const states = ['auto', catalog, false, false, '', '', null, '', null, null, 'projects', null, false, null]
-    states.length = 24
-    for (const [index, value] of Object.entries(overrides)) states[Number(index)] = value
-    let stateIndex = 0
-    const react = {
-      createElement: dom,
-      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-      useEffect: () => {},
-      useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: initial }),
-    }
-    const mod = loadClient()
-    const plugin = mod.factory(() => react)
-    const { ctx, registrations } = makeCtx()
-    plugin.apply(ctx)
-    const main = registrations.find((entry) => entry.options.name === 'main').component
-    return main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) })
-  }
+  const renderMain = ({ hub = {}, popup = null, updates = {} } = {}) => mountClientView({
+    t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+    overrides: {
+      HubPanel: { catalog, loading: false, hubView: 'projects', ...hub },
+      ...(popup === null ? {} : { AnnouncementPopup: { locale: 'zh', popup } }),
+      UpdatesCard: updates,
+    },
+  }).tree
 
   // 更新后首次打开：公告弹窗展示全部历史公告，最新版在底部，支持滚动与关闭
   const popupTree = renderMain({
-    19: 'zh',
-    20: {
+    popup: {
       current: '1.2.3',
       items: [
         { id: '1.2.3', version: '1.2.3', date: '2026-12-20', title: { zh: '元记忆 1.2.3 已发布' }, body: { zh: '公告弹窗测试正文' } },
@@ -1775,7 +1624,7 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.ok(source.includes("typeof dialog.showModal === 'function'"), '首次打开时调用 showModal 进入顶层')
 
   // 待整理清单可折叠，收起后保留标题、说明、计数与展开入口
-  const collapsedQueueTree = renderMain({ 1: attentionCatalog, 6: { query: '', filter: 'all', sort: 'default', attentionOpen: false } })
+  const collapsedQueueTree = renderMain({ hub: { catalog: attentionCatalog, viewPrefs: { query: '', filter: 'all', sort: 'default', attentionOpen: false } } })
   const collapsedQueue = find(collapsedQueueTree, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue'))
   assert.equal(collapsedQueue.length, 1)
   assert.equal(collapsedQueue[0].props['data-open'], 'false')
@@ -1790,15 +1639,15 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.equal(collapsedToggle[0].props['aria-expanded'], 'false')
   assert.equal(collapsedToggle[0].props['aria-label'], 'hub.attentionExpand')
   assert.ok(textOf(collapsedQueue[0]).includes('hub.attentionTitle'), '折叠后仍能看到待整理清单标题')
-  const expandedQueueTree = renderMain({ 1: attentionCatalog, 6: { query: '', filter: 'all', sort: 'default', attentionOpen: true } })
+  const expandedQueueTree = renderMain({ hub: { catalog: attentionCatalog, viewPrefs: { query: '', filter: 'all', sort: 'default', attentionOpen: true } } })
   assert.equal(find(expandedQueueTree, (node) => node.props?.className === 'fm-queue-row').length, 1, '显式展开待整理清单')
   assert.equal(find(expandedQueueTree, (node) => node.props?.className === 'fm-queue-toggle')[0].props['aria-expanded'], 'true')
-  const defaultQueueTree = renderMain({ 1: attentionCatalog })
+  const defaultQueueTree = renderMain({ hub: { catalog: attentionCatalog } })
   assert.equal(find(defaultQueueTree, (node) => node.props?.className === 'fm-queue-toggle')[0].props['aria-expanded'], 'false', '待整理清单默认折叠，不再每次打开都展开')
   assert.ok(source.includes('HUB_VIEW_KEY') && source.includes('writeHubViewPrefs'), '总控折叠与提醒偏好持久化到 localStorage')
   assert.ok(JSON.stringify(collapsedQueueTree).includes('hub.attentionRestForever') && JSON.stringify(collapsedQueueTree).includes('hub.attentionRestLabel'), '待整理清单提供收起后提醒方式选择')
   assert.ok(source.includes("attentionRest === 'forever' ? 0 : Number(attentionRest)") && source.includes('Date.now() + days * DAY_MS'), '收起时按天设置 snooze 截止时间')
-  const snoozedQueueTree = renderMain({ 1: attentionCatalog, 6: { query: '', filter: 'all', sort: 'default', attentionOpen: false, attentionRest: '1', attentionSnoozeUntil: Date.now() + 3600000 } })
+  const snoozedQueueTree = renderMain({ hub: { catalog: attentionCatalog, viewPrefs: { query: '', filter: 'all', sort: 'default', attentionOpen: false, attentionRest: '1', attentionSnoozeUntil: Date.now() + 3600000 } } })
   assert.equal(find(snoozedQueueTree, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue')).length, 0, '设置 1 天内不显示后，待整理清单在期限内隐藏')
   assert.ok(source.includes('.fm-queue-main{padding:7px 8px;margin:0;'), '待整理清单不再用负 margin，避免左侧被折叠容器裁切')
   assert.ok(source.includes('.fm-btn.primary.done,.fm-btn.primary.done:hover:not(:disabled)') && source.includes('background:var(--fm-accent-soft)'), '主按钮复制完成态保留可读文字，不再纯蓝无字')
@@ -1808,7 +1657,7 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
 
   // 公告栏默认收起，只折叠公告内容，版本更新区与检测更新按钮始终保留
   const annState = { ok: true, current: '1.2.3', items: [{ id: '1.2.3', version: '1.2.3', date: '2026-12-20', title: { zh: '标题' }, body: { zh: '正文' } }] }
-  const settingsDefaultTree = renderMain({ 1: catalog, 10: 'settings', 17: annState })
+  const settingsDefaultTree = renderMain({ hub: { catalog, hubView: 'settings' }, updates: { annState } })
   const defaultAnnList = find(settingsDefaultTree, (node) => node.props?.id === 'fm-announce-list')
   assert.equal(defaultAnnList.length, 1, '公告默认收起时仍保留折叠容器以播放展开动画')
   assert.equal(defaultAnnList[0].props['data-open'], 'false', '公告默认收起')
@@ -1819,7 +1668,7 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.ok(defaultSettingsJson.includes('settings.versionUpdate') && defaultSettingsJson.includes('settings.checkUpdate'), '收起公告不隐藏版本更新与检测更新按钮')
   assert.ok(source.includes('.fm-announce-collapse{display:grid;grid-template-rows:1fr') && source.includes('grid-template-rows .34s'), '收起与展开都有公告高度过渡动画')
 
-  const settingsExpandedTree = renderMain({ 1: catalog, 10: 'settings', 17: annState, 20: true })
+  const settingsExpandedTree = renderMain({ hub: { catalog, hubView: 'settings' }, updates: { annState, annOpen: true } })
   const expandedAnnList = find(settingsExpandedTree, (node) => node.props?.id === 'fm-announce-list')
   assert.equal(expandedAnnList[0].props['data-open'], 'true', '点击展开后显示全部公告')
   assert.ok(JSON.stringify(settingsExpandedTree).includes('settings.announcementsHide'))
@@ -1865,7 +1714,6 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
     status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
     habits: { enabled: false, exists: false, chars: 0 },
   }
-  const dom = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
   const find = (node, predicate, out = []) => {
     if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
     if (node === null || typeof node !== 'object') return out
@@ -1873,47 +1721,40 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
     if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
     return out
   }
-  const renderMain = (states, opts = {}) => {
-    let stateIndex = 0
-    const react = {
-      createElement: dom,
-      useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-      useEffect: () => {},
-      useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: initial }),
-    }
-    const mod = loadClient()
-    const plugin = mod.factory(() => react)
-    const { ctx, registrations } = makeCtx()
-    plugin.apply(ctx)
-    const main = registrations.find((entry) => entry.options.name === 'main').component
-    return main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), ...opts })
-  }
+  const renderPage = (overrides, props = {}) => mountClientView({
+    t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+    props,
+    overrides,
+  }).tree
 
   // 历史标签页：固定五个标签，历史面板展示快照列表、差异与二次确认回滚入口
-  const historyStates = [...PANEL_BASE_STATES]
-  historyStates[1] = 'history'
-  historyStates[2] = overview
-  historyStates[18] = [
-    { id: '20261220-100000-aaaa', time: 1766196000000, reason: 'write', detail: '自动整理', revision: 'rev-old', entries: 3, chars: 120 },
-  ]
-  historyStates[19] = false
-  historyStates[20] = ''
-  historyStates[21] = '20261220-100000-aaaa'
-  historyStates[22] = {
-    snapshot: { time: 1766196000000, reason: 'write', detail: '自动整理' },
-    diff: {
-      summary: { added: 0, changed: 1, removed: 1, unchanged: 2 },
-      entries: [{ title: '接手区', status: 'changed', lines: [{ type: 'del', text: '旧行' }, { type: 'add', text: '新行' }, { type: 'same', text: '相同行' }] }],
+  const snapshotId = '20261220-100000-aaaa'
+  const historyTree = renderPage({
+    Panel: { tab: 'history', overview, loading: false },
+    HistoryPanel: {
+      entries: [{ id: snapshotId, time: 1766196000000, reason: 'write', detail: '自动整理', revision: 'rev-old', entries: 3, chars: 120 }],
+      loading: false,
+      error: '',
+      selectedId: snapshotId,
+      detail: {
+        snapshot: { time: 1766196000000, reason: 'write', detail: '自动整理' },
+        diff: {
+          summary: { added: 0, changed: 1, removed: 1, unchanged: 2 },
+          entries: [{ title: '接手区', status: 'changed', lines: [{ type: 'del', text: '旧行' }, { type: 'add', text: '新行' }, { type: 'same', text: '相同行' }] }],
+        },
+      },
+      detailLoading: false,
+      detailError: '',
+      confirmId: snapshotId,
+      busy: false,
+      note: '',
+      refreshTick: 0,
+      retention: null,
+      retentionBusy: false,
+      clearConfirm: false,
+      clearing: false,
     },
-  }
-  historyStates[23] = false
-  historyStates[24] = ''
-  historyStates[25] = '20261220-100000-aaaa'
-  historyStates[26] = false
-  historyStates[27] = ''
-  historyStates[28] = 0
-  const historyTree = renderMain(historyStates, { sessionId: 'sess-1' })
+  }, { sessionId: 'sess-1' })
   const historyJson = JSON.stringify(historyTree)
   assert.ok(historyJson.includes('history.hideDiff'), '已展开的历史行显示收起差异入口')
   assert.ok(historyJson.includes('history.retention') && historyJson.includes('history.clear'), '历史面板提供自动清理与清空历史入口')
@@ -1930,9 +1771,7 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   assert.ok(source.includes('const changed = bodyText !== savedText'), '习惯编辑器基于安全文本判断修改状态')
 
   // 概览：分类之间加入流式轨迹，底部留白有轻量流线，标签与目录分工明确
-  const flowStates = [...PANEL_BASE_STATES]
-  flowStates[1] = 'overview'
-  flowStates[2] = {
+  const flowOverview = {
     ...overview,
     tree: {
       exists: true, unreadable: false, entries: 4, chars: 200, totalLines: 8, updatedAt: 1766196000000,
@@ -1944,7 +1783,7 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
       ],
     },
   }
-  const flowTree = renderMain(flowStates, { sessionId: 'sess-1' })
+  const flowTree = renderPage({ Panel: { tab: 'overview', overview: flowOverview, loading: false } }, { sessionId: 'sess-1' })
   const flowJson = JSON.stringify(flowTree)
   assert.ok(flowJson.includes('fm-flow-card') && flowJson.includes('fm-cat-flow'), '概览在分类卡片内融合记忆流区域')
   assert.ok(flowJson.includes('fm-cat-node') && !flowJson.includes('fm-cat-lines'), '记忆流节点直接携带连接线，不再叠加独立 SVG 覆盖层')
@@ -1955,9 +1794,7 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   // 概览：新鲜度可点击查看具体条目，并与本地注入预览 / 接手区原文做出区分
   const day = 86400000
   const now = Date.now()
-  const decayStates = [...PANEL_BASE_STATES]
-  decayStates[1] = 'overview'
-  decayStates[2] = {
+  const decayOverview = {
     ...overview, review: { issues: [] }, issues: [],
     projectSettings: { enabled: true, decayEnabled: true, tidyReminderDays: 10 },
     tree: {
@@ -1969,8 +1806,10 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
       ],
     },
   }
-  decayStates[18] = 'fresh'
-  const decayTree = renderMain(decayStates, { sessionId: 'sess-1' })
+  const decayTree = renderPage({
+    Panel: { tab: 'overview', overview: decayOverview, loading: false },
+    DecayBar: { open: 'fresh' },
+  }, { sessionId: 'sess-1' })
   const decayChips = find(decayTree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-decay-chip'))
   assert.equal(decayChips.length, 3, '新鲜度三档都渲染为可点击按钮')
   assert.ok(decayChips.every((chip) => chip.type === 'button' && typeof chip.props.onClick === 'function'), '新鲜度分段可点击查看明细')
@@ -1988,21 +1827,25 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   assert.ok(zh['handoff.injectNote'].includes('原始接手区全文') && zh['handoff.injectNote'].includes('本地注入预览'), '接手区标签页注明原文全文与注入预览的区别')
 
   // 全局设置：习惯与进化区展示跨项目用户习惯管理入口与受控编辑框
-  const hubBase = [...HUB_BASE_STATES]
-  hubBase.length = 40
-  hubBase[1] = { ok: true, projects: [], status: overview.status, habits: { enabled: true, exists: true, chars: 8 } }
-  hubBase[10] = 'settings'
-  hubBase[24] = true
-  hubBase[25] = false
-  hubBase[26] = true
-  hubBase[27] = '- 偏好中文'
-  hubBase[28] = '- 偏好中文'
-  hubBase[29] = 'hab-rev-1'
-  hubBase[30] = false
-  hubBase[31] = ''
-  hubBase[32] = ''
-  hubBase[33] = false
-  const hubTree = renderMain(hubBase)
+  const hubTree = renderPage({
+    HubPanel: {
+      catalog: { ok: true, projects: [], status: overview.status, habits: { enabled: true, exists: true, chars: 8 } },
+      loading: false,
+      hubView: 'settings',
+    },
+    HabitsManager: {
+      open: true,
+      loading: false,
+      loaded: true,
+      body: '- 偏好中文',
+      savedBody: '- 偏好中文',
+      revision: 'hab-rev-1',
+      busy: false,
+      error: '',
+      note: '',
+      confirmClear: false,
+    },
+  })
   const manager = find(hubTree, (node) => node.props?.className?.includes('fm-habits-manager'))
   assert.equal(manager.length >= 1, true, '全局设置包含用户习惯管理面板')
   assert.equal(manager[0].props['data-scope'], 'global', '全局设置只挂载 scope=global 的习惯管理面板')
@@ -2026,7 +1869,6 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
     },
     projectHabits: { enabled: true, exists: true, chars: 12 },
   }
-  const dom = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
   const find = (node, predicate, out = []) => {
     if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
     if (node === null || typeof node !== 'object') return out
@@ -2034,36 +1876,26 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
     if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
     return out
   }
-  const states = [...PANEL_BASE_STATES]
-  states[1] = 'settings'
-  states[2] = overview
-  states[18] = ''
-  states[19] = ''
-  states[20] = ''
-  states[21] = true
-  states[22] = false
-  states[23] = true
-  states[24] = '- 本项目偏好'
-  states[25] = '- 本项目偏好'
-  states[26] = 'hab-rev-project'
-  states[27] = false
-  states[28] = ''
-  states[29] = ''
-  states[30] = false
-  let stateIndex = 0
-  const react = {
-    createElement: dom,
-    useState: () => { const value = states[stateIndex]; stateIndex += 1; return [value, () => {}] },
-    useEffect: () => {},
-    useCallback: (fn) => fn,
-    useRef: (initial) => ({ current: initial }),
-  }
-  const mod = loadClient()
-  const plugin = mod.factory(() => react)
-  const { ctx, registrations } = makeCtx()
-  plugin.apply(ctx)
-  const main = registrations.find((entry) => entry.options.name === 'main').component
-  const tree = main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), sessionId: 'sess-1' })
+  const { tree } = mountClientView({
+    props: { sessionId: 'sess-1' },
+    t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+    overrides: {
+      Panel: { tab: 'settings', overview, loading: false },
+      SettingsView: { customDraft: '', extraDraft: '', tidyCopied: '' },
+      HabitsManager: {
+        open: true,
+        loading: false,
+        loaded: true,
+        body: '- 本项目偏好',
+        savedBody: '- 本项目偏好',
+        revision: 'hab-rev-project',
+        busy: false,
+        error: '',
+        note: '',
+        confirmClear: false,
+      },
+    },
+  })
 
   const projectCard = find(tree, (node) => node.props?.className?.includes('fm-project-habits'))
   assert.equal(projectCard.length, 1, '项目设置页新增独立的习惯与记忆更新卡片')
@@ -2114,15 +1946,13 @@ test('DeepSeek 输入框桥接：提示词优先填入并聚焦当前输入框�
       navigator: { clipboard: { writeText: async (text) => { clipboard.push(text) } } },
       requestAnimationFrame: (fn) => { pendingFrame = fn; return 1 },
     })
-    const dom = (type, props, ...children) => (typeof type === 'function' ? type({ ...(props ?? {}), children }) : { type, props: props ?? {}, children })
-    let stateIndex = 0
-    let currentStates = []
+    let hooks = createClientHooks()
     const react = {
-      createElement: dom,
-      useState: () => { const value = currentStates[stateIndex]; stateIndex += 1; return [value, () => {}] },
+      createElement: (type, props, ...children) => hooks.react.createElement(type, props, ...children),
+      useState: (initial) => hooks.react.useState(initial),
       useEffect: () => {},
       useCallback: (fn) => fn,
-      useRef: (initial) => ({ current: initial }),
+      useRef: (initial) => hooks.react.useRef(initial),
     }
     const applyPlugin = () => {
       const plugin = mod.factory(() => react)
@@ -2145,21 +1975,19 @@ test('DeepSeek 输入框桥接：提示词优先填入并聚焦当前输入框�
       if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
       return out
     }
-    const renderSettings = (registrations) => {
-      currentStates = [...HUB_BASE_STATES]
-      currentStates.length = 40
-      currentStates[1] = { ok: true, projects: [], status: { inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' }, habits: { enabled: false, exists: false, chars: 0 } }
-      currentStates[10] = 'settings'
-      stateIndex = 0
+    const renderVia = (registrations, overrides, props = {}) => {
+      hooks = createClientHooks(overrides)
       const main = registrations.find((entry) => entry.options.name === 'main').component
-      return main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) })
+      return main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), ...props })
     }
-    const renderPanel = (registrations, states) => {
-      currentStates = states
-      stateIndex = 0
-      const main = registrations.find((entry) => entry.options.name === 'main').component
-      return main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), sessionId: 'sess-1' })
-    }
+    const renderSettings = (registrations) => renderVia(registrations, {
+      HubPanel: {
+        catalog: { ok: true, projects: [], status: { inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' }, habits: { enabled: false, exists: false, chars: 0 } },
+        loading: false,
+        hubView: 'settings',
+      },
+    })
+    const renderPanel = (registrations, overrides) => renderVia(registrations, overrides, { sessionId: 'sess-1' })
     return { writes, clipboard, focusCalls, scrollCalls, editor, applyPlugin, find, renderSettings, renderPanel, flushFrame: () => { if (pendingFrame) { const fn = pendingFrame; pendingFrame = null; fn() } } }
   }
 
@@ -2227,8 +2055,7 @@ test('DeepSeek 输入框桥接：提示词优先填入并聚焦当前输入框�
     tree: { exists: true, unreadable: false, entries: 2, chars: 60, totalLines: 4, updatedAt: Date.now(), sections: [{ title: '接手区', lines: 2, chars: 20, updatedAt: Date.now() }] },
     status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
   }
-  const healthStates = panelStates({ 1: 'overview', 2: healthOverview })
-  const healthTree = fourth.renderPanel(regs4, healthStates)
+  const healthTree = fourth.renderPanel(regs4, { Panel: { tab: 'overview', overview: healthOverview, loading: false } })
   const healthBox = fourth.find(healthTree, (node) => node.props?.className === 'fm-health-actions')
   assert.equal(healthBox.length, 1, '存在待整理项时概览展示复制整理提示词按钮')
   const healthButton = fourth.find(healthBox[0], (node) => node.type === 'button')

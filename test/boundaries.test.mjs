@@ -191,6 +191,7 @@ test('记忆边界：数值不同但结构相同的结论提示可能更新', as
     assert.ok(sameEntry.warnings?.some((line) => line.includes('这条内容里有结构相同但数值不同') ), '同一条目内新旧数值并存也会提醒')
     const sameEntryIssue = reviewMemory(readMemory(workspace)).issues.find((issue) => issue.code === 'conflicting_values')
     assert.ok(sameEntryIssue.message.includes('超时设置'), '待整理也指出同一条目内的数值冲突')
+    assert.ok(sameEntryIssue.message.includes('发现 2 处结构相同但数值不同的内容'), '索引按骨架聚合后跨条目与同条目冲突各计一次，不重复也不漏报')
   } finally {
     rmSync(workspace, { recursive: true, force: true })
   }
