@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,6 +23,16 @@ function cleanup(sandbox) {
     if (lstatSync(link).isSymbolicLink()) rmSync(link)
   } catch { /* 链接不存在 */ }
   rmSync(sandbox, { recursive: true, force: true })
+}
+
+function copyTree(source, target) {
+  mkdirSync(target, { recursive: true })
+  for (const entry of readdirSync(source, { withFileTypes: true })) {
+    const from = join(source, entry.name)
+    const to = join(target, entry.name)
+    if (entry.isDirectory()) copyTree(from, to)
+    else if (entry.isFile()) copyFileSync(from, to)
+  }
 }
 
 test('安装/卸载/doctor：临时 profile 可安装、自检并卸载，保留其它配置与项目记忆', () => {
@@ -84,6 +94,12 @@ test('doctor：npm 包安装模式应识别 profile 内的同版本真实包目�
   const profile = join(sandbox, 'profile')
   const installedDir = join(profile, 'node_modules', 'dsh-meta-memory')
   mkdirSync(installedDir, { recursive: true })
+  for (const name of ['assets', 'bin', 'engine', 'locale', 'plugins', 'scripts']) {
+    copyTree(join(root, name), join(installedDir, name))
+  }
+  for (const name of ['index.js', 'client.js', 'cordis.patch.yml', 'announcements.json', 'icon.svg', 'README.md', 'LICENSE', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md', 'install.bat', 'install.ps1']) {
+    copyFileSync(join(root, name), join(installedDir, name))
+  }
   const sourcePkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   writeFileSync(join(profile, 'package.json'), JSON.stringify({
     name: 'temp-dsh-profile',
@@ -100,6 +116,12 @@ test('doctor：npm 包安装模式应识别 profile 内的同版本真实包目�
     assert.equal(ok.status, 0, ok.stdout + ok.stderr)
     assert.ok(ok.stdout.includes('全部通过'), ok.stdout)
     assert.ok(ok.stdout.includes('npm 包'), ok.stdout)
+
+    rmSync(join(installedDir, 'engine', 'maintenance.js'))
+    const incomplete = runScript('doctor.mjs', ['--profile', profile])
+    assert.notEqual(incomplete.status, 0, incomplete.stdout + incomplete.stderr)
+    assert.ok(incomplete.stdout.includes('安装副本核心文件完整') && incomplete.stdout.includes('engine/maintenance.js'), incomplete.stdout)
+    copyFileSync(join(root, 'engine', 'maintenance.js'), join(installedDir, 'engine', 'maintenance.js'))
 
     writeInstalledPkg('0.0.0-mismatch')
     const mismatch = runScript('doctor.mjs', ['--profile', profile])
