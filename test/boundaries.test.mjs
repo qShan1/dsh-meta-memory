@@ -10,6 +10,8 @@ import {
   memoryBoundaryInstruction, memoryKindLabel, normalizeMemoryKind, parseBoundaryMeta,
 } from '../engine/boundaries.js'
 import { toolList, toolRead, toolSearch, toolUpdate } from '../engine/actions.js'
+import { reviewMemory } from '../engine/review.js'
+import { readMemory } from '../engine/store.js'
 import { buildBlock } from '../plugins/inject.js'
 
 test('记忆边界：类型归一化与解释', () => {
@@ -77,6 +79,56 @@ test('记忆边界：写入时补上、更新或清除元信息', () => {
   assert.equal(untouched.ok, true)
   assert.equal(untouched.body, '- 旧条目。')
   assert.equal(untouched.kind, '')
+})
+
+test('记忆边界：共享类型元信息不算重复内容，写入重复/汇报式内容返回提醒', async () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'dfm-boundary-review-'))
+  try {
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), '# 项目记忆\n\n## 接手\n\n- 目标：验证写入提醒。\n', 'utf8')
+    const first = await toolUpdate(workspace, {
+      title: '决策一', body: '- 发布前必须跑全量回归测试。', kind: 'decision', appliesTo: '当前项目',
+    })
+    const second = await toolUpdate(workspace, {
+      title: '决策二', body: '- 产品文案由用户最终确认。', kind: 'decision', appliesTo: '当前项目',
+    })
+    assert.equal(first.ok, true)
+    assert.equal(second.ok, true)
+    assert.equal('warnings' in second, false, '无重复且无汇报信号时不返回多余提醒')
+    assert.equal(reviewMemory(readMemory(workspace)).issues.some((issue) => issue.code === 'duplicate_content'), false, '两条同类型条目正常保存后不产生重复内容告警')
+    const sharedMetaIssues = reviewMemory({
+      exists: true, revision: 'r', chars: 200, totalLines: 10,
+      sections: [
+        { title: '决策一', body: '> 类型：决策｜适用：当前项目\n\n- 发布前必须跑全量回归测试。', chars: 50, lines: 3 },
+        { title: '决策二', body: '> 类型：决策｜适用：当前项目\n\n- 产品文案由用户最终确认。', chars: 50, lines: 3 },
+      ],
+    }).issues
+    assert.equal(sharedMetaIssues.some((issue) => issue.code === 'duplicate_content'), false, '共享的类型元信息行不是重复正文')
+
+    const duplicated = await toolUpdate(workspace, {
+      title: '决策三', body: '- 发布前必须跑全量回归测试。', kind: 'constraint',
+    })
+    assert.equal(duplicated.ok, true)
+    assert.ok(Array.isArray(duplicated.warnings) && duplicated.warnings.some((line) => line.includes('重复内容')), '写入与其他条目重复的正文时返回提醒')
+    assert.ok(duplicated.message.includes('提醒：') && duplicated.message.includes('决策一'), '工具消息直接带出重复提醒')
+
+    const reportLike = await toolUpdate(workspace, {
+      title: '阶段汇报', body: '- 已推送 abc1234；测试 59/59，doctor 全过。', kind: 'fact',
+    })
+    assert.equal(reportLike.ok, true)
+    assert.ok(reportLike.warnings.some((line) => line.includes('汇报信号')), '汇报式内容返回提醒但不阻塞写入')
+
+    const appended = await toolUpdate(workspace, { title: '决策一', mode: 'append', body: '- 周会固定在周四下午。' })
+    assert.equal(appended.ok, true)
+    assert.equal(appended.kind, 'decision', 'append 的返回保留原条目的 kind')
+    assert.equal(appended.appliesTo, '当前项目', 'append 的返回保留原条目的 appliesTo')
+    assert.equal(toolRead(workspace, { title: '决策一' }).kind, 'decision', '追加正文不丢失原条目的类型元信息')
+
+    const longHandoff = await toolUpdate(workspace, { title: '接手', body: `- ${'很长接手区说明'.repeat(80)}` })
+    assert.equal(longHandoff.ok, true)
+    assert.ok(longHandoff.warnings.some((line) => line.includes('接手区') && line.includes('截断')), '接手区过长时写入提醒会被截断')
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+  }
 })
 
 test('记忆边界：工具列表、读取与检索返回类型和适用条件，旧条目仍兼容', async () => {

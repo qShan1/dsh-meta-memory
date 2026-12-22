@@ -1,6 +1,7 @@
 // 待整理提示：只读计算，供面板显示「待整理」提示与复制整理提示词。
 // 不再叫健康检查、不打分、不注册给智能体的工具；结果不写文件、不自动修改记忆。
 
+import { isBoundaryMetaLine } from './boundaries.js'
 import { isHandoffTitle, MAX_BODY_CHARS, scanSecrets } from './store.js'
 
 export const LONG_TOTAL_CHARS = 16000
@@ -21,15 +22,23 @@ function reportSignals(text) {
 
 const issue = (code, label, message) => ({ code, label, message })
 
+function normalizedContentLines(body) {
+  const lines = []
+  const seen = new Set()
+  for (const raw of String(body ?? '').split('\n')) {
+    const line = raw.replace(/\s+/g, ' ').trim()
+    if (line.length < 12 || line.startsWith('#') || isBoundaryMetaLine(raw) || seen.has(line)) continue
+    seen.add(line)
+    lines.push(line)
+  }
+  return lines
+}
+
 function duplicateContent(memory) {
   const byLine = new Map()
   for (const section of memory.sections) {
     if (isHandoffTitle(section.title)) continue
-    const seen = new Set()
-    for (const raw of String(section.body ?? '').split('\n')) {
-      const line = raw.replace(/\s+/g, ' ').trim()
-      if (line.length < 12 || line.startsWith('#') || seen.has(line)) continue
-      seen.add(line)
+    for (const line of normalizedContentLines(section.body)) {
       const list = byLine.get(line) ?? []
       list.push(section.title)
       byLine.set(line, list)
@@ -100,6 +109,54 @@ function computeReview(memory) {
   }
 
   return { ...base, issues, issueCount: issues.length }
+}
+
+/** 写入后的非阻塞提醒：仅针对本次写入条目，提示重复内容、汇报式信号与体积/接手区长度。 */
+export function reviewWriteWarnings(memory, title) {
+  const warnings = []
+  if (memory === null || typeof memory !== 'object' || memory.exists !== true || !Array.isArray(memory.sections)) return warnings
+  const targetTitle = String(title ?? '').trim()
+  const targets = memory.sections.filter((section) => section.title === targetTitle)
+  if (targets.length === 0) return warnings
+
+  const labels = [...new Set(targets.flatMap((section) => reportSignals(section.body)))]
+  if (labels.length >= 2) {
+    warnings.push(`提醒：这条内容含面向人的汇报信号（${labels.join('、')}）；记忆只留会影响执行的结论，汇报放 README、CHANGELOG 或对话回复。`)
+  }
+
+  if (isHandoffTitle(targetTitle)) {
+    const bodyChars = targets.reduce((sum, section) => sum + String(section.body ?? '').trim().length, 0)
+    if (bodyChars > HANDOFF_WARN_CHARS) {
+      warnings.push(`提醒：接手区有 ${bodyChars} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；只留当前目标、关键决策/约束、未完成项与下一步，细节放主题条目。`)
+    }
+  } else {
+    const huge = targets.find((section) => section.chars > Math.min(LONG_SECTION_CHARS, MAX_BODY_CHARS) || section.lines > LONG_SECTION_LINES)
+    if (huge !== undefined) {
+      warnings.push(`提醒：这条内容偏大（${huge.lines} 行 / ${huge.chars} 字符，建议 ≤ ${LONG_SECTION_LINES} 行、≤ ${LONG_SECTION_CHARS} 字符）；拆成更小的主题条目，完整文档留在仓库文件里。`)
+    }
+  }
+
+  if (!isHandoffTitle(targetTitle)) {
+    const ownLines = new Set(targets.flatMap((section) => normalizedContentLines(section.body)))
+    const matches = []
+    const seen = new Set()
+    for (const section of memory.sections) {
+      if (section.title === targetTitle || isHandoffTitle(section.title)) continue
+      for (const line of normalizedContentLines(section.body)) {
+        if (!ownLines.has(line)) continue
+        const key = `${section.title}\n${line}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        matches.push({ title: section.title, line })
+      }
+    }
+    if (matches.length > 0) {
+      const otherTitles = [...new Set(matches.map((item) => item.title))].slice(0, 3)
+      const sample = matches[0].line.length > 28 ? `${matches[0].line.slice(0, 27)}…` : matches[0].line
+      warnings.push(`提醒：这条内容与「${otherTitles.join('」「')}」有重复内容（「${sample}」）；确认后合并到同一条，避免重复记忆或新旧说法并存。`)
+    }
+  }
+  return warnings
 }
 
 /** 只读看待整理项；没有待整理项时 issues 为空数组。 */

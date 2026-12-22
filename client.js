@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.7'
+    const PLUGIN_VERSION = '1.2.8'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -702,6 +702,11 @@ window.__ModuleLoader__.load({
       'overview.injectChars': '{chars} / {budget} 字符',
       'overview.injectEntries': '{count} 条记忆',
       'overview.injectTruncated': '已按预算截断',
+      'overview.injectMaintenanceDue': '记忆维护：将提示（债务 {score} 分：{reasons}）',
+      'overview.injectMaintenanceCooling': '记忆维护：冷却中（约 {hours} 小时后可再次提示；债务 {score} 分）',
+      'overview.injectMaintenanceWaiting': '记忆维护：暂不提示（债务 {score} 分；新增写入 {writes}/{writeTarget} 次或 {chars}/{charTarget} 字符后触发）',
+      'overview.injectMaintenanceOk': '记忆维护：无需维护（债务 {score} 分）',
+      'overview.injectMaintenanceLimitOnly': '记忆维护：仅超过上限时提示（{memoryChars}/{limit} 字符）',
       'overview.injectOffInject': '全局注入已关闭，因此智能体不会收到这段内容。',
       'overview.injectOffProject': '当前项目已关闭元记忆注入。',
       'overview.injectNoMemory': '还没有记忆文件，因此没有可注入内容。',
@@ -1270,6 +1275,11 @@ window.__ModuleLoader__.load({
       'overview.injectChars': '{chars} / {budget} chars',
       'overview.injectEntries': '{count} entries',
       'overview.injectTruncated': 'Truncated to budget',
+      'overview.injectMaintenanceDue': 'Memory maintenance: will prompt (debt {score}: {reasons})',
+      'overview.injectMaintenanceCooling': 'Memory maintenance: cooling down (can prompt again in about {hours}h; debt {score})',
+      'overview.injectMaintenanceWaiting': 'Memory maintenance: waiting (debt {score}; triggers after {writes}/{writeTarget} new writes or {chars}/{charTarget} chars)',
+      'overview.injectMaintenanceOk': 'Memory maintenance: no action needed (debt {score})',
+      'overview.injectMaintenanceLimitOnly': 'Memory maintenance: only prompts when over the limit ({memoryChars}/{limit} chars)',
       'overview.injectOffInject': 'Global injection is off, so agents will not receive this content.',
       'overview.injectOffProject': 'Meta memory injection is off for this project.',
       'overview.injectNoMemory': 'No memory file exists yet, so there is nothing to inject.',
@@ -6173,11 +6183,47 @@ window.__ModuleLoader__.load({
           if (data.injectEnabled === false) warnings.push(t('overview.injectOffInject'))
           if (data.projectEnabled === false) warnings.push(t('overview.injectOffProject'))
           if (data.memoryExists === false) warnings.push(t('overview.injectNoMemory'))
+          const maintenance = data.maintenance !== null && typeof data.maintenance === 'object' ? data.maintenance : null
+          let maintenanceLine = ''
+          let maintenanceWarn = false
+          if (maintenance !== null && data.memoryExists !== false) {
+            const mode = maintenance.mode === 'auto' || maintenance.mode === 'limit'
+              ? maintenance.mode
+              : (data.autoEvolve === true ? 'auto' : 'off')
+            const score = Number.isFinite(maintenance.score) ? maintenance.score : 0
+            const reasons = Array.isArray(maintenance.reasons)
+              ? maintenance.reasons.filter((item) => typeof item === 'string' && item.trim() !== '')
+              : []
+            const writes = Number.isFinite(maintenance.dirtyWrites) ? maintenance.dirtyWrites : 0
+            const chars = Number.isFinite(maintenance.dirtyChars) ? maintenance.dirtyChars : 0
+            const writeTarget = Number.isFinite(maintenance.dirtyThresholdWrites) ? maintenance.dirtyThresholdWrites : 3
+            const charTarget = Number.isFinite(maintenance.dirtyThresholdChars) ? maintenance.dirtyThresholdChars : 600
+            const memoryChars = Number.isFinite(data.memoryChars) ? data.memoryChars : 0
+            const limit = Number.isFinite(data.memoryLimitChars) ? data.memoryLimitChars : 0
+            const hours = Math.max(1, Math.ceil((Number.isFinite(maintenance.cooldownRemainingMs) ? maintenance.cooldownRemainingMs : 0) / 3600000))
+            if (maintenance.due === true) {
+              maintenanceLine = t('overview.injectMaintenanceDue', { score, reasons: reasons.join(' / ') || '-' })
+              maintenanceWarn = true
+            } else if (mode === 'auto') {
+              if (maintenance.cooldownActive === true) {
+                maintenanceLine = t('overview.injectMaintenanceCooling', { hours, score })
+              } else if (maintenance.debtEnough === true) {
+                maintenanceLine = t('overview.injectMaintenanceWaiting', { score, writes, chars, writeTarget, charTarget })
+              } else {
+                maintenanceLine = t('overview.injectMaintenanceOk', { score })
+              }
+            } else if (mode === 'limit' && maintenance.overLimit !== true) {
+              maintenanceLine = t('overview.injectMaintenanceLimitOnly', { memoryChars, limit })
+            } else if (mode === 'limit' && maintenance.cooldownActive === true) {
+              maintenanceLine = t('overview.injectMaintenanceCooling', { hours, score })
+            }
+          }
           body = h('div', null,
             h('div', { className: 'fm-inject-meta' },
               h('span', null, t('overview.injectChars', { chars, budget })),
               h('span', null, t('overview.injectEntries', { count: entries })),
               data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
+              maintenanceLine !== '' ? h('span', { className: maintenanceWarn ? 'fm-inject-warn' : '' }, maintenanceLine) : null,
             ),
             ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
             text.trim() !== ''

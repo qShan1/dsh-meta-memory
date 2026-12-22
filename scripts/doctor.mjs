@@ -35,6 +35,7 @@ for (const rel of [
   'assets/reward-qr-wechat.jpg',
   'assets/reward-qr-alipay.jpg',
   'engine/store.js', 'engine/format.js', 'engine/snapshot.js', 'engine/fsutil.js', 'engine/actions.js',
+  'engine/maintenance.js', 'engine/boundaries.js',
   'engine/host.js', 'engine/search.js', 'engine/bm25.js', 'engine/review.js', 'engine/events.js', 'engine/updates.js', 'engine/portable.js', 'engine/config.js',
   'plugins/tools.js', 'plugins/inject.js', 'plugins/http.js', 'bin/meta-memory-mcp.mjs',
   'scripts/doctor.mjs', 'scripts/bench.mjs', 'scripts/export.mjs', 'scripts/import.mjs',

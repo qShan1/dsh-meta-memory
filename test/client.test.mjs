@@ -1951,6 +1951,8 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   assert.ok(decayDetailText.includes('新鲜条目') && decayDetailText.includes('overview.itemToday'), '新鲜明细列出条目名与今天更新')
   assert.equal(decayDetailText.includes('变淡条目') && decayDetailText.includes('沉睡条目'), false, '只展开所选分段，不混入其他分段')
   assert.ok(zh['overview.injectPreviewHint'].includes('实际注入') && zh['overview.injectPreviewHint'].includes('完整接手区原文'), '本地注入预览说明与接手区原文区分')
+  assert.ok(zh['overview.injectMaintenanceDue'].includes('{score}') && zh['overview.injectMaintenanceDue'].includes('{reasons}'), '注入预览展示维护债务原因')
+  assert.ok(en['overview.injectMaintenanceWaiting'].includes('{writes}') && en['overview.injectMaintenanceLimitOnly'].includes('{limit}'), '英文维护诊断词条同步')
   assert.ok(zh['overview.decayHint'].includes('不会改动记忆或影响本地注入') && zh['overview.decayHint'].includes('点击分段'), '新鲜度说明明确只读提醒并提示可点击')
   assert.ok(zh['handoff.injectNote'].includes('原始接手区全文') && zh['handoff.injectNote'].includes('本地注入预览'), '接手区标签页注明原文全文与注入预览的区别')
 

@@ -70,6 +70,11 @@ function parseMetaLine(rawLine) {
   return { kind, appliesTo }
 }
 
+/** 判断单行是否是条目首行的类型/适用条件元信息行。 */
+export function isBoundaryMetaLine(line) {
+  return parseMetaLine(line) !== null
+}
+
 /** 解析条目正文首行的类型/适用条件元信息；不修改正文。 */
 export function parseBoundaryMeta(body) {
   const text = String(body ?? '')

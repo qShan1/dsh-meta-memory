@@ -9,6 +9,7 @@ import { fakeHost } from './harness.mjs'
 import * as plugin from '../index.js'
 import { previewProjectInjection } from '../plugins/inject.js'
 import { MEMORY_FILE, readMemory } from '../engine/store.js'
+import { toolUpdate } from '../engine/actions.js'
 import { updateProjectSettings } from '../engine/project-settings.js'
 import { reviewMemory } from '../engine/review.js'
 import {
@@ -138,6 +139,58 @@ test('维护状态文件：成功写入累计新增脏，标记提示后清零�
   } finally { s.cleanup() }
 })
 
+test('维护脏计数：删除与无变化 upsert 不累计，实际改写才累计', async () => {
+  const s = tempRoot()
+  try {
+    mkdirSync(s.workspace, { recursive: true })
+    writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n\n- 目标：测试维护脏计数。\n', 'utf8')
+    const created = await toolUpdate(s.workspace, { title: '临时', body: '- 临时内容用于验证维护计数。', kind: 'fact' })
+    assert.equal(created.ok, true)
+    assert.equal(readMaintenanceState(s.workspace).dirtyWrites, 1)
+    assert.equal(readMaintenanceState(s.workspace).dirtyChars, '> 类型：事实\n- 临时内容用于验证维护计数。'.length)
+
+    const beforeDelete = readMaintenanceState(s.workspace)
+    const deleted = await toolUpdate(s.workspace, { title: '临时', mode: 'delete' })
+    assert.equal(deleted.ok, true)
+    assert.deepEqual(readMaintenanceState(s.workspace), beforeDelete, '删除条目不应累计新增脏')
+
+    const again = await toolUpdate(s.workspace, { title: '临时', body: '- 另一条临时内容。', kind: 'fact' })
+    assert.equal(again.ok, true)
+    const afterCreate = readMaintenanceState(s.workspace)
+    assert.equal(afterCreate.dirtyWrites, beforeDelete.dirtyWrites + 1)
+
+    const noop = await toolUpdate(s.workspace, { title: '临时', body: '- 另一条临时内容。', kind: 'fact' })
+    assert.equal(noop.ok, true)
+    assert.deepEqual(readMaintenanceState(s.workspace), afterCreate, '内容未变化的 upsert 不应累计新增脏')
+
+    const appended = await toolUpdate(s.workspace, { title: '临时', body: '- 追加一句。', mode: 'append' })
+    assert.equal(appended.ok, true)
+    assert.equal(readMaintenanceState(s.workspace).dirtyWrites, afterCreate.dirtyWrites + 1, '真实改写仍会累计新增脏')
+  } finally { s.cleanup() }
+})
+
+test('预览维护诊断：只设置维护上限时显示 limit 模式，超限后才可触发', async () => {
+  const s = tempRoot()
+  try {
+    mkdirSync(s.workspace, { recursive: true })
+    writeFileSync(join(s.workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n\n- 目标：验证只设上限时的维护诊断。\n', 'utf8')
+    await updateProjectSettings(s.workspace, { autoEvolve: false, memoryLimitChars: 100000 })
+    const notOver = previewProjectInjection(s.workspace, { enabled: true, inject: true, maxInjectChars: 2000 })
+    assert.equal(notOver.maintenance.mode, 'limit')
+    assert.equal(notOver.maintenance.overLimit, false)
+    assert.equal(notOver.maintenance.enabled, false)
+    assert.equal(notOver.maintenance.due, false)
+
+    await updateProjectSettings(s.workspace, { autoEvolve: false, memoryLimitChars: 5 })
+    const over = previewProjectInjection(s.workspace, { enabled: true, inject: true, maxInjectChars: 2000 })
+    assert.equal(over.maintenance.mode, 'limit')
+    assert.equal(over.maintenance.overLimit, true)
+    assert.equal(over.maintenance.enabled, true)
+    assert.equal(over.maintenance.due, true)
+    assert.ok(over.maintenance.reasons[0].includes('超过字符上限'))
+  } finally { s.cleanup() }
+})
+
 test('插件联动：无新增脏不提示维护；写入 3 次后预览可见但不消费，真实会话消费一次并进入冷却', async () => {
   const s = tempRoot()
   try {
@@ -166,6 +219,16 @@ test('插件联动：无新增脏不提示维护；写入 3 次后预览可见�
 
     const preview = previewProjectInjection(s.workspace, { enabled: true, inject: true, maxInjectChars: 2000 })
     assert.equal(preview.maintenance.due, true)
+    assert.equal(preview.maintenance.mode, 'auto')
+    assert.equal(preview.maintenance.enabled, true)
+    assert.equal(preview.maintenance.threshold, 4)
+    assert.equal(preview.maintenance.dirtyWrites, 3)
+    assert.equal(preview.maintenance.dirtyChars > 0, true)
+    assert.equal(preview.maintenance.debtEnough, true)
+    assert.equal(preview.maintenance.dirtyThresholdWrites, 3)
+    assert.equal(preview.maintenance.dirtyThresholdChars, 600)
+    assert.equal(preview.maintenance.cooldownRemainingMs, 0)
+    assert.ok(preview.memoryChars > 0)
     assert.ok(preview.text.includes('记忆维护（本次）'))
     assert.equal(readMaintenanceState(s.workspace).lastOfferedAt, 0, '预览不能消费维护提示状态')
 

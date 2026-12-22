@@ -83,7 +83,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
       rootText: rootChanged ? nextRoot : undefined,
       shards: [...names].map((name) => ({ name, text: null })),
     })
-    return { ok: true, message: `已删除「${title}」。`, title, mode, lines: 0, created: false, removed: true, revision }
+    return { ok: true, message: `已删除「${title}」。`, title, mode, lines: 0, created: false, removed: true, changed: true, revision }
   }
 
   const matches = memory.sections.filter((section) => section.title === title)
@@ -109,7 +109,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     }
     const revision = next === memory.rootText ? memory.revision : revisionAfterWrite(root, { rootText: next })
     const lines = body.split('\n').length
-    return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, revision }
+    return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, changed: next !== memory.rootText, revision }
   }
 
   const rootMissing = statOf(rootPath) === undefined
@@ -153,7 +153,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     shards: changedShards,
   })
   const lines = body === '' ? 0 : body.split('\n').length
-  return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, revision }
+  return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, changed: existing !== nextShard || duplicateNames.length > 0 || rootMissing, revision }
 }
 
 /**

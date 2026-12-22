@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.8",
+      "date": "2026-12-22",
+      "version": "1.2.8",
+      "title": {
+        "zh": "元记忆 1.2.8 已发布",
+        "en": "Meta Memory 1.2.8 released"
+      },
+      "body": {
+        "zh": "写入与维护体验修正：写入后发现重复内容、汇报式信号、接手区超长或条目过大时即时提醒；注入预览显示当前维护债务、冷却状态与新增写入进度；修复多条同类型记忆被误判重复、删除与无变化写入误累计维护进度、追加正文返回丢失类型与适用条件的问题；自检补充维护与边界模块检查。",
+        "en": "Write and maintenance experience fixes: writes now return non-blocking warnings for duplicate content, report-like signals, oversized handoff or huge entries; injection preview shows maintenance debt, cooldown and dirty-write progress; fixes shared type metadata being reported as duplicate content, delete/no-op writes advancing maintenance debt, and append responses losing kind/applicability; doctor now checks maintenance and boundary modules."
+      }
+    },
+    {
       "id": "1.2.7",
       "date": "2026-12-22",
       "version": "1.2.7",

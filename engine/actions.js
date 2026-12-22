@@ -2,6 +2,7 @@
 
 import { readMemory, saveMemory, MEMORY_FILE, HANDOFF_TITLE, isHandoffTitle, redactLocalPaths } from './store.js'
 import { searchMemory } from './search.js'
+import { reviewWriteWarnings } from './review.js'
 import { readProjectSettings } from './project-settings.js'
 import {
   APPLIES_TO_LIMIT, MEMORY_KINDS, applyBoundaryMeta, memoryKindLabel, normalizeMemoryKind, parseBoundaryMeta,
@@ -197,17 +198,31 @@ export async function toolUpdate(root, args) {
       ...(result.currentRevision ? { currentRevision: result.currentRevision } : {}),
     }
   }
-  const boundary = mode === 'delete' ? { kind: '', appliesTo: '' } : parseBoundaryMeta(body)
   const writtenChars = typeof body === 'string' ? body.length : 0
-  recordMaintenanceWrite(root, { chars: writtenChars })
+  let warnings = []
+  let updatedMemory = null
+  if (mode !== 'delete') {
+    if (result.changed !== false) recordMaintenanceWrite(root, { chars: writtenChars })
+    try {
+      updatedMemory = readMemory(root)
+      warnings = reviewWriteWarnings(updatedMemory, result.title ?? title)
+    } catch { /* 提醒失败不影响写入 */ }
+  }
+  const updatedTitle = result.title ?? title
+  const updatedSection = updatedMemory?.sections.find((section) => section.title === updatedTitle)
+  const boundary = mode === 'delete'
+    ? { kind: '', appliesTo: '' }
+    : (updatedSection !== undefined ? parseBoundaryMeta(updatedSection.body) : parseBoundaryMeta(body))
+  const message = warnings.length > 0 ? `${result.message}\n${warnings.join('\n')}` : result.message
   return {
     ok: true,
-    message: result.message,
+    message,
     title: result.title,
     mode: result.mode,
     lines: result.lines ?? 0,
     revision: result.revision ?? '',
     kind: boundary.kind,
     appliesTo: boundary.appliesTo,
+    ...(warnings.length > 0 ? { warnings } : {}),
   }
 }

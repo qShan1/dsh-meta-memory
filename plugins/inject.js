@@ -14,6 +14,7 @@ import { memoryBoundaryInstruction } from '../engine/boundaries.js'
 import {
   WRITE_HYGIENE_INSTRUCTION, WRITE_HYGIENE_INSTRUCTION_EN,
   evaluateMaintenance, maintenanceCueText, markMaintenanceOffered,
+  MAINTENANCE_DIRTY_CHARS, MAINTENANCE_DIRTY_WRITES, MAINTENANCE_DEBT_THRESHOLD,
 } from '../engine/maintenance.js'
 import { reviewMemory } from '../engine/review.js'
 import {
@@ -249,15 +250,43 @@ export function previewProjectInjection(workspace, config) {
       claimMaintenance: false,
     })
   }
+  const maintenanceMode = autoEvolve ? 'auto' : (memoryLimitChars > 0 ? 'limit' : 'off')
   const maintenanceInfo = maintenance === null
-    ? { due: false, score: 0, reasons: [] }
+    ? {
+        enabled: false,
+        mode: maintenanceMode,
+        due: false,
+        score: 0,
+        reasons: [],
+        cooldownActive: false,
+        cooldownRemainingMs: 0,
+        dirtyWrites: 0,
+        dirtyChars: 0,
+        debtEnough: false,
+        dirtyEnough: false,
+        severeDebt: false,
+        overLimit: false,
+        threshold: MAINTENANCE_DEBT_THRESHOLD,
+        dirtyThresholdWrites: MAINTENANCE_DIRTY_WRITES,
+        dirtyThresholdChars: MAINTENANCE_DIRTY_CHARS,
+      }
     : {
+        enabled: injectEnabled && projectEnabled && (autoEvolve || maintenance.evaluation.overLimit),
+        mode: maintenanceMode,
         due: injectEnabled && projectEnabled && maintenance.evaluation.due,
         score: maintenance.evaluation.score,
         reasons: maintenance.evaluation.reasons,
         cooldownActive: maintenance.evaluation.cooldownActive,
+        cooldownRemainingMs: maintenance.evaluation.cooldownRemainingMs,
         dirtyWrites: maintenance.evaluation.dirtyWrites,
         dirtyChars: maintenance.evaluation.dirtyChars,
+        debtEnough: maintenance.evaluation.debtEnough,
+        dirtyEnough: maintenance.evaluation.dirtyEnough,
+        severeDebt: maintenance.evaluation.severeDebt,
+        overLimit: maintenance.evaluation.overLimit,
+        threshold: maintenance.evaluation.threshold,
+        dirtyThresholdWrites: MAINTENANCE_DIRTY_WRITES,
+        dirtyThresholdChars: MAINTENANCE_DIRTY_CHARS,
       }
   return {
     text,
@@ -268,6 +297,7 @@ export function previewProjectInjection(workspace, config) {
     projectEnabled,
     memoryExists: memory.exists === true,
     entries: memory.sections?.length ?? 0,
+    memoryChars: memory.chars ?? 0,
     projectHabits,
     globalHabits,
     autoEvolve,

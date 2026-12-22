@@ -55,7 +55,7 @@ const tools = [
   },
   ...(readOnly ? [] : [{
     name: 'meta_memory_update',
-    description: `写入或删除项目记忆的一条（接手区「${HANDOFF_TITLE}」或「Handoff」写入入口文件，是给新会话的入口摘要，保持简短，建议 ≤400 字符，详细内容写入分片，整理时不要误删有效内容；其余写入 ${SHARD_DIR}/ 分片）。mode:"upsert" 覆盖或新建，mode:"append" 向已有条目末尾追加正文，mode:"delete" 删除该条。只记五类记忆：事实 fact、决策 decision、偏好 preference、约束 constraint、任务/下一步 task；项目代码、文档、AGENTS.md 规则、汇报、基准数字、提交历史、测试计数、流水账或发布计划不是记忆，不写入；不写密钥、口令、令牌、个人敏感信息、内网地址。写入新条目或重写条目时传 kind，必要时传 appliesTo（≤60 字），正文首行会标成「> 类型：…｜适用：…」；只改类型或适用条件时可省略 body，未传的正文、kind、appliesTo 会保留原值；传空字符串 appliesTo 才清除适用条件，append 模式不能同时传 kind/appliesTo。写入前先查重：相同结论不重复写；只有实质变化才更新；零散同主题合并到一条并删冗余；临时约束不要覆盖长期决策。覆盖已有条目时建议传 expectedRevision（从 meta_memory_read 的 revision 拿），若期间被改过会拒绝写入。`,
+    description: `写入或删除项目记忆的一条（接手区「${HANDOFF_TITLE}」或「Handoff」写入入口文件，是给新会话的入口摘要，保持简短，建议 ≤400 字符，详细内容写入分片，整理时不要误删有效内容；其余写入 ${SHARD_DIR}/ 分片）。mode:"upsert" 覆盖或新建，mode:"append" 向已有条目末尾追加正文，mode:"delete" 删除该条。只记五类记忆：事实 fact、决策 decision、偏好 preference、约束 constraint、任务/下一步 task；项目代码、文档、AGENTS.md 规则、汇报、基准数字、提交历史、测试计数、流水账或发布计划不是记忆，不写入；不写密钥、口令、令牌、个人敏感信息、内网地址。写入新条目或重写条目时传 kind，必要时传 appliesTo（≤60 字），正文首行会标成「> 类型：…｜适用：…」；只改类型或适用条件时可省略 body，未传的正文、kind、appliesTo 会保留原值；传空字符串 appliesTo 才清除适用条件，append 模式不能同时传 kind/appliesTo。写入前先查重：相同结论不重复写；只有实质变化才更新；零散同主题合并到一条并删冗余；临时约束不要覆盖长期决策。写入后若发现与其他条目重复、偏大/接手区过长或含汇报式信号，返回消息会附带提醒；确认后合并、拆分或改写，提醒不阻止写入。覆盖已有条目时建议传 expectedRevision（从 meta_memory_read 的 revision 拿），若期间被改过会拒绝写入。`,
     inputSchema: schema({
       title: { type: 'string', description: '条目标题。' },
       body: { type: 'string', description: '条目的 Markdown 正文；只写五类面向智能体的记忆，不写过程汇报。更新已有条目时省略则保留原正文；新建时必填。' },
