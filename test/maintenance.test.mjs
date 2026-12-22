@@ -236,6 +236,7 @@ test('插件联动：无新增脏不提示维护；写入 3 次后预览可见�
     const injected = host.sections[0].text({ session: session1 })
     assert.ok(injected.includes('记忆维护（本次）'))
     assert.ok(injected.includes('重复内容') || injected.includes('有条目偏大') || injected.includes('条目偏长'))
+    assert.ok(injected.includes('相似但不同'), '维护提示要求保守合并，避免吞并相似但不同的结论')
     const consumed = readMaintenanceState(s.workspace)
     assert.equal(consumed.dirtyWrites, 0)
     assert.equal(consumed.lastOfferedSession, 'maint-1')

@@ -220,7 +220,7 @@ export function maintenanceCueText(evaluation, language = 'zh') {
     ? reasons.join(language === 'en' ? ', ' : '、')
     : (language === 'en' ? 'memory debt has built up' : '记忆债务已累积')
   if (language === 'en') {
-    return `Memory maintenance (now): detected ${why}. After the main task, read the relevant entries, merge duplicates, drop report/log-like or stale content, trim oversized entries; keep valid constraints, decisions and next steps, then verify and briefly report. Change only what is needed.`
+    return `Memory maintenance (now): detected ${why}. After the main task, read the relevant entries: merge duplicate content only when the facts truly duplicate, keep similar but distinct conclusions and clarify applicability; drop report/log-like or stale content; trim oversized entries. Keep valid constraints, decisions and next steps, then verify and briefly report. Change only what is needed.`
   }
-  return `记忆维护（本次）：检测到${why}。完成主任务后先读相关条目，按需合并重复、删汇报/流水账或过时内容、压缩过长条目；保留有效约束、决策与下一步，复查后简短汇报，只改必要内容。`
+  return `记忆维护（本次）：检测到${why}。完成主任务后先读相关条目，只在事实确实重复时合并重复、相似但不同的结论保留并区分适用条件；删汇报/流水账或过时内容、压缩过长条目；保留有效约束、决策与下一步，复查后简短汇报，只改必要内容。`
 }

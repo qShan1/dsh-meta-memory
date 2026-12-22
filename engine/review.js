@@ -1,7 +1,7 @@
 // 待整理提示：只读计算，供面板显示「待整理」提示与复制整理提示词。
 // 不再叫健康检查、不打分、不注册给智能体的工具；结果不写文件、不自动修改记忆。
 
-import { isBoundaryMetaLine } from './boundaries.js'
+import { isBoundaryMetaLine, parseBoundaryMeta } from './boundaries.js'
 import { isHandoffTitle, MAX_BODY_CHARS, scanSecrets } from './store.js'
 
 export const LONG_TOTAL_CHARS = 16000
@@ -111,7 +111,7 @@ function computeReview(memory) {
   return { ...base, issues, issueCount: issues.length }
 }
 
-/** 写入后的非阻塞提醒：仅针对本次写入条目，提示重复内容、汇报式信号与体积/接手区长度。 */
+/** 写入后的非阻塞提醒：仅针对本次写入条目，提示缺少类型、重复内容、汇报式信号与体积/接手区长度。 */
 export function reviewWriteWarnings(memory, title) {
   const warnings = []
   if (memory === null || typeof memory !== 'object' || memory.exists !== true || !Array.isArray(memory.sections)) return warnings
@@ -124,15 +124,18 @@ export function reviewWriteWarnings(memory, title) {
     warnings.push(`提醒：这条内容含面向人的汇报信号（${labels.join('、')}）；记忆只留会影响执行的结论，汇报放 README、CHANGELOG 或对话回复。`)
   }
 
-  if (isHandoffTitle(targetTitle)) {
-    const bodyChars = targets.reduce((sum, section) => sum + String(section.body ?? '').trim().length, 0)
-    if (bodyChars > HANDOFF_WARN_CHARS) {
-      warnings.push(`提醒：接手区有 ${bodyChars} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；只留当前目标、关键决策/约束、未完成项与下一步，细节放主题条目。`)
+  if (!isHandoffTitle(targetTitle)) {
+    if (targets.every((section) => parseBoundaryMeta(section.body).kind === '')) {
+      warnings.push('提醒：这条记忆还没有类型标记；写入或整理时补传 kind（fact/decision/preference/constraint/task），读取时更容易判断优先级与适用条件。')
     }
-  } else {
     const huge = targets.find((section) => section.chars > Math.min(LONG_SECTION_CHARS, MAX_BODY_CHARS) || section.lines > LONG_SECTION_LINES)
     if (huge !== undefined) {
       warnings.push(`提醒：这条内容偏大（${huge.lines} 行 / ${huge.chars} 字符，建议 ≤ ${LONG_SECTION_LINES} 行、≤ ${LONG_SECTION_CHARS} 字符）；拆成更小的主题条目，完整文档留在仓库文件里。`)
+    }
+  } else {
+    const bodyChars = targets.reduce((sum, section) => sum + String(section.body ?? '').trim().length, 0)
+    if (bodyChars > HANDOFF_WARN_CHARS) {
+      warnings.push(`提醒：接手区有 ${bodyChars} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；只留当前目标、关键决策/约束、未完成项与下一步，细节放主题条目。`)
     }
   }
 

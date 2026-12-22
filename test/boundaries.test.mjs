@@ -221,6 +221,7 @@ test('记忆边界：工具列表、读取与检索返回类型和适用条件�
 
     const legacySaved = await toolUpdate(workspace, { title: '旧条目', body: '- 没有类型标记。' })
     assert.equal(legacySaved.ok, true)
+    assert.ok(Array.isArray(legacySaved.warnings) && legacySaved.warnings.some((line) => line.includes('类型标记')), '无类型标记的新写入返回提醒')
     const legacyApplies = await toolUpdate(workspace, { title: '旧条目', appliesTo: '当前项目' })
     assert.equal(legacyApplies.ok, false, '旧条目没有类型标记时不能只改 appliesTo')
     assert.ok(legacyApplies.message.includes('kind'))
