@@ -1453,6 +1453,16 @@
   .fm-style-example{flex-direction:column;gap:3px}
 }
 .fm-root[data-motion-buttons="off"] .fm-style-option{transition:none}
+.fm-inject-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.fm-inject-refresh{width:32px;min-width:32px;padding:0}
+.fm-inject-meter{height:5px;margin-top:8px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-border-l1,rgba(0,0,0,.08)) 75%,transparent);overflow:hidden}
+.fm-inject-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--fm-accent);transition:width .35s ease}
+.fm-inject-meter.is-warn .fm-inject-meter-fill{background:var(--dsw-alias-state-warning-primary,#d29922)}
+.fm-mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,var(--fm-accent) 22%,transparent);color:inherit;font-weight:650}
+.fm-outline-head-side{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.fm-dir-toggle-all{min-height:26px;height:26px;padding:0 8px;font-size:11px}
+.fm-hub-clear{min-height:30px;height:30px;padding:0 9px;font-size:11px}
+.fm-root[data-motion-buttons="off"] .fm-inject-meter-fill{transition:none}
 `
 
     async function request(url, timeout = 15000, init = {}) {

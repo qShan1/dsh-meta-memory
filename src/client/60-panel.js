@@ -298,6 +298,23 @@
         }
       }, [])
 
+      useEffect(() => {
+        if (tab !== 'tree' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onKeyDown = (event) => {
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
+          const target = event?.target
+          const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const node = typeof document.getElementById === 'function' ? document.getElementById('fm-dir-search') : null
+          if (!node || typeof node.focus !== 'function') return
+          event.preventDefault()
+          node.focus()
+          if (typeof node.select === 'function') node.select()
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+      }, [tab])
+
       const onTabKeyDown = useCallback((event) => {
         const current = TAB_IDS.indexOf(tab)
         let next = -1

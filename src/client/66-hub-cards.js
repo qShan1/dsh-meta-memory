@@ -137,12 +137,22 @@
           h('div', { className: 'fm-filter' },
             h(Icon, { name: 'search', size: 13 }),
             h('input', {
+              id: 'fm-hub-search',
               type: 'text',
               className: 'fm-input',
               value: prefsView.query,
               placeholder: t('hub.filterPlaceholder'),
               'aria-label': t('hub.filterPlaceholder'),
               onChange: (event) => updateViewPrefs({ query: String(event?.target?.value ?? '') }),
+              onKeyDown: (event) => {
+                if (event?.key !== 'Escape') return
+                if (prefsView.query !== '') {
+                  event.preventDefault()
+                  updateViewPrefs({ query: '' })
+                } else if (typeof event?.currentTarget?.blur === 'function') {
+                  event.currentTarget.blur()
+                }
+              },
             }),
             prefsView.query !== ''
               ? h('button', {
@@ -168,6 +178,14 @@
             options: sortOptions,
             onChange: (next) => updateViewPrefs({ sort: String(next ?? 'default') }),
           }),
+          hasActiveFilter
+            ? h('button', {
+              type: 'button',
+              className: 'fm-btn ghost fm-hub-clear',
+              title: t('hub.clearFilters'),
+              onClick: () => updateViewPrefs({ query: '', filter: 'all' }),
+            }, h(Icon, { name: 'close', size: 11 }), t('hub.clearFilters'))
+            : null,
         )
         : null
       if (sortedProjects.length === 0) {

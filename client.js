@@ -280,6 +280,8 @@ window.__ModuleLoader__.load({
       'dir.noMatchHint': '换个关键词或分类试试。',
       'dir.groupCount': '{count} 条',
       'dir.showingCount': '显示 {shown} / {total} 条',
+      'dir.expandAll': '全部展开',
+      'dir.collapseAll': '全部收起',
       'outline.count': '共 {count} 条',
       'outline.hint': '从目录选择一条查看全文。',
       'detail.lines': '{count} 行',
@@ -729,6 +731,10 @@ window.__ModuleLoader__.load({
       'overview.injectToggle': '展开预览',
       'overview.injectHide': '收起预览',
       'overview.injectChars': '{chars} / {budget} 字符',
+      'overview.injectPercent': '预算占用 {percent}%',
+      'overview.injectBudget': '注入预算占用',
+      'overview.injectCopy': '复制注入预览文本',
+      'overview.injectRefresh': '重新生成注入预览',
       'overview.injectEntries': '{count} 条记忆',
       'overview.injectTruncated': '已按预算截断',
       'overview.injectMaintenanceDue': '记忆维护：将提示（债务 {score} 分：{reasons}）',
@@ -882,6 +888,8 @@ window.__ModuleLoader__.load({
       'dir.noMatchHint': 'Try another keyword or category.',
       'dir.groupCount': '{count} entries',
       'dir.showingCount': 'Showing {shown} / {total} entries',
+      'dir.expandAll': 'Expand all',
+      'dir.collapseAll': 'Collapse all',
       'outline.count': '{count} entries',
       'outline.hint': 'Pick an entry to read it here.',
       'detail.lines': '{count} lines',
@@ -1331,6 +1339,10 @@ window.__ModuleLoader__.load({
       'overview.injectToggle': 'Show preview',
       'overview.injectHide': 'Hide preview',
       'overview.injectChars': '{chars} / {budget} chars',
+      'overview.injectPercent': '{percent}% of budget used',
+      'overview.injectBudget': 'Injection budget usage',
+      'overview.injectCopy': 'Copy injection preview text',
+      'overview.injectRefresh': 'Regenerate injection preview',
       'overview.injectEntries': '{count} entries',
       'overview.injectTruncated': 'Truncated to budget',
       'overview.injectMaintenanceDue': 'Memory maintenance: will prompt (debt {score}: {reasons})',
@@ -3205,6 +3217,16 @@ window.__ModuleLoader__.load({
   .fm-style-example{flex-direction:column;gap:3px}
 }
 .fm-root[data-motion-buttons="off"] .fm-style-option{transition:none}
+.fm-inject-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.fm-inject-refresh{width:32px;min-width:32px;padding:0}
+.fm-inject-meter{height:5px;margin-top:8px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-border-l1,rgba(0,0,0,.08)) 75%,transparent);overflow:hidden}
+.fm-inject-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--fm-accent);transition:width .35s ease}
+.fm-inject-meter.is-warn .fm-inject-meter-fill{background:var(--dsw-alias-state-warning-primary,#d29922)}
+.fm-mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,var(--fm-accent) 22%,transparent);color:inherit;font-weight:650}
+.fm-outline-head-side{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.fm-dir-toggle-all{min-height:26px;height:26px;padding:0 8px;font-size:11px}
+.fm-hub-clear{min-height:30px;height:30px;padding:0 9px;font-size:11px}
+.fm-root[data-motion-buttons="off"] .fm-inject-meter-fill{transition:none}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -5611,7 +5633,7 @@ window.__ModuleLoader__.load({
           )
         : null
       const appearanceCard = hasWorkspace
-        ? h('div', { className: 'fm-card fm-anim' },
+        ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
@@ -5685,7 +5707,7 @@ window.__ModuleLoader__.load({
               }),
             ),
           )
-        : h('div', { className: 'fm-card fm-anim' },
+        : h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
@@ -5920,6 +5942,25 @@ window.__ModuleLoader__.load({
           }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
         )
         : null
+      const settingsNav = globalMode
+        ? globalSectionNav
+        : (hasWorkspace
+          ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
+            ...([
+              ['fm-set-project', 'book', 'settings.projectSettings'],
+              ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
+              ['fm-set-plugin', 'shield', 'settings.plugin'],
+              ['fm-set-language', 'globe', 'settings.language'],
+              ['fm-set-appearance', 'sliders', 'settings.appearance'],
+              ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+            ]).map(([id, icon, labelKey]) => h('button', {
+              key: id,
+              type: 'button',
+              className: 'fm-set-nav-link',
+              onClick: (event) => scrollToSettingsSection(id, event),
+            }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
+          )
+          : null)
       const settingsMain = globalMode
         ? [globalAppearanceCard, languageCard, tidyCopyCard]
         : [projectSettingsCard, projectHabitsCard, pluginCard]
@@ -5942,7 +5983,7 @@ window.__ModuleLoader__.load({
       )
       return h('div', { className: 'fm-settings' },
         updatesCard,
-        globalSectionNav,
+        settingsNav,
         globalMode
           ? h('div', { className: 'fm-settings-grid' },
             h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
@@ -6620,11 +6661,18 @@ window.__ModuleLoader__.load({
       const [loadingState, setLoading] = useState(false)
       const [dataState, setData] = useState(null)
       const [errorState, setError] = useState('')
+      const [copiedState, setCopied] = useState(false)
       const open = openState === true
       const loading = loadingState === true
       const data = dataState !== null && typeof dataState === 'object' ? dataState : null
       const error = typeof errorState === 'string' ? errorState : ''
+      const copied = copiedState === true
       const seq = useRef(0)
+      const copyTimer = useRef(null)
+      useEffect(() => () => {
+        if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+      }, [])
+      const previewText = data !== null && typeof data.text === 'string' ? data.text : ''
       const load = useCallback(async () => {
         const mine = ++seq.current
         setLoading(true)
@@ -6646,6 +6694,17 @@ window.__ModuleLoader__.load({
         setOpen(true)
         load()
       }
+      const copyPreview = async () => {
+        if (previewText.trim() === '') return
+        const ok = await copyText(previewText)
+        if (!ok) return
+        if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+        setCopied(true)
+        copyTimer.current = setTimeout(() => {
+          copyTimer.current = null
+          setCopied(false)
+        }, 1800)
+      }
       let body = null
       if (open) {
         if (loading && data === null) {
@@ -6657,6 +6716,8 @@ window.__ModuleLoader__.load({
           const chars = Number.isFinite(data.chars) ? data.chars : text.length
           const budget = Number.isFinite(data.budget) ? data.budget : 0
           const entries = Number.isFinite(data.entries) ? data.entries : 0
+          const percent = budget > 0 ? Math.min(100, Math.round((chars / budget) * 100)) : 0
+          const meterWarn = data.truncated === true || (budget > 0 && chars >= budget)
           const warnings = []
           if (data.injectEnabled === false) warnings.push(t('overview.injectOffInject'))
           if (data.projectEnabled === false) warnings.push(t('overview.injectOffProject'))
@@ -6699,10 +6760,22 @@ window.__ModuleLoader__.load({
           body = h('div', null,
             h('div', { className: 'fm-inject-meta' },
               h('span', null, t('overview.injectChars', { chars, budget })),
+              h('span', null, t('overview.injectPercent', { percent })),
               h('span', null, t('overview.injectEntries', { count: entries })),
               data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
               maintenanceLine !== '' ? h('span', { className: maintenanceWarn ? 'fm-inject-warn' : '' }, maintenanceLine) : null,
             ),
+            budget > 0
+              ? h('div', {
+                className: `fm-inject-meter${meterWarn ? ' is-warn' : ''}`,
+                role: 'progressbar',
+                'aria-label': t('overview.injectBudget'),
+                'aria-valuemin': 0,
+                'aria-valuemax': budget,
+                'aria-valuenow': Math.min(chars, budget),
+                title: t('overview.injectPercent', { percent }),
+              }, h('span', { className: 'fm-inject-meter-fill', style: { width: `${percent}%` } }))
+              : null,
             ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
             text.trim() !== ''
               ? h('pre', { className: 'fm-inject-pre' }, text)
@@ -6716,12 +6789,33 @@ window.__ModuleLoader__.load({
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'send', size: 14 }), t('overview.injectPreview')),
             h('p', { className: 'fm-card-sub' }, t('overview.injectPreviewHint')),
           ),
-          h('button', {
-            type: 'button',
-            className: 'fm-btn ghost',
-            'aria-expanded': open ? 'true' : 'false',
-            onClick: toggle,
-          }, h(Icon, { name: open ? 'down' : 'chevron', size: 12 }), t(open ? 'overview.injectHide' : 'overview.injectToggle')),
+          h('div', { className: 'fm-inject-actions' },
+            open
+              ? h('button', {
+                type: 'button',
+                className: 'fm-btn ghost fm-inject-refresh',
+                disabled: loading,
+                title: t('overview.injectRefresh'),
+                'aria-label': t('overview.injectRefresh'),
+                onClick: load,
+              }, h('span', { className: `fm-icon-btn${loading ? ' fm-spinning' : ''}` }, h(Icon, { name: 'refresh', size: 12 })))
+              : null,
+            open && previewText.trim() !== ''
+              ? h('button', {
+                type: 'button',
+                className: `fm-btn ghost fm-inject-copy${copied ? ' done' : ''}`,
+                title: t('overview.injectCopy'),
+                'aria-label': t('overview.injectCopy'),
+                onClick: copyPreview,
+              }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), h('span', { className: 'fm-btn-label' }, copied ? t('action.copied') : t('detail.copy')))
+              : null,
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              'aria-expanded': open ? 'true' : 'false',
+              onClick: toggle,
+            }, h(Icon, { name: open ? 'down' : 'chevron', size: 12 }), t(open ? 'overview.injectHide' : 'overview.injectToggle')),
+          ),
         ),
         body,
       )
@@ -7256,6 +7350,23 @@ window.__ModuleLoader__.load({
           }, 0)
         }
       }, [])
+
+      useEffect(() => {
+        if (tab !== 'tree' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onKeyDown = (event) => {
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
+          const target = event?.target
+          const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const node = typeof document.getElementById === 'function' ? document.getElementById('fm-dir-search') : null
+          if (!node || typeof node.focus !== 'function') return
+          event.preventDefault()
+          node.focus()
+          if (typeof node.select === 'function') node.select()
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+      }, [tab])
 
       const onTabKeyDown = useCallback((event) => {
         const current = TAB_IDS.indexOf(tab)
@@ -7806,6 +7917,28 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function highlightText(text, query) {
+      const value = String(text ?? '')
+      const needle = String(query ?? '').trim()
+      if (needle === '') return value
+      const lower = value.toLowerCase()
+      const target = needle.toLowerCase()
+      if (!lower.includes(target)) return value
+      const parts = []
+      let start = 0
+      let hit = lower.indexOf(target)
+      let guard = 0
+      while (hit >= 0 && guard < 40) {
+        if (hit > start) parts.push(value.slice(start, hit))
+        parts.push(h('mark', { key: `hl-${hit}-${guard}`, className: 'fm-mark' }, value.slice(hit, hit + target.length)))
+        start = hit + target.length
+        hit = lower.indexOf(target, start)
+        guard += 1
+      }
+      if (start < value.length) parts.push(value.slice(start))
+      return parts.length > 0 ? parts : value
+    }
+
     function panelOutlineTab(c) {
       const { tree, sections, groups, t, activeCat, dirQuery, setDirQuery, setCatFilter, filteredGroups, detail, openSection, overview, collapsedMap, setCollapsed, hasDirFilter, matchedCount } = c
       const emptyState = panelEmptyState
@@ -7820,12 +7953,22 @@ window.__ModuleLoader__.load({
         h('div', { className: 'fm-filter', style: { marginBottom: '8px' } },
           h(Icon, { name: 'search', size: 13 }),
           h('input', {
+            id: 'fm-dir-search',
             type: 'text',
             className: 'fm-input',
             value: dirQuery ?? '',
             placeholder: t('dir.filterPlaceholder'),
             'aria-label': t('dir.filterPlaceholder'),
             onChange: (event) => setDirQuery(String(event?.target?.value ?? '')),
+            onKeyDown: (event) => {
+              if (event?.key !== 'Escape') return
+              if ((dirQuery ?? '') !== '') {
+                event.preventDefault()
+                setDirQuery('')
+              } else if (typeof event?.currentTarget?.blur === 'function') {
+                event.currentTarget.blur()
+              }
+            },
           }),
           (dirQuery ?? '') !== ''
             ? h('button', {
@@ -7900,7 +8043,7 @@ window.__ModuleLoader__.load({
                     },
                     h('span', { className: 'fm-item-row' },
                       h('span', { className: 'fm-item-main' },
-                        h('span', { className: 'fm-item-title' }, section.title),
+                        h('span', { className: 'fm-item-title' }, highlightText(section.title, dirQuery)),
                       ),
                       h('span', { className: 'fm-item-side' },
                         hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
@@ -7909,7 +8052,7 @@ window.__ModuleLoader__.load({
                         h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
                       ),
                     ),
-                    section.preview ? h('span', { className: 'fm-excerpt' }, section.preview) : null,
+                    section.preview ? h('span', { className: 'fm-excerpt' }, highlightText(section.preview, dirQuery)) : null,
                     )
                   }),
                 ),
@@ -7917,12 +8060,29 @@ window.__ModuleLoader__.load({
           }),
         )
       }
+      const allCollapsed = groups.length > 0 && groups.every((group) => collapsedMap[group.id] === true)
+      const toggleAllGroups = () => setCollapsed(() => {
+        if (allCollapsed) return {}
+        const next = {}
+        for (const group of groups) next[group.id] = true
+        return next
+      })
       return h('div', { className: 'fm-card fm-anim' },
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('tab.tree')),
-          h('span', { className: 'fm-badge' }, hasDirFilter
-            ? t('dir.showingCount', { shown: matchedCount, total: sections.length })
-            : t('outline.count', { count: sections.length })),
+          h('div', { className: 'fm-outline-head-side' },
+            sections.length > 1
+              ? h('button', {
+                type: 'button',
+                className: 'fm-btn ghost fm-dir-toggle-all',
+                title: t(allCollapsed ? 'dir.expandAll' : 'dir.collapseAll'),
+                onClick: toggleAllGroups,
+              }, h(Icon, { name: allCollapsed ? 'down' : 'chevron', size: 11 }), t(allCollapsed ? 'dir.expandAll' : 'dir.collapseAll'))
+              : null,
+            h('span', { className: 'fm-badge' }, hasDirFilter
+              ? t('dir.showingCount', { shown: matchedCount, total: sections.length })
+              : t('outline.count', { count: sections.length })),
+          ),
         ),
         filterBar,
         body,
@@ -8119,7 +8279,24 @@ window.__ModuleLoader__.load({
       }, [load, selected, prefs.autoRefresh, hubView])
 
       useEffect(() => {
-        const applyIntent = (intent) => {
+        useEffect(() => {
+        if (selected !== '' || hubView !== 'projects' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onKeyDown = (event) => {
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
+          const target = event?.target
+          const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const node = typeof document.getElementById === 'function' ? document.getElementById('fm-hub-search') : null
+          if (!node || typeof node.focus !== 'function') return
+          event.preventDefault()
+          node.focus()
+          if (typeof node.select === 'function') node.select()
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+      }, [hubView, selected])
+
+      const applyIntent = (intent) => {
           if (!intent || typeof intent !== 'object' || typeof intent.workspace !== 'string' || intent.workspace.trim() === '') return
           const path = intent.workspace.trim()
           setHubView('projects')
@@ -8228,12 +8405,19 @@ window.__ModuleLoader__.load({
       }
       const query = prefsView.query.trim().toLowerCase()
       const filteredProjects = projects.filter((project) => {
+        const rowState = stateOf(project)
         if (query !== '') {
           const path = String(project.workspace ?? '').toLowerCase()
           const name = projectName(project.workspace ?? '').toLowerCase()
-          if (!path.includes(query) && !name.includes(query)) return false
+          const sceneValue = project?.projectSettings?.scene ?? 'general'
+          const sceneLabel = sceneValue === 'dev' ? t('settings.sceneDev')
+            : sceneValue === 'chat' ? t('settings.sceneChat')
+              : sceneValue === 'custom' ? t('settings.sceneCustom')
+                : t('settings.sceneGeneral')
+          const issueLabels = issueCodesOf(project).map((code) => healthLabel(t, code)).filter(Boolean)
+          const haystack = [path, name, t(STATES[rowState] ?? 'state.missing'), sceneLabel, ...issueLabels].join(' ').toLowerCase()
+          if (!haystack.includes(query)) return false
         }
-        const rowState = stateOf(project)
         if (prefsView.filter === 'attention') return rowState === 'attention'
         if (prefsView.filter === 'ready') return rowState === 'ready'
         if (prefsView.filter === 'missing') return rowState === 'missing' || rowState === 'empty'
@@ -8564,12 +8748,22 @@ window.__ModuleLoader__.load({
           h('div', { className: 'fm-filter' },
             h(Icon, { name: 'search', size: 13 }),
             h('input', {
+              id: 'fm-hub-search',
               type: 'text',
               className: 'fm-input',
               value: prefsView.query,
               placeholder: t('hub.filterPlaceholder'),
               'aria-label': t('hub.filterPlaceholder'),
               onChange: (event) => updateViewPrefs({ query: String(event?.target?.value ?? '') }),
+              onKeyDown: (event) => {
+                if (event?.key !== 'Escape') return
+                if (prefsView.query !== '') {
+                  event.preventDefault()
+                  updateViewPrefs({ query: '' })
+                } else if (typeof event?.currentTarget?.blur === 'function') {
+                  event.currentTarget.blur()
+                }
+              },
             }),
             prefsView.query !== ''
               ? h('button', {
@@ -8595,6 +8789,14 @@ window.__ModuleLoader__.load({
             options: sortOptions,
             onChange: (next) => updateViewPrefs({ sort: String(next ?? 'default') }),
           }),
+          hasActiveFilter
+            ? h('button', {
+              type: 'button',
+              className: 'fm-btn ghost fm-hub-clear',
+              title: t('hub.clearFilters'),
+              onClick: () => updateViewPrefs({ query: '', filter: 'all' }),
+            }, h(Icon, { name: 'close', size: 11 }), t('hub.clearFilters'))
+            : null,
         )
         : null
       if (sortedProjects.length === 0) {
@@ -9076,6 +9278,21 @@ window.__ModuleLoader__.load({
           style: menuPos !== null
             ? { position: 'fixed', top: `${menuPos.top}px`, right: `${menuPos.right}px`, zIndex: 1200 }
             : undefined,
+          onKeyDown: (event) => {
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event?.key)) return
+            const root = menuRef.current
+            const items = root && typeof root.querySelectorAll === 'function'
+              ? Array.from(root.querySelectorAll('button:not(:disabled), input'))
+              : []
+            if (items.length === 0) return
+            event.preventDefault()
+            const currentIndex = items.indexOf(event.target)
+            let nextIndex = 0
+            if (event.key === 'ArrowDown') nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length
+            else if (event.key === 'ArrowUp') nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1
+            else if (event.key === 'End') nextIndex = items.length - 1
+            if (typeof items[nextIndex]?.focus === 'function') items[nextIndex].focus()
+          },
         },
         h('div', { className: 'fm-hmenu-status', role: 'status', 'aria-live': 'polite' },
           h('span', { className: `fm-hmenu-status-dot`, 'data-state': dotState, 'aria-hidden': 'true' }),

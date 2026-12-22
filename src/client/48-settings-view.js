@@ -579,7 +579,7 @@
           )
         : null
       const appearanceCard = hasWorkspace
-        ? h('div', { className: 'fm-card fm-anim' },
+        ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
@@ -653,7 +653,7 @@
               }),
             ),
           )
-        : h('div', { className: 'fm-card fm-anim' },
+        : h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
@@ -888,6 +888,25 @@
           }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
         )
         : null
+      const settingsNav = globalMode
+        ? globalSectionNav
+        : (hasWorkspace
+          ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
+            ...([
+              ['fm-set-project', 'book', 'settings.projectSettings'],
+              ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
+              ['fm-set-plugin', 'shield', 'settings.plugin'],
+              ['fm-set-language', 'globe', 'settings.language'],
+              ['fm-set-appearance', 'sliders', 'settings.appearance'],
+              ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+            ]).map(([id, icon, labelKey]) => h('button', {
+              key: id,
+              type: 'button',
+              className: 'fm-set-nav-link',
+              onClick: (event) => scrollToSettingsSection(id, event),
+            }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
+          )
+          : null)
       const settingsMain = globalMode
         ? [globalAppearanceCard, languageCard, tidyCopyCard]
         : [projectSettingsCard, projectHabitsCard, pluginCard]
@@ -910,7 +929,7 @@
       )
       return h('div', { className: 'fm-settings' },
         updatesCard,
-        globalSectionNav,
+        settingsNav,
         globalMode
           ? h('div', { className: 'fm-settings-grid' },
             h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),

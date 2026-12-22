@@ -381,6 +381,21 @@
           style: menuPos !== null
             ? { position: 'fixed', top: `${menuPos.top}px`, right: `${menuPos.right}px`, zIndex: 1200 }
             : undefined,
+          onKeyDown: (event) => {
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event?.key)) return
+            const root = menuRef.current
+            const items = root && typeof root.querySelectorAll === 'function'
+              ? Array.from(root.querySelectorAll('button:not(:disabled), input'))
+              : []
+            if (items.length === 0) return
+            event.preventDefault()
+            const currentIndex = items.indexOf(event.target)
+            let nextIndex = 0
+            if (event.key === 'ArrowDown') nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length
+            else if (event.key === 'ArrowUp') nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1
+            else if (event.key === 'End') nextIndex = items.length - 1
+            if (typeof items[nextIndex]?.focus === 'function') items[nextIndex].focus()
+          },
         },
         h('div', { className: 'fm-hmenu-status', role: 'status', 'aria-live': 'polite' },
           h('span', { className: `fm-hmenu-status-dot`, 'data-state': dotState, 'aria-hidden': 'true' }),

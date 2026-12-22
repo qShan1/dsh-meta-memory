@@ -2238,3 +2238,78 @@ test('反馈修复：规则卡片单作用域默认收起、下拉左对齐、�
   assert.equal(en['settings.tidyPrompt'], 'Memory maintenance')
   assert.equal(zh['settings.rulesHide'], '收起内容')
 })
+
+test('全插件前端交互升级：注入预览、搜索高亮、项目设置导航与菜单键盘操作', () => {
+  assert.ok(zh['overview.injectPercent'].includes('{percent}') && zh['overview.injectCopy'] && zh['overview.injectRefresh'], '注入预览补充预算占比、复制与刷新词条')
+  assert.ok(en['overview.injectPercent'] && en['overview.injectCopy'] && en['overview.injectRefresh'], '英文注入预览词条齐全')
+  assert.ok(zh['dir.expandAll'] && zh['dir.collapseAll'] && en['dir.expandAll'] && en['dir.collapseAll'], '目录提供展开全部与收起全部词条')
+  assert.ok(source.includes("id: 'fm-dir-search'") && source.includes("id: 'fm-hub-search'"), '目录与总控搜索框提供可定位 id')
+  assert.ok(source.includes("event?.key !== '/'") && source.includes("event?.key !== 'Escape'"), '目录与总控搜索支持 / 聚焦和 Esc 清除')
+  assert.ok(source.includes('.fm-mark{') && source.includes('function highlightText'), '目录搜索命中词高亮')
+  assert.ok(source.includes('.fm-inject-meter{') && source.includes('role: \'progressbar\''), '注入预览展示预算占用进度条')
+  assert.ok(source.includes('.fm-dir-toggle-all{') && source.includes('toggleAllGroups'), '目录支持全部展开与收起')
+  assert.ok(source.includes('.fm-hub-clear{') && source.includes("updateViewPrefs({ query: '', filter: 'all' })"), '总控筛选后可直接清除全部条件')
+  assert.ok(source.includes("['ArrowDown', 'ArrowUp', 'Home', 'End']") && source.includes('items[nextIndex]?.focus'), '右上角菜单支持方向键移动焦点')
+  assert.ok(source.includes("['fm-set-project-habits', 'flow', 'settings.projectHabits']"), '项目设置页增加分区快捷导航')
+
+  const overview = {
+    ok: true, revision: 'rev-1', workspace: 'E:/demo', file: 'PROJECT_MEMORY.md', state: 'ready',
+    handoff: '- 下一步',
+    review: { issues: [] }, issues: [],
+    projectSettings: { enabled: true, decayEnabled: true, tidyReminderDays: 10, memoryStyle: 'standard' },
+    tree: {
+      exists: true, unreadable: false, entries: 2, chars: 80, totalLines: 4, updatedAt: Date.now(),
+      sections: [
+        { title: '登录流程', preview: '使用 OAuth 登录并保存令牌', lines: 2, chars: 30, updatedAt: Date.now() },
+        { title: '部署脚本', preview: '构建后上传静态文件', lines: 2, chars: 30, updatedAt: Date.now() },
+      ],
+    },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+    rules: {},
+  }
+
+  const outlineTree = mountClientView({
+    slot: 'main',
+    props: { sessionId: 'sess-1' },
+    overrides: { Panel: { tab: 'tree', overview, loading: false, dirQuery: '登录', collapsed: {}, catFilter: 'all' } },
+  }).tree
+  const outlineJson = JSON.stringify(outlineTree)
+  assert.ok(outlineJson.includes('"className":"fm-mark"'), '目录搜索命中词渲染 mark 高亮')
+  assert.ok(outlineJson.includes('fm-dir-toggle-all'), '目录卡片头展示全部展开/收起按钮')
+
+  const injectTree = mountClientView({
+    slot: 'main',
+    props: { sessionId: 'sess-1' },
+    overrides: {
+      Panel: { tab: 'overview', overview, loading: false },
+      InjectionPreviewCard: { open: true, data: { text: '- 目标：登录', chars: 7, budget: 100, entries: 1, truncated: false } },
+    },
+  }).tree
+  const injectJson = JSON.stringify(injectTree)
+  assert.ok(injectJson.includes('fm-inject-meter-fill') && injectJson.includes('"role":"progressbar"'), '注入预览展示预算进度条')
+  assert.ok(injectJson.includes('fm-inject-copy') && injectJson.includes('fm-inject-refresh'), '注入预览提供复制与刷新按钮')
+
+  const settingsTree = mountClientView({
+    slot: 'main',
+    props: { workspace: 'E:/demo', sessionId: 'sess-1' },
+    overrides: { Panel: { tab: 'settings', overview, loading: false, prefs: null } },
+  }).tree
+  const settingsJson = JSON.stringify(settingsTree)
+  assert.equal((settingsJson.match(/fm-set-nav-link/g) ?? []).length >= 6, true, '项目设置页渲染六个分区导航按钮')
+
+  const hubTree = mountClientView({
+    slot: 'main',
+    props: {},
+    overrides: {
+      HubPanel: {
+        catalog: {
+          projects: [{ workspace: 'E:/demo/app', exists: true, state: 'ready', entries: 2, chars: 20, updatedAt: 1, projectSettings: { enabled: true, scene: 'general' } }],
+          status: {}, hiddenCount: 0,
+        },
+        loading: false,
+        viewPrefs: { query: 'demo', filter: 'all', sort: 'default' },
+      },
+    },
+  }).tree
+  assert.ok(JSON.stringify(hubTree).includes('fm-hub-clear'), '总控搜索激活时提供清除筛选按钮')
+})

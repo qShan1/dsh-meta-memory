@@ -79,11 +79,18 @@
       const [loadingState, setLoading] = useState(false)
       const [dataState, setData] = useState(null)
       const [errorState, setError] = useState('')
+      const [copiedState, setCopied] = useState(false)
       const open = openState === true
       const loading = loadingState === true
       const data = dataState !== null && typeof dataState === 'object' ? dataState : null
       const error = typeof errorState === 'string' ? errorState : ''
+      const copied = copiedState === true
       const seq = useRef(0)
+      const copyTimer = useRef(null)
+      useEffect(() => () => {
+        if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+      }, [])
+      const previewText = data !== null && typeof data.text === 'string' ? data.text : ''
       const load = useCallback(async () => {
         const mine = ++seq.current
         setLoading(true)
@@ -105,6 +112,17 @@
         setOpen(true)
         load()
       }
+      const copyPreview = async () => {
+        if (previewText.trim() === '') return
+        const ok = await copyText(previewText)
+        if (!ok) return
+        if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+        setCopied(true)
+        copyTimer.current = setTimeout(() => {
+          copyTimer.current = null
+          setCopied(false)
+        }, 1800)
+      }
       let body = null
       if (open) {
         if (loading && data === null) {
@@ -116,6 +134,8 @@
           const chars = Number.isFinite(data.chars) ? data.chars : text.length
           const budget = Number.isFinite(data.budget) ? data.budget : 0
           const entries = Number.isFinite(data.entries) ? data.entries : 0
+          const percent = budget > 0 ? Math.min(100, Math.round((chars / budget) * 100)) : 0
+          const meterWarn = data.truncated === true || (budget > 0 && chars >= budget)
           const warnings = []
           if (data.injectEnabled === false) warnings.push(t('overview.injectOffInject'))
           if (data.projectEnabled === false) warnings.push(t('overview.injectOffProject'))
@@ -158,10 +178,22 @@
           body = h('div', null,
             h('div', { className: 'fm-inject-meta' },
               h('span', null, t('overview.injectChars', { chars, budget })),
+              h('span', null, t('overview.injectPercent', { percent })),
               h('span', null, t('overview.injectEntries', { count: entries })),
               data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
               maintenanceLine !== '' ? h('span', { className: maintenanceWarn ? 'fm-inject-warn' : '' }, maintenanceLine) : null,
             ),
+            budget > 0
+              ? h('div', {
+                className: `fm-inject-meter${meterWarn ? ' is-warn' : ''}`,
+                role: 'progressbar',
+                'aria-label': t('overview.injectBudget'),
+                'aria-valuemin': 0,
+                'aria-valuemax': budget,
+                'aria-valuenow': Math.min(chars, budget),
+                title: t('overview.injectPercent', { percent }),
+              }, h('span', { className: 'fm-inject-meter-fill', style: { width: `${percent}%` } }))
+              : null,
             ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
             text.trim() !== ''
               ? h('pre', { className: 'fm-inject-pre' }, text)
@@ -175,12 +207,33 @@
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'send', size: 14 }), t('overview.injectPreview')),
             h('p', { className: 'fm-card-sub' }, t('overview.injectPreviewHint')),
           ),
-          h('button', {
-            type: 'button',
-            className: 'fm-btn ghost',
-            'aria-expanded': open ? 'true' : 'false',
-            onClick: toggle,
-          }, h(Icon, { name: open ? 'down' : 'chevron', size: 12 }), t(open ? 'overview.injectHide' : 'overview.injectToggle')),
+          h('div', { className: 'fm-inject-actions' },
+            open
+              ? h('button', {
+                type: 'button',
+                className: 'fm-btn ghost fm-inject-refresh',
+                disabled: loading,
+                title: t('overview.injectRefresh'),
+                'aria-label': t('overview.injectRefresh'),
+                onClick: load,
+              }, h('span', { className: `fm-icon-btn${loading ? ' fm-spinning' : ''}` }, h(Icon, { name: 'refresh', size: 12 })))
+              : null,
+            open && previewText.trim() !== ''
+              ? h('button', {
+                type: 'button',
+                className: `fm-btn ghost fm-inject-copy${copied ? ' done' : ''}`,
+                title: t('overview.injectCopy'),
+                'aria-label': t('overview.injectCopy'),
+                onClick: copyPreview,
+              }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), h('span', { className: 'fm-btn-label' }, copied ? t('action.copied') : t('detail.copy')))
+              : null,
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              'aria-expanded': open ? 'true' : 'false',
+              onClick: toggle,
+            }, h(Icon, { name: open ? 'down' : 'chevron', size: 12 }), t(open ? 'overview.injectHide' : 'overview.injectToggle')),
+          ),
         ),
         body,
       )

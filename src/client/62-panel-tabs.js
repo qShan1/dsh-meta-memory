@@ -212,6 +212,28 @@
       )
     }
 
+    function highlightText(text, query) {
+      const value = String(text ?? '')
+      const needle = String(query ?? '').trim()
+      if (needle === '') return value
+      const lower = value.toLowerCase()
+      const target = needle.toLowerCase()
+      if (!lower.includes(target)) return value
+      const parts = []
+      let start = 0
+      let hit = lower.indexOf(target)
+      let guard = 0
+      while (hit >= 0 && guard < 40) {
+        if (hit > start) parts.push(value.slice(start, hit))
+        parts.push(h('mark', { key: `hl-${hit}-${guard}`, className: 'fm-mark' }, value.slice(hit, hit + target.length)))
+        start = hit + target.length
+        hit = lower.indexOf(target, start)
+        guard += 1
+      }
+      if (start < value.length) parts.push(value.slice(start))
+      return parts.length > 0 ? parts : value
+    }
+
     function panelOutlineTab(c) {
       const { tree, sections, groups, t, activeCat, dirQuery, setDirQuery, setCatFilter, filteredGroups, detail, openSection, overview, collapsedMap, setCollapsed, hasDirFilter, matchedCount } = c
       const emptyState = panelEmptyState
@@ -226,12 +248,22 @@
         h('div', { className: 'fm-filter', style: { marginBottom: '8px' } },
           h(Icon, { name: 'search', size: 13 }),
           h('input', {
+            id: 'fm-dir-search',
             type: 'text',
             className: 'fm-input',
             value: dirQuery ?? '',
             placeholder: t('dir.filterPlaceholder'),
             'aria-label': t('dir.filterPlaceholder'),
             onChange: (event) => setDirQuery(String(event?.target?.value ?? '')),
+            onKeyDown: (event) => {
+              if (event?.key !== 'Escape') return
+              if ((dirQuery ?? '') !== '') {
+                event.preventDefault()
+                setDirQuery('')
+              } else if (typeof event?.currentTarget?.blur === 'function') {
+                event.currentTarget.blur()
+              }
+            },
           }),
           (dirQuery ?? '') !== ''
             ? h('button', {
@@ -306,7 +338,7 @@
                     },
                     h('span', { className: 'fm-item-row' },
                       h('span', { className: 'fm-item-main' },
-                        h('span', { className: 'fm-item-title' }, section.title),
+                        h('span', { className: 'fm-item-title' }, highlightText(section.title, dirQuery)),
                       ),
                       h('span', { className: 'fm-item-side' },
                         hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
@@ -315,7 +347,7 @@
                         h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
                       ),
                     ),
-                    section.preview ? h('span', { className: 'fm-excerpt' }, section.preview) : null,
+                    section.preview ? h('span', { className: 'fm-excerpt' }, highlightText(section.preview, dirQuery)) : null,
                     )
                   }),
                 ),
@@ -323,12 +355,29 @@
           }),
         )
       }
+      const allCollapsed = groups.length > 0 && groups.every((group) => collapsedMap[group.id] === true)
+      const toggleAllGroups = () => setCollapsed(() => {
+        if (allCollapsed) return {}
+        const next = {}
+        for (const group of groups) next[group.id] = true
+        return next
+      })
       return h('div', { className: 'fm-card fm-anim' },
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('tab.tree')),
-          h('span', { className: 'fm-badge' }, hasDirFilter
-            ? t('dir.showingCount', { shown: matchedCount, total: sections.length })
-            : t('outline.count', { count: sections.length })),
+          h('div', { className: 'fm-outline-head-side' },
+            sections.length > 1
+              ? h('button', {
+                type: 'button',
+                className: 'fm-btn ghost fm-dir-toggle-all',
+                title: t(allCollapsed ? 'dir.expandAll' : 'dir.collapseAll'),
+                onClick: toggleAllGroups,
+              }, h(Icon, { name: allCollapsed ? 'down' : 'chevron', size: 11 }), t(allCollapsed ? 'dir.expandAll' : 'dir.collapseAll'))
+              : null,
+            h('span', { className: 'fm-badge' }, hasDirFilter
+              ? t('dir.showingCount', { shown: matchedCount, total: sections.length })
+              : t('outline.count', { count: sections.length })),
+          ),
         ),
         filterBar,
         body,

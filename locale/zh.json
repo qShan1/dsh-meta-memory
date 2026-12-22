@@ -600,5 +600,11 @@
   "habits.confirmClear": "确认清空",
   "habits.conflict": "用户习惯已被其他操作修改，请重新读取后再保存。",
   "habits.emptyBody": "用户习惯正文不能为空；要清空请使用「清空」。",
-  "habits.tooLong": "用户习惯超过 {limit} 字上限，请精简后再保存。"
+  "habits.tooLong": "用户习惯超过 {limit} 字上限，请精简后再保存。",
+  "dir.expandAll": "全部展开",
+  "dir.collapseAll": "全部收起",
+  "overview.injectPercent": "预算占用 {percent}%",
+  "overview.injectBudget": "注入预算占用",
+  "overview.injectCopy": "复制注入预览文本",
+  "overview.injectRefresh": "重新生成注入预览"
 }

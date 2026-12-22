@@ -600,5 +600,11 @@
   "habits.confirmClear": "Confirm clear",
   "habits.conflict": "User habits changed elsewhere. Reload before saving.",
   "habits.emptyBody": "Habits content cannot be empty; use Clear to remove it.",
-  "habits.tooLong": "User habits exceed the {limit}-character limit; shorten before saving."
+  "habits.tooLong": "User habits exceed the {limit}-character limit; shorten before saving.",
+  "dir.expandAll": "Expand all",
+  "dir.collapseAll": "Collapse all",
+  "overview.injectPercent": "{percent}% of budget used",
+  "overview.injectBudget": "Injection budget usage",
+  "overview.injectCopy": "Copy injection preview text",
+  "overview.injectRefresh": "Regenerate injection preview"
 }

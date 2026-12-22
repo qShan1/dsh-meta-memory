@@ -153,7 +153,24 @@
       }, [load, selected, prefs.autoRefresh, hubView])
 
       useEffect(() => {
-        const applyIntent = (intent) => {
+        useEffect(() => {
+        if (selected !== '' || hubView !== 'projects' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onKeyDown = (event) => {
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
+          const target = event?.target
+          const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const node = typeof document.getElementById === 'function' ? document.getElementById('fm-hub-search') : null
+          if (!node || typeof node.focus !== 'function') return
+          event.preventDefault()
+          node.focus()
+          if (typeof node.select === 'function') node.select()
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+      }, [hubView, selected])
+
+      const applyIntent = (intent) => {
           if (!intent || typeof intent !== 'object' || typeof intent.workspace !== 'string' || intent.workspace.trim() === '') return
           const path = intent.workspace.trim()
           setHubView('projects')
@@ -262,12 +279,19 @@
       }
       const query = prefsView.query.trim().toLowerCase()
       const filteredProjects = projects.filter((project) => {
+        const rowState = stateOf(project)
         if (query !== '') {
           const path = String(project.workspace ?? '').toLowerCase()
           const name = projectName(project.workspace ?? '').toLowerCase()
-          if (!path.includes(query) && !name.includes(query)) return false
+          const sceneValue = project?.projectSettings?.scene ?? 'general'
+          const sceneLabel = sceneValue === 'dev' ? t('settings.sceneDev')
+            : sceneValue === 'chat' ? t('settings.sceneChat')
+              : sceneValue === 'custom' ? t('settings.sceneCustom')
+                : t('settings.sceneGeneral')
+          const issueLabels = issueCodesOf(project).map((code) => healthLabel(t, code)).filter(Boolean)
+          const haystack = [path, name, t(STATES[rowState] ?? 'state.missing'), sceneLabel, ...issueLabels].join(' ').toLowerCase()
+          if (!haystack.includes(query)) return false
         }
-        const rowState = stateOf(project)
         if (prefsView.filter === 'attention') return rowState === 'attention'
         if (prefsView.filter === 'ready') return rowState === 'ready'
         if (prefsView.filter === 'missing') return rowState === 'missing' || rowState === 'empty'
