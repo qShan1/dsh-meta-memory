@@ -170,11 +170,15 @@ test('记忆边界：数值不同但结构相同的结论提示可能更新', as
     const second = await toolUpdate(workspace, { title: '新端口', body: '- 服务默认监听端口是 9090。', kind: 'fact' })
     assert.equal(second.ok, true)
     assert.ok(second.warnings?.some((line) => line.includes('数值不同') && line.includes('服务端口')), '数值不同但结构相同提示确认是否更新旧条目')
+    const conflictIssue = reviewMemory(readMemory(workspace)).issues.find((issue) => issue.code === 'conflicting_values')
+    assert.ok(conflictIssue !== undefined && conflictIssue.message.includes('服务端口') && conflictIssue.message.includes('新端口'), '待整理列出数值可能冲突的条目')
     const devPort = await toolUpdate(workspace, { title: '开发端口', body: '- 后台管理端口是 7000。', kind: 'fact', appliesTo: '开发环境' })
     assert.equal(devPort.ok, true)
     const prodPort = await toolUpdate(workspace, { title: '生产端口', body: '- 后台管理端口是 8000。', kind: 'fact', appliesTo: '生产环境' })
     assert.equal(prodPort.ok, true)
     assert.equal('warnings' in prodPort, false, '适用条件明确不同时数值差异不算冲突提醒')
+    const afterIssue = reviewMemory(readMemory(workspace)).issues.find((issue) => issue.code === 'conflicting_values')
+    assert.equal(afterIssue.message.includes('开发端口') || afterIssue.message.includes('生产端口'), false, '待整理也不把适用条件明确不同的数值差异算冲突')
   } finally {
     rmSync(workspace, { recursive: true, force: true })
   }

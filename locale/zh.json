@@ -93,6 +93,7 @@
   "tidy.copied": "已复制维护提示词",
   "health.code.duplicate_titles": "有重复标题",
   "health.code.duplicate_content": "有重复内容",
+  "health.code.conflicting_values": "数值可能冲突",
   "health.code.no_handoff": "缺少接手区",
   "health.code.handoff_too_long": "接手区偏长",
   "health.code.report_like": "混入汇报式内容",

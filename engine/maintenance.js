@@ -20,6 +20,7 @@ export const WRITE_HYGIENE_INSTRUCTION_EN = 'Write-time hygiene: check for dupli
 const ISSUE_RULES = Object.freeze({
   duplicate_titles: { weight: 3, zh: '重复标题', en: 'duplicate titles' },
   duplicate_content: { weight: 2, zh: '重复内容', en: 'duplicate content' },
+  conflicting_values: { weight: 2, zh: '数值可能冲突', en: 'possible conflicting values' },
   report_like: { weight: 3, zh: '汇报或流水账式内容', en: 'report/log-like content' },
   long_memory: { weight: 3, zh: '整体偏长', en: 'overall memory too long' },
   long_sections: { weight: 2, zh: '条目偏长', en: 'entries too long' },

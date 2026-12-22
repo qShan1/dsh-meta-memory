@@ -86,6 +86,38 @@ function duplicateContent(memory) {
   return repeated
 }
 
+function conflictingValues(memory) {
+  const sections = memory.sections
+    .filter((section) => !isHandoffTitle(section.title))
+    .map((section) => ({
+      title: section.title,
+      appliesTo: parseBoundaryMeta(section.body).appliesTo,
+      lines: normalizedContentLines(section.body),
+    }))
+  const conflicts = []
+  const seen = new Set()
+  for (let i = 0; i < sections.length; i += 1) {
+    for (let j = i + 1; j < sections.length; j += 1) {
+      const a = sections[i]
+      const b = sections[j]
+      if (a.title === b.title || !compatibleApplies(a.appliesTo, b.appliesTo)) continue
+      for (const aLine of a.lines) {
+        if (!/\d/.test(aLine)) continue
+        const skeleton = maskNumbers(aLine)
+        const key = `${a.title}\n${b.title}\n${skeleton}`
+        if (seen.has(key)) continue
+        for (const bLine of b.lines) {
+          if (aLine === bLine || !/\d/.test(bLine) || maskNumbers(bLine) !== skeleton) continue
+          seen.add(key)
+          conflicts.push({ titles: [a.title, b.title], aLine, bLine })
+          break
+        }
+      }
+    }
+  }
+  return conflicts
+}
+
 const reviewCache = new WeakMap()
 
 function computeReview(memory) {
@@ -107,6 +139,16 @@ function computeReview(memory) {
       return `「${item.titles.slice(0, 2).join('」「')}」都写了「${excerpt}」`
     }).join('；')
     issues.push(issue('duplicate_content', '有重复内容', `发现 ${repeated.length} 处重复内容：${detail}。确认后合并到一条并删掉重复表述，保留各自独有的结论；适用条件不同的保留为独立条目并区分，不要直接删除有效内容。`))
+  }
+
+  const conflicts = conflictingValues(memory)
+  if (conflicts.length > 0) {
+    const detail = conflicts.slice(0, 3).map((item) => {
+      const a = item.aLine.length > 28 ? `${item.aLine.slice(0, 27)}…` : item.aLine
+      const b = item.bLine.length > 28 ? `${item.bLine.slice(0, 27)}…` : item.bLine
+      return `「${item.titles.join('」「')}」分别写了「${a}」和「${b}」`
+    }).join('；')
+    issues.push(issue('conflicting_values', '数值可能冲突', `发现 ${conflicts.length} 处结构相同但数值不同的内容：${detail}。确认是新结论应更新旧条目，还是适用条件不同需要保留并区分，避免新旧数值并存。`))
   }
 
   const handoff = memory.sections.find((section) => isHandoffTitle(section.title))
