@@ -46,6 +46,13 @@ function maskNumbers(line) {
   return line.replace(/\d+(?:\.\d+)?/g, '#')
 }
 
+// 只有骨架里出现数量/版本/时间/端口等语义线索时才当作数值冲突，避免把编号列表、步骤清单误报成矛盾。
+const NUMERIC_CUES = /(?:端口|\bport\b|版本|\bversion\b|\bv\d|超时|\btimeout\b|延迟|\blatency\b|秒|分钟|小时|天|周|个月|年|日期|截止|期限|次数|数量|上限|下限|阈值|限制|大小|长度|容量|内存|显存|频率|帧率|\bfps\b|\bms\b|毫秒|\bKB\b|\bMB\b|\bGB\b|\bTB\b|%|元|美元|预算|价格|编号|地址|\bIP\b)/i
+
+function hasNumericCue(skeleton) {
+  return NUMERIC_CUES.test(skeleton)
+}
+
 function compatibleApplies(a, b) {
   return a === '' || b === '' || a === b
 }
@@ -104,14 +111,28 @@ function conflictingValues(memory) {
       for (const aLine of a.lines) {
         if (!/\d/.test(aLine)) continue
         const skeleton = maskNumbers(aLine)
+        if (!hasNumericCue(skeleton)) continue
         const key = `${a.title}\n${b.title}\n${skeleton}`
         if (seen.has(key)) continue
         for (const bLine of b.lines) {
           if (aLine === bLine || !/\d/.test(bLine) || maskNumbers(bLine) !== skeleton) continue
           seen.add(key)
-          conflicts.push({ titles: [a.title, b.title], aLine, bLine })
+          conflicts.push({ titles: [a.title, b.title], aLine, bLine, sameEntry: false })
           break
         }
+      }
+    }
+  }
+  for (const section of sections) {
+    for (let i = 0; i < section.lines.length; i += 1) {
+      const aLine = section.lines[i]
+      if (!/\d/.test(aLine)) continue
+      const skeleton = maskNumbers(aLine)
+      if (!hasNumericCue(skeleton)) continue
+      for (let j = i + 1; j < section.lines.length; j += 1) {
+        const bLine = section.lines[j]
+        if (aLine === bLine || !/\d/.test(bLine) || maskNumbers(bLine) !== skeleton) continue
+        conflicts.push({ titles: [section.title, section.title], aLine, bLine, sameEntry: true })
       }
     }
   }
@@ -146,6 +167,7 @@ function computeReview(memory) {
     const detail = conflicts.slice(0, 3).map((item) => {
       const a = item.aLine.length > 28 ? `${item.aLine.slice(0, 27)}…` : item.aLine
       const b = item.bLine.length > 28 ? `${item.bLine.slice(0, 27)}…` : item.bLine
+      if (item.sameEntry) return `「${item.titles[0]}」里同时写了「${a}」和「${b}」`
       return `「${item.titles.join('」「')}」分别写了「${a}」和「${b}」`
     }).join('；')
     issues.push(issue('conflicting_values', '数值可能冲突', `发现 ${conflicts.length} 处结构相同但数值不同的内容：${detail}。确认是新结论应更新旧条目，还是适用条件不同需要保留并区分，避免新旧数值并存。`))
@@ -224,6 +246,25 @@ export function reviewWriteWarnings(memory, title) {
       const sample = internalRepeats[0].length > 28 ? `${internalRepeats[0].slice(0, 27)}…` : internalRepeats[0]
       warnings.push(`提醒：这条内容里有重复行（「${sample}」）；合并为一条表述，避免同一结论反复出现。`)
     }
+    const internalConflicts = []
+    for (const section of targets) {
+      const lines = normalizedContentLines(section.body)
+      for (let i = 0; i < lines.length; i += 1) {
+        if (!/\d/.test(lines[i])) continue
+        const skeleton = maskNumbers(lines[i])
+        if (!hasNumericCue(skeleton)) continue
+        for (let j = i + 1; j < lines.length; j += 1) {
+          if (lines[j] !== lines[i] && /\d/.test(lines[j]) && maskNumbers(lines[j]) === skeleton) {
+            internalConflicts.push({ aLine: lines[i], bLine: lines[j] })
+          }
+        }
+      }
+    }
+    if (internalConflicts.length > 0) {
+      const ownSample = internalConflicts[0].aLine.length > 28 ? `${internalConflicts[0].aLine.slice(0, 27)}…` : internalConflicts[0].aLine
+      const otherSample = internalConflicts[0].bLine.length > 28 ? `${internalConflicts[0].bLine.slice(0, 27)}…` : internalConflicts[0].bLine
+      warnings.push(`提醒：这条内容里有结构相同但数值不同的行（「${ownSample}」↔「${otherSample}」）；若是更新后的结论，删掉旧说法只保留当前值；若适用条件不同，拆成两条并标明适用条件。`)
+    }
     const ownLines = new Set(targets.flatMap((section) => normalizedContentLines(section.body)))
     const ownApplies = new Set(targets.map((section) => parseBoundaryMeta(section.body).appliesTo).filter((value) => value !== ''))
     const matches = []
@@ -244,7 +285,7 @@ export function reviewWriteWarnings(memory, title) {
           continue
         }
         const otherSkeleton = maskNumbers(line)
-        if (!/\d/.test(line)) continue
+        if (!/\d/.test(line) || !hasNumericCue(otherSkeleton)) continue
         for (const ownLine of ownLines) {
           if (ownLine === line || maskNumbers(ownLine) !== otherSkeleton) continue
           const key = `${section.title}\n${ownLine}\n${line}`

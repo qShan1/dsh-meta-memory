@@ -179,6 +179,16 @@ test('记忆边界：数值不同但结构相同的结论提示可能更新', as
     assert.equal('warnings' in prodPort, false, '适用条件明确不同时数值差异不算冲突提醒')
     const afterIssue = reviewMemory(readMemory(workspace)).issues.find((issue) => issue.code === 'conflicting_values')
     assert.equal(afterIssue.message.includes('开发端口') || afterIssue.message.includes('生产端口'), false, '待整理也不把适用条件明确不同的数值差异算冲突')
+    const steps = await toolUpdate(workspace, { title: '操作步骤', body: '- 步骤 1：执行导出任务并检查记录 0\n- 步骤 2：执行导出任务并检查记录 1', kind: 'task' })
+    assert.equal(steps.ok, true)
+    assert.equal(steps.warnings?.some((line) => line.includes('数值不同')) === true, false, '编号步骤清单不会被误报为数值冲突')
+    const sameEntry = await toolUpdate(workspace, {
+      title: '超时设置', body: '- 请求超时时间是 30 秒。\n- 请求超时时间是 90 秒。', kind: 'fact',
+    })
+    assert.equal(sameEntry.ok, true)
+    assert.ok(sameEntry.warnings?.some((line) => line.includes('这条内容里有结构相同但数值不同') ), '同一条目内新旧数值并存也会提醒')
+    const sameEntryIssue = reviewMemory(readMemory(workspace)).issues.find((issue) => issue.code === 'conflicting_values')
+    assert.ok(sameEntryIssue.message.includes('超时设置'), '待整理也指出同一条目内的数值冲突')
   } finally {
     rmSync(workspace, { recursive: true, force: true })
   }
