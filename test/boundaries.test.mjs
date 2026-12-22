@@ -126,6 +126,12 @@ test('记忆边界：共享类型元信息不算重复内容，写入重复/汇�
     const longHandoff = await toolUpdate(workspace, { title: '接手', body: `- ${'很长接手区说明'.repeat(80)}` })
     assert.equal(longHandoff.ok, true)
     assert.ok(longHandoff.warnings.some((line) => line.includes('接手区') && line.includes('截断')), '接手区过长时写入提醒会被截断')
+
+    const internalDup = await toolUpdate(workspace, {
+      title: '重复内部', body: '- 周会固定在周四下午三点整。\n- 周会固定在周四下午三点整。', kind: 'decision',
+    })
+    assert.equal(internalDup.ok, true)
+    assert.ok(internalDup.warnings.some((line) => line.includes('重复行')), '同一条目内的重复行返回提醒')
   } finally {
     rmSync(workspace, { recursive: true, force: true })
   }

@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.9",
+      "date": "2026-12-22",
+      "version": "1.2.9",
+      "title": {
+        "zh": "元记忆 1.2.9 已发布",
+        "en": "Meta Memory 1.2.9 released"
+      },
+      "body": {
+        "zh": "写入与维护细节修正：写入后补上「缺少类型标记」提醒，并检测同一条目内重复行；查重时区分明确不同的适用条件，不再把跨环境/版本规则误报为重复；维护提示词强调保守合并，相似但不同的结论保留并区分适用条件；doctor 在 npm 安装模式下核对安装副本核心文件是否完整。",
+        "en": "Write and maintenance refinements: writes now warn about missing memory kind and repeated lines inside the same entry; duplicate detection respects distinct explicit applicability so rules for different environments or versions are not falsely flagged; the maintenance prompt now asks for conservative merging that keeps similar but distinct conclusions; doctor verifies core installed files for npm package installs."
+      }
+    },
+    {
       "id": "1.2.8",
       "date": "2026-12-22",
       "version": "1.2.8",

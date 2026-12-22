@@ -22,16 +22,24 @@ function reportSignals(text) {
 
 const issue = (code, label, message) => ({ code, label, message })
 
-function normalizedContentLines(body) {
+function contentLines(body) {
   const lines = []
-  const seen = new Set()
   for (const raw of String(body ?? '').split('\n')) {
     const line = raw.replace(/\s+/g, ' ').trim()
-    if (line.length < 12 || line.startsWith('#') || isBoundaryMetaLine(raw) || seen.has(line)) continue
-    seen.add(line)
+    if (line.length < 12 || line.startsWith('#') || isBoundaryMetaLine(raw)) continue
     lines.push(line)
   }
   return lines
+}
+
+function normalizedContentLines(body) {
+  return [...new Set(contentLines(body))]
+}
+
+function repeatedContentLines(body) {
+  const counts = new Map()
+  for (const line of contentLines(body)) counts.set(line, (counts.get(line) ?? 0) + 1)
+  return [...counts.entries()].filter(([, count]) => count > 1).map(([line]) => line)
 }
 
 function compatibleApplies(a, b) {
@@ -94,7 +102,7 @@ function computeReview(memory) {
       const excerpt = item.line.length > 28 ? `${item.line.slice(0, 27)}…` : item.line
       return `「${item.titles.slice(0, 2).join('」「')}」都写了「${excerpt}」`
     }).join('；')
-    issues.push(issue('duplicate_content', '有重复内容', `发现 ${repeated.length} 处重复内容：${detail}。确认后合并到一条并删掉重复表述，保留各自独有的结论，不要直接删除有效内容。`))
+    issues.push(issue('duplicate_content', '有重复内容', `发现 ${repeated.length} 处重复内容：${detail}。确认后合并到一条并删掉重复表述，保留各自独有的结论；适用条件不同的保留为独立条目并区分，不要直接删除有效内容。`))
   }
 
   const handoff = memory.sections.find((section) => isHandoffTitle(section.title))
@@ -165,6 +173,11 @@ export function reviewWriteWarnings(memory, title) {
   }
 
   if (!isHandoffTitle(targetTitle)) {
+    const internalRepeats = [...new Set(targets.flatMap((section) => repeatedContentLines(section.body)))]
+    if (internalRepeats.length > 0) {
+      const sample = internalRepeats[0].length > 28 ? `${internalRepeats[0].slice(0, 27)}…` : internalRepeats[0]
+      warnings.push(`提醒：这条内容里有重复行（「${sample}」）；合并为一条表述，避免同一结论反复出现。`)
+    }
     const ownLines = new Set(targets.flatMap((section) => normalizedContentLines(section.body)))
     const ownApplies = new Set(targets.map((section) => parseBoundaryMeta(section.body).appliesTo).filter((value) => value !== ''))
     const matches = []
