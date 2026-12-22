@@ -1452,10 +1452,10 @@
         let data = null
         try { data = await response.json() } catch { data = null }
         if (!response?.ok || data?.ok === false || data === null) {
-          const reason = (data && data.message) || (response ? `HTTP ${response.status}` : 'network')
+          const reason = (data && (data.message || data.error || data.failure?.message)) || (response ? `HTTP ${response.status}` : 'network')
           const error = new Error(reason)
           error.status = response ? response.status : 0
-          error.code = data?.code ?? ''
+          error.code = data?.code ?? data?.failure?.code ?? ''
           error.command = typeof data?.command === 'string' ? data.command : ''
           throw error
         }

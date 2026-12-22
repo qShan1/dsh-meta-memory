@@ -129,6 +129,28 @@ test('自动安装：校验 Https tarball、sha512、包结构并替换安装目
   } finally { rmSync(s.root, { recursive: true, force: true }) }
 })
 
+test('自动安装：更新成功后只保留最近一份旧版备份，清理更早的版本备份', async () => {
+  const s = setupProfile('1.0.0')
+  try {
+    const backupRoot = join(s.profileDir, '.backups')
+    const older = join(backupRoot, 'dsh-meta-memory-0.8.0-20250101000000000')
+    const previous = join(backupRoot, 'dsh-meta-memory-0.9.0-20260101000000000')
+    const unrelated = join(backupRoot, 'other-plugin-1.0.0')
+    for (const dir of [older, previous, unrelated]) mkdirSync(dir, { recursive: true })
+    const tarball = makeTarGz(baseFiles('9.9.9'))
+    const integrity = `sha512-${createHash('sha512').update(tarball).digest('base64')}`
+    const { fetchImpl } = fakeFetch({ version: '9.9.9', tarball, integrity })
+    const result = await installLatestUpdate({ profileDir: s.profileDir, pluginRoot: s.installDir, fetchImpl })
+    assert.equal(result.ok, true)
+    assert.ok(existsSync(result.backupPath), '本次更新前的旧版备份应保留')
+    assert.equal(existsSync(older), false, '更早的版本备份应被清理')
+    assert.equal(existsSync(previous), false, '上一份旧版备份应被本次备份替换')
+    assert.equal(existsSync(unrelated), true, '不相关的备份目录不应被删除')
+    const kept = readdirSync(backupRoot).filter((name) => name.startsWith('dsh-meta-memory-'))
+    assert.deepEqual(kept, [result.backupPath.split(/[\\/]/).pop()])
+  } finally { rmSync(s.root, { recursive: true, force: true }) }
+})
+
 test('自动安装：检测到未同步的 pnpm-lock.yaml 时返回非阻断警告', async () => {
   const s = setupProfile('1.0.0')
   try {

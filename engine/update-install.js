@@ -2,7 +2,7 @@
 // 只在用户明确点击「安装更新」时执行一次；不轮询、不后台运行。源码链接 / 本地文件安装不自动覆盖。
 
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -296,7 +296,19 @@ function updateProfileDependencyText(text, version) {
   return next
 }
 
-/** 下载并安装 npm 上的最新版到当前 profile 的 node_modules；安装后需完全重启 DSH 生效。 */
+function pruneOldBackups(profileDir, keepDir) {
+  const backupRoot = join(profileDir, '.backups')
+  let entries = []
+  try { entries = readdirSync(backupRoot, { withFileTypes: true }) } catch { return }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !/^dsh-meta-memory-\d/.test(entry.name)) continue
+    const dir = join(backupRoot, entry.name)
+    if (samePath(dir, keepDir)) continue
+    try { rmSync(dir, { recursive: true, force: true }) } catch { /* 保留清理失败不影响本次安装 */ }
+  }
+}
+
+/** 下载并安装 npm 上的最新版到当前 profile 的 node_modules；成功替换后只保留最近一份旧版备份用于自动回退。 */
 export async function installLatestUpdate(options = {}) {
   if (installInFlight) return fail('UPDATE_INSTALL_BUSY', '已有更新安装任务正在进行，请稍候。')
   installInFlight = true
@@ -383,6 +395,7 @@ export async function installLatestUpdate(options = {}) {
     }
     let warningCode = ''
     let warning = ''
+    pruneOldBackups(target.profileDir, backupDir)
     if (target.lockfile === 'pnpm-lock.yaml' && !pnpmLockReferencesVersion(target.profileDir, latest)) {
       warningCode = 'PNPM_LOCKFILE_STALE'
       warning = '插件文件已替换，但 pnpm-lock.yaml 仍记录旧版本；若 DSH 或手动执行 pnpm install 按锁文件重建依赖，可能回退。请优先通过 DSH 插件管理器更新，或在确认后让 pnpm 重新解析依赖。'

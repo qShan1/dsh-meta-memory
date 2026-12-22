@@ -28,7 +28,7 @@
 dsh plugin --profile desktop add dsh-meta-memory
 ```
 
-把 `desktop` 换成实际使用的 profile。升级可重新执行添加命令，也可以在面板设置 → 公告栏 → 版本更新里检测到新版本后点击「安装更新」：非 Windows 或无 pnpm 锁文件的 profile 会下载并校验最新包、备份旧版后替换安装目录；本地源码链接安装会提示手动更新，不会被覆盖。Windows 下由 pnpm 管理的桌面 profile 会改为给出完全退出 DSH 后执行的命令：优先调用 DSH 自带 CLI（探测不到时回退 `pnpm`），并使用 `dsh plugin --profile <profile> add dsh-meta-memory@<版本> --save-exact --ignore-scripts --config.minimum-release-age=0`，避免运行中文件占用、`pnpm-lock.yaml` 漂移以及 pnpm 11 新包冷却策略拦截用户主动更新；其他 pnpm profile 若直接替换后锁文件未同步，也会显示风险提示。卸载执行 `remove` 子命令。
+把 `desktop` 换成实际使用的 profile。升级可重新执行添加命令，也可以在面板设置 → 公告栏 → 版本更新里检测到新版本后点击「安装更新」：如果 DSH 里装有提供公共更新 API 的插件市场，会优先交给它在当前宿主内完成更新，完成后按结果提示刷新页面或重启，不再要求先完全退出 DSH；没有该能力时才回退本插件的目录替换更新，非 Windows 或无 pnpm 锁文件的 profile 会下载并校验最新包、替换安装目录并只保留最近一份旧版备份用于回退，本地源码链接安装会提示手动更新而不会被覆盖。回退路径遇到 Windows 下由 pnpm 管理的桌面 profile 时，会改为给出完全退出 DSH 后执行的命令：优先调用 DSH 自带 CLI（探测不到时回退 `pnpm`），并使用 `dsh plugin --profile <profile> add dsh-meta-memory@<版本> --save-exact --ignore-scripts --config.minimum-release-age=0`，避免运行中文件占用、`pnpm-lock.yaml` 漂移以及 pnpm 11 新包冷却策略拦截用户主动更新；其他 pnpm profile 若直接替换后锁文件未同步，也会显示风险提示。卸载执行 `remove` 子命令。
 
 <details>
 <summary>本地源码安装</summary>

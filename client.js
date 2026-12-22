@@ -337,8 +337,14 @@ window.__ModuleLoader__.load({
       'settings.updateInstalling': '正在安装 v{version}…',
       'settings.updateInstallingShort': '安装中…',
       'settings.updateInstalled': '已安装 v{version}，请完全退出并重新打开 DSH 生效。',
+      'settings.updateInstalledRefresh': '已更新 v{version}，刷新页面后生效。',
+      'settings.updateInstalledLive': '已更新 v{version}，已热生效。',
+      'settings.updateInstallForce': '强制更新',
       'settings.updateInstallFailed': '安装失败：{message}',
       'settings.updateErrBusy': '已有安装任务进行中，请等待当前安装结束。',
+      'settings.updateErrAgentsRunning': '有智能体正在运行，插件市场暂不替换文件；请等当前任务结束后再更新。',
+      'settings.updateErrReleaseTooFresh': '新版本刚发布，插件市场还在等待发布冷却期结束；可点击「强制更新」继续。',
+      'settings.updateErrCancelled': '更新已取消。',
       'settings.updateErrLinked': '当前是源码或本地链接安装，不能用一键更新覆盖；请更新源码，或改用 DSH 插件管理器安装。',
       'settings.updateErrPathMismatch': '当前运行目录和 profile 安装目录不一致，已停止覆盖；请完全重启 DSH 后重试，或用插件管理器更新。',
       'settings.updateErrInstallNotFound': '没有找到完整的插件安装目录，建议通过 DSH 插件管理器重新安装。',
@@ -930,8 +936,14 @@ window.__ModuleLoader__.load({
       'settings.updateInstalling': 'Installing v{version}…',
       'settings.updateInstallingShort': 'Installing…',
       'settings.updateInstalled': 'Installed v{version}. Fully quit and reopen DSH to apply.',
+      'settings.updateInstalledRefresh': 'Updated to v{version}. Refresh the page to apply.',
+      'settings.updateInstalledLive': 'Updated to v{version}. Applied live.',
+      'settings.updateInstallForce': 'Force update',
       'settings.updateInstallFailed': 'Install failed: {message}',
       'settings.updateErrBusy': 'Another installation is already running. Wait for it to finish.',
+      'settings.updateErrAgentsRunning': 'An agent is running, so the plugin market will not replace files yet. Wait for the current task to finish, then try again.',
+      'settings.updateErrReleaseTooFresh': 'The new release is still in the plugin market release-age waiting period. Click "Force update" to continue.',
+      'settings.updateErrCancelled': 'The update was cancelled.',
       'settings.updateErrLinked': 'This is a linked local/source install, so one-click update will not overwrite it. Update the source or install via the DSH plugin manager.',
       'settings.updateErrPathMismatch': 'The running plugin path does not match the profile install path. Restart DSH completely and retry, or update via the plugin manager.',
       'settings.updateErrInstallNotFound': 'A complete plugin install directory was not found. Reinstall it via the DSH plugin manager.',
@@ -3186,10 +3198,10 @@ window.__ModuleLoader__.load({
         let data = null
         try { data = await response.json() } catch { data = null }
         if (!response?.ok || data?.ok === false || data === null) {
-          const reason = (data && data.message) || (response ? `HTTP ${response.status}` : 'network')
+          const reason = (data && (data.message || data.error || data.failure?.message)) || (response ? `HTTP ${response.status}` : 'network')
           const error = new Error(reason)
           error.status = response ? response.status : 0
-          error.code = data?.code ?? ''
+          error.code = data?.code ?? data?.failure?.code ?? ''
           error.command = typeof data?.command === 'string' ? data.command : ''
           throw error
         }
@@ -4242,6 +4254,83 @@ window.__ModuleLoader__.load({
       return english ? (en || zh) : (zh || en)
     }
 
+    const MARKET_UPDATE_API = '/dsh-market/api/v1'
+    const MARKET_UPDATE_SCHEMA = 'dsh-market/update-api/v1'
+    const MARKET_UPDATE_TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'rolled-back'])
+    const MARKET_UPDATE_POLL_MS = 650
+
+    function wait(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms))
+    }
+
+    /** 优先使用 DSH 插件市场提供的公共更新 API，让更新在当前宿主内完成，不再要求用户先完全退出 DSH。 */
+    async function detectMarketUpdateApi() {
+      try {
+        const caps = await request(`${MARKET_UPDATE_API}/capabilities`, 4000)
+        if (caps?.schema !== MARKET_UPDATE_SCHEMA || caps.features?.update !== true) return null
+        return {
+          updates: typeof caps.endpoints?.updates === 'string' && caps.endpoints.updates !== '' ? caps.endpoints.updates : `${MARKET_UPDATE_API}/updates`,
+          operations: typeof caps.endpoints?.operations === 'string' && caps.endpoints.operations !== '' ? caps.endpoints.operations : `${MARKET_UPDATE_API}/operations`,
+        }
+      } catch {
+        return null
+      }
+    }
+
+    async function runMarketUpdate(api, force) {
+      let accepted
+      try {
+        accepted = await request(api.updates, 20000, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(force === true ? { packageName: PACKAGE, force: true } : { packageName: PACKAGE }),
+        })
+      } catch (failure) {
+        if (failure?.status === 404 || failure?.status === 405) return { fallback: true }
+        return {
+          ok: false,
+          code: typeof failure?.code === 'string' && failure.code !== '' ? failure.code : 'UPDATE_FAILED',
+          message: typeof failure?.message === 'string' ? failure.message : '',
+        }
+      }
+      let operation = accepted?.operation
+      if (!operation || typeof operation !== 'object' || typeof operation.operationId !== 'string') return { fallback: true }
+      const deadline = Date.now() + 180000
+      while (true) {
+        const state = typeof operation.state === 'string' ? operation.state : ''
+        if (MARKET_UPDATE_TERMINAL.has(state)) {
+          if (state === 'succeeded') {
+            return {
+              ok: true,
+              installedVersion: typeof operation.installedVersion === 'string' ? operation.installedVersion : '',
+              outcome: operation.outcome !== null && typeof operation.outcome === 'object' ? operation.outcome : {},
+            }
+          }
+          const failure = operation.failure !== null && typeof operation.failure === 'object' ? operation.failure : {}
+          const code = typeof failure.code === 'string' && failure.code !== '' ? failure.code : state === 'cancelled' ? 'UPDATE_CANCELLED' : 'UPDATE_FAILED'
+          return {
+            ok: false,
+            code,
+            message: typeof failure.message === 'string' ? failure.message : '',
+            canForce: code === 'RELEASE_TOO_FRESH' || code === 'VERSION_UNCHANGED',
+          }
+        }
+        if (Date.now() >= deadline) return { ok: false, code: 'UPDATE_TIMEOUT', message: '' }
+        await wait(MARKET_UPDATE_POLL_MS)
+        try {
+          const polled = await request(`${api.operations}?operationId=${encodeURIComponent(operation.operationId)}`, 10000)
+          operation = polled?.operation
+          if (!operation || typeof operation !== 'object') return { ok: false, code: 'UPDATE_BAD_RESPONSE', message: '' }
+        } catch (failure) {
+          return {
+            ok: false,
+            code: typeof failure?.code === 'string' && failure.code !== '' ? failure.code : 'UPDATE_FAILED',
+            message: typeof failure?.message === 'string' ? failure.message : '',
+          }
+        }
+      }
+    }
+
     const INSTALL_ERROR_KEYS = {
       UPDATE_INSTALL_BUSY: 'settings.updateErrBusy',
       LINKED_INSTALL: 'settings.updateErrLinked',
@@ -4257,6 +4346,11 @@ window.__ModuleLoader__.load({
       UPDATE_INTEGRITY_FAILED: 'settings.updateErrIntegrity',
       UPDATE_PACKAGE_INVALID: 'settings.updateErrPackageInvalid',
       PNPM_RESTART_REQUIRED: 'settings.updateErrPnpmRestart',
+      OPERATION_BUSY: 'settings.updateErrBusy',
+      AGENTS_RUNNING: 'settings.updateErrAgentsRunning',
+      RELEASE_TOO_FRESH: 'settings.updateErrReleaseTooFresh',
+      VERSION_UNCHANGED: 'settings.updateErrReleaseTooFresh',
+      UPDATE_CANCELLED: 'settings.updateErrCancelled',
     }
 
     /** 全局设置里的公告栏与版本更新：公告默认读取本地文件；更新可按周期自动检测，也可手动检测。 */
@@ -4328,11 +4422,42 @@ window.__ModuleLoader__.load({
         if (updating) return
         await runUpdateCheck()
       }, [updating])
-      const installUpdate = useCallback(async () => {
+      const installUpdate = useCallback(async (force = false) => {
         if (installState.phase === 'installing') return
         const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
         const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
-        withInstall({ phase: 'installing', message: '', code: '', warningCode: '', command: '', version })
+        withInstall({ phase: 'installing', message: '', code: '', warningCode: '', command: '', version, canForce: false })
+        const market = await detectMarketUpdateApi()
+        if (market !== null) {
+          const marketResult = await runMarketUpdate(market, force === true)
+          if (!marketResult.fallback) {
+            if (marketResult.ok) {
+              const installed = typeof marketResult.installedVersion === 'string' && marketResult.installedVersion !== '' ? marketResult.installedVersion : version
+              withInstall({
+                phase: 'installed',
+                message: '',
+                code: '',
+                warningCode: '',
+                command: '',
+                version: installed,
+                refreshRequired: marketResult.outcome?.refreshRequired === true,
+                restartRequired: marketResult.outcome?.restartRequired === true,
+                canForce: false,
+              })
+            } else {
+              withInstall({
+                phase: 'failed',
+                message: typeof marketResult.message === 'string' ? marketResult.message : '',
+                code: typeof marketResult.code === 'string' ? marketResult.code : '',
+                warningCode: '',
+                command: '',
+                version,
+                canForce: marketResult.canForce === true,
+              })
+            }
+            return
+          }
+        }
         try {
           const data = await request(`${API}/update-install`, 120000, { method: 'POST' })
           const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
@@ -4343,6 +4468,7 @@ window.__ModuleLoader__.load({
             warningCode: typeof data?.warningCode === 'string' ? data.warningCode : '',
             command: '',
             version: installed,
+            canForce: false,
           })
         } catch (failure) {
           withInstall({
@@ -4352,6 +4478,7 @@ window.__ModuleLoader__.load({
             warningCode: '',
             command: typeof failure?.command === 'string' ? failure.command : '',
             version,
+            canForce: false,
           })
         }
       }, [installState.phase, result])
@@ -4394,7 +4521,10 @@ window.__ModuleLoader__.load({
         ? t('settings.updateInstalling', { version: installVersion })
         : t('settings.updateInstallingShort')
       else if (installPhase === 'installed') {
-        installText = t('settings.updateInstalled', { version: installVersion })
+        const installedKey = installState.refreshRequired === true
+          ? 'settings.updateInstalledRefresh'
+          : (installState.restartRequired === false ? 'settings.updateInstalledLive' : 'settings.updateInstalled')
+        installText = t(installedKey, { version: installVersion })
         if (installState.warningCode === 'PNPM_LOCKFILE_STALE') installWarning = t('settings.updatePnpmWarn')
       } else if (installPhase === 'failed') {
         const errorKey = INSTALL_ERROR_KEYS[installState.code]
@@ -4406,6 +4536,7 @@ window.__ModuleLoader__.load({
       const installCommand = installPhase === 'failed' && typeof installState.command === 'string' && installState.command !== ''
         ? installState.command
         : ''
+      const forceUpdate = installPhase === 'failed' && installState.canForce === true
       const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
@@ -4492,8 +4623,8 @@ window.__ModuleLoader__.load({
                 className: 'fm-btn primary fm-update-install',
                 disabled: updating || installPhase === 'installing',
                 'aria-busy': installPhase === 'installing' ? 'true' : 'false',
-                onClick: installUpdate,
-              }, installPhase === 'installing' ? t('settings.updateInstallingShort') : t('settings.updateInstall'))
+                onClick: () => installUpdate(forceUpdate),
+              }, forceUpdate ? t('settings.updateInstallForce') : (installPhase === 'installing' ? t('settings.updateInstallingShort') : t('settings.updateInstall')))
               : null,
             h('button', {
               type: 'button',

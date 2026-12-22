@@ -677,6 +677,9 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
   }
   const fakeFetch = async (url, init) => {
     fetchCalls.push({ url: String(url), init })
+    if (String(url).includes('/dsh-market/api/v1/capabilities')) {
+      return { ok: false, status: 404, async json() { return { error: 'market not installed' } } }
+    }
     return {
       ok: true,
       status: 200,
@@ -739,10 +742,18 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
   assert.equal(releaseLink.props.href, 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', '发布页链接指向 GitHub Release 而不是 npm')
   assert.ok(installButton, '发现新版本时提供安装更新按钮')
   await installButton.props.onClick()
-  assert.equal(fetchCalls.length, 2)
-  assert.equal(fetchCalls[1].url, '/dsh-meta-memory/api/update-install')
-  assert.equal(fetchCalls[1].init.method, 'POST')
-  assert.ok(source.includes('`${API}/update-install`'), '安装按钮调用 /update-install')
+  assert.equal(fetchCalls.length, 3)
+  assert.equal(fetchCalls[1].url, '/dsh-market/api/v1/capabilities', '安装前先探测 DSH 插件市场公共更新 API')
+  assert.equal(fetchCalls[2].url, '/dsh-meta-memory/api/update-install', '没有插件市场时回退到插件自更新接口')
+  assert.equal(fetchCalls[2].init.method, 'POST')
+  assert.ok(source.includes('`${API}/update-install`'), '无插件市场时安装按钮调用 /update-install')
+  assert.ok(source.includes('`${MARKET_UPDATE_API}/capabilities`'), '安装按钮会探测插件市场更新 API')
+  const forceButtonAvailable = renderHub({ updates: { result: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'failed', code: 'RELEASE_TOO_FRESH', canForce: true, version: '9.9.9' } } } })
+  const forceJson = JSON.stringify(forceButtonAvailable)
+  assert.ok(forceJson.includes('settings.updateErrReleaseTooFresh'), '新版本冷却期拦截时给出明确说明')
+  assert.ok(forceJson.includes('settings.updateInstallForce'), '冷却期拦截后提供强制更新按钮')
+  const refreshedInstalled = renderHub({ updates: { result: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'installed', refreshRequired: true, restartRequired: false, version: '9.9.9' } } } })
+  assert.ok(JSON.stringify(refreshedInstalled).includes('settings.updateInstalledRefresh'), '市场内热更新完成后提示刷新页面而不是完全退出 DSH')
   const installed = renderHub({ updates: { result: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'installed', message: '', version: '9.9.9' } } } })
   assert.ok(JSON.stringify(installed).includes('settings.updateInstalled'), '安装完成后显示已安装并提示重启')
   const pnpmWarn = renderHub({ updates: { result: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'installed', warningCode: 'PNPM_LOCKFILE_STALE', version: '9.9.9' } } } })
@@ -796,6 +807,63 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
   const savedPrefs = JSON.parse(prefStore.getItem('dsh-meta-memory:update-check'))
   assert.equal(savedPrefs.mode, '7', '选择周期后保存到本地偏好')
   assert.equal(savedPrefs.lastCheckedAt, Date.parse('2026-12-20T08:00:00'), '切换周期保留上次检查时间')
+})
+
+test('更新优先走 DSH 插件市场公共 API：探测能力、提交更新并轮询操作，不在当前会话强制退出 DSH', async () => {
+  const catalog = { ok: true, scope: 'hub', projects: [], status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' }, habits: { enabled: false, exists: false, chars: 0 } }
+  const calls = []
+  let postBody = null
+  let pollCount = 0
+  const reply = (status, data) => ({ ok: status >= 200 && status < 300, status, async json() { return data } })
+  const fakeFetch = async (url, init) => {
+    calls.push({ url: String(url), init })
+    if (String(url) === '/dsh-market/api/v1/capabilities') {
+      return reply(200, { schema: 'dsh-market/update-api/v1', features: { update: true }, endpoints: { updates: '/dsh-market/api/v1/updates', operations: '/dsh-market/api/v1/operations' }, restart: { supported: false } })
+    }
+    if (String(url) === '/dsh-market/api/v1/updates') {
+      postBody = JSON.parse(String(init.body))
+      return reply(202, { schema: 'dsh-market/update-api/v1', operation: { operationId: 'boot-update-1', state: 'running', packageName: 'dsh-meta-memory', installedVersion: '1.2.12' } })
+    }
+    if (String(url).startsWith('/dsh-market/api/v1/operations?operationId=boot-update-1')) {
+      pollCount += 1
+      return reply(200, { schema: 'dsh-market/update-api/v1', operation: { operationId: 'boot-update-1', state: 'succeeded', installedVersion: '1.2.13', outcome: { refreshRequired: true, restartRequired: false } } })
+    }
+    throw new Error(`unexpected url ${url}`)
+  }
+  const result = { ok: true, latest: '1.2.13', current: '1.2.12', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v1.2.13' }
+  const build = (install) => mountClientView({
+    clientOptions: { fetch: fakeFetch, AbortController },
+    t: (key) => key,
+    overrides: {
+      HubPanel: { catalog, loading: false, hubView: 'settings' },
+      UpdatesCard: { annState: { current: '1.2.12', items: [] }, updating: false, result: { ...result, ...(install ? { install } : {}) } },
+    },
+  }).tree
+  const findButton = (tree, needle) => {
+    let found = null
+    const walk = (node) => {
+      if (Array.isArray(node)) { node.forEach(walk); return }
+      if (!node || typeof node !== 'object') return
+      if (node.type === 'button' && JSON.stringify(node.children).includes(needle)) found = node
+      if (Array.isArray(node.children)) node.children.forEach(walk)
+    }
+    walk(tree)
+    return found
+  }
+  const installButton = findButton(build(null), 'settings.updateInstall')
+  assert.ok(installButton, '找到安装更新按钮')
+  await installButton.props.onClick()
+  assert.deepEqual(postBody, { packageName: 'dsh-meta-memory' }, '普通更新请求携带包名')
+  assert.equal(pollCount, 1, '提交后轮询操作结果')
+  assert.deepEqual(calls.map((entry) => entry.url), ['/dsh-market/api/v1/capabilities', '/dsh-market/api/v1/updates', '/dsh-market/api/v1/operations?operationId=boot-update-1'])
+  assert.equal(calls.some((entry) => entry.url.endsWith('/update-install')), false, '插件市场可用时不再调用本地目录替换更新')
+
+  const forceButton = findButton(build({ phase: 'failed', code: 'RELEASE_TOO_FRESH', canForce: true, version: '1.2.13' }), 'settings.updateInstallForce')
+  assert.ok(forceButton, '冷却期拦截后显示强制更新按钮')
+  await forceButton.props.onClick()
+  assert.deepEqual(postBody, { packageName: 'dsh-meta-memory', force: true }, '用户明确点击强制更新后才放行本次发布冷却期')
+  const marketFailed = build({ phase: 'failed', code: 'AGENTS_RUNNING', message: 'agent running', version: '1.2.13' })
+  assert.ok(JSON.stringify(marketFailed).includes('settings.updateErrAgentsRunning'), '智能体运行中拦截时显示可读提示')
 })
 
 test('自动检查更新：按天周期调度，未到期不联网，到期自动检测，关闭后不调度', async () => {
