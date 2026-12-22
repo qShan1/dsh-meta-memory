@@ -117,7 +117,7 @@ function endpoints(ctx, config, queries) {
         const result = await installLatestUpdate()
         if (result.ok) return [200, result]
         const code = typeof result.code === 'string' ? result.code : ''
-        if (code === 'UPDATE_INSTALL_BUSY' || code === 'LINKED_INSTALL' || code === 'INSTALL_PATH_MISMATCH' || code === 'INSTALL_NOT_FOUND' || code === 'PROFILE_NOT_FOUND' || code === 'PROFILE_UNEXPECTED') {
+        if (code === 'UPDATE_INSTALL_BUSY' || code === 'LINKED_INSTALL' || code === 'INSTALL_PATH_MISMATCH' || code === 'INSTALL_NOT_FOUND' || code === 'PROFILE_NOT_FOUND' || code === 'PROFILE_UNEXPECTED' || code === 'PNPM_RESTART_REQUIRED') {
           return [409, result]
         }
         if (code === 'UPDATE_FETCH_FAILED' || code === 'UPDATE_TIMEOUT' || code === 'UPDATE_BAD_RESPONSE' || code === 'UPDATE_INTEGRITY_FAILED') {

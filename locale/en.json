@@ -193,6 +193,8 @@
   "settings.updateErrIntegrity": "Package integrity verification failed, so installation stopped. Try again later.",
   "settings.updateErrPackageInvalid": "The update package structure or required files are invalid, so installation stopped.",
   "settings.updatePnpmWarn": "Files were replaced, but pnpm-lock.yaml still references the old version. A later pnpm install driven by DSH may roll it back. Prefer the DSH plugin manager or let pnpm resolve dependencies again.",
+  "settings.updateErrPnpmRestart": "This Windows desktop profile is managed by pnpm. Replacing files while DSH is running can fail because files are locked and can leave pnpm-lock.yaml out of sync. Fully quit DSH, including tray and background processes, run the command below in PowerShell, then reopen DSH.",
+  "settings.updatePnpmCommandLabel": "pnpm update command to run after quitting DSH",
   "settings.updateCheckFailed": "Check failed: cannot reach npm. Check your network and retry.",
   "settings.updateTimeout": "Check timed out. Try again later.",
   "settings.updateRouteMissing": "This DSH instance has not loaded the update endpoint yet. Restart DSH and try again.",

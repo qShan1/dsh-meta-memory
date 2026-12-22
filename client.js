@@ -350,6 +350,8 @@ window.__ModuleLoader__.load({
       'settings.updateErrIntegrity': '更新包完整性校验失败，已停止安装；请稍后重试。',
       'settings.updateErrPackageInvalid': '更新包结构或必要文件异常，已停止安装。',
       'settings.updatePnpmWarn': '文件已替换，但 pnpm-lock.yaml 仍记录旧版本；若 DSH 后续按锁文件执行 pnpm install，可能回退。请优先用 DSH 插件管理器更新，或让 pnpm 重新解析依赖。',
+      'settings.updateErrPnpmRestart': '检测到 Windows 桌面 profile 由 pnpm 管理。DSH 运行时直接替换文件可能因占用失败，也会让 pnpm-lock.yaml 与 package.json 不一致。请完全退出 DSH（含托盘和后台进程），复制下面的命令到 PowerShell 执行，完成后重新打开 DSH。',
+      'settings.updatePnpmCommandLabel': '退出 DSH 后执行的 pnpm 更新命令',
       'settings.updateCheckFailed': '检测失败：无法连接 npm，请检查网络后重试。',
       'settings.updateTimeout': '检测超时，请稍后重试。',
       'settings.updateRouteMissing': '当前 DSH 还没有加载更新接口，请重启 DSH 后再试。',
@@ -941,6 +943,8 @@ window.__ModuleLoader__.load({
       'settings.updateErrIntegrity': 'Package integrity verification failed, so installation stopped. Try again later.',
       'settings.updateErrPackageInvalid': 'The update package structure or required files are invalid, so installation stopped.',
       'settings.updatePnpmWarn': 'Files were replaced, but pnpm-lock.yaml still references the old version. A later pnpm install driven by DSH may roll it back. Prefer the DSH plugin manager or let pnpm resolve dependencies again.',
+      'settings.updateErrPnpmRestart': 'This Windows desktop profile is managed by pnpm. Replacing files while DSH is running can fail because files are locked and can leave pnpm-lock.yaml out of sync. Fully quit DSH, including tray and background processes, run the command below in PowerShell, then reopen DSH.',
+      'settings.updatePnpmCommandLabel': 'pnpm update command to run after quitting DSH',
       'settings.updateCheckFailed': 'Check failed: cannot reach npm. Check your network and retry.',
       'settings.updateTimeout': 'Check timed out. Try again later.',
       'settings.updateRouteMissing': 'This DSH instance has not loaded the update endpoint yet. Restart DSH and try again.',
@@ -2087,6 +2091,7 @@ window.__ModuleLoader__.load({
 .fm-update-state.ok,.fm-update-install-state.ok{color:var(--fm-accent)}
 .fm-update-state.bad,.fm-update-install-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-update-install-state.warn{color:var(--dsw-alias-state-warning-primary,#9a6700)}
+.fm-update-command{margin:6px 0 0;padding:8px 10px;overflow-x:auto;border:1px solid var(--dsw-alias-border-secondary,rgba(0,0,0,.12));border-radius:8px;background:var(--dsw-alias-bg-secondary,rgba(0,0,0,.04));color:var(--dsw-alias-label-primary,#1f2328);font-size:11px;line-height:1.55;white-space:pre;user-select:text}
 .fm-update-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none}
 .fm-update-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
 .fm-update-last{font-variant-numeric:tabular-nums}
@@ -3185,6 +3190,7 @@ window.__ModuleLoader__.load({
           const error = new Error(reason)
           error.status = response ? response.status : 0
           error.code = data?.code ?? ''
+          error.command = typeof data?.command === 'string' ? data.command : ''
           throw error
         }
         return data
@@ -4250,6 +4256,7 @@ window.__ModuleLoader__.load({
       UPDATE_BAD_RESPONSE: 'settings.updateErrBadResponse',
       UPDATE_INTEGRITY_FAILED: 'settings.updateErrIntegrity',
       UPDATE_PACKAGE_INVALID: 'settings.updateErrPackageInvalid',
+      PNPM_RESTART_REQUIRED: 'settings.updateErrPnpmRestart',
     }
 
     /** 全局设置里的公告栏与版本更新：公告默认读取本地文件；更新可按周期自动检测，也可手动检测。 */
@@ -4325,7 +4332,7 @@ window.__ModuleLoader__.load({
         if (installState.phase === 'installing') return
         const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
         const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
-        withInstall({ phase: 'installing', message: '', code: '', warningCode: '', version })
+        withInstall({ phase: 'installing', message: '', code: '', warningCode: '', command: '', version })
         try {
           const data = await request(`${API}/update-install`, 120000, { method: 'POST' })
           const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
@@ -4334,6 +4341,7 @@ window.__ModuleLoader__.load({
             message: '',
             code: '',
             warningCode: typeof data?.warningCode === 'string' ? data.warningCode : '',
+            command: '',
             version: installed,
           })
         } catch (failure) {
@@ -4342,6 +4350,7 @@ window.__ModuleLoader__.load({
             message: typeof failure?.message === 'string' ? failure.message : '',
             code: typeof failure?.code === 'string' ? failure.code : '',
             warningCode: '',
+            command: typeof failure?.command === 'string' ? failure.command : '',
             version,
           })
         }
@@ -4394,6 +4403,9 @@ window.__ModuleLoader__.load({
           : t('settings.updateInstallFailed', { message: installState.message || t('settings.updateCheckFailed') })
         installText = message
       }
+      const installCommand = installPhase === 'failed' && typeof installState.command === 'string' && installState.command !== ''
+        ? installState.command
+        : ''
       const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
@@ -4459,6 +4471,9 @@ window.__ModuleLoader__.load({
                 className: 'fm-set-hint fm-update-install-state warn',
                 role: 'status',
               }, installWarning)
+              : null,
+            installCommand !== ''
+              ? h('pre', { className: 'fm-update-command', 'aria-label': t('settings.updatePnpmCommandLabel') }, installCommand)
               : null,
             h('div', { className: 'fm-set-hint fm-update-last' }, lastCheckedText),
           ),

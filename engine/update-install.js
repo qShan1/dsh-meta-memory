@@ -92,6 +92,12 @@ function pnpmLockReferencesVersion(profileDir, version) {
   }
 }
 
+/** Windows 桌面 profile 运行时由 pnpm/桌面壳管理，生成退出 DSH 后执行的标准 pnpm 更新命令。 */
+export function buildPnpmUpdateCommand(profileDir, version) {
+  const escapedPath = String(profileDir).replace(/'/g, "''")
+  return `Set-Location -LiteralPath '${escapedPath}'; pnpm add ${PACKAGE_NAME}@${version} --save-exact --ignore-scripts`
+}
+
 async function fetchJson(url, timeoutMs, options) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch
   if (typeof fetchImpl !== 'function') throw codedError('UPDATE_FETCH_FAILED', '当前环境不支持网络请求')
@@ -297,6 +303,15 @@ export async function installLatestUpdate(options = {}) {
         restartRequired: true,
         message: `当前安装已是 v${current}，无需再次安装；如果刚更新过，请完全退出并重新打开 DSH 生效。`,
       }
+    }
+    const platform = options.platform ?? process.platform
+    if (target.lockfile === 'pnpm-lock.yaml' && platform === 'win32' && options.allowRunningReplace !== true) {
+      const command = buildPnpmUpdateCommand(target.profileDir, latest)
+      return fail(
+        'PNPM_RESTART_REQUIRED',
+        'Windows 上的 pnpm profile 需要在完全退出 DSH 后通过 pnpm 更新，以避免文件占用和 lockfile 漂移。',
+        { current, latest, profileDir: target.profileDir, command, packageManager: 'pnpm', restartRequired: true },
+      )
     }
     const tarballUrl = typeof metadata?.dist?.tarball === 'string' ? metadata.dist.tarball.trim() : ''
     let parsedUrl = null

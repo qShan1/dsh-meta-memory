@@ -19,6 +19,7 @@
       UPDATE_BAD_RESPONSE: 'settings.updateErrBadResponse',
       UPDATE_INTEGRITY_FAILED: 'settings.updateErrIntegrity',
       UPDATE_PACKAGE_INVALID: 'settings.updateErrPackageInvalid',
+      PNPM_RESTART_REQUIRED: 'settings.updateErrPnpmRestart',
     }
 
     /** 全局设置里的公告栏与版本更新：公告默认读取本地文件；更新可按周期自动检测，也可手动检测。 */
@@ -94,7 +95,7 @@
         if (installState.phase === 'installing') return
         const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
         const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
-        withInstall({ phase: 'installing', message: '', code: '', warningCode: '', version })
+        withInstall({ phase: 'installing', message: '', code: '', warningCode: '', command: '', version })
         try {
           const data = await request(`${API}/update-install`, 120000, { method: 'POST' })
           const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
@@ -103,6 +104,7 @@
             message: '',
             code: '',
             warningCode: typeof data?.warningCode === 'string' ? data.warningCode : '',
+            command: '',
             version: installed,
           })
         } catch (failure) {
@@ -111,6 +113,7 @@
             message: typeof failure?.message === 'string' ? failure.message : '',
             code: typeof failure?.code === 'string' ? failure.code : '',
             warningCode: '',
+            command: typeof failure?.command === 'string' ? failure.command : '',
             version,
           })
         }
@@ -163,6 +166,9 @@
           : t('settings.updateInstallFailed', { message: installState.message || t('settings.updateCheckFailed') })
         installText = message
       }
+      const installCommand = installPhase === 'failed' && typeof installState.command === 'string' && installState.command !== ''
+        ? installState.command
+        : ''
       const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
@@ -228,6 +234,9 @@
                 className: 'fm-set-hint fm-update-install-state warn',
                 role: 'status',
               }, installWarning)
+              : null,
+            installCommand !== ''
+              ? h('pre', { className: 'fm-update-command', 'aria-label': t('settings.updatePnpmCommandLabel') }, installCommand)
               : null,
             h('div', { className: 'fm-set-hint fm-update-last' }, lastCheckedText),
           ),

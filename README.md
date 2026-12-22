@@ -28,7 +28,7 @@
 dsh plugin --profile desktop add dsh-meta-memory
 ```
 
-把 `desktop` 换成实际使用的 profile。升级可重新执行添加命令，也可以在面板设置 → 公告栏 → 版本更新里检测到新版本后点击「安装更新」：它会从 npm 下载并校验最新包、备份旧版后替换当前 profile 安装目录，完成后完全重启 DSH 生效；本地源码链接安装会提示手动更新，不会被覆盖；若 profile 使用 `pnpm-lock.yaml`，一键替换后会提示锁文件未同步，后续由包管理器重建依赖时可能回退，优先使用 DSH 插件管理器更新。卸载执行 `remove` 子命令。
+把 `desktop` 换成实际使用的 profile。升级可重新执行添加命令，也可以在面板设置 → 公告栏 → 版本更新里检测到新版本后点击「安装更新」：非 Windows 或无 pnpm 锁文件的 profile 会下载并校验最新包、备份旧版后替换安装目录；本地源码链接安装会提示手动更新，不会被覆盖。Windows 下由 pnpm 管理的桌面 profile 会改为给出退出 DSH 后执行的 `pnpm add dsh-meta-memory@<版本> --save-exact --ignore-scripts` 命令，避免运行中文件占用和 `pnpm-lock.yaml` 漂移；其他 pnpm profile 若直接替换后锁文件未同步，也会显示风险提示。卸载执行 `remove` 子命令。
 
 <details>
 <summary>本地源码安装</summary>

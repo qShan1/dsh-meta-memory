@@ -142,11 +142,27 @@ test('自动安装：检测到未同步的 pnpm-lock.yaml 时返回非阻断警�
     const tarball = makeTarGz(baseFiles('9.9.9'))
     const integrity = `sha512-${createHash('sha512').update(tarball).digest('base64')}`
     const { fetchImpl } = fakeFetch({ version: '9.9.9', tarball, integrity })
-    const result = await installLatestUpdate({ profileDir: s.profileDir, pluginRoot: s.installDir, fetchImpl })
+    const result = await installLatestUpdate({ profileDir: s.profileDir, pluginRoot: s.installDir, fetchImpl, platform: 'linux' })
     assert.equal(result.ok, true)
     assert.equal(result.warningCode, 'PNPM_LOCKFILE_STALE')
     assert.match(result.warning, /pnpm-lock/)
     assert.match(readFileSync(join(s.profileDir, 'pnpm-lock.yaml'), 'utf8'), /dsh-meta-memory@1\.0\.0/)
+  } finally { rmSync(s.root, { recursive: true, force: true }) }
+})
+
+test('自动安装：Windows pnpm profile 要求退出 DSH 后用 pnpm 更新，不在运行中替换文件', async () => {
+  const s = setupProfile('1.0.0')
+  try {
+    writeFileSync(join(s.profileDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n", 'utf8')
+    const { fetchImpl, calls } = fakeFetch({ version: '9.9.9', tarball: Buffer.alloc(0) })
+    const result = await installLatestUpdate({ profileDir: s.profileDir, pluginRoot: s.installDir, fetchImpl, platform: 'win32' })
+    assert.equal(result.ok, false)
+    assert.equal(result.code, 'PNPM_RESTART_REQUIRED')
+    assert.equal(result.latest, '9.9.9')
+    assert.match(result.command, /^Set-Location -LiteralPath '.*'; pnpm add dsh-meta-memory@9\.9\.9 --save-exact --ignore-scripts$/)
+    assert.deepEqual(calls, [REGISTRY_LATEST_URL], '只查询版本元数据，不下载或替换 tarball')
+    assert.equal(JSON.parse(readFileSync(join(s.installDir, 'package.json'), 'utf8')).version, '1.0.0')
+    assert.equal(readFileSync(join(s.installDir, 'index.js'), 'utf8'), '// old index\n')
   } finally { rmSync(s.root, { recursive: true, force: true }) }
 })
 

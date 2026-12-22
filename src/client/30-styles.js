@@ -357,6 +357,7 @@
 .fm-update-state.ok,.fm-update-install-state.ok{color:var(--fm-accent)}
 .fm-update-state.bad,.fm-update-install-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-update-install-state.warn{color:var(--dsw-alias-state-warning-primary,#9a6700)}
+.fm-update-command{margin:6px 0 0;padding:8px 10px;overflow-x:auto;border:1px solid var(--dsw-alias-border-secondary,rgba(0,0,0,.12));border-radius:8px;background:var(--dsw-alias-bg-secondary,rgba(0,0,0,.04));color:var(--dsw-alias-label-primary,#1f2328);font-size:11px;line-height:1.55;white-space:pre;user-select:text}
 .fm-update-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none}
 .fm-update-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
 .fm-update-last{font-variant-numeric:tabular-nums}
@@ -1455,6 +1456,7 @@
           const error = new Error(reason)
           error.status = response ? response.status : 0
           error.code = data?.code ?? ''
+          error.command = typeof data?.command === 'string' ? data.command : ''
           throw error
         }
         return data
