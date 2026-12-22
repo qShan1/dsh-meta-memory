@@ -9,9 +9,9 @@ import { MEMORY_FILE, SHARD_DIR, handoffTitleForLanguage, readMemory, redactLoca
 import { invalidateMemory } from './snapshot.js'
 import { atomicWrite, withLock } from './fsutil.js'
 import {
-  CUSTOM_GUIDANCE_LIMIT, DEFAULT_CAPTURE_MODE, DEFAULT_MEMORY_LANGUAGE, DEFAULT_SCENE, EXTRA_GUIDANCE_LIMIT,
-  CAPTURE_MODES, MEMORY_LANGUAGES, SCENES, cleanCustomGuidance, cleanExtraGuidance,
-  normalizeCaptureMode, normalizeMemoryLanguage, normalizeScene,
+  CUSTOM_GUIDANCE_LIMIT, DEFAULT_CAPTURE_MODE, DEFAULT_MEMORY_LANGUAGE, DEFAULT_MEMORY_STYLE, DEFAULT_SCENE, EXTRA_GUIDANCE_LIMIT,
+  CAPTURE_MODES, MEMORY_LANGUAGES, MEMORY_STYLES, SCENES, cleanCustomGuidance, cleanExtraGuidance,
+  normalizeCaptureMode, normalizeMemoryLanguage, normalizeMemoryStyle, normalizeScene,
 } from './scenes.js'
 
 export const PROJECT_SETTINGS_FILE = 'settings.json'
@@ -38,6 +38,7 @@ export function defaultProjectSettings() {
     memoryLanguage: DEFAULT_MEMORY_LANGUAGE,
     extraGuidance: '',
     captureMode: DEFAULT_CAPTURE_MODE,
+    memoryStyle: DEFAULT_MEMORY_STYLE,
     autoHabits: false,
     autoEvolve: false,
     memoryLimitChars: 0,
@@ -64,6 +65,7 @@ export function readProjectSettings(root) {
       memoryLanguage: normalizeMemoryLanguage(raw.memoryLanguage),
       extraGuidance: cleanExtraGuidance(raw.extraGuidance),
       captureMode: normalizeCaptureMode(raw.captureMode),
+      memoryStyle: normalizeMemoryStyle(raw.memoryStyle),
       autoHabits: raw.autoHabits === true,
       autoEvolve: raw.autoEvolve === true,
       memoryLimitChars: typeof raw.memoryLimitChars === 'number' && Number.isFinite(raw.memoryLimitChars)
@@ -110,6 +112,9 @@ export function parseProjectSettingsPatch(input) {
     } else if (key === 'captureMode') {
       if (!CAPTURE_MODES.includes(value)) return { error: `captureMode 只能是 ${CAPTURE_MODES.join(' / ')}。` }
       patch.captureMode = value
+    } else if (key === 'memoryStyle') {
+      if (!MEMORY_STYLES.includes(value)) return { error: `memoryStyle 只能是 ${MEMORY_STYLES.join(' / ')}。` }
+      patch.memoryStyle = value
     } else if (key === 'autoHabits' || key === 'autoEvolve') {
       if (typeof value !== 'boolean') return { error: `${key} 必须是布尔值。` }
       patch[key] = value
@@ -161,6 +166,7 @@ export async function updateProjectSettings(root, input) {
         memoryLanguage: parsed.patch.memoryLanguage !== undefined ? parsed.patch.memoryLanguage : current.memoryLanguage,
         extraGuidance: parsed.patch.extraGuidance !== undefined ? parsed.patch.extraGuidance : current.extraGuidance,
         captureMode: parsed.patch.captureMode !== undefined ? parsed.patch.captureMode : current.captureMode,
+        memoryStyle: parsed.patch.memoryStyle !== undefined ? parsed.patch.memoryStyle : current.memoryStyle,
         autoHabits: parsed.patch.autoHabits !== undefined ? parsed.patch.autoHabits : current.autoHabits,
         autoEvolve: parsed.patch.autoEvolve !== undefined ? parsed.patch.autoEvolve : current.autoEvolve,
         memoryLimitChars: parsed.patch.memoryLimitChars !== undefined ? parsed.patch.memoryLimitChars : current.memoryLimitChars,

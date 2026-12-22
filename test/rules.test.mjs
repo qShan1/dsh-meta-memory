@@ -71,7 +71,7 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(settingsView(resolveConfig({})).scene, undefined)
     assert.ok(parseSettingsPatch({ scene: 'dev' }).error.includes('scene'), '全局设置工具不再接受 scene')
 
-    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.equal(existsSync(projectSettingsPath(workspace)), false, '读取默认项目设置不会创建文件')
 
     const general = buildBlock(workspace, { maxInjectChars: 1000, scene: 'general' })
@@ -113,30 +113,54 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(badLanguage.ok, false)
     const badCapture = await updateProjectSettings(workspace, { captureMode: 'auto' })
     assert.equal(badCapture.ok, false)
+    const badStyle = await updateProjectSettings(workspace, { memoryStyle: 'poetic' })
+    assert.equal(badStyle.ok, false)
+    assert.ok(badStyle.message.includes('memoryStyle'))
     const badExtra = await updateProjectSettings(workspace, { extraGuidance: '字'.repeat(241) })
     assert.equal(badExtra.ok, false)
     assert.ok(badExtra.message.includes('240'))
     assert.equal(readProjectSettings(workspace).scene, 'custom', '非法更新不改变已保存的项目设置')
 
     const personalized = await updateProjectSettings(workspace, {
-      memoryLanguage: 'en', extraGuidance: '  只记可复用结论  ', captureMode: 'explicit',
+      memoryLanguage: 'en', extraGuidance: '  只记可复用结论  ', captureMode: 'explicit', memoryStyle: 'classical',
     })
     assert.equal(personalized.ok, true)
     assert.equal(personalized.projectSettings.memoryLanguage, 'en')
     assert.equal(personalized.projectSettings.extraGuidance, '只记可复用结论')
     assert.equal(personalized.projectSettings.captureMode, 'explicit')
+    assert.equal(personalized.projectSettings.memoryStyle, 'classical')
     const enBlock = buildBlock(workspace, {
       maxInjectChars: 1200,
       scene: 'custom',
       customGuidance: custom.projectSettings.customGuidance,
       memoryLanguage: 'en',
+      memoryStyle: 'classical',
       extraGuidance: personalized.projectSettings.extraGuidance,
       captureMode: 'explicit',
     })
     assert.ok(enBlock.includes('记忆标题和正文使用 English'))
     assert.ok(enBlock.includes('只记可复用结论'))
     assert.ok(enBlock.includes('只有用户明确要求记录'))
-    const enInitial = await updateProjectSettings(workspace, { memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard' })
+    assert.ok(enBlock.includes('浅近文言极简体'), '文言极简风格进入注入')
+    for (const [style, needle] of [
+      ['compact', '极简电报体'],
+      ['structured', '结构化条目'],
+      ['narrative', '叙事条目'],
+      ['action', '行动清单'],
+      ['classical', '浅近文言极简体'],
+    ]) {
+      const block = buildBlock(workspace, { maxInjectChars: 1200, memoryStyle: style })
+      assert.ok(block.includes(needle), `${style} 记忆风格进入注入`)
+      assert.ok(block.includes('记忆风格：'), `${style} 使用记忆风格命名`)
+    }
+    const structuredSaved = await updateProjectSettings(workspace, { memoryStyle: 'structured' })
+    assert.equal(structuredSaved.ok, true)
+    assert.equal(structuredSaved.projectSettings.memoryStyle, 'structured')
+    assert.equal(readProjectSettings(workspace).memoryStyle, 'structured', '结构化模式持久化到项目设置')
+    const standardBlock = buildBlock(workspace, { maxInjectChars: 1200, memoryStyle: 'standard' })
+    assert.equal(standardBlock.includes('记忆风格：'), false, '标准风格不追加额外指令，保持注入精简')
+    assert.ok(standardBlock.includes('记忆边界：'), '注入说明始终包含记忆边界说明')
+    const enInitial = await updateProjectSettings(workspace, { memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard' })
     assert.equal(enInitial.ok, true)
 
     const off = await updateProjectSettings(workspace, { enabled: false })

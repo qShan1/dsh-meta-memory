@@ -136,7 +136,22 @@ test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一�
   assert.equal(zh['tab.search'], undefined, '检索是 AI 工具，不再做人看的搜索页')
   assert.ok(zh['empty.promptTextChat'].includes('用户明确说出的稳定偏好') && zh['empty.promptTextChat'].includes('变化时更新旧条目'), '聊天初始化模板记录用户明确说出的稳定偏好并在变化时更新')
   assert.ok(en['empty.promptTextChat'].includes('user-stated stable preferences') && en['empty.promptTextChat'].includes('update the old entry'), '英文聊天初始化模板同步偏好规则')
-  assert.ok(zh['tidy.genericPrompt'].includes('偏好变化时以用户最新明确说法为准') && zh['tidy.genericPrompt'].includes('同一主题合并进一条'), '通用整理提示合并同主题并更新偏好')
+  assert.ok(zh['tidy.genericPrompt'].includes('偏好变化时以用户最新明确说法为准') && zh['tidy.genericPrompt'].includes('同一主题合并进一条'), '智能维护提示合并同主题并更新偏好')
+  assert.ok(zh['tidy.genericPrompt'].includes('诊断') && zh['tidy.genericPrompt'].includes('蒸馏') && zh['tidy.genericPrompt'].includes('汇报'), '智能维护提示覆盖诊断、蒸馏与汇报闭环')
+  assert.ok(en['tidy.genericPrompt'].includes('Diagnose') && en['tidy.genericPrompt'].includes('Verify & report'), '英文智能维护提示同步完整闭环')
+  assert.equal(zh['health.promptText'], undefined, '旧版固定整理提示已由带已知项的智能维护提示替代')
+  assert.ok(zh['tidy.promptIssues'].includes('{issues}') && zh['tidy.promptDistill'].includes('蒸馏提炼'), '维护提示支持已知项和蒸馏专项')
+  assert.ok(zh['settings.memoryStyle'] === '记忆风格' && zh['settings.memoryStyleHint'].includes('不自动改写已有记忆'), '记忆风格词条说明影响范围')
+  assert.ok(zh['settings.memoryStyleClassical'] === '文言极简' && zh['settings.memoryStyleStructured'] === '结构化' && zh['settings.memoryStyleNarrative'] === '叙事' && zh['settings.memoryStyleAction'] === '行动清单', '记忆风格包含六种完整预设')
+  assert.ok(zh['settings.memoryStyleExampleStructured'].includes('结论') && zh['settings.memoryStyleExampleAction'].includes('[ ]'), '记忆风格提供可感知的中性格式示例')
+  assert.ok(zh['settings.memoryStyleExampleStandard'].includes('周会') && zh['settings.memoryStyleExampleStandard'].includes('会议室'), '记忆风格示例使用中性日常格式，不混入具体技术或文件名')
+  assert.equal(/SQLite|repo\.ts|engine\/config\.js|npm test/.test(JSON.stringify(zh)), false, '词条示例不出现具体技术或文件名')
+  assert.ok(zh['tidy.styleNote'].includes('{style}') && zh['tidy.genericPrompt'].includes('记忆风格'), '维护提示说明本次记忆风格')
+  assert.ok(zh['tidy.genericPrompt'].includes('类型与适用条件') && zh['tidy.genericPrompt'].includes('五类稳定记忆'), '维护提示要求补齐记忆边界元信息')
+  assert.ok(en['settings.memoryStyle'] === 'Memory style' && en['settings.memoryStyleStructured'] === 'Structured' && en['settings.memoryStyleAction'] === 'Action list' && en['settings.memoryStyleClassical'] === 'Classical', '英文记忆风格与新预设同步')
+  assert.ok(en['tidy.styleNote'].includes('{style}') && zh['settings.autoEvolve'].includes('会话中自动更新'), '自进化文案收敛为会话中自动更新')
+  assert.equal(en['settings.autoEvolve'].includes('Self-evolving'), false)
+  assert.equal(zh['settings.projectAutoEvolve'].includes('自进化'), false)
   assert.ok(zh['tidy.promptConflict'].includes('偏好类条目以用户最新明确说法为准') && zh['tidy.promptSlim'].includes('长期未用或已被新说法替代'), '冲突整理与瘦身提示处理偏好变化和过时内容')
   assert.ok(zh['settings.sceneDescChat'].includes('喜欢/不喜欢') && zh['settings.sceneDescDev'].includes('协作偏好') && zh['settings.sceneDescGeneral'].includes('用户稳定偏好'), '各场景说明同步偏好记录范围')
   const readme = readFileSync(join(root, 'README.md'), 'utf8')
@@ -306,8 +321,12 @@ test('缺记忆引导与未启用状态：空白或已有会话的缺记忆项�
 
   const store = makeStore()
   const header = makeHeader({ store, overview: { ok: true, tree: { exists: false } } })
+  const overviewCalls = (instance) => instance.calls.filter((url) => String(url).includes('/overview'))
+  const updateCalls = (instance) => instance.calls.filter((url) => String(url).endsWith('/update'))
   let tree = await renderSettled(header)
-  assert.deepEqual(header.calls, [`/dsh-meta-memory/api/overview?session=sess-1&workspace=${encodeURIComponent('E:/Demo/Project/')}`])
+  assert.deepEqual(overviewCalls(header), [`/dsh-meta-memory/api/overview?session=sess-1&workspace=${encodeURIComponent('E:/Demo/Project/')}`])
+  assert.equal(updateCalls(header).length, 1, '每次启动 DSH 加载插件时自动检查更新一次')
+  assert.ok(JSON.parse(store.getItem('dsh-meta-memory:update-check')).lastCheckedAt > 0, '自动检查时间写入本地偏好')
   assert.equal(findByClass(tree, 'fm-hbtn-dot')[0].props['data-state'], 'missing', '没有 PROJECT_MEMORY.md 时状态圆点为未启用（虚线空心）')
   const popup = tree.children.find((child) => child && child.props?.className === 'fm-onboard')
   assert.ok(popup, '缺记忆的会话应弹出项目引导')
@@ -322,7 +341,8 @@ test('缺记忆引导与未启用状态：空白或已有会话的缺记忆项�
   tree = header.render()
   assert.equal(tree.children.some((child) => child && child.props?.className === 'fm-onboard'), false)
   assert.equal(store.getItem('dsh-meta-memory:onboarding:e:/demo/project'), '1', '关闭引导按项目路径记录在本地浏览器')
-  assert.equal(header.calls.length, 1)
+  assert.equal(overviewCalls(header).length, 1)
+  assert.equal(updateCalls(header).length, 1, '首次自动检查只触发一次，不重复请求')
 
   // 点击右上角状态按钮：菜单显示未启用状态、创建提示和复制创建提示词入口
   const missingButton = findByClass(tree, 'fm-hbtn')[0]
@@ -344,12 +364,13 @@ test('缺记忆引导与未启用状态：空白或已有会话的缺记忆项�
 
   const again = makeHeader({ store, overview: { ok: true, tree: { exists: false } } })
   const againTree = await renderSettled(again)
-  assert.equal(again.calls.length, 1, '已看过的项目只为状态圆点刷新一次概览，不再重复弹引导')
+  assert.equal(overviewCalls(again).length, 1, '已看过的项目只为状态圆点刷新一次概览，不再重复弹引导')
+  assert.equal(updateCalls(again).length, 1, '每次启动 DSH 都会自动检查更新一次')
   assert.equal(againTree.children.some((child) => child && child.props?.className === 'fm-onboard'), false)
 
   const existing = makeHeader({ store: makeStore(), overview: { ok: true, tree: { exists: true } } })
   const existingTree = await renderSettled(existing)
-  assert.equal(existing.calls.length, 1)
+  assert.equal(overviewCalls(existing).length, 1)
   assert.equal(existingTree.children.some((child) => child && child.props?.className === 'fm-onboard'), false, '已有记忆的项目不弹引导')
 
   // 非空白会话同样会提示创建，避免已有对话里看不到创建入口
@@ -582,14 +603,21 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
   assert.ok(json.includes('settings.languageEn'))
   assert.ok(json.includes('settings.languageAuto'), '设置页提供跟随 DSH 选项')
   assert.ok(json.includes('settings.subagent'), '设置页提供子智能体记忆策略')
-  assert.ok(json.includes('settings.tidyPrompt'), '设置页提供待整理提示词复制入口')
-  assert.ok(json.includes('settings.tidyPresetStandard') && json.includes('settings.tidyPresetSlim') && json.includes('settings.tidyPresetConflict') && json.includes('settings.tidyPresetHandoff'), '设置页提供多种整理提示词模板')
-  assert.equal((json.match(/"className":"fm-tidy-row"/g) ?? []).length, 4, '整理提示词卡片列出 4 种整理方式')
+  assert.ok(json.includes('settings.tidyPrompt'), '设置页提供记忆维护入口')
+  assert.ok(json.includes('settings.tidySmartTitle') && json.includes('settings.tidySmartCopy'), '设置页提供智能维护主入口')
+  assert.ok(json.includes('settings.tidyFlowJudge') && json.includes('settings.tidyFlowReport') && json.includes('fm-tidy-flow'), '设置页展示判断→维护→复查→汇报链路')
+  assert.ok(json.includes('settings.tidyPresetStandard') && json.includes('settings.tidyPresetDistill') && json.includes('settings.tidyPresetSlim') && json.includes('settings.tidyPresetConflict') && json.includes('settings.tidyPresetHandoff'), '手动指定动作保留多种专项模板并新增蒸馏')
+  assert.ok(json.includes('fm-tidy-manual') && json.includes('settings.tidyManualTitle'), '专项模板收进默认折叠的手动指定动作')
+  assert.equal((json.match(/"className":"fm-tidy-row"/g) ?? []).length, 5, '手动指定动作列出 5 种模板')
   assert.equal(json.includes('action.settings'), false, '项目面板顶部不再重复设置按钮，设置入口保留在标签页')
   assert.ok(json.includes('settings.memoryPersonalization'), '设置页提供记忆个性化设置')
   assert.ok(json.includes('settings.memoryLanguage'), '设置页提供记忆语言')
+  assert.ok(json.includes('settings.memoryStyle') && json.includes('fm-style-grid') && json.includes('role":"radiogroup'), '设置页用可选卡片展示记忆风格')
+  assert.ok(json.includes('settings.memoryStyleStructured') && json.includes('settings.memoryStyleNarrative') && json.includes('settings.memoryStyleAction') && json.includes('settings.memoryStyleClassical'), '设置页提供六种记忆风格')
+  assert.ok(json.includes('settings.memoryStyleExampleLabel') && json.includes('fm-style-example-text') && json.includes('settings.memoryStyleExampleStandard'), '设置页实时显示当前记忆风格的写入示例')
+  assert.ok(source.includes('saveProjectSettings({ memoryStyle: value })'), '记忆风格通过项目设置保存')
   assert.ok(json.includes('settings.extraGuidance'), '设置页提供补充规则')
-  assert.ok(json.includes('settings.captureMode'), '设置页提供记录倾向')
+  assert.ok(json.includes('settings.captureMode'), '设置页提供写入时机')
   assert.ok(json.includes('settings.support'), '设置页底部提供默认折叠的赞赏支持')
   assert.ok(json.includes('fm-support'))
   assert.ok(source.includes("h('details', { className: 'fm-support', key: 'support' }"), '赞赏支持默认不展开')
@@ -671,6 +699,8 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
   assert.ok(hubJson.includes('settings.updates'), '全局设置提供公告栏')
   assert.ok(hubJson.includes('settings.checkUpdate'), '全局设置提供检测更新按钮')
   assert.ok(hubJson.includes('settings.announcementsEmpty'), '没有公告时显示空态')
+  assert.ok(hubJson.includes('fm-star-card'), '全局设置提供求 Star 卡片')
+  assert.ok(hubJson.includes('https://github.com/qShan1/dsh-meta-memory'), '求 Star 按钮指向 GitHub 仓库')
 })
 
 test('全局设置公告栏：渲染本地公告与当前版本，检测更新按钮请求 /update 并显示检测中状态', async () => {
@@ -681,6 +711,12 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
     items: [{ id: '1.2.0', version: '1.2.0', date: '2026-12-19', title: { zh: '元记忆 1.2.0 已发布', en: 'Meta Memory 1.2.0 released' }, body: { zh: '新增公告栏与检测更新', en: 'Added announcements and update check' } }],
   }
   const fetchCalls = []
+  const prefMap = new Map()
+  const prefStore = {
+    getItem: (key) => (prefMap.has(key) ? prefMap.get(key) : null),
+    setItem: (key, value) => { prefMap.set(key, String(value)) },
+    removeItem: (key) => { prefMap.delete(key) },
+  }
   const fakeFetch = async (url, init) => {
     fetchCalls.push({ url: String(url), init })
     return {
@@ -706,7 +742,7 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
       useCallback: (fn) => fn,
       useRef: (initial) => ({ current: initial }),
     }
-    const mod = loadClient({ fetch: fakeFetch, AbortController })
+    const mod = loadClient({ fetch: fakeFetch, localStorage: prefStore, AbortController })
     const plugin = mod.factory(() => react)
     const { ctx, registrations } = makeCtx()
     plugin.apply(ctx)
@@ -755,6 +791,191 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
   const englishJson = JSON.stringify(english)
   assert.ok(englishJson.includes('Meta Memory 1.2.0 released'), 'English 界面显示英文公告')
   assert.ok(englishJson.includes('You are up to date'), '已是最新版本时显示对应文案')
+
+  prefStore.setItem('dsh-meta-memory:update-check', JSON.stringify({
+    mode: 'startup', lastCheckedAt: Date.parse('2026-12-20T08:00:00'), lastResult: null, lastAnnouncements: [],
+  }))
+  const autoOpen = renderHub({
+    21: { mode: 'startup', lastCheckedAt: Date.parse('2026-12-20T08:00:00'), lastResult: null, lastAnnouncements: [] },
+    22: true,
+  })
+  const autoJson = JSON.stringify(autoOpen)
+  assert.ok(autoJson.includes('settings.autoCheckLabel'), '全局设置提供自动检查更新设置')
+  for (const key of ['settings.autoCheckStartup', 'settings.autoCheckEvery1', 'settings.autoCheckEvery3', 'settings.autoCheckEvery7', 'settings.autoCheckEvery14', 'settings.autoCheckEvery30', 'settings.autoCheckOff']) {
+    assert.ok(autoJson.includes(key), `自动检查周期下拉框提供 ${key}`)
+  }
+  assert.ok(autoJson.includes('settings.autoCheckLast'), '有检查记录时显示上次检查时间')
+  let autoOption = null
+  const findOption = (node) => {
+    if (Array.isArray(node)) { node.forEach(findOption); return }
+    if (!node || typeof node !== 'object') return
+    if (node.type === 'button' && node.props?.role === 'option' && JSON.stringify(node.children).includes('settings.autoCheckEvery7')) autoOption = node
+    if (Array.isArray(node.children)) node.children.forEach(findOption)
+  }
+  findOption(autoOpen)
+  assert.ok(autoOption, '下拉框渲染可选周期')
+  autoOption.props.onClick()
+  const savedPrefs = JSON.parse(prefStore.getItem('dsh-meta-memory:update-check'))
+  assert.equal(savedPrefs.mode, '7', '选择周期后保存到本地偏好')
+  assert.equal(savedPrefs.lastCheckedAt, Date.parse('2026-12-20T08:00:00'), '切换周期保留上次检查时间')
+})
+
+test('自动检查更新：按天周期调度，未到期不联网，到期自动检测，关闭后不调度', async () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const overview = { ok: true, tree: { exists: true }, projectSettings: { enabled: true } }
+  const makeStore = (prefs) => {
+    const values = new Map()
+    if (prefs) values.set('dsh-meta-memory:update-check', JSON.stringify(prefs))
+    return {
+      getItem: (key) => (values.has(key) ? values.get(key) : null),
+      setItem: (key, value) => { values.set(key, String(value)) },
+      removeItem: (key) => { values.delete(key) },
+    }
+  }
+  const mountHeader = (store) => {
+    const calls = []
+    const timers = []
+    let timerId = 0
+    const states = []
+    let stateCursor = 0
+    let effectCursor = 0
+    let callbackCursor = 0
+    let refCursor = 0
+    let queued = []
+    const depsSlots = []
+    const callbackSlots = []
+    const refSlots = []
+    const createElement = (type, props, ...children) => (typeof type === 'function'
+      ? type({ ...(props ?? {}), children })
+      : { type, props: props ?? {}, children })
+    const react = {
+      createElement,
+      useState: (initial) => {
+        const i = stateCursor
+        stateCursor += 1
+        if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial
+        return [states[i], (next) => { states[i] = typeof next === 'function' ? next(states[i]) : next }]
+      },
+      useEffect: (fn, deps) => {
+        const i = effectCursor
+        effectCursor += 1
+        const prev = depsSlots[i]
+        const changed = prev === undefined || deps === undefined || prev.length !== deps.length || prev.some((value, index) => !Object.is(value, deps[index]))
+        if (changed) {
+          depsSlots[i] = deps
+          queued.push(fn)
+        }
+      },
+      useCallback: (fn, deps) => {
+        const i = callbackCursor
+        callbackCursor += 1
+        const prev = callbackSlots[i]
+        const changed = prev === undefined || !prev || deps === undefined || prev.deps.length !== deps.length || prev.deps.some((value, index) => !Object.is(value, deps[index]))
+        if (changed) callbackSlots[i] = { fn, deps: deps ?? [] }
+        return callbackSlots[i].fn
+      },
+      useRef: (initial) => {
+        const i = refCursor
+        refCursor += 1
+        if (!(i in refSlots)) refSlots[i] = { current: typeof initial === 'function' ? initial() : initial }
+        return refSlots[i]
+      },
+    }
+    const fetchImpl = async (url) => {
+      calls.push(String(url))
+      if (String(url).endsWith('/update')) {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return {
+              ok: true, current: pkg.version, latest: '9.9.9', hasUpdate: true,
+              url: 'https://www.npmjs.com/package/dsh-meta-memory', announcements: [],
+            }
+          },
+        }
+      }
+      return { ok: true, status: 200, async json() { return overview } }
+    }
+    const mod = loadClient({
+      localStorage: store,
+      fetch: fetchImpl,
+      AbortController,
+      setTimeout: (fn, delay) => {
+        timerId += 1
+        timers.push({ id: timerId, fn, delay: Number(delay) || 0, cleared: false })
+        return timerId
+      },
+      clearTimeout: (id) => {
+        const found = timers.find((timer) => timer.id === id)
+        if (found) found.cleared = true
+      },
+      navigator: { clipboard: { writeText: async () => {} } },
+    })
+    const plugin = mod.factory(() => react)
+    const { ctx, registrations } = makeCtx()
+    plugin.apply(ctx)
+    const component = registrations.find((entry) => entry.options.name === 'conversation.session.header.utilities').component
+    const render = () => {
+      stateCursor = 0
+      effectCursor = 0
+      callbackCursor = 0
+      refCursor = 0
+      const tree = component({
+        t: (key) => key,
+        open: () => {},
+        sessionId: 'sess-1',
+        useSessions: (selector) => selector({ byId: { 'sess-1': { blank: false, cwd: 'E:/demo/project' } } }),
+      })
+      const effects = queued
+      queued = []
+      for (const fn of effects) fn()
+      return tree
+    }
+    return {
+      calls,
+      timers,
+      renderSettled: async () => {
+        render()
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        render()
+        render()
+      },
+    }
+  }
+
+  const recentStore = makeStore({ mode: '7', lastCheckedAt: Date.now() - DAY, lastResult: null, lastAnnouncements: [] })
+  const recent = mountHeader(recentStore)
+  await recent.renderSettled()
+  assert.equal(recent.calls.some((url) => url.endsWith('/update')), false, '周期未到期时不自动联网检查')
+  const nextTimer = recent.timers.find((timer) => !timer.cleared && timer.delay > 5 * DAY)
+  assert.ok(nextTimer, '按剩余时间安排下一次自动检查')
+  assert.ok(nextTimer.delay >= 6 * DAY - 60000 && nextTimer.delay <= 6 * DAY, '剩余周期按上次检查时间计算')
+
+  const dueStore = makeStore({ mode: '7', lastCheckedAt: Date.now() - 8 * DAY, lastResult: null, lastAnnouncements: [] })
+  const due = mountHeader(dueStore)
+  await due.renderSettled()
+  assert.equal(due.calls.filter((url) => url.endsWith('/update')).length, 1, '周期到期后自动检测更新一次')
+  const refreshed = JSON.parse(dueStore.getItem('dsh-meta-memory:update-check'))
+  assert.ok(refreshed.lastCheckedAt > Date.now() - DAY, '自动检测后刷新上次检查时间')
+  assert.equal(refreshed.lastResult?.hasUpdate, true, '自动检测结果保存到本地供设置页展示')
+  const followingTimer = due.timers.find((timer) => !timer.cleared && timer.delay > 6 * DAY)
+  assert.ok(followingTimer, '自动检测完成后安排下一周期')
+  assert.ok(followingTimer.delay >= 7 * DAY - 60000 && followingTimer.delay <= 7 * DAY)
+
+  const offStore = makeStore({ mode: 'off', lastCheckedAt: Date.now() - 30 * DAY, lastResult: null, lastAnnouncements: [] })
+  const off = mountHeader(offStore)
+  await off.renderSettled()
+  assert.equal(off.calls.some((url) => url.endsWith('/update')), false, '关闭自动检查后不联网检测')
+  assert.equal(off.timers.some((timer) => !timer.cleared && timer.delay > DAY), false, '关闭自动检查后不安排周期定时器')
+
+  const startupStore = makeStore({ mode: 'startup', lastCheckedAt: Date.now() - 1000, lastResult: null, lastAnnouncements: [] })
+  const firstLaunch = mountHeader(startupStore)
+  await firstLaunch.renderSettled()
+  assert.equal(firstLaunch.calls.filter((url) => url.endsWith('/update')).length, 1, '每次启动即使上次刚检查也会再检查一次')
+  const secondLaunch = mountHeader(startupStore)
+  await secondLaunch.renderSettled()
+  assert.equal(secondLaunch.calls.filter((url) => url.endsWith('/update')).length, 1, '重新启动 DSH 后再次检查一次')
 })
 
 test('渲染冒烟：接手 / 目录详情 / 空态 / 加载 / 错误 / 不可读 / 待整理 / 已关闭都不抛错', () => {
@@ -1353,7 +1574,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.ok(menuJson.includes('menu.tidy'), '提供复制整理提示词按钮')
   assert.ok(menuJson.includes('menu.statusReady'), '状态行显示已启用条目数')
   assert.equal(find(menu, (node) => node.props?.className === 'fm-hmenu-status-dot')[0].props['data-state'], 'ready')
-  assert.ok(source.includes('tidyPrompt(tr, activeWorkspace, reviewLabels)'), '复制整理提示词时使用当前语言与可读原因')
+  assert.ok(source.includes('tidyPrompt(tr, activeWorkspace, reviewLabels, status.memoryStyle)'), '复制整理提示词时使用当前语言、可读原因与记忆风格')
 
   // 动态颜文字空闲轮换：按长短节奏脚本切换，相邻表情只改一个部位
   storage.set('dsh-meta-memory:ui-global', JSON.stringify({ statusDisplay: 'kaomoji' }))
@@ -1538,9 +1759,21 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.equal(collapsedToggle[0].props['aria-expanded'], 'false')
   assert.equal(collapsedToggle[0].props['aria-label'], 'hub.attentionExpand')
   assert.ok(textOf(collapsedQueue[0]).includes('hub.attentionTitle'), '折叠后仍能看到待整理清单标题')
-  const expandedQueueTree = renderMain({ 1: attentionCatalog })
-  assert.equal(find(expandedQueueTree, (node) => node.props?.className === 'fm-queue-row').length, 1, '默认展开待整理清单')
+  const expandedQueueTree = renderMain({ 1: attentionCatalog, 6: { query: '', filter: 'all', sort: 'default', attentionOpen: true } })
+  assert.equal(find(expandedQueueTree, (node) => node.props?.className === 'fm-queue-row').length, 1, '显式展开待整理清单')
   assert.equal(find(expandedQueueTree, (node) => node.props?.className === 'fm-queue-toggle')[0].props['aria-expanded'], 'true')
+  const defaultQueueTree = renderMain({ 1: attentionCatalog })
+  assert.equal(find(defaultQueueTree, (node) => node.props?.className === 'fm-queue-toggle')[0].props['aria-expanded'], 'false', '待整理清单默认折叠，不再每次打开都展开')
+  assert.ok(source.includes('HUB_VIEW_KEY') && source.includes('writeHubViewPrefs'), '总控折叠与提醒偏好持久化到 localStorage')
+  assert.ok(JSON.stringify(collapsedQueueTree).includes('hub.attentionRestForever') && JSON.stringify(collapsedQueueTree).includes('hub.attentionRestLabel'), '待整理清单提供收起后提醒方式选择')
+  assert.ok(source.includes("attentionRest === 'forever' ? 0 : Number(attentionRest)") && source.includes('Date.now() + days * DAY_MS'), '收起时按天设置 snooze 截止时间')
+  const snoozedQueueTree = renderMain({ 1: attentionCatalog, 6: { query: '', filter: 'all', sort: 'default', attentionOpen: false, attentionRest: '1', attentionSnoozeUntil: Date.now() + 3600000 } })
+  assert.equal(find(snoozedQueueTree, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue')).length, 0, '设置 1 天内不显示后，待整理清单在期限内隐藏')
+  assert.ok(source.includes('.fm-queue-main{padding:7px 8px;margin:0;'), '待整理清单不再用负 margin，避免左侧被折叠容器裁切')
+  assert.ok(source.includes('.fm-btn.primary.done,.fm-btn.primary.done:hover:not(:disabled)') && source.includes('background:var(--fm-accent-soft)'), '主按钮复制完成态保留可读文字，不再纯蓝无字')
+  assert.ok(source.includes(':is(div,main):has(> .fm-root) > .fm-root') && source.includes('overflow-y:auto'), '宿主插槽包装层也能让面板撑满并纵向滚动')
+  assert.ok(source.includes('prefetchWorkspaceOverview') && source.includes('peekWorkspaceOverview') && source.includes('rememberWorkspaceOverview'), '总控悬停预取概览并缓存，点击项目可直接显示')
+  assert.ok(JSON.stringify(collapsedQueueTree).includes('onMouseEnter') || source.includes('prefetchWorkspaceOverview(path)'), '项目入口悬停/聚焦时预取概览')
 
   // 公告栏默认收起，只折叠公告内容，版本更新区与检测更新按钮始终保留
   const annState = { ok: true, current: '1.2.3', items: [{ id: '1.2.3', version: '1.2.3', date: '2026-12-20', title: { zh: '标题' }, body: { zh: '正文' } }] }
@@ -1726,16 +1959,16 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   hubBase.length = 40
   hubBase[1] = { ok: true, projects: [], status: overview.status, habits: { enabled: true, exists: true, chars: 8 } }
   hubBase[10] = 'settings'
-  hubBase[21] = true
-  hubBase[22] = false
-  hubBase[23] = true
-  hubBase[24] = '- 偏好中文'
-  hubBase[25] = '- 偏好中文'
-  hubBase[26] = 'hab-rev-1'
-  hubBase[27] = false
-  hubBase[28] = ''
-  hubBase[29] = ''
+  hubBase[24] = true
+  hubBase[25] = false
+  hubBase[26] = true
+  hubBase[27] = '- 偏好中文'
+  hubBase[28] = '- 偏好中文'
+  hubBase[29] = 'hab-rev-1'
   hubBase[30] = false
+  hubBase[31] = ''
+  hubBase[32] = ''
+  hubBase[33] = false
   const hubTree = renderMain(hubBase)
   const manager = find(hubTree, (node) => node.props?.className?.includes('fm-habits-manager'))
   assert.equal(manager.length >= 1, true, '全局设置包含用户习惯管理面板')
@@ -1756,7 +1989,7 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
     habits: { enabled: false, exists: false, chars: 0 },
     projectSettings: {
       version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '',
-      captureMode: 'standard', autoHabits: true, autoEvolve: true, memoryLimitChars: 8000, exists: true,
+      captureMode: 'standard', memoryStyle: 'classical', autoHabits: true, autoEvolve: true, memoryLimitChars: 8000, exists: true,
     },
     projectHabits: { enabled: true, exists: true, chars: 12 },
   }
@@ -1800,12 +2033,15 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
   const tree = main({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key), sessionId: 'sess-1' })
 
   const projectCard = find(tree, (node) => node.props?.className?.includes('fm-project-habits'))
-  assert.equal(projectCard.length, 1, '项目设置页新增独立的习惯与自进化卡片')
+  assert.equal(projectCard.length, 1, '项目设置页新增独立的习惯与记忆更新卡片')
   const projectText = JSON.stringify(projectCard[0])
   assert.ok(projectText.includes('settings.projectHabits'))
   assert.ok(projectText.includes('settings.projectAutoHabits') && projectText.includes('settings.projectAutoEvolve'))
   assert.ok(projectText.includes('settings.projectMemoryLimit') && projectText.includes('settings.projectMemoryLimitHint'))
   assert.ok(projectText.includes('settings.habitsStoreOn'), '项目习惯徽标读取项目习惯字数')
+  const settingsText = JSON.stringify(tree)
+  assert.ok(settingsText.includes('settings.memoryStyle') && settingsText.includes('settings.memoryStyleClassical') && settingsText.includes('settings.memoryStyleStructured') && settingsText.includes('settings.memoryStyleNarrative') && settingsText.includes('settings.memoryStyleAction'), '项目设置页展示六种记忆风格选项')
+  assert.ok(settingsText.includes('fm-style-example-text') && settingsText.includes('settings.memoryStyleExampleClassical'), '项目设置页显示当前记忆风格的写入示例')
   const managers = find(tree, (node) => node.props?.className?.includes('fm-habits-manager'))
   const projectManager = managers.find((node) => node.props?.['data-scope'] === 'project')
   assert.ok(projectManager, '项目设置页挂载 scope=project 的习惯管理面板')
@@ -1904,15 +2140,17 @@ test('DeepSeek 输入框桥接：提示词优先填入并聚焦当前输入框�
     inputActions: { setDraft: (text) => first.writes.push(text) },
   })
   const tidyButtons1 = first.find(first.renderSettings(regs1), (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-tidy-btn'))
-  assert.equal(tidyButtons1.length, 4, '整理提示词卡片保留四个按钮')
+  assert.equal(tidyButtons1.length, 6, '记忆维护卡片包含 1 个智能维护主按钮和 5 个手动专项按钮')
   await tidyButtons1[0].props.onClick()
   assert.equal(first.writes.length, 1, '提示词应通过官方 inputActions.setDraft 写入输入框')
-  assert.ok(first.writes[0].includes('tidy.genericPrompt'), '填入的是完整整理提示词')
+  assert.ok(first.writes[0].includes('tidy.genericPrompt'), '智能维护入口填入完整维护提示词')
   assert.equal(first.clipboard.length, 1, '填入同时保留剪贴板副本作为兜底')
   assert.equal(first.focusCalls.length >= 1, true, '写入后聚焦输入框')
   assert.equal(first.scrollCalls.length >= 1, true, '写入后把输入框滚动到视口内')
   first.flushFrame()
   assert.equal(first.focusCalls.length >= 2, true, '下一帧再次聚焦，等待编辑器完成重渲染')
+  await tidyButtons1[2].props.onClick()
+  assert.ok(first.writes[1].includes('tidy.promptDistill'), '手动指定动作里的蒸馏模板可独立填入')
 
   // 场景二：已有草稿追加，不覆盖用户正在写的内容
   const second = makeHarness()
@@ -1965,7 +2203,7 @@ test('DeepSeek 输入框桥接：提示词优先填入并聚焦当前输入框�
   await healthButton[0].props.onClick()
   assert.equal(fourth.clipboard.length, 1, '复制整理提示词仍写入剪贴板')
   assert.equal(fourth.writes.length, 0, '复制整理提示词不再调用宿主 inputActions.setDraft，避免触发空白页')
-  assert.ok(source.includes('findComposerInput(bridge.sessionId)') && source.includes('!isNodeVisible(editor)'), '输入框不可见时不写入宿主编辑器')
+  assert.ok(source.includes('hostComposerLookup(bridge.sessionId)') && source.includes('!isNodeVisible(editor)'), '输入框不可见时不写入宿主编辑器')
 })
 
 test('界面反馈修复：刷新至少展示一次转圈反馈，文字切换与开关对齐稳定', () => {
@@ -1998,7 +2236,7 @@ test('反馈修复：规则卡片单作用域默认收起、下拉左对齐、�
   assert.equal(source.includes("toggleRow('neuralFlow'"), false, '全局设置不再保留神经流开关')
   assert.equal(zh['overview.decayTitle'], '记忆新鲜度')
   assert.equal(en['overview.decayTitle'], 'Memory freshness')
-  assert.equal(zh['settings.tidyPrompt'], '提示词')
-  assert.equal(en['settings.tidyPrompt'], 'Prompts')
+  assert.equal(zh['settings.tidyPrompt'], '记忆维护')
+  assert.equal(en['settings.tidyPrompt'], 'Memory maintenance')
   assert.equal(zh['settings.rulesHide'], '收起内容')
 })

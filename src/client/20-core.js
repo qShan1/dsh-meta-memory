@@ -17,6 +17,86 @@
       return hit !== null && typeof hit === 'object' ? hit : null
     }
 
+    // 总控切项目时直接用最近一次概览打底，再后台静默刷新；悬停/聚焦卡片时提前预取。
+    const WORKSPACE_OVERVIEW_CACHE = new Map()
+    const WORKSPACE_OVERVIEW_INFLIGHT = new Map()
+    function rememberWorkspaceOverview(workspace, overview) {
+      const key = normalizedWorkspacePath(workspace)
+      if (key === '' || overview === null || typeof overview !== 'object') return
+      try {
+        WORKSPACE_OVERVIEW_CACHE.delete(key)
+        WORKSPACE_OVERVIEW_CACHE.set(key, overview)
+        while (WORKSPACE_OVERVIEW_CACHE.size > 12) {
+          const oldest = WORKSPACE_OVERVIEW_CACHE.keys().next().value
+          WORKSPACE_OVERVIEW_CACHE.delete(oldest)
+        }
+      } catch { /* 忽略缓存异常 */ }
+    }
+    function peekWorkspaceOverview(workspace) {
+      const key = normalizedWorkspacePath(workspace)
+      if (key === '') return null
+      const hit = WORKSPACE_OVERVIEW_CACHE.get(key)
+      return hit !== null && typeof hit === 'object' ? hit : null
+    }
+    function prefetchWorkspaceOverview(workspace) {
+      const key = normalizedWorkspacePath(workspace)
+      if (key === '') return
+      const cached = peekWorkspaceOverview(workspace)
+      if (cached !== null) return
+      const running = WORKSPACE_OVERVIEW_INFLIGHT.get(key)
+      if (running !== undefined) return
+      let task
+      try {
+        task = request(`${API}/overview?workspace=${encodeURIComponent(workspace)}`, 15000)
+      } catch {
+        return
+      }
+      const guarded = Promise.resolve(task)
+        .then((data) => {
+          if (data !== null && typeof data === 'object') rememberWorkspaceOverview(workspace, data)
+          return data
+        })
+        .catch(() => null)
+        .finally(() => { WORKSPACE_OVERVIEW_INFLIGHT.delete(key) })
+      WORKSPACE_OVERVIEW_INFLIGHT.set(key, guarded)
+    }
+
+    function normalizeAttentionRest(value) {
+      const key = String(value ?? 'forever')
+      return ATTENTION_REST_OPTIONS.includes(key) ? key : 'forever'
+    }
+    function normalizeHubViewPrefs(raw) {
+      const value = raw !== null && typeof raw === 'object' ? raw : {}
+      const until = Number(value.attentionSnoozeUntil)
+      return {
+        attentionOpen: value.attentionOpen === true,
+        attentionRest: normalizeAttentionRest(value.attentionRest),
+        attentionSnoozeUntil: Number.isFinite(until) && until > 0 ? until : 0,
+      }
+    }
+    function readHubViewPrefs() {
+      try {
+        if (typeof localStorage === 'undefined') return normalizeHubViewPrefs(null)
+        const raw = localStorage.getItem(HUB_VIEW_KEY)
+        const prefs = normalizeHubViewPrefs(raw ? JSON.parse(raw) : null)
+        if (prefs.attentionSnoozeUntil > 0 && prefs.attentionSnoozeUntil <= Date.now()) {
+          const expired = { ...prefs, attentionSnoozeUntil: 0 }
+          localStorage.setItem(HUB_VIEW_KEY, JSON.stringify(expired))
+          return expired
+        }
+        return prefs
+      } catch {
+        return normalizeHubViewPrefs(null)
+      }
+    }
+    function writeHubViewPrefs(patch) {
+      const next = normalizeHubViewPrefs({ ...readHubViewPrefs(), ...(patch ?? {}) })
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(HUB_VIEW_KEY, JSON.stringify(next))
+      } catch { /* 存储不可用时只在当前会话生效 */ }
+      return next
+    }
+
     /** 全局状态按钮显示方式：同一浏览器里的所有项目共享；默认固定显示「元记忆」。 */
     function useGlobalStatusDisplay() {
       const [value, setValue] = useState(() => readGlobalUiPrefs().statusDisplay)

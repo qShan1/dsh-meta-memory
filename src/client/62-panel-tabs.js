@@ -56,7 +56,7 @@
           ),
           h('div', { className: 'fm-health-actions' },
             copyButton('healthPrompt', t('health.copyPrompt'), '', () => handleCopy(
-              tidyPrompt(t, overview.workspace ?? workspace, labels), 'healthPrompt', 'toast.promptCopied',
+              tidyPrompt(t, overview.workspace ?? workspace, labels, overview.projectSettings?.memoryStyle), 'healthPrompt', 'toast.promptCopied',
             ), 'primary'),
           ),
           h('div', { className: 'fm-health-hint' }, t('health.copyHint')),
@@ -150,7 +150,7 @@
           ],
           onOpenItem: openDecayItem,
           onCopy: () => handleCopy(
-            tidyPrompt(t, overview.workspace ?? workspace, [t('overview.decayOverdue', { days: latestAge })]),
+            tidyPrompt(t, overview.workspace ?? workspace, [t('overview.decayOverdue', { days: latestAge })], overview.projectSettings?.memoryStyle),
             'decayPrompt',
             'toast.promptCopied',
           ),

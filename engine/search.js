@@ -4,6 +4,7 @@
 
 import { clearMemoryCache, readMemory } from './store.js'
 import { Bm25Index, idfOf, tokenizeForSearch } from './bm25.js'
+import { parseBoundaryMeta } from './boundaries.js'
 
 const indexCache = new WeakMap()
 const resultCache = new WeakMap()
@@ -83,7 +84,7 @@ function queryTokensOf(normalized) {
 
 function excerpt(doc, anchors) {
   if (doc.flat === undefined) {
-    doc.flat = doc.section.body.replace(/\s+/g, ' ').trim()
+    doc.flat = (doc.cleanBody ?? doc.section.body).replace(/\s+/g, ' ').trim()
     doc.flatLower = normalizeSearch(doc.flat)
   }
   const flat = doc.flat
@@ -107,14 +108,20 @@ function excerpt(doc, anchors) {
 
 /** 构建派生索引：BM25 语料统计与词频；标题重复两次以保留标题优先，不落盘。 */
 function buildIndex(memory) {
-  const docs = memory.sections.map((section) => ({
-    section,
-    normTitle: normalizeSearch(section.title),
-    normBody: normalizeSearch(section.body),
-    flat: undefined,
-    flatLower: undefined,
-    idHay: undefined,
-  }))
+  const docs = memory.sections.map((section) => {
+    const boundary = parseBoundaryMeta(section.body)
+    return {
+      section,
+      kind: boundary.kind,
+      appliesTo: boundary.appliesTo,
+      cleanBody: boundary.content,
+      normTitle: normalizeSearch(section.title),
+      normBody: normalizeSearch(boundary.content),
+      flat: undefined,
+      flatLower: undefined,
+      idHay: undefined,
+    }
+  })
   const docsTokens = docs.map((doc) => {
     const titleTokens = tokenizeForSearch(doc.normTitle)
     const bodyTokens = tokenizeForSearch(doc.normBody)
@@ -157,7 +164,7 @@ export function searchMemory(root, query, top = 5) {
   let pool = candidates
   if (identifiers.length > 0) {
     pool = candidates.filter(({ doc }) => {
-      if (doc.idHay === undefined) doc.idHay = identifierHay(`${doc.section.title}\n${doc.section.body}`)
+      if (doc.idHay === undefined) doc.idHay = identifierHay(`${doc.section.title}\n${doc.cleanBody ?? doc.section.body}`)
       return identifiers.every((identifier) => identifierPattern(identifier)?.test(doc.idHay) ?? false)
     })
     if (pool.length === 0) {
@@ -186,6 +193,8 @@ export function searchMemory(root, query, top = 5) {
     score: Number(match.score.toFixed(2)),
     excerpt: excerpt(match.doc, anchors),
     lines: match.doc.section.lines,
+    kind: match.doc.kind,
+    appliesTo: match.doc.appliesTo,
   }))
   if (cache.size >= MAX_RESULTS) cache.delete(cache.keys().next().value)
   cache.set(cacheKey, items)

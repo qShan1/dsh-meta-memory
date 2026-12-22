@@ -9,7 +9,12 @@
       const [refreshing, setRefreshing] = useState(false)
       const [error, setError] = useState('')
       const [selected, setSelected] = useState('')
-      const [viewPrefs, setViewPrefs] = useState(null)
+      const [viewPrefs, setViewPrefs] = useState(() => ({
+        ...readHubViewPrefs(),
+        query: '',
+        filter: 'all',
+        sort: 'default',
+      }))
       const [copiedKey, setCopiedKey] = useState('')
       const [refreshNote, setRefreshNote] = useState(null)
       const [prefs, updatePrefs, resetPrefs] = useUiPrefs(selected)
@@ -203,17 +208,29 @@
       const globalNeuralFlow = viewPrefs !== null && typeof viewPrefs === 'object' && typeof viewPrefs.neuralFlow === 'boolean'
         ? viewPrefs.neuralFlow
         : readGlobalUiPrefs().neuralFlow !== false
-      const prefsView = viewPrefs !== null && typeof viewPrefs === 'object'
-        ? {
-          query: typeof viewPrefs.query === 'string' ? viewPrefs.query : '',
-          filter: typeof viewPrefs.filter === 'string' ? viewPrefs.filter : 'all',
-          sort: typeof viewPrefs.sort === 'string' ? viewPrefs.sort : 'default',
-          attentionOpen: viewPrefs.attentionOpen !== false,
-          statusDisplay: globalStatusDisplay,
-          neuralFlow: globalNeuralFlow,
-        }
-        : { query: '', filter: 'all', sort: 'default', attentionOpen: true, statusDisplay: globalStatusDisplay, neuralFlow: globalNeuralFlow }
-      const updateViewPrefs = (patch) => setViewPrefs({ ...prefsView, ...patch })
+      const hubPrefs = normalizeHubViewPrefs(viewPrefs)
+      const prefsView = {
+        query: typeof viewPrefs?.query === 'string' ? viewPrefs.query : '',
+        filter: typeof viewPrefs?.filter === 'string' ? viewPrefs.filter : 'all',
+        sort: typeof viewPrefs?.sort === 'string' ? viewPrefs.sort : 'default',
+        attentionOpen: hubPrefs.attentionOpen,
+        attentionRest: hubPrefs.attentionRest,
+        attentionSnoozeUntil: hubPrefs.attentionSnoozeUntil,
+        statusDisplay: globalStatusDisplay,
+        neuralFlow: globalNeuralFlow,
+      }
+      const updateViewPrefs = (patch) => setViewPrefs((prev) => {
+        const base = prev !== null && typeof prev === 'object'
+          ? prev
+          : { ...normalizeHubViewPrefs(null), query: '', filter: 'all', sort: 'default' }
+        const next = { ...base, ...(patch ?? {}) }
+        writeHubViewPrefs({
+          attentionOpen: next.attentionOpen === true,
+          attentionRest: normalizeAttentionRest(next.attentionRest),
+          attentionSnoozeUntil: Number(next.attentionSnoozeUntil) > 0 ? Number(next.attentionSnoozeUntil) : 0,
+        })
+        return next
+      })
       const updateGlobalStatusDisplay = (value) => {
         const next = normalizeStatusDisplay(value)
         writeGlobalUiPrefs({ ...readGlobalUiPrefs(), statusDisplay: next })

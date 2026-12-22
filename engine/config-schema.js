@@ -54,7 +54,7 @@ const FIELD_SPECS = [
     type: 'boolean',
     default: false,
     volatile: true,
-    description: '自进化：提示智能体在合适时机整理并更新记忆',
+    description: '会话中自动更新记忆：写入时提示查重、同主题就地合并；仅当记忆债务累积并满足新增写入与冷却条件时提示维护（非后台任务）',
   },
   {
     key: 'memoryLimitChars',
@@ -64,7 +64,7 @@ const FIELD_SPECS = [
     max: 100000,
     step: 1000,
     volatile: true,
-    description: '记忆瘦身上限（字符）：超过时提示智能体在任务结束后压缩整理；0 表示不限制（默认关闭）',
+    description: '记忆维护上限（字符）：超过时记为记忆债务，满足触发条件后提示压缩整理；0 表示不限制（默认关闭）',
   },
   {
     key: 'subagentMode',

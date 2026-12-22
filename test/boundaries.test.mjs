@@ -1,0 +1,189 @@
+// 记忆边界：内容类型、结构元信息、访问说明与工具/检索联动测试。
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  APPLIES_TO_LIMIT, MEMORY_KINDS, applyBoundaryMeta, cleanAppliesTo, formatBoundaryMeta,
+  memoryBoundaryInstruction, memoryKindLabel, normalizeMemoryKind, parseBoundaryMeta,
+} from '../engine/boundaries.js'
+import { toolList, toolRead, toolSearch, toolUpdate } from '../engine/actions.js'
+import { buildBlock } from '../plugins/inject.js'
+
+test('记忆边界：类型归一化与解释', () => {
+  assert.deepEqual([...MEMORY_KINDS], ['fact', 'decision', 'preference', 'constraint', 'task'])
+  assert.equal(normalizeMemoryKind('决策'), 'decision')
+  assert.equal(normalizeMemoryKind('Decision'), 'decision')
+  assert.equal(normalizeMemoryKind('决定'), 'decision')
+  assert.equal(normalizeMemoryKind('约束'), 'constraint')
+  assert.equal(normalizeMemoryKind('下一步'), 'task')
+  assert.equal(normalizeMemoryKind('unknown'), '')
+  assert.equal(memoryKindLabel('decision', 'zh'), '决策')
+  assert.equal(memoryKindLabel('decision', 'en'), 'decision')
+  assert.equal(memoryKindLabel('', 'zh'), '')
+  assert.equal(cleanAppliesTo('  仅\n 当前   项目 '), '仅 当前 项目')
+  assert.equal(Array.from(cleanAppliesTo('长'.repeat(100))).length, APPLIES_TO_LIMIT)
+  assert.ok(memoryBoundaryInstruction().includes('PROJECT_MEMORY.md'))
+  assert.ok(memoryBoundaryInstruction().includes('AGENTS.md'))
+  assert.ok(memoryBoundaryInstruction().includes('事实/决策/偏好/约束/任务'))
+})
+
+test('记忆边界：元信息解析兼容中英文与旧条目', () => {
+  const zh = parseBoundaryMeta('> 类型：决策｜适用：当前项目\n\n- 周会固定在周四下午。')
+  assert.equal(zh.hasMeta, true)
+  assert.equal(zh.kind, 'decision')
+  assert.equal(zh.appliesTo, '当前项目')
+  assert.equal(zh.content, '- 周会固定在周四下午。')
+  const en = parseBoundaryMeta('> Kind: constraint | Applies: v2+\n- 必须跑回归。')
+  assert.equal(en.kind, 'constraint')
+  assert.equal(en.appliesTo, 'v2+')
+  assert.equal(en.content, '- 必须跑回归。')
+  const bold = parseBoundaryMeta('**类型：偏好**\n- 先给结论。')
+  assert.equal(bold.kind, 'preference')
+  assert.equal(bold.appliesTo, '')
+  const legacy = parseBoundaryMeta('- 旧条目没有元信息。')
+  assert.equal(legacy.hasMeta, false)
+  assert.equal(legacy.kind, '')
+  assert.equal(legacy.content, '- 旧条目没有元信息。')
+  assert.equal(formatBoundaryMeta({ kind: 'task', appliesTo: '本周', language: 'zh' }), '> 类型：任务｜适用：本周')
+  assert.equal(formatBoundaryMeta({ kind: 'task', language: 'en' }), '> Kind: task')
+  assert.equal(formatBoundaryMeta({ kind: 'invalid' }), '')
+})
+
+test('记忆边界：写入时补上、更新或清除元信息', () => {
+  const created = applyBoundaryMeta('- 周会固定在周四下午。', { kind: 'decision', appliesTo: '当前项目', language: 'zh' })
+  assert.equal(created.ok, true)
+  assert.equal(created.body, '> 类型：决策｜适用：当前项目\n- 周会固定在周四下午。')
+  const replaced = applyBoundaryMeta(created.body, { kind: 'constraint', appliesTo: '仅旧版本', language: 'zh' })
+  assert.equal(replaced.body, '> 类型：约束｜适用：仅旧版本\n- 周会固定在周四下午。')
+  const onlyApplies = applyBoundaryMeta(created.body, { appliesTo: '仅本周', language: 'zh' })
+  assert.equal(onlyApplies.ok, true)
+  assert.equal(onlyApplies.kind, 'decision')
+  assert.equal(onlyApplies.appliesTo, '仅本周')
+  const cleared = applyBoundaryMeta(onlyApplies.body, { appliesTo: '' })
+  assert.equal(cleared.ok, true)
+  assert.equal(cleared.appliesTo, '')
+  assert.equal(cleared.body, '> 类型：决策\n- 周会固定在周四下午。')
+  const kindOnly = applyBoundaryMeta(onlyApplies.body, { kind: 'decision' })
+  assert.equal(kindOnly.appliesTo, '仅本周', '未传 appliesTo 时保留原适用条件')
+  const noKind = applyBoundaryMeta('- 没有标记的新条目。', { appliesTo: '当前项目' })
+  assert.equal(noKind.ok, false)
+  assert.ok(noKind.message.includes('kind'))
+  const tooLong = applyBoundaryMeta('- 新条目。', { kind: 'fact', appliesTo: '长'.repeat(APPLIES_TO_LIMIT + 1) })
+  assert.equal(tooLong.ok, false)
+  const untouched = applyBoundaryMeta('- 旧条目。', {})
+  assert.equal(untouched.ok, true)
+  assert.equal(untouched.body, '- 旧条目。')
+  assert.equal(untouched.kind, '')
+})
+
+test('记忆边界：工具列表、读取与检索返回类型和适用条件，旧条目仍兼容', async () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'dfm-boundary-'))
+  try {
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), [
+      '# 项目记忆',
+      '',
+      '## 接手',
+      '',
+      '- 下一步　完成导出。',
+      '',
+      '## 决定',
+      '',
+      '> 类型：决策｜适用：当前项目',
+      '',
+      '- 周会固定在周四下午，会议室在三楼。',
+      '',
+      '## 旧规则',
+      '',
+      '- 提交前先自查，不写元信息的旧条目也要能读。',
+      '',
+    ].join('\n'), 'utf8')
+
+    const listed = toolList(workspace)
+    assert.equal(listed.ok, true)
+    const decisionItem = listed.items.find((item) => item.title === '决定')
+    assert.equal(decisionItem.kind, 'decision')
+    assert.equal(decisionItem.appliesTo, '当前项目')
+    assert.ok(listed.message.includes('【决策·当前项目】决定'), '列表展示类型与适用条件')
+    const legacyItem = listed.items.find((item) => item.title === '旧规则')
+    assert.equal(legacyItem.kind, '')
+    assert.ok(listed.message.includes('旧规则'), '旧条目没有类型标记仍正常列出')
+
+    const read = toolRead(workspace, { title: '决定' })
+    assert.equal(read.ok, true)
+    assert.equal(read.kind, 'decision')
+    assert.equal(read.appliesTo, '当前项目')
+    assert.ok(read.content.includes('周会固定在周四下午'))
+
+    const found = toolSearch(workspace, { query: '周会' })
+    assert.equal(found.ok, true)
+    assert.equal(found.items[0].title, '决定')
+    assert.equal(found.items[0].kind, 'decision')
+    assert.equal(found.items[0].appliesTo, '当前项目')
+    assert.ok(found.message.includes('【决策·当前项目】'), '检索结果展示类型')
+    assert.equal(found.items[0].excerpt.includes('类型：'), false, '摘要不重复元信息行')
+
+    const legacyFound = toolSearch(workspace, { query: '自查' })
+    assert.equal(legacyFound.items[0].title, '旧规则')
+    assert.equal(legacyFound.items[0].kind, '')
+
+    const saved = await toolUpdate(workspace, {
+      title: '约束', body: '- 回归测试通过前不发布。', mode: 'upsert', kind: 'constraint', appliesTo: '当前项目',
+    })
+    assert.equal(saved.ok, true)
+    assert.equal(saved.kind, 'constraint')
+    assert.equal(saved.appliesTo, '当前项目')
+    const savedRead = toolRead(workspace, { title: '约束' })
+    assert.ok(savedRead.content.startsWith('> 类型：约束｜适用：当前项目'))
+    assert.equal(savedRead.kind, 'constraint')
+
+    const kindOnly = await toolUpdate(workspace, { title: '约束', kind: 'decision' })
+    assert.equal(kindOnly.ok, true)
+    assert.equal(kindOnly.kind, 'decision')
+    assert.equal(kindOnly.appliesTo, '当前项目', '只改 kind 时保留原适用条件')
+    const afterKind = toolRead(workspace, { title: '约束' })
+    assert.equal(afterKind.kind, 'decision')
+    assert.equal(afterKind.appliesTo, '当前项目')
+    assert.ok(afterKind.content.includes('回归测试通过前不发布'), '只改 kind 时保留原正文')
+    assert.ok(afterKind.content.startsWith('> 类型：决策｜适用：当前项目'))
+
+    const clearedApplies = await toolUpdate(workspace, { title: '约束', appliesTo: '' })
+    assert.equal(clearedApplies.ok, true, '已有类型标记时允许只清空 appliesTo')
+    assert.equal(clearedApplies.kind, 'decision')
+    assert.equal(clearedApplies.appliesTo, '')
+    const afterClear = toolRead(workspace, { title: '约束' })
+    assert.equal(afterClear.content.startsWith('> 类型：决策\n- 回归测试通过前不发布'), true, '清除 appliesTo 不改正文')
+    assert.equal(afterClear.kind, 'decision')
+
+    const rewriteBody = await toolUpdate(workspace, { title: '约束', body: '- 新正文。', kind: 'constraint', appliesTo: '仅测试' })
+    assert.equal(rewriteBody.ok, true)
+    const rewriteBodyOnly = await toolUpdate(workspace, { title: '约束', body: '- 再次重写正文。', kind: 'constraint' })
+    assert.equal(rewriteBodyOnly.ok, true)
+    assert.equal(rewriteBodyOnly.appliesTo, '仅测试', '重写正文但未传 appliesTo 时保留原适用条件')
+    assert.ok(toolRead(workspace, { title: '约束' }).content.includes('再次重写正文'))
+
+    const emptyUpdate = await toolUpdate(workspace, { title: '约束' })
+    assert.equal(emptyUpdate.ok, false)
+
+    const legacySaved = await toolUpdate(workspace, { title: '旧条目', body: '- 没有类型标记。' })
+    assert.equal(legacySaved.ok, true)
+    const legacyApplies = await toolUpdate(workspace, { title: '旧条目', appliesTo: '当前项目' })
+    assert.equal(legacyApplies.ok, false, '旧条目没有类型标记时不能只改 appliesTo')
+    assert.ok(legacyApplies.message.includes('kind'))
+
+    const badKind = await toolUpdate(workspace, { title: '约束', body: '- 内容', kind: 'unknown' })
+    assert.equal(badKind.ok, false)
+    assert.ok(badKind.message.includes('kind'))
+    const badAppend = await toolUpdate(workspace, { title: '约束', body: '- 追加', mode: 'append', kind: 'constraint' })
+    assert.equal(badAppend.ok, false)
+    assert.ok(badAppend.message.includes('append'))
+
+    const block = buildBlock(workspace, { maxInjectChars: 1200 })
+    assert.ok(block.includes('记忆边界：'), '注入包含记忆边界说明')
+    assert.ok(block.includes('AGENTS.md 是规则'), '注入说明访问边界')
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+  }
+})

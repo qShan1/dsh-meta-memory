@@ -25,10 +25,14 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.6'
+    const PLUGIN_VERSION = '1.2.7'
+    const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
     const PREFS_KEY_PREFIX = 'dsh-meta-memory:ui-prefs:'
+    const HUB_VIEW_KEY = 'dsh-meta-memory:hub-view'
+    const ATTENTION_REST_OPTIONS = ['forever', '1', '3', '7', '14']
+    const DAY_MS = 24 * 60 * 60 * 1000
     const ONBOARDING_KEY_PREFIX = 'dsh-meta-memory:onboarding:'
     const ANNOUNCEMENT_SEEN_KEY = 'dsh-meta-memory:announcement-seen'
     const OPEN_SETTINGS_EVENT = 'dsh-meta-memory:open-project-settings'
@@ -182,7 +186,11 @@ window.__ModuleLoader__.load({
       'hub.attentionBadge': '{count} 项',
       'hub.attentionCollapse': '收起待整理清单',
       'hub.attentionExpand': '展开待整理清单',
-      'hub.attentionHint': '发给谁：对应项目的对话智能体。点「复制整理指令」后，粘贴到该项目的对话窗口发送。',
+      'hub.attentionRestLabel': '收起后',
+      'hub.attentionRestForever': '始终折叠',
+      'hub.attentionRestDays': '{days} 天内不显示',
+      'hub.attentionRestDayChip': '{days} 天',
+      'hub.attentionHint': '发给谁：对应项目的对话智能体。点「复制维护指令」后，粘贴到该项目的对话窗口发送。',
       'hub.attentionUnlabeled': '有待整理项',
       'hub.filterLabel': '筛选项目',
       'hub.filterPlaceholder': '按项目名或路径筛选',
@@ -228,17 +236,18 @@ window.__ModuleLoader__.load({
       'state.error': '不可读',
       'state.disabled': '已关闭',
       'health.attention': '有 {count} 项待整理',
-      'health.attentionHint': '只是整理提示，不影响读取；点击复制整理提示词，粘贴到对话里让智能体处理。',
+      'health.attentionHint': '只是维护提示，不影响读取；点击复制维护提示词，粘贴到对话里让智能体处理。',
       'health.recipient': '发给谁：当前项目对话里的智能体',
-      'health.copyHint': '复制整理提示词，粘贴到当前项目的对话窗口发送。',
-      'health.copyPrompt': '复制整理提示词',
-      'health.promptText': '请整理当前项目「{project}」的元记忆：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容，当前已知 {count} 项待整理（{issues}）。逐项合并重复、同一主题合并进一条、删掉汇报式内容、流水账和过时条目，保留有效结论、约束和下一步；偏好变化时以用户最新明确说法为准，不新旧并存；保持现有记忆语言不变；整理后再用 meta_memory_list 复查。不要改项目代码。',
+      'health.copyHint': '复制维护提示词，粘贴到当前项目对话发送；智能体会判断并维护。',
+      'health.copyPrompt': '复制维护提示词',
       'tidy.projectLabel': '「{project}」',
-      'tidy.genericPrompt': '请整理当前项目{project}的元记忆：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容，合并重复、同一主题合并进一条、删掉汇报式内容、流水账和过时条目，保留有效结论、约束和下一步；偏好变化时以用户最新明确说法为准，不新旧并存；保持现有记忆语言不变；整理后再用 meta_memory_list 复查。不要改项目代码。',
-      'tidy.promptSlim': '请对当前项目{project}的元记忆做精简瘦身：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容；合并碎片化和重复条目，优先删掉长期未用或已被新说法替代的过时细节、冗长背景、汇报式内容和流水账，把每条压缩成可执行的要点，保留约束、接口/命令、关键决策和下一步；保持现有记忆语言不变；整理后用 meta_memory_list 复查。不要改项目代码。',
-      'tidy.promptConflict': '请检查当前项目{project}的元记忆是否存在冲突或过时内容：先用 meta_memory_list 查看全部条目，按需 meta_memory_read 读取内容；找出前后矛盾、重复规则、已过期版本或与当前代码/约定不一致的描述，按最新有效结论合并，偏好类条目以用户最新明确说法为准并合并成一条，无法判断的列出来问我，不要自行编造；保留约束和下一步；保持现有记忆语言不变；整理后用 meta_memory_list 复查。不要改项目代码。',
-      'tidy.promptHandoff': '请重写当前项目{project}的元记忆接手区：先用 meta_memory_list 和 meta_memory_read 查看现有记忆，只保留新智能体接手需要知道的目标、关键约定、入口/常用命令和下一步；删掉进展流水账、汇报式内容和重复背景，控制在便于新会话快速阅读的长度；保留原有有效主题，不写新功能代码；保持现有记忆语言不变；完成后简短告诉我改了什么。',
-      'tidy.copied': '已复制整理提示词',
+      'tidy.genericPrompt': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（重复/同主题→合并进一条）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。记忆健康就说明无需维护，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，同一主题合并进一条，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
+      'tidy.promptIssues': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n已知待维护项（{count} 项）：{issues}。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容，并核对这些已知项。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（重复/同主题→合并进一条）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。若检查后无需维护，说明原因，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，同一主题合并进一条，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
+      'tidy.promptDistill': '请对当前项目{project}的元记忆做蒸馏提炼：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；把流水账、过程记录、冗长背景和碎片条目浓缩成可复用的稳定结论、约束与下一步，删掉没有长期价值的细节；同一主题合并进一条，不要只追加；偏好变化时以用户最新明确说法为准；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
+      'tidy.promptSlim': '请对当前项目{project}的元记忆做精简瘦身：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；合并碎片化和重复条目，优先删掉长期未用或已被新说法替代的过时细节、冗长背景、汇报式内容和流水账；把每条压缩成可执行的要点，保留约束、接口/命令、关键决策和下一步；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
+      'tidy.promptConflict': '请检查当前项目{project}的元记忆是否存在冲突或过时内容：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；找出前后矛盾、重复规则、已过期版本或与当前代码/约定不一致的描述，按最新有效结论合并；偏好类条目以用户最新明确说法为准并合并成一条，无法判断的列出来问我，不要自行编造；保留约束和下一步；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
+      'tidy.promptHandoff': '请重写当前项目{project}的元记忆接手区：先用 meta_memory_list 和 meta_memory_read 查看现有记忆，只保留新智能体接手需要知道的目标、关键约定、入口/常用命令和下一步；删掉进展流水账、汇报式内容和重复背景，控制在便于新会话快速阅读的长度；保留原有有效主题，不写新功能代码；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写；完成后用 meta_memory_list 复查，并简短汇报改了什么。',
+      'tidy.copied': '已复制维护提示词',
       'health.code.duplicate_titles': '有重复标题',
       'health.code.duplicate_content': '有重复内容',
       'health.code.no_handoff': '缺少接手区',
@@ -286,7 +295,7 @@ window.__ModuleLoader__.load({
       'toast.promptFilled': '已填入当前输入框，按 Enter 发送',
       'toast.promptAppended': '已追加到当前输入框，按 Enter 发送',
       'toast.promptAlready': '提示词已在当前输入框中',
-      'toast.promptCopied': '已复制整理指令，去当前对话粘贴发送给智能体',
+      'toast.promptCopied': '已复制维护提示词，去当前对话粘贴发送给智能体',
       'toast.writePromptCopied': '已复制写入指令，去当前对话粘贴发送给智能体',
       'toast.detailCopied': '已复制条目正文',
       'toast.pathCopied': '已复制项目路径',
@@ -315,7 +324,7 @@ window.__ModuleLoader__.load({
       'settings.languageEn': 'English',
       'settings.updates': '公告栏',
       'settings.versionUpdate': '版本更新',
-      'settings.updatesHint': '版本动态与使用公告；打开设置只读取本地公告，点击「检测更新」才会联网检查 npm。',
+      'settings.updatesHint': '版本动态与使用公告；可按下方周期自动检测 npm（只检测、不自动安装），也可随时手动检测。',
       'settings.currentVersion': '当前版本',
       'settings.checkUpdate': '检测更新',
       'settings.checkingUpdate': '检测中…',
@@ -326,6 +335,17 @@ window.__ModuleLoader__.load({
       'settings.updateCheckFailed': '检测失败：无法连接 npm，请检查网络后重试。',
       'settings.updateTimeout': '检测超时，请稍后重试。',
       'settings.updateRouteMissing': '当前 DSH 还没有加载更新接口，请重启 DSH 后再试。',
+      'settings.autoCheckLabel': '自动检查更新',
+      'settings.autoCheckHint': '默认每次启动 DSH 时检测一次；也可按设定周期自动检测 npm 新版本并提示，只检测、不自动安装。',
+      'settings.autoCheckStartup': '每次启动 DSH 时（检查一次）',
+      'settings.autoCheckEvery1': '每 1 天',
+      'settings.autoCheckEvery3': '每 3 天',
+      'settings.autoCheckEvery7': '每 7 天',
+      'settings.autoCheckEvery14': '每 14 天',
+      'settings.autoCheckEvery30': '每 30 天',
+      'settings.autoCheckOff': '关闭自动检查',
+      'settings.autoCheckNever': '尚未检查过',
+      'settings.autoCheckLast': '上次检查：{time}',
       'settings.announcementsEmpty': '暂无公告。',
       'settings.announcementsLoading': '正在读取公告…',
       'settings.announcementsFailed': '公告读取失败，请重启 DSH 后重试。',
@@ -339,6 +359,9 @@ window.__ModuleLoader__.load({
       'settings.supportAlipay': '支付宝',
       'settings.supportWechatAlt': '微信赞赏二维码',
       'settings.supportAlipayAlt': '支付宝赞赏二维码',
+      'settings.starTitle': '喜欢这个插件？来 GitHub 点个 Star',
+      'settings.starDesc': '开源项目持续维护不易，一颗 Star 就是最实在的支持。',
+      'settings.starAction': '去点 Star',
       'settings.appearance': '界面与交互',
       'settings.defaultTab': '默认打开页',
       'settings.defaultTabHint': '打开项目记忆时先显示哪一页。',
@@ -379,19 +402,19 @@ window.__ModuleLoader__.load({
       'settings.habitsHint': '跨项目生效的用户习惯，默认关闭；只通过注入指令与工具工作，不运行后台任务。',
       'settings.autoHabits': '自动累积全局用户习惯',
       'settings.autoHabitsHint': '开启后，每次注入会附上跨项目的用户习惯，并提示智能体用 meta_memory_habit（scope:"global"）记录用户本人明确表达的稳定偏好和明确纠正，变化时更新旧说法；不记一次性要求、项目细节、密钥或隐私。',
-      'settings.projectHabits': '习惯与自进化',
-      'settings.projectHabitsHint': '仅对当前项目生效，默认关闭；项目习惯保存在 .projectmemory/habits/USER_HABITS.md，与项目记忆和全局习惯分开。',
+      'settings.projectHabits': '习惯与记忆维护',
+      'settings.projectHabitsHint': '仅对当前项目生效，默认关闭；项目习惯保存在 .projectmemory/habits/USER_HABITS.md，与项目记忆和全局习惯分开；记忆更新只在会话中发生，不在后台运行。',
       'settings.projectAutoHabits': '自动累积本项目用户习惯',
       'settings.projectAutoHabitsHint': '开启后，本项目会话会注入项目用户习惯，并提示智能体用 meta_memory_habit（scope:"project"）记录本项目内用户明确表达的稳定协作偏好与明确纠正，变化时更新旧说法；不记一次性要求、密钥或隐私。',
-      'settings.projectAutoEvolve': '自进化整理项目记忆',
-      'settings.projectAutoEvolveHint': '开启后，提示智能体在本项目里发现过时结论、矛盾或被用户纠正的决定时，主动更新、合并或清理记忆并复查；只改记忆文件。',
-      'settings.projectMemoryLimit': '项目记忆瘦身上限',
-      'settings.projectMemoryLimitHint': '当前项目记忆总字符超过此值时，注入会提示智能体在完成主任务后压缩整理；0 表示不限制（默认关闭）。',
+      'settings.projectAutoEvolve': '会话中自动更新项目记忆',
+      'settings.projectAutoEvolveHint': '开启后，写入记忆时提示先查重、同主题就地合并更新，纠正或偏好变化时改原条目；只有记忆债务累积到阈值（超上限、重复、汇报式或过长等）且满足新增写入与冷却时，才在新会话提示一次维护；不是后台任务，只改记忆文件。',
+      'settings.projectMemoryLimit': '项目记忆维护上限',
+      'settings.projectMemoryLimitHint': '当前项目记忆总字符超过此值时记为记忆债务；满足维护触发条件后会提示整理；0 表示不限制（默认关闭）。',
       'settings.projectHabitsPathHint': '项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，跟随项目、与全局用户习惯分开。',
-      'settings.autoEvolve': '自进化整理记忆',
-      'settings.autoEvolveHint': '开启后，提示智能体在发现过时结论、矛盾或被用户纠正的决定时，主动更新、合并或清理记忆并复查；只改记忆文件。',
-      'settings.memoryLimit': '记忆瘦身上限',
-      'settings.memoryLimitHint': '记忆总字符超过此值时，注入会提示智能体在完成主任务后压缩整理；0 或不限表示不限制（默认关闭）。',
+      'settings.autoEvolve': '会话中自动更新记忆',
+      'settings.autoEvolveHint': '开启后，写入记忆时先查重、同主题就地合并更新；只有记忆债务累积并满足新增写入与冷却条件时，才会话提示一次维护；不是后台任务，只改记忆文件。',
+      'settings.memoryLimit': '记忆维护上限',
+      'settings.memoryLimitHint': '记忆总字符超过此值时记为记忆债务；满足维护触发条件后会提示压缩整理；0 或不限表示不限制（默认关闭）。',
       'settings.unlimited': '不限',
       'settings.subagent': '子智能体记忆',
       'settings.subagentHint': '子智能体会话如何使用项目元记忆；默认只读，避免多个子智能体并发写乱记忆。',
@@ -401,18 +424,30 @@ window.__ModuleLoader__.load({
       'settings.subagentDescReadonly': '注入只读提示，可查可读，禁止写入与修改设置。',
       'settings.subagentDescOff': '不注入，子智能体也不能调用元记忆工具。',
       'settings.subagentDescInherit': '和主会话一致，可读写；仅在了解并发风险时使用。',
-      'settings.tidyPrompt': '提示词',
-      'settings.tidyPromptHint': '按需选择一种提示词，复制后到新会话或任意会话发送给智能体；不自动执行，不改文件。',
-      'settings.tidyPresetCount': '{count} 种方式',
+      'settings.tidyPrompt': '记忆维护',
+      'settings.tidyPromptHint': '一个入口完成记忆维护：智能体先判断问题，再选择蒸馏、整理、分类、合并、清理或提炼，执行后复查并汇报。只生成指令，不自动执行。',
+      'settings.tidyFlowJudge': '判断',
+      'settings.tidyFlowMaintain': '维护',
+      'settings.tidyFlowVerify': '复查',
+      'settings.tidyFlowReport': '汇报',
+      'settings.tidySmartTitle': '智能维护',
+      'settings.tidyRecommend': '推荐',
+      'settings.tidySmartHint': '自动判断该蒸馏、整理、分类、合并还是清理；只改必要内容，完成后汇报。',
+      'settings.tidySmartCopy': '复制维护提示词',
+      'settings.tidyManualTitle': '手动指定动作',
+      'settings.tidyManualHint': '已经明确要做什么时，再展开选择。',
+      'settings.tidyPresetCount': '{count} 个专项',
       'settings.tidyPresetStandard': '全面整理',
-      'settings.tidyPresetStandardHint': '合并重复、删除流水账和过时内容，保留有效结论、约束与下一步。',
+      'settings.tidyPresetStandardHint': '合并重复、清理流水账和过时内容，保留有效结论、约束与下一步。',
+      'settings.tidyPresetDistill': '蒸馏提炼',
+      'settings.tidyPresetDistillHint': '把流水账、过程记录和碎片浓缩成可复用的稳定结论。',
       'settings.tidyPresetSlim': '精简瘦身',
       'settings.tidyPresetSlimHint': '压缩冗长背景和碎片条目，把每条改写成可执行的要点。',
       'settings.tidyPresetConflict': '冲突校对',
       'settings.tidyPresetConflictHint': '找出前后矛盾、过时版本和重复规则，按最新结论合并，不确定的列出来问。',
       'settings.tidyPresetHandoff': '重写接手区',
       'settings.tidyPresetHandoffHint': '把接手区收敛为目标、关键约定、入口/命令和下一步，便于新会话快速接手。',
-      'settings.tidyCopy': '复制整理提示词',
+      'settings.tidyCopy': '复制维护提示词',
       'settings.globalAppearance': '外观与动效',
       'settings.globalAppearanceHint': '全局控制右上角「元记忆」按钮的外观，对所有项目生效；项目内的密度、强调色与动效在具体项目的「项目设置」页里调整。',
       'settings.statusDisplay': '状态按钮显示',
@@ -435,22 +470,44 @@ window.__ModuleLoader__.load({
       'settings.prefsScope': '界面偏好按当前项目保存：',
       'settings.prefsNoProject': '界面密度、强调色、默认页等偏好按项目保存，请进入具体项目后在「项目设置」页修改；右上角状态按钮显示方式为全局设置。',
       'settings.projectSettings': '项目记忆',
-      'settings.projectSettingsHint': '在项目的「项目设置」页中修改；保存在项目内 .projectmemory/settings.json，跟随项目，影响该项目的元记忆提示、记忆语言和空项目模板。',
+      'settings.projectSettingsHint': '在项目的「项目设置」页中修改；保存在项目内 .projectmemory/settings.json，跟随项目，影响该项目的元记忆提示、记忆语言、记忆风格和空项目模板。',
       'settings.projectSettingsNoProject': '项目记忆按项目保存；请进入具体项目后，在「项目设置」页修改。',
       'settings.memoryPersonalization': '记忆个性化',
-      'settings.memoryPersonalizationHint': '只影响这个项目的记忆提示与后续写入，不会改变界面语言；保存在 .projectmemory/settings.json。',
+      'settings.memoryPersonalizationHint': '只影响这个项目的记忆判断与写法（哪些算记忆、用什么风格、何时写入），不会改变界面语言；保存在 .projectmemory/settings.json。',
       'settings.memoryLanguage': '记忆语言',
       'settings.memoryLanguageHint': '只影响之后写入的标题和正文，不自动翻译已有记忆；English 新项目使用 Handoff 标题。',
       'settings.memoryLanguageAuto': '跟随对话',
       'settings.memoryLanguageZh': '中文',
       'settings.memoryLanguageEn': 'English',
+      'tidy.styleNote': '本次记忆风格：{style}；若系统提示中带有该风格的写法要求，一并遵守。',
+      'settings.memoryStyle': '记忆风格',
+      'settings.memoryStyleHint': '决定记忆怎么写：通用选标准，工程决策选结构化，调研创作选叙事，冲刺执行选行动清单，省 token 选极简或文言极简；只影响之后写入，不自动改写已有记忆，改写请用记忆维护；命令、路径和数字保留原文。',
+      'settings.memoryStyleStandard': '标准',
+      'settings.memoryStyleCompact': '极简',
+      'settings.memoryStyleStructured': '结构化',
+      'settings.memoryStyleNarrative': '叙事',
+      'settings.memoryStyleAction': '行动清单',
+      'settings.memoryStyleClassical': '文言极简',
+      'settings.memoryStyleStandardDesc': '清晰条目，结论配必要背景；通用默认。',
+      'settings.memoryStyleCompactDesc': '电报体关键词短句，压缩字数省 token。',
+      'settings.memoryStyleStructuredDesc': '结论 / 依据 / 下一步分项，工程决策友好。',
+      'settings.memoryStyleNarrativeDesc': '保留来龙去脉与原因，适合调研、策划、创作。',
+      'settings.memoryStyleActionDesc': '只留可执行事项与检查点，适合冲刺与流程。',
+      'settings.memoryStyleClassicalDesc': '浅近文言极简，高密度笔记，不炫技。',
+      'settings.memoryStyleExampleLabel': '写法示例（中性示例，仅展示格式）',
+      'settings.memoryStyleExampleStandard': '周会固定在周四下午；地点在三楼会议室；下次会前确认参会名单。',
+      'settings.memoryStyleExampleCompact': '周会=周四下午；地点=三楼会议室；下次确认参会名单',
+      'settings.memoryStyleExampleStructured': '结论：周会改到周四下午｜依据：多数人周四有空｜下一步：确认会议室',
+      'settings.memoryStyleExampleNarrative': '原定周三的周会与评审冲突，讨论后改到周四下午；地点仍在三楼会议室，下次会前确认参会名单。',
+      'settings.memoryStyleExampleAction': '[ ] 确认周四下午会议室；[ ] 通知全员新时间；[ ] 会前收集议题',
+      'settings.memoryStyleExampleClassical': '周会改周四下午，地三楼会议室；下次会前定名单。',
       'settings.extraGuidance': '补充记忆规则',
       'settings.extraGuidanceHint': '任意场景都会追加，最多 240 字；例如“只记接口变更，不记 UI 细节”。',
       'settings.extraGuidancePlaceholder': '例如：标题带模块名；只记接口变更，不记 UI 细节（≤240 字）',
-      'settings.captureMode': '记录倾向',
-      'settings.captureModeHint': '标准：按场景记录稳定结论与下一步；保守：只在用户明确要求或必须保留结论时写入。',
+      'settings.captureMode': '写入时机',
+      'settings.captureModeHint': '标准：按场景记录稳定结论与下一步；仅明确要求：只在用户明确要求或必须保留结论时写入。',
       'settings.captureStandard': '标准',
-      'settings.captureExplicit': '只在明确要求时',
+      'settings.captureExplicit': '仅明确要求',
       'settings.projectEnabled': '为此项目启用元记忆',
       'settings.projectEnabledHint': '关闭后，该项目不再注入记忆提示，也不影响其他项目。',
       'settings.projectDisabledHint': '当前已关闭：该项目不会注入记忆提示。',
@@ -536,7 +593,7 @@ window.__ModuleLoader__.load({
       'menu.statusSuccess': '已写入「{title}」',
       'menu.statusFailed': '写入失败，打开面板查看',
       'menu.statusTidy': '有 {count} 项待整理',
-      'menu.tidy': '复制整理提示词',
+      'menu.tidy': '复制维护提示词',
       'menu.createHint': '还没有 PROJECT_MEMORY.md，可以打开面板初始化，或复制提示词让智能体根据项目内容创建。',
       'menu.createOpen': '去创建项目记忆',
       'menu.createCopy': '复制创建提示词',
@@ -609,8 +666,8 @@ window.__ModuleLoader__.load({
       'settings.decayGroup': '记忆衰退与整理提醒',
       'settings.decayEnabled': '记忆衰退与提醒',
       'settings.decayHint': '按更新时间把记忆分为新鲜 / 变淡 / 沉睡，并在较久未整理时提醒；只做提示，不会自动删除或改动检索。',
-      'settings.tidyReminderDays': '整理提醒间隔',
-      'settings.tidyReminderDaysHint': '内容超过间隔天数未更新时，在概览提醒你复制整理提示词。',
+      'settings.tidyReminderDays': '维护提醒间隔',
+      'settings.tidyReminderDaysHint': '内容超过间隔天数未更新时，在概览提醒你复制维护提示词。',
       'settings.tidyReminder.0': '不提醒',
       'settings.tidyReminder.7': '每 7 天',
       'settings.tidyReminder.10': '每 10 天',
@@ -632,7 +689,7 @@ window.__ModuleLoader__.load({
       'overview.decayChipTitle': '点击查看这一档的具体条目',
       'overview.decayDetail': '具体条目（点击可在目录中查看）',
       'overview.decayNone': '这一档暂无条目',
-      'overview.decayCopy': '复制整理提示词',
+      'overview.decayCopy': '复制维护提示词',
       'overview.itemAge': '{days} 天未更新',
       'overview.itemToday': '今天更新',
       'overview.hitTitle': '命中标题',
@@ -697,7 +754,11 @@ window.__ModuleLoader__.load({
       'hub.attentionBadge': '{count} items',
       'hub.attentionCollapse': 'Collapse tidy queue',
       'hub.attentionExpand': 'Expand tidy queue',
-      'hub.attentionHint': 'Recipient: the agent in that project\'s conversation. Copy a tidy prompt, then paste it into that project\'s chat.',
+      'hub.attentionRestLabel': 'When collapsed',
+      'hub.attentionRestForever': 'Stay collapsed',
+      'hub.attentionRestDays': 'Hide for {days} days',
+      'hub.attentionRestDayChip': '{days}d',
+      'hub.attentionHint': 'Recipient: the agent in that project\'s conversation. Copy a maintenance prompt, then paste it into that project\'s chat.',
       'hub.attentionUnlabeled': 'Needs tidy',
       'hub.filterLabel': 'Filter projects',
       'hub.filterPlaceholder': 'Filter by project name or path',
@@ -743,17 +804,18 @@ window.__ModuleLoader__.load({
       'state.error': 'Unreadable',
       'state.disabled': 'Off',
       'health.attention': '{count} item(s) to tidy',
-      'health.attentionHint': 'Tidy hints only and never block reading; copy the prompt and paste it into the chat for the agent.',
+      'health.attentionHint': 'Maintenance hints only and never block reading; copy the maintenance prompt and paste it into the chat for the agent.',
       'health.recipient': 'Recipient: the agent in this project\'s conversation',
-      'health.copyHint': 'Copy the tidy prompt and paste it into this project\'s conversation.',
-      'health.copyPrompt': 'Copy tidy prompt',
-      'health.promptText': 'Please tidy the Meta Memory of this project "{project}": first call meta_memory_list for all entries and meta_memory_read when needed; {count} item(s) are known to need tidying now ({issues}). Merge duplicates and related items into one entry, remove report-like content, activity logs and stale entries, keep valid conclusions, constraints and next steps, and when a preference changes keep the user\'s latest explicit wording instead of keeping both old and new; keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
+      'health.copyHint': 'Copy the maintenance prompt and paste it into this project\'s conversation; the agent will diagnose and maintain memory.',
+      'health.copyPrompt': 'Copy maintenance prompt',
       'tidy.projectLabel': ' "{project}"',
-      'tidy.genericPrompt': 'Please tidy the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge duplicates and related items into one entry, remove report-like content, activity logs and stale entries, keep valid conclusions, constraints and next steps, and when a preference changes keep the user\'s latest explicit wording instead of keeping both old and new; keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
-      'tidy.promptSlim': 'Please slim down the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge fragmented and duplicate entries, prioritize removing stale details that are long unused or superseded, remove long background, report-like content and activity logs, compress each entry into actionable points, keep constraints, interfaces/commands, key decisions and next steps, keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
-      'tidy.promptConflict': 'Please check the Meta Memory of this project{project} for conflicts or stale content: first call meta_memory_list for all entries and meta_memory_read when needed; find contradictions, duplicate rules, outdated versions or descriptions inconsistent with the current code/conventions, merge by the latest valid conclusion, and for preference entries follow the user\'s latest explicit wording and merge them into one entry; list anything uncertain and ask me instead of making it up; keep constraints and next steps, keep the existing memory language unchanged, then verify with meta_memory_list. Do not modify project code.',
-      'tidy.promptHandoff': 'Please rewrite the Handoff section of the Meta Memory of this project{project}: first call meta_memory_list and meta_memory_read to inspect existing memory; keep only the goal, key conventions, entry points/common commands and next steps a new agent needs; remove progress logs, report-like content and repeated background so it is quick to read in a new session; keep existing valid topics and do not write feature code; keep the existing memory language unchanged; briefly tell me what changed when done.',
-      'tidy.copied': 'Tidy prompt copied',
+      'tidy.genericPrompt': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (duplicates/same topic → one entry), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If memory is healthy, say so and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge same-topic items into one entry instead of only appending; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
+      'tidy.promptIssues': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nKnown items to maintain ({count}): {issues}.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content, and check these known items.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (duplicates/same topic → one entry), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If nothing needs maintenance, explain why and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge same-topic items into one entry instead of only appending; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
+      'tidy.promptDistill': 'Please distill the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; condense activity logs, process notes, long background and fragmented items into reusable stable conclusions, constraints and next steps, and remove details without long-term value; merge same-topic items into one entry instead of only appending; when a preference changes keep the user\'s latest explicit wording; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
+      'tidy.promptSlim': 'Please slim down the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge fragmented and duplicate entries, prioritize removing stale details that are long unused or superseded, remove long background, report-like content and activity logs, compress each entry into actionable points, keep constraints, interfaces/commands, key decisions and next steps, keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
+      'tidy.promptConflict': 'Please check the Meta Memory of this project{project} for conflicts or stale content: first call meta_memory_list for all entries and meta_memory_read when needed; find contradictions, duplicate rules, outdated versions or descriptions inconsistent with the current code/conventions, merge by the latest valid conclusion; for preference entries follow the user\'s latest explicit wording and merge them into one entry; list anything uncertain and ask me instead of making it up; keep constraints and next steps, keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
+      'tidy.promptHandoff': 'Please rewrite the Handoff section of the Meta Memory of this project{project}: first call meta_memory_list and meta_memory_read to inspect existing memory; keep only the goal, key conventions, entry points/common commands and next steps a new agent needs; remove progress logs, report-like content and repeated background so it is quick to read in a new session; keep existing valid topics and do not write feature code; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style; verify with meta_memory_list and briefly tell me what changed when done.',
+      'tidy.copied': 'Maintenance prompt copied',
       'health.code.duplicate_titles': 'Duplicate titles',
       'health.code.duplicate_content': 'Duplicate content',
       'health.code.no_handoff': 'Missing handoff',
@@ -801,7 +863,7 @@ window.__ModuleLoader__.load({
       'toast.promptFilled': 'Inserted into the current composer; press Enter to send',
       'toast.promptAppended': 'Appended to the current composer; press Enter to send',
       'toast.promptAlready': 'This prompt is already in the current composer',
-      'toast.promptCopied': 'Tidy prompt copied; paste it into the project chat for the agent',
+      'toast.promptCopied': 'Maintenance prompt copied; paste it into the project chat for the agent',
       'toast.writePromptCopied': 'Write prompt copied; paste it into the chat for the agent',
       'toast.detailCopied': 'Entry copied',
       'toast.pathCopied': 'Project path copied',
@@ -830,7 +892,7 @@ window.__ModuleLoader__.load({
       'settings.languageEn': 'English',
       'settings.updates': 'Announcements',
       'settings.versionUpdate': 'Version update',
-      'settings.updatesHint': 'Release notes and announcements; opening settings only reads local announcements, and only "Check for updates" contacts npm.',
+      'settings.updatesHint': 'Release notes and announcements; can check npm automatically on a schedule (detect only, never install), or check manually.',
       'settings.currentVersion': 'Current version',
       'settings.checkUpdate': 'Check for updates',
       'settings.checkingUpdate': 'Checking…',
@@ -841,6 +903,17 @@ window.__ModuleLoader__.load({
       'settings.updateCheckFailed': 'Check failed: cannot reach npm. Check your network and retry.',
       'settings.updateTimeout': 'Check timed out. Try again later.',
       'settings.updateRouteMissing': 'This DSH instance has not loaded the update endpoint yet. Restart DSH and try again.',
+      'settings.autoCheckLabel': 'Automatic update check',
+      'settings.autoCheckHint': 'Checks npm once on each DSH launch by default, or on your chosen schedule; it only notifies you and never installs updates.',
+      'settings.autoCheckStartup': 'On each DSH launch (once)',
+      'settings.autoCheckEvery1': 'Every day',
+      'settings.autoCheckEvery3': 'Every 3 days',
+      'settings.autoCheckEvery7': 'Every 7 days',
+      'settings.autoCheckEvery14': 'Every 14 days',
+      'settings.autoCheckEvery30': 'Every 30 days',
+      'settings.autoCheckOff': 'Off',
+      'settings.autoCheckNever': 'Not checked yet',
+      'settings.autoCheckLast': 'Last checked: {time}',
       'settings.announcementsEmpty': 'No announcements.',
       'settings.announcementsLoading': 'Loading announcements…',
       'settings.announcementsFailed': 'Failed to load announcements. Restart DSH and try again.',
@@ -854,6 +927,9 @@ window.__ModuleLoader__.load({
       'settings.supportAlipay': 'Alipay',
       'settings.supportWechatAlt': 'WeChat donation QR code',
       'settings.supportAlipayAlt': 'Alipay donation QR code',
+      'settings.starTitle': 'Enjoying this plugin? Star it on GitHub',
+      'settings.starDesc': 'Open-source maintenance takes time — a star is the simplest way to support it.',
+      'settings.starAction': 'Star on GitHub',
       'settings.appearance': 'Appearance & interaction',
       'settings.defaultTab': 'Default tab',
       'settings.defaultTabHint': 'Which tab opens first for a project.',
@@ -894,19 +970,19 @@ window.__ModuleLoader__.load({
       'settings.habitsHint': 'Cross-project user habits, off by default; driven only by injected instructions and tools, with no background tasks.',
       'settings.autoHabits': 'Auto-accumulate global user habits',
       'settings.autoHabitsHint': 'When on, injection includes cross-project user habits and asks the agent to record stable preferences the user states explicitly and explicit corrections via meta_memory_habit (scope:"global"), updating the old wording when a preference changes; skips one-off requests, project details, secrets and private data.',
-      'settings.projectHabits': 'Habits & self-evolution',
-      'settings.projectHabitsHint': 'Applies only to this project and is off by default; project habits live in .projectmemory/habits/USER_HABITS.md, separate from project memory and global habits.',
+      'settings.projectHabits': 'Habits & memory maintenance',
+      'settings.projectHabitsHint': 'Applies only to this project and is off by default; project habits live in .projectmemory/habits/USER_HABITS.md, separate from project memory and global habits; memory updates happen only inside conversations, never in the background.',
       'settings.projectAutoHabits': 'Auto-accumulate this project\'s user habits',
       'settings.projectAutoHabitsHint': 'When on, this project\'s sessions include its project user habits and prompts the agent to record collaboration preferences the user states explicitly and explicit corrections via meta_memory_habit (scope:"project"), updating the old wording when a preference changes; skips one-off requests, secrets and private data.',
-      'settings.projectAutoEvolve': 'Self-evolving memory tidy-up for this project',
-      'settings.projectAutoEvolveHint': 'When on, the agent is prompted inside this project to update, merge or prune stale/conflicting memory after corrections and re-verify; memory files only.',
-      'settings.projectMemoryLimit': 'Project memory slimming limit',
-      'settings.projectMemoryLimitHint': 'When this project\'s total memory chars exceed this value, injection prompts the agent to compact memory after the current task; 0 means no limit (off by default).',
+      'settings.projectAutoEvolve': 'Update project memory during chat',
+      'settings.projectAutoEvolveHint': 'When on, writes prompt duplicate checks and in-place topic merges, editing the existing entry on corrections or preference changes. Only accumulated memory debt (over limit, duplicates, report-like or oversized content) with enough new writes and outside cooldown triggers one maintenance prompt in a new session; not a background task; memory files only.',
+      'settings.projectMemoryLimit': 'Project memory maintenance limit',
+      'settings.projectMemoryLimitHint': 'When this project\'s total memory chars exceed this value it counts as memory debt; maintenance is prompted once trigger conditions are met; 0 means no limit (off by default).',
       'settings.projectHabitsPathHint': 'Project user habits are saved in .projectmemory/habits/USER_HABITS.md; they follow this project and stay separate from global user habits.',
-      'settings.autoEvolve': 'Self-evolving memory tidy-up',
-      'settings.autoEvolveHint': 'When on, the agent is prompted to update, merge or prune stale/conflicting memory after corrections and re-verify; memory files only.',
-      'settings.memoryLimit': 'Memory slimming limit',
-      'settings.memoryLimitHint': 'When total memory chars exceed this value, injection prompts the agent to compact memory after the current task; 0 or Unlimited means no limit (off by default).',
+      'settings.autoEvolve': 'Update memory during chat',
+      'settings.autoEvolveHint': 'When on, writes prompt duplicate checks and in-place topic merges; only accumulated memory debt with enough new writes and outside cooldown triggers one maintenance prompt in a conversation; not a background task; memory files only.',
+      'settings.memoryLimit': 'Memory maintenance limit',
+      'settings.memoryLimitHint': 'When total memory chars exceed this value it counts as memory debt; compaction is prompted once trigger conditions are met; 0 or Unlimited means no limit (off by default).',
       'settings.unlimited': 'Unlimited',
       'settings.subagent': 'Subagent memory',
       'settings.subagentHint': 'How subagent sessions use project memory; read-only by default to avoid concurrent writes corrupting memory.',
@@ -916,18 +992,30 @@ window.__ModuleLoader__.load({
       'settings.subagentDescReadonly': 'Injects read-only guidance; can search and read, writes and settings changes are blocked.',
       'settings.subagentDescOff': 'No injection, and subagents cannot call Meta Memory tools.',
       'settings.subagentDescInherit': 'Same as the main session, including writes; use only if you understand concurrency risks.',
-      'settings.tidyPrompt': 'Prompts',
-      'settings.tidyPromptHint': 'Pick a prompt and copy it to the agent in any chat; never runs automatically or edits files by itself.',
-      'settings.tidyPresetCount': '{count} styles',
+      'settings.tidyPrompt': 'Memory maintenance',
+      'settings.tidyPromptHint': 'One entry for a full pass: the agent diagnoses memory, chooses distill, organize, classify, merge, clean or refine, then verifies and reports. Generates a prompt only; never runs by itself.',
+      'settings.tidyFlowJudge': 'Diagnose',
+      'settings.tidyFlowMaintain': 'Maintain',
+      'settings.tidyFlowVerify': 'Verify',
+      'settings.tidyFlowReport': 'Report',
+      'settings.tidySmartTitle': 'Smart maintenance',
+      'settings.tidyRecommend': 'Recommended',
+      'settings.tidySmartHint': 'Diagnoses whether to distill, organize, classify, merge or clean; edits only what is needed and reports back.',
+      'settings.tidySmartCopy': 'Copy maintenance prompt',
+      'settings.tidyManualTitle': 'Choose an action',
+      'settings.tidyManualHint': 'Expand only when you already know what to do.',
+      'settings.tidyPresetCount': '{count} focused actions',
       'settings.tidyPresetStandard': 'Full tidy',
       'settings.tidyPresetStandardHint': 'Merge duplicates, remove activity logs and stale content, keep valid conclusions, constraints and next steps.',
+      'settings.tidyPresetDistill': 'Distill',
+      'settings.tidyPresetDistillHint': 'Condense logs, process notes and fragments into reusable stable conclusions.',
       'settings.tidyPresetSlim': 'Slim down',
       'settings.tidyPresetSlimHint': 'Compress long background and fragmented entries into actionable points.',
       'settings.tidyPresetConflict': 'Conflict check',
       'settings.tidyPresetConflictHint': 'Find contradictions, stale versions and duplicate rules; merge by the latest conclusion and ask about uncertain items.',
       'settings.tidyPresetHandoff': 'Rewrite handoff',
       'settings.tidyPresetHandoffHint': 'Trim the handoff to goal, key conventions, entry points/commands and next steps for quick takeover.',
-      'settings.tidyCopy': 'Copy tidy prompt',
+      'settings.tidyCopy': 'Copy maintenance prompt',
       'settings.globalAppearance': 'Appearance & motion',
       'settings.globalAppearanceHint': 'Global look for the Meta Memory header button; applies to every project. Per-project density, accent and motion stay on each project\'s Project settings tab.',
       'settings.statusDisplay': 'Header button display',
@@ -950,20 +1038,42 @@ window.__ModuleLoader__.load({
       'settings.prefsScope': 'UI preferences are saved for this project:',
       'settings.prefsNoProject': 'Density, accent, default tab and motion are saved per project; open a project and change them on its Project settings tab. The header button display is a global setting.',
       'settings.projectSettings': 'Project memory',
-      'settings.projectSettingsHint': 'Change it on the project\'s Project settings tab; saved in .projectmemory/settings.json inside the project and affects this project\'s memory guidance, memory language and empty-project template.',
+      'settings.projectSettingsHint': 'Change it on the project\'s Project settings tab; saved in .projectmemory/settings.json inside the project and affects this project\'s memory guidance, memory language, memory style and empty-project template.',
       'settings.projectSettingsNoProject': 'Project memory is saved per project; open a project and change it on its Project settings tab.',
       'settings.memoryPersonalization': 'Memory personalization',
-      'settings.memoryPersonalizationHint': 'Affects only this project\'s memory guidance and future writes, never UI language; saved in .projectmemory/settings.json.',
+      'settings.memoryPersonalizationHint': 'Affects only this project\'s memory judgment and wording (what counts as memory, style, when to write), never UI language; saved in .projectmemory/settings.json.',
       'settings.memoryLanguage': 'Memory language',
       'settings.memoryLanguageHint': 'Affects future titles and body only; existing entries are not translated. New English projects use the Handoff heading.',
       'settings.memoryLanguageAuto': 'Follow conversation',
       'settings.memoryLanguageZh': '中文',
       'settings.memoryLanguageEn': 'English',
+      'tidy.styleNote': 'Memory style for this pass: {style}; follow its detailed writing rules if present in the system guidance.',
+      'settings.memoryStyle': 'Memory style',
+      'settings.memoryStyleHint': 'Controls how memory is written: Standard for general use, Structured for engineering decisions, Narrative for research or creative work, Action checklist for sprint tasks, Compact or Classical to save tokens. Affects future writes only; existing entries are not rewritten (use memory maintenance). Commands, paths and numbers stay verbatim.',
+      'settings.memoryStyleStandard': 'Standard',
+      'settings.memoryStyleCompact': 'Compact',
+      'settings.memoryStyleStructured': 'Structured',
+      'settings.memoryStyleNarrative': 'Narrative',
+      'settings.memoryStyleAction': 'Action list',
+      'settings.memoryStyleClassical': 'Classical',
+      'settings.memoryStyleStandardDesc': 'Clear entries with conclusions and necessary context; general default.',
+      'settings.memoryStyleCompactDesc': 'Telegraphic keywords and short phrases to save tokens.',
+      'settings.memoryStyleStructuredDesc': 'Conclusion / reason / next step fields for engineering decisions.',
+      'settings.memoryStyleNarrativeDesc': 'Keeps background and rationale for research, planning and creative work.',
+      'settings.memoryStyleActionDesc': 'Only executable items and checkpoints for sprints and runbooks.',
+      'settings.memoryStyleClassicalDesc': 'Terse literary Chinese; dense notes without ornament.',
+      'settings.memoryStyleExampleLabel': 'Format sample (neutral, illustrative only)',
+      'settings.memoryStyleExampleStandard': 'Weekly sync stays on Thursday afternoon; room on 3F; confirm attendees before the next meeting.',
+      'settings.memoryStyleExampleCompact': 'sync=Thu afternoon; room=3F; confirm attendees next time',
+      'settings.memoryStyleExampleStructured': 'Conclusion: sync moved to Thu afternoon | Why: most people are free | Next: confirm the room',
+      'settings.memoryStyleExampleNarrative': 'The Wednesday slot clashed with the review, so after discussion the weekly sync moved to Thursday afternoon; the room stays on 3F and attendees should be confirmed before the next meeting.',
+      'settings.memoryStyleExampleAction': '[ ] Confirm the Thursday afternoon room; [ ] notify everyone of the new time; [ ] collect agenda items beforehand',
+      'settings.memoryStyleExampleClassical': 'Sync moved to Thu afternoon, room 3F; confirm attendees before next meeting.',
       'settings.extraGuidance': 'Extra memory rules',
       'settings.extraGuidanceHint': 'Appended in every scene, up to 240 chars; e.g. "only log interface changes, not UI details".',
       'settings.extraGuidancePlaceholder': 'e.g. include module names in titles; only log interface changes (≤240 chars)',
-      'settings.captureMode': 'Capture style',
-      'settings.captureModeHint': 'Standard: record stable conclusions and next steps; Explicit only: write only when clearly asked or when conclusions must be kept.',
+      'settings.captureMode': 'When to write',
+      'settings.captureModeHint': 'Standard: record stable conclusions and next steps by scene; Explicit only: write only when clearly asked or when conclusions must be kept.',
       'settings.captureStandard': 'Standard',
       'settings.captureExplicit': 'Explicit only',
       'settings.projectEnabled': 'Enable Meta Memory for this project',
@@ -1051,7 +1161,7 @@ window.__ModuleLoader__.load({
       'menu.statusSuccess': 'Saved “{title}”',
       'menu.statusFailed': 'Write failed; open panel for details',
       'menu.statusTidy': '{count} item(s) to tidy',
-      'menu.tidy': 'Copy tidy prompt',
+      'menu.tidy': 'Copy maintenance prompt',
       'menu.createHint': 'No PROJECT_MEMORY.md yet. Open the panel to initialize, or copy a prompt so the agent can create it from project files.',
       'menu.createOpen': 'Set up project memory',
       'menu.createCopy': 'Copy setup prompt',
@@ -1124,8 +1234,8 @@ window.__ModuleLoader__.load({
       'settings.decayGroup': 'Memory decay & tidy reminder',
       'settings.decayEnabled': 'Memory decay & reminder',
       'settings.decayHint': 'Groups memories as fresh / fading / dormant by update time and reminds you when stale; advisory only, never deletes or changes retrieval.',
-      'settings.tidyReminderDays': 'Tidy reminder interval',
-      'settings.tidyReminderDaysHint': 'When content has not been updated for longer than this, the overview reminds you to copy the tidy prompt.',
+      'settings.tidyReminderDays': 'Maintenance reminder interval',
+      'settings.tidyReminderDaysHint': 'When content has not been updated for longer than this, the overview reminds you to copy the maintenance prompt.',
       'settings.tidyReminder.0': 'Off',
       'settings.tidyReminder.7': 'Every 7 days',
       'settings.tidyReminder.10': 'Every 10 days',
@@ -1147,7 +1257,7 @@ window.__ModuleLoader__.load({
       'overview.decayChipTitle': 'Click to see which entries are in this bucket',
       'overview.decayDetail': 'Entries (click to open in the directory)',
       'overview.decayNone': 'No entries in this bucket',
-      'overview.decayCopy': 'Copy tidy prompt',
+      'overview.decayCopy': 'Copy maintenance prompt',
       'overview.itemAge': '{days}d old',
       'overview.itemToday': 'Updated today',
       'overview.hitTitle': 'Title match',
@@ -1285,6 +1395,86 @@ window.__ModuleLoader__.load({
       if (typeof sessionId !== 'string' || sessionId === '') return null
       const hit = SESSION_OVERVIEW_CACHE.get(sessionId)
       return hit !== null && typeof hit === 'object' ? hit : null
+    }
+
+    // 总控切项目时直接用最近一次概览打底，再后台静默刷新；悬停/聚焦卡片时提前预取。
+    const WORKSPACE_OVERVIEW_CACHE = new Map()
+    const WORKSPACE_OVERVIEW_INFLIGHT = new Map()
+    function rememberWorkspaceOverview(workspace, overview) {
+      const key = normalizedWorkspacePath(workspace)
+      if (key === '' || overview === null || typeof overview !== 'object') return
+      try {
+        WORKSPACE_OVERVIEW_CACHE.delete(key)
+        WORKSPACE_OVERVIEW_CACHE.set(key, overview)
+        while (WORKSPACE_OVERVIEW_CACHE.size > 12) {
+          const oldest = WORKSPACE_OVERVIEW_CACHE.keys().next().value
+          WORKSPACE_OVERVIEW_CACHE.delete(oldest)
+        }
+      } catch { /* 忽略缓存异常 */ }
+    }
+    function peekWorkspaceOverview(workspace) {
+      const key = normalizedWorkspacePath(workspace)
+      if (key === '') return null
+      const hit = WORKSPACE_OVERVIEW_CACHE.get(key)
+      return hit !== null && typeof hit === 'object' ? hit : null
+    }
+    function prefetchWorkspaceOverview(workspace) {
+      const key = normalizedWorkspacePath(workspace)
+      if (key === '') return
+      const cached = peekWorkspaceOverview(workspace)
+      if (cached !== null) return
+      const running = WORKSPACE_OVERVIEW_INFLIGHT.get(key)
+      if (running !== undefined) return
+      let task
+      try {
+        task = request(`${API}/overview?workspace=${encodeURIComponent(workspace)}`, 15000)
+      } catch {
+        return
+      }
+      const guarded = Promise.resolve(task)
+        .then((data) => {
+          if (data !== null && typeof data === 'object') rememberWorkspaceOverview(workspace, data)
+          return data
+        })
+        .catch(() => null)
+        .finally(() => { WORKSPACE_OVERVIEW_INFLIGHT.delete(key) })
+      WORKSPACE_OVERVIEW_INFLIGHT.set(key, guarded)
+    }
+
+    function normalizeAttentionRest(value) {
+      const key = String(value ?? 'forever')
+      return ATTENTION_REST_OPTIONS.includes(key) ? key : 'forever'
+    }
+    function normalizeHubViewPrefs(raw) {
+      const value = raw !== null && typeof raw === 'object' ? raw : {}
+      const until = Number(value.attentionSnoozeUntil)
+      return {
+        attentionOpen: value.attentionOpen === true,
+        attentionRest: normalizeAttentionRest(value.attentionRest),
+        attentionSnoozeUntil: Number.isFinite(until) && until > 0 ? until : 0,
+      }
+    }
+    function readHubViewPrefs() {
+      try {
+        if (typeof localStorage === 'undefined') return normalizeHubViewPrefs(null)
+        const raw = localStorage.getItem(HUB_VIEW_KEY)
+        const prefs = normalizeHubViewPrefs(raw ? JSON.parse(raw) : null)
+        if (prefs.attentionSnoozeUntil > 0 && prefs.attentionSnoozeUntil <= Date.now()) {
+          const expired = { ...prefs, attentionSnoozeUntil: 0 }
+          localStorage.setItem(HUB_VIEW_KEY, JSON.stringify(expired))
+          return expired
+        }
+        return prefs
+      } catch {
+        return normalizeHubViewPrefs(null)
+      }
+    }
+    function writeHubViewPrefs(patch) {
+      const next = normalizeHubViewPrefs({ ...readHubViewPrefs(), ...(patch ?? {}) })
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(HUB_VIEW_KEY, JSON.stringify(next))
+      } catch { /* 存储不可用时只在当前会话生效 */ }
+      return next
     }
 
     /** 全局状态按钮显示方式：同一浏览器里的所有项目共享；默认固定显示「元记忆」。 */
@@ -1563,7 +1753,8 @@ window.__ModuleLoader__.load({
 .fm-btn.ghost:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05));
   color:var(--dsw-alias-label-primary,#1f2328);box-shadow:none}
 .fm-btn.on{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent)}
-.fm-btn.done{color:var(--fm-accent);border-color:var(--fm-accent-line)}
+.fm-btn.done{background:var(--fm-accent-soft);color:var(--fm-accent);border-color:var(--fm-accent-line)}
+.fm-btn.primary.done,.fm-btn.primary.done:hover:not(:disabled){background:var(--fm-accent-soft);color:var(--fm-accent);border-color:var(--fm-accent-line);opacity:1}
 .fm-btn.subtle{background:transparent}
 .fm-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
 .fm-icon-btn{display:inline-flex;align-items:center;justify-content:center;transition:transform .28s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
@@ -1851,6 +2042,10 @@ window.__ModuleLoader__.load({
 .fm-update-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-update-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none}
 .fm-update-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
+.fm-update-last{font-variant-numeric:tabular-nums}
+.fm-update-auto-row{padding:10px 0 12px}
+.fm-update-auto-row .fm-select-wrap{flex:none}
+.fm-update-auto-row .fm-select{min-width:168px;max-width:190px}
 .fm-update-link{text-decoration:none}
 .fm-announce-collapse{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .34s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),opacity .22s ease}
 .fm-announce-collapse[data-open="false"]{grid-template-rows:0fr;opacity:0;pointer-events:none}
@@ -1982,6 +2177,18 @@ window.__ModuleLoader__.load({
   .fm-hero-actions{grid-column:2;grid-row:1;align-self:start;margin-left:0}
   .fm-hero-actions .fm-btn-label{display:none}
   .fm-detail-back{display:inline-flex}
+}
+/* 求 Star 卡片：轻量暖色渐变，不抢主设置区层级 */
+.fm-star-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 14px;border-color:rgba(230,161,92,.2);background:linear-gradient(135deg,rgba(230,161,92,.075),var(--dsw-alias-bg-layer-1,#fff) 54%,rgba(178,134,255,.045))}
+.fm-star-main{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 190px}
+.fm-star-icon{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:10px;background:rgba(230,161,92,.13);color:#e6a15c;flex:none}
+.fm-star-copy{min-width:0}
+.fm-star-title{font-size:12.5px;font-weight:650;line-height:1.4;color:var(--dsw-alias-label-primary,#1f2328);overflow-wrap:anywhere}
+.fm-star-desc{margin-top:3px;font-size:11px;line-height:1.55;color:var(--dsw-alias-label-tertiary,#8b949e);overflow-wrap:anywhere}
+.fm-star-btn{flex:none;min-height:28px;padding:0 11px;font-size:12px;text-decoration:none;white-space:nowrap}
+@media (max-width:520px){
+  .fm-star-card{padding:12px 12px}
+  .fm-star-btn{width:100%}
 }
 /* 赞赏支持：默认折叠的一行，展开后是低饱和暖色卡片，不打扰主设置区 */
 .fm-support{margin:2px 2px 6px}
@@ -2148,7 +2355,7 @@ window.__ModuleLoader__.load({
 .fm-root[data-state="error"] .fm-chip-status .fm-orb{background:var(--dsw-alias-state-error-primary,#cf222e);box-shadow:0 0 0 2px rgba(207,34,46,.14)}
 .fm-queue{border-color:rgba(217,154,43,.28);background:linear-gradient(135deg,rgba(217,154,43,.07),var(--dsw-alias-bg-layer-1,#fff) 46%)}
 .fm-queue .fm-card-title .fm-icon{background:rgba(217,154,43,.14);color:#b7791f}
-.fm-queue-main{padding:7px 8px;margin:0 -8px;border-radius:10px;transition:background-color .16s ease,transform .2s var(--fm-spring)}
+.fm-queue-main{padding:7px 8px;margin:0;border-radius:10px;transition:background-color .16s ease,transform .2s var(--fm-spring)}
 .fm-queue-main:hover{background:rgba(217,154,43,.09);transform:translateX(2px)}
 .fm-settings{display:flex;flex-direction:column}
 .fm-settings-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:14px;align-items:start;margin-bottom:12px}
@@ -2277,6 +2484,26 @@ window.__ModuleLoader__.load({
 .fm-hmenu-create-btn:hover:not(:disabled){transform:translateY(-1px)}
 .fm-hmenu-create-btn:active:not(:disabled){transform:scale(.97)}
 .fm-tidy-card .fm-card-head{margin-bottom:8px}
+.fm-tidy-flow{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 0 9px;font-size:10.5px;font-weight:600;letter-spacing:.03em;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-tidy-flow span{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.07));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 78%,transparent)}
+.fm-tidy-flow i{font-style:normal;opacity:.42;font-size:10px}
+.fm-tidy-primary{display:flex;align-items:center;gap:12px;padding:12px;border-radius:13px;border:1px solid var(--fm-accent-line);background:linear-gradient(135deg,var(--fm-accent-soft),color-mix(in srgb,var(--fm-accent-soft) 35%,transparent) 58%,transparent),var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 10px 24px -20px var(--fm-accent)}
+.fm-tidy-primary-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12.5px;font-weight:700;line-height:1.45;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-tidy-primary-title .fm-icon{color:var(--fm-accent);flex:none}
+.fm-tidy-recommend{display:inline-flex;align-items:center;height:17px;padding:0 5px;border-radius:5px;font-size:9.5px;font-weight:650;letter-spacing:.06em;color:var(--fm-accent);background:var(--fm-accent-soft);border:1px solid var(--fm-accent-line)}
+.fm-tidy-primary .fm-tidy-hint{margin-top:3px;font-size:11.5px;line-height:1.55}
+.fm-tidy-smart-btn{min-height:31px;padding:0 11px;font-size:11.5px;font-weight:650}
+.fm-tidy-manual{margin-top:10px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.07))}
+.fm-tidy-manual-sum{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 6px;list-style:none;cursor:pointer;padding:2px 0;border-radius:7px;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-tidy-manual-sum::-webkit-details-marker{display:none}
+.fm-tidy-manual-sum:hover{color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-tidy-manual-sum:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-tidy-manual-sum>.fm-icon{grid-row:1 / span 2;color:var(--fm-accent);opacity:.8;transition:transform .2s var(--fm-spring)}
+.fm-tidy-manual[open] .fm-tidy-manual-sum>.fm-icon{transform:rotate(180deg)}
+.fm-tidy-manual-title{font-size:11.5px;font-weight:650;line-height:1.45}
+.fm-tidy-manual-count{font-size:10.5px;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 78%,transparent);color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-tidy-manual-sub{grid-column:2 / -1;font-size:10.5px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-tidy-manual .fm-tidy-list{margin-top:8px}
 .fm-tidy-list{display:flex;flex-direction:column;gap:6px}
 .fm-tidy-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.07));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 70%,transparent);transition:border-color .18s ease,background-color .18s ease}
 .fm-tidy-row:hover{border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-1,#fff)}
@@ -2288,6 +2515,7 @@ window.__ModuleLoader__.load({
 @container fm (max-width:440px){
   .fm-tidy-row{flex-direction:column;align-items:stretch;gap:7px}
   .fm-tidy-btn{width:100%;justify-content:center}
+  .fm-tidy-primary{flex-direction:column;align-items:stretch;gap:9px}
 }
 @container fm (max-width:860px){
   .fm-settings-grid,.fm-projects-grid{grid-template-columns:minmax(0,1fr)}
@@ -2376,13 +2604,24 @@ window.__ModuleLoader__.load({
 .fm-queue-toggle:hover .fm-queue-caret,.fm-queue-toggle:focus-visible .fm-queue-caret{background:var(--fm-accent-soft);color:var(--fm-accent)}
 .fm-queue.is-collapsed .fm-queue-caret{transform:rotate(-90deg)}
 .fm-queue-toggle:focus-visible{outline:2px solid var(--fm-accent);outline-offset:4px}
+.fm-queue-rest{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:1px 2px 8px}
+.fm-queue-rest-label{font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8b949e);line-height:1.4}
+.fm-queue-rest-options{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.fm-queue-rest-chip{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);
+  color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11px;line-height:1;white-space:nowrap;cursor:pointer;
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s var(--fm-spring)}
+.fm-queue-rest-chip:hover{border-color:var(--fm-accent-line);color:var(--fm-accent);transform:translateY(-1px)}
+.fm-queue-rest-chip:active{transform:translateY(0) scale(.96)}
+.fm-queue-rest-chip.is-active{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent);font-weight:650}
+.fm-queue-rest + .fm-queue-row{border-top:0;padding-top:2px}
 .fm-updates .fm-card-head{flex-wrap:wrap}
 .fm-updates-head-side{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;flex:none}
 .fm-announce-toggle{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:7px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11px;cursor:pointer;white-space:nowrap;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
 .fm-announce-toggle:hover{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent)}
 .fm-announce-caret{display:inline-grid;place-items:center;transition:transform .24s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
 .fm-updates[data-open="false"] .fm-announce-caret{transform:rotate(-90deg)}
-.fm-updates[data-open="false"] .fm-update-row{padding-bottom:2px}
+.fm-updates[data-open="false"] .fm-update-row{padding-bottom:8px}
+.fm-updates[data-open="false"] .fm-update-auto-row{padding-bottom:2px}
 .fm-announce-root{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:20px;border:0;background:transparent;color:var(--dsw-alias-label-primary,#1f2328);box-sizing:border-box;overflow:auto;font-size:13px;line-height:1.55;font-family:var(--dsh-font-family-ui,inherit)}
 .fm-announce-root[open]{display:grid}
 .fm-announce-root::backdrop{background:transparent}
@@ -2852,6 +3091,33 @@ window.__ModuleLoader__.load({
   .fm-cat-rail{gap:12px;padding:8px 2px 10px}
   .fm-cat-node{flex:1 0 172px}
 }
+/* 宿主主面板高度适配：插槽外包层没有高度时，也保证 .fm-root 撑满可用空间并自己处理滚轮滚动 */
+:has(> .fm-root){min-width:0;min-height:0}
+:is(div,main):has(> .fm-root){display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
+:is(div,main):has(> .fm-root) > .fm-root{flex:1 1 auto;height:auto;max-height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* 记忆风格：六种完整预设以卡片呈现，并实时展示当前风格的写入示例 */
+.fm-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;margin-top:7px}
+.fm-style-option{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;padding:8px 9px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 62%,transparent);color:var(--dsw-alias-label-primary,#1f2328);text-align:left;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,box-shadow .18s ease,transform .26s var(--fm-spring)}
+.fm-style-option:hover:not(:disabled){border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-style-option:active:not(:disabled){transform:scale(.98)}
+.fm-style-option.on{border-color:var(--fm-accent-line);background:linear-gradient(145deg,var(--fm-accent-soft),color-mix(in srgb,var(--fm-accent-soft) 35%,transparent) 62%,transparent),var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 8px 18px -16px var(--fm-accent)}
+.fm-style-option:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-style-option:disabled{opacity:.55;cursor:not-allowed}
+.fm-style-head{display:flex;align-items:center;gap:6px;min-width:0;line-height:1.35}
+.fm-style-dot{position:relative;flex:none;width:9px;height:9px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--dsw-alias-border-l1,rgba(0,0,0,.14));background:transparent;transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}
+.fm-style-option.on .fm-style-dot{border-color:var(--fm-accent);background:var(--fm-accent);box-shadow:inset 0 0 0 2px var(--dsw-alias-bg-layer-1,#fff)}
+.fm-style-name{min-width:0;font-size:11.5px;font-weight:650;line-height:1.35;color:var(--dsw-alias-label-primary,#1f2328);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-style-option.on .fm-style-name{color:var(--fm-accent)}
+.fm-style-desc{display:block;font-size:10.5px;line-height:1.48;color:var(--dsw-alias-label-tertiary,#8b949e);overflow-wrap:anywhere}
+.fm-style-option.on .fm-style-desc{color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-style-example{display:flex;align-items:baseline;gap:8px;width:100%;margin-top:8px;padding:8px 9px;border-radius:9px;border:1px dashed var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 48%,transparent)}
+.fm-style-example-label{flex:none;font-size:9.5px;font-weight:650;letter-spacing:.05em;color:var(--dsw-alias-label-tertiary,#8b949e);text-transform:uppercase;white-space:nowrap}
+.fm-style-example-text{min-width:0;font-size:10.5px;line-height:1.58;color:var(--dsw-alias-label-secondary,#57606a);overflow-wrap:anywhere}
+@container fm (max-width:360px){
+  .fm-style-grid{grid-template-columns:1fr}
+  .fm-style-example{flex-direction:column;gap:3px}
+}
+.fm-root[data-motion-buttons="off"] .fm-style-option{transition:none}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -2941,11 +3207,15 @@ window.__ModuleLoader__.load({
       const actions = props?.inputActions ?? null
       const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
       if (actions !== null && typeof actions === 'object' && typeof actions.setDraft === 'function') {
+        const changed = composerBridge.actions !== actions || composerBridge.sessionId !== sessionId
         composerBridge.actions = actions
         composerBridge.sessionId = sessionId
         if (typeof draftValue === 'string') {
           composerBridge.draft = draftValue
           composerBridge.hasDraft = true
+        } else if (changed) {
+          composerBridge.draft = ''
+          composerBridge.hasDraft = false
         }
       }
       useEffect(() => () => {
@@ -2959,55 +3229,6 @@ window.__ModuleLoader__.load({
       return null
     }
 
-    function isNodeVisible(node) {
-      if (node === null || node === undefined) return false
-      try {
-        if (typeof node.getClientRects === 'function' && node.getClientRects().length === 0) return false
-        if (typeof node.getBoundingClientRect === 'function') {
-          const rect = node.getBoundingClientRect()
-          if (rect.width === 0 && rect.height === 0) return false
-        }
-        if (node.ownerDocument?.defaultView && typeof node.ownerDocument.defaultView.getComputedStyle === 'function') {
-          const style = node.ownerDocument.defaultView.getComputedStyle(node)
-          if (style && (style.display === 'none' || style.visibility === 'hidden')) return false
-        }
-      } catch { return false }
-      return true
-    }
-
-    function findComposerInput(sessionId) {
-      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return null
-      try {
-        if (typeof document.querySelector === 'function' && typeof sessionId === 'string' && sessionId !== '') {
-          const escaped = sessionId.replace(/["\\]/g, '\\$&')
-          const scoped = document.querySelector(`[data-conversation-session="${escaped}"] [data-composer-input]`)
-          if (scoped !== null) return scoped
-        }
-        const all = Array.from(document.querySelectorAll('[data-composer-input]'))
-        const visible = all.find(isNodeVisible)
-        return visible ?? all[0] ?? null
-      } catch { return null }
-    }
-
-    function focusComposerInput(sessionId) {
-      const editor = findComposerInput(sessionId)
-      if (editor === null) return false
-      try { if (typeof editor.scrollIntoView === 'function') editor.scrollIntoView({ block: 'nearest' }) } catch { /* 滚动失败只影响视口定位 */ }
-      try { if (typeof editor.focus === 'function') editor.focus({ preventScroll: true }) } catch {
-        try { if (typeof editor.focus === 'function') editor.focus() } catch { /* 聚焦失败时保留草稿 */ }
-      }
-      return true
-    }
-
-    function scheduleComposerFocus(sessionId) {
-      const run = () => { focusComposerInput(sessionId) }
-      run()
-      try {
-        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run)
-        else if (typeof setTimeout === 'function') setTimeout(run, 0)
-      } catch { /* 没有帧调度时只保留立即聚焦 */ }
-    }
-
     /**
      * 把提示词写进当前对话输入框并聚焦；已有草稿时追加而不是覆盖。
      * 返回 'filled' | 'appended' | 'exists' | false。
@@ -3017,10 +3238,21 @@ window.__ModuleLoader__.load({
       if (clean === '') return false
       const bridge = composerBridge
       const actions = bridge.actions
-      if (actions === null || typeof actions !== 'object' || typeof actions.setDraft !== 'function') return false
+      if (actions === null || typeof actions !== 'object' || typeof actions.setDraft !== 'function') {
+        noteHostComposerResult('failed', 'bridge-unavailable')
+        return false
+      }
       // 输入框已卸载或隐藏时不再写入宿主编辑器，避免对已销毁的编辑器更新导致空白页。
-      const editor = findComposerInput(bridge.sessionId)
-      if (editor === null || !isNodeVisible(editor)) return false
+      const probe = hostComposerLookup(bridge.sessionId)
+      const editor = probe.element
+      if (editor === null) {
+        noteHostComposerResult('failed', !probe.supported ? 'dom-unavailable' : probe.source === 'query-error' ? 'dom-query-failed' : 'editor-missing')
+        return false
+      }
+      if (!isNodeVisible(editor)) {
+        noteHostComposerResult('failed', 'editor-hidden')
+        return false
+      }
       const current = bridge.hasDraft && typeof bridge.draft === 'string' ? bridge.draft : ''
       let next = clean
       let mode = 'filled'
@@ -3034,11 +3266,15 @@ window.__ModuleLoader__.load({
         }
       }
       if (mode !== 'exists') {
-        try { actions.setDraft(next) } catch { return false }
+        try { actions.setDraft(next) } catch {
+          noteHostComposerResult('failed', 'set-draft-failed')
+          return false
+        }
         bridge.draft = next
         bridge.hasDraft = true
       }
       scheduleComposerFocus(bridge.sessionId)
+      noteHostComposerResult(mode)
       return mode
     }
 
@@ -3053,7 +3289,12 @@ window.__ModuleLoader__.load({
       let copied = false
       try { copied = await copyText(clean) } catch { copied = false }
       if (inserted !== false) return inserted
-      return copied ? 'copied' : 'failed'
+      if (copied) {
+        markHostComposerCopied()
+        return 'copied'
+      }
+      noteHostComposerResult('failed', currentHostComposerIssue() || 'clipboard-failed')
+      return 'failed'
     }
 
     function promptResultKey(t, mode, fallbackKey) {
@@ -3147,6 +3388,9 @@ window.__ModuleLoader__.load({
         case 'heart':
           body = [h('path', { key: 'a', d: 'M12 20.2s-7.2-4.4-7.2-9.6a4.1 4.1 0 0 1 7.2-2.7 4.1 4.1 0 0 1 7.2 2.7c0 5.2-7.2 9.6-7.2 9.6z' })]
           break
+        case 'star':
+          body = [h('path', { key: 'a', d: 'M12 3.8l2.55 5.17 5.71.83-4.13 4.03.98 5.69L12 16.84l-5.11 2.68.98-5.69L3.74 9.8l5.71-.83z' })]
+          break
         case 'bell':
           body = [h('path', { key: 'a', d: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z' }), h('path', { key: 'b', d: 'M10 20.5a2.2 2.2 0 0 0 4 0' })]
           break
@@ -3186,16 +3430,41 @@ window.__ModuleLoader__.load({
       return name === '' ? '' : t('tidy.projectLabel', { project: name })
     }
 
-    function tidyPresetPrompt(t, presetId, projectPath) {
+    function memoryStyleLabel(t, style) {
+      const key = style === 'standard'
+        ? 'settings.memoryStyleStandard'
+        : style === 'compact'
+          ? 'settings.memoryStyleCompact'
+          : style === 'structured'
+            ? 'settings.memoryStyleStructured'
+            : style === 'narrative'
+              ? 'settings.memoryStyleNarrative'
+              : style === 'action'
+                ? 'settings.memoryStyleAction'
+                : style === 'classical'
+                  ? 'settings.memoryStyleClassical'
+                  : ''
+      return key === '' ? '' : t(key)
+    }
+
+    function withStyleNote(t, prompt, style) {
+      const label = memoryStyleLabel(t, style)
+      if (label === '') return prompt
+      return `${prompt}\n\n${t('tidy.styleNote', { style: label })}`
+    }
+
+    function tidyPresetPrompt(t, presetId, projectPath, style = '') {
       const project = tidyProjectLabel(t, projectPath)
-      const key = presetId === 'slim'
-        ? 'tidy.promptSlim'
-        : presetId === 'conflict'
-          ? 'tidy.promptConflict'
-          : presetId === 'handoff'
-            ? 'tidy.promptHandoff'
-            : 'tidy.genericPrompt'
-      return t(key, { project })
+      const key = presetId === 'distill'
+        ? 'tidy.promptDistill'
+        : presetId === 'slim'
+          ? 'tidy.promptSlim'
+          : presetId === 'conflict'
+            ? 'tidy.promptConflict'
+            : presetId === 'handoff'
+              ? 'tidy.promptHandoff'
+              : 'tidy.genericPrompt'
+      return withStyleNote(t, t(key, { project }), style)
     }
 
     function createPrompt(t, projectPath) {
@@ -3203,15 +3472,423 @@ window.__ModuleLoader__.load({
       return t('menu.createPrompt', { project })
     }
 
-    function tidyPrompt(t, projectPath, labels) {
+    function tidyPrompt(t, projectPath, labels, style = '') {
       const list = Array.isArray(labels) ? labels.filter(Boolean) : []
       const project = tidyProjectLabel(t, projectPath)
-      if (list.length === 0) return t('tidy.genericPrompt', { project })
+      if (list.length === 0) return withStyleNote(t, t('tidy.genericPrompt', { project }), style)
       const issues = list.join('、')
-      return t('health.promptText', { project: projectName(projectPath) || t('panel.title'), count: list.length, issues })
+      return withStyleNote(t, t('tidy.promptIssues', { project, count: list.length, issues }), style)
     }
 
-    function SettingSegmented(props) {
+// 宿主输入框适配层：集中维护 DOM 选择器、可见性判断、聚焦与诊断信息。
+    // 宿主升级导致 DOM 结构变化时，只需调整这里的常量与探测逻辑。
+    const HOST_COMPOSER_SELECTORS = Object.freeze({
+      input: '[data-composer-input]',
+      sessionScope: (escapedSessionId) => `[data-conversation-session="${escapedSessionId}"]`,
+    })
+    const hostComposerDiagnostics = {
+      lastResult: '',
+      lastIssue: '',
+      updatedAt: 0,
+    }
+
+    function escapeCssAttributeValue(value) {
+      return String(value ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\r?\n/g, '\\a ')
+    }
+
+    /** 判断输入框是否仍可见且连接在文档中；探测能力缺失时按可见处理，避免测试或旧宿主流失效。 */
+    function isNodeVisible(node) {
+      if (node === null || node === undefined) return false
+      try {
+        if (node.isConnected === false) return false
+        if (typeof node.getClientRects === 'function' && node.getClientRects().length === 0) return false
+        if (typeof node.getBoundingClientRect === 'function') {
+          const rect = node.getBoundingClientRect()
+          if (rect.width === 0 && rect.height === 0) return false
+        }
+        if (node.ownerDocument?.defaultView && typeof node.ownerDocument.defaultView.getComputedStyle === 'function') {
+          const style = node.ownerDocument.defaultView.getComputedStyle(node)
+          if (style && (style.display === 'none' || style.visibility === 'hidden')) return false
+        }
+      } catch { return false }
+      return true
+    }
+
+    function hostComposerLookup(sessionId) {
+      const result = {
+        supported: false,
+        scopedSupported: false,
+        inputCount: 0,
+        visibleCount: 0,
+        scopedCount: 0,
+        element: null,
+        source: 'none',
+      }
+      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return result
+      result.supported = typeof document.querySelector === 'function' || typeof document.querySelectorAll === 'function'
+      let all = []
+      try {
+        all = Array.from(document.querySelectorAll(HOST_COMPOSER_SELECTORS.input)).filter(Boolean)
+      } catch {
+        result.source = 'query-error'
+        return result
+      }
+      const visible = all.filter(isNodeVisible)
+      result.inputCount = all.length
+      result.visibleCount = visible.length
+
+      const sid = typeof sessionId === 'string' ? sessionId : ''
+      if (typeof document.querySelector === 'function' && sid !== '') {
+        result.scopedSupported = true
+        const scopedSelector = `${HOST_COMPOSER_SELECTORS.sessionScope(escapeCssAttributeValue(sid))} ${HOST_COMPOSER_SELECTORS.input}`
+        let scoped = []
+        try {
+          if (typeof document.querySelectorAll === 'function') {
+            scoped = Array.from(document.querySelectorAll(scopedSelector)).filter(Boolean)
+          }
+        } catch { scoped = [] }
+        if (scoped.length === 0) {
+          try {
+            const first = document.querySelector(scopedSelector)
+            if (first !== null && first !== undefined) scoped = [first]
+          } catch { scoped = [] }
+        }
+        if (scoped.length > 0) {
+          result.scopedCount = scoped.length
+          result.inputCount = Math.max(result.inputCount, scoped.length)
+          const scopedVisible = scoped.filter(isNodeVisible)
+          const picked = scopedVisible[0] ?? scoped[0]
+          result.element = picked
+          result.source = isNodeVisible(picked) ? 'session-scoped' : 'session-scoped-hidden'
+          return result
+        }
+      }
+
+      const picked = visible[0] ?? all[0] ?? null
+      result.element = picked
+      if (picked === null) result.source = 'none'
+      else result.source = isNodeVisible(picked) ? 'visible-fallback' : 'hidden-fallback'
+      return result
+    }
+
+    function findComposerInput(sessionId) {
+      return hostComposerLookup(sessionId).element
+    }
+
+    function noteHostComposerResult(result, issue = '') {
+      hostComposerDiagnostics.lastResult = result
+      hostComposerDiagnostics.lastIssue = issue
+      hostComposerDiagnostics.updatedAt = Date.now()
+    }
+
+    function markHostComposerCopied() {
+      hostComposerDiagnostics.lastResult = 'copied'
+      hostComposerDiagnostics.updatedAt = Date.now()
+    }
+
+    function currentHostComposerIssue() {
+      return hostComposerDiagnostics.lastIssue
+    }
+
+    function focusComposerInput(sessionId) {
+      const editor = findComposerInput(sessionId)
+      if (editor === null) return false
+      try { if (typeof editor.scrollIntoView === 'function') editor.scrollIntoView({ block: 'nearest' }) } catch { /* 滚动失败只影响视口定位 */ }
+      try { if (typeof editor.focus === 'function') editor.focus({ preventScroll: true }) } catch {
+        try { if (typeof editor.focus === 'function') editor.focus() } catch { /* 聚焦失败时保留草稿 */ }
+      }
+      return true
+    }
+
+    function scheduleComposerFocus(sessionId) {
+      const run = () => { focusComposerInput(sessionId) }
+      run()
+      try {
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run)
+        else if (typeof setTimeout === 'function') setTimeout(run, 0)
+      } catch { /* 没有帧调度时只保留立即聚焦 */ }
+    }
+
+    /** 返回可读的宿主桥接诊断快照；不含会话 ID、提示词或记忆内容。 */
+    function hostComposerDiagnose() {
+      const probe = hostComposerLookup(composerBridge.sessionId)
+      const selectedVisible = probe.element !== null && isNodeVisible(probe.element)
+      return {
+        version: PLUGIN_VERSION,
+        domSupported: probe.supported,
+        sessionScopedSupported: probe.scopedSupported,
+        inputCount: probe.inputCount,
+        visibleCount: probe.visibleCount,
+        selected: probe.element !== null,
+        selectedVisible,
+        source: probe.source,
+        bridgeReady: composerBridge.actions !== null && typeof composerBridge.actions?.setDraft === 'function',
+        hasDraft: composerBridge.hasDraft === true,
+        lastResult: hostComposerDiagnostics.lastResult,
+        lastIssue: hostComposerDiagnostics.lastIssue,
+        updatedAt: hostComposerDiagnostics.updatedAt,
+      }
+    }
+
+    try {
+      if (typeof window !== 'undefined' && window !== null) {
+        Object.defineProperty(window, '__dshMetaMemoryDebug', {
+          configurable: true,
+          value: Object.freeze({ composer: () => hostComposerDiagnose() }),
+        })
+      }
+    } catch { /* 调试入口不可用不影响输入框桥接 */ }/** 更新检查偏好：默认每次启动 DSH 自动检测一次；也可选择按天周期检测或关闭。只检测，不自动安装。 */
+    const UPDATE_CHECK_PREF_KEY = 'dsh-meta-memory:update-check'
+    const UPDATE_CHECK_EVENT = 'dsh-meta-memory:update-check-change'
+    const UPDATE_CHECK_DAY_MS = 24 * 60 * 60 * 1000
+    const UPDATE_CHECK_MODES = ['startup', '1', '3', '7', '14', '30', 'off']
+
+    let updateCheckSessionPrefs = {
+      mode: 'startup',
+      lastCheckedAt: 0,
+      lastResult: null,
+      lastAnnouncements: [],
+    }
+    let startupUpdateCheckAttempted = false
+    let updateCheckRunning = false
+    let updateCheckInFlight = null
+    const updateCheckListeners = new Set()
+    let autoUpdateCheckOwners = 0
+    let autoUpdateCheckTimer = null
+    let autoUpdateCheckListener = null
+    let autoUpdateCheckTicking = false
+
+    function normalizeUpdateCheckMode(value) {
+      const text = typeof value === 'number' ? String(value) : value
+      if (text === 'first') return 'startup'
+      return UPDATE_CHECK_MODES.includes(text) ? text : 'startup'
+    }
+
+    function normalizeUpdateCheckResult(value) {
+      if (value === null || typeof value !== 'object') return null
+      if (value.ok === true) {
+        return {
+          ok: true,
+          latest: typeof value.latest === 'string' ? value.latest : '',
+          current: typeof value.current === 'string' ? value.current : '',
+          hasUpdate: value.hasUpdate === true,
+          url: typeof value.url === 'string' ? value.url : '',
+        }
+      }
+      return {
+        ok: false,
+        code: typeof value.code === 'string' && value.code !== '' ? value.code : 'NETWORK',
+        status: Number.isFinite(value.status) ? value.status : 0,
+      }
+    }
+
+    function normalizeUpdateCheckPrefs(value) {
+      const raw = value !== null && typeof value === 'object' ? value : {}
+      const checkedAt = Number.isFinite(raw.lastCheckedAt) && raw.lastCheckedAt > 0 ? raw.lastCheckedAt : 0
+      return {
+        mode: normalizeUpdateCheckMode(raw.mode),
+        lastCheckedAt: checkedAt,
+        lastResult: checkedAt > 0 ? normalizeUpdateCheckResult(raw.lastResult) : null,
+        lastAnnouncements: checkedAt > 0 && Array.isArray(raw.lastAnnouncements) ? raw.lastAnnouncements.slice(0, 30) : [],
+      }
+    }
+
+    function updateCheckStorage() {
+      try {
+        if (typeof localStorage !== 'undefined' && localStorage) return localStorage
+        if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
+      } catch { /* 本地存储不可用时退回内存状态 */ }
+      return null
+    }
+
+    function readUpdateCheckPrefs() {
+      let stored = null
+      try {
+        const storage = updateCheckStorage()
+        if (storage) {
+          const text = storage.getItem(UPDATE_CHECK_PREF_KEY)
+          if (typeof text === 'string' && text !== '') stored = JSON.parse(text)
+        }
+      } catch { /* 本地存储不可用时退回内存状态 */ }
+      if (stored !== null && typeof stored === 'object') return normalizeUpdateCheckPrefs(stored)
+      return normalizeUpdateCheckPrefs(updateCheckSessionPrefs)
+    }
+
+    function updateCheckSnapshot() {
+      return { ...readUpdateCheckPrefs(), running: updateCheckRunning }
+    }
+
+    function notifyUpdateCheck() {
+      const snapshot = updateCheckSnapshot()
+      updateCheckListeners.forEach((listener) => {
+        try { listener(snapshot) } catch { /* 单个监听器异常不影响其它视图 */ }
+      })
+      try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+          window.dispatchEvent(new CustomEvent(UPDATE_CHECK_EVENT, { detail: snapshot }))
+        }
+      } catch { /* 自定义事件不可用时忽略 */ }
+    }
+
+    function writeUpdateCheckPrefs(value) {
+      const normalized = normalizeUpdateCheckPrefs(value)
+      updateCheckSessionPrefs = normalized
+      try {
+        const storage = updateCheckStorage()
+        if (storage) storage.setItem(UPDATE_CHECK_PREF_KEY, JSON.stringify(normalized))
+      } catch { /* 忽略存储写入失败 */ }
+      notifyUpdateCheck()
+      return normalized
+    }
+
+    function subscribeUpdateCheck(listener) {
+      if (typeof listener !== 'function') return () => {}
+      updateCheckListeners.add(listener)
+      return () => { updateCheckListeners.delete(listener) }
+    }
+
+    function updateCheckIntervalDays(mode) {
+      if (!['1', '3', '7', '14', '30'].includes(mode)) return 0
+      const days = Number(mode)
+      return Number.isFinite(days) && days > 0 ? days : 0
+    }
+
+    function updateCheckDue(prefs, now) {
+      const value = prefs !== null && typeof prefs === 'object' ? prefs : normalizeUpdateCheckPrefs(prefs)
+      const stamp = Number.isFinite(now) ? now : Date.now()
+      if (value.mode === 'off') return false
+      if (value.mode === 'startup') return !startupUpdateCheckAttempted
+      const days = updateCheckIntervalDays(value.mode)
+      if (days <= 0) return false
+      if (!(value.lastCheckedAt > 0)) return true
+      return stamp - value.lastCheckedAt >= days * UPDATE_CHECK_DAY_MS
+    }
+
+    function setUpdateCheckMode(mode) {
+      const nextMode = normalizeUpdateCheckMode(mode)
+      const current = readUpdateCheckPrefs()
+      if (current.mode === nextMode) return current
+      return writeUpdateCheckPrefs({ ...current, mode: nextMode })
+    }
+
+    function runUpdateCheck() {
+      if (updateCheckInFlight !== null) return updateCheckInFlight
+      startupUpdateCheckAttempted = true
+      updateCheckRunning = true
+      notifyUpdateCheck()
+      const task = Promise.resolve().then(async () => {
+        let result = null
+        let announcements = null
+        try {
+          const data = await request(`${API}/update`, 12000)
+          result = {
+            ok: true,
+            latest: typeof data?.latest === 'string' ? data.latest : '',
+            current: typeof data?.current === 'string' ? data.current : '',
+            hasUpdate: data?.hasUpdate === true,
+            url: typeof data?.url === 'string' ? data.url : '',
+          }
+          if (Array.isArray(data?.announcements) && data.announcements.length > 0) announcements = data.announcements
+        } catch (failure) {
+          result = {
+            ok: false,
+            code: typeof failure?.code === 'string' ? failure.code : 'NETWORK',
+            status: typeof failure?.status === 'number' ? failure.status : 0,
+          }
+        }
+        const previous = readUpdateCheckPrefs()
+        updateCheckRunning = false
+        updateCheckInFlight = null
+        writeUpdateCheckPrefs({
+          ...previous,
+          lastCheckedAt: Date.now(),
+          lastResult: result,
+          lastAnnouncements: announcements !== null ? announcements : previous.lastAnnouncements,
+        })
+        return result
+      })
+      updateCheckInFlight = task
+      return task
+    }
+
+    function clearAutoUpdateCheckTimer() {
+      if (autoUpdateCheckTimer !== null) {
+        clearTimeout(autoUpdateCheckTimer)
+        autoUpdateCheckTimer = null
+      }
+    }
+
+    function scheduleAutoUpdateCheck() {
+      clearAutoUpdateCheckTimer()
+      if (autoUpdateCheckOwners <= 0) return
+      const prefs = readUpdateCheckPrefs()
+      const days = updateCheckIntervalDays(prefs.mode)
+      if (days <= 0) return
+      const base = prefs.lastCheckedAt > 0 ? prefs.lastCheckedAt : Date.now()
+      const remaining = base + days * UPDATE_CHECK_DAY_MS - Date.now()
+      const delay = Math.max(250, Math.min(remaining, 2147483647))
+      autoUpdateCheckTimer = setTimeout(() => {
+        autoUpdateCheckTimer = null
+        void autoUpdateCheckTick()
+      }, delay)
+    }
+
+    async function autoUpdateCheckTick() {
+      if (autoUpdateCheckOwners <= 0 || autoUpdateCheckTicking) return
+      if (!updateCheckDue(readUpdateCheckPrefs())) {
+        scheduleAutoUpdateCheck()
+        return
+      }
+      autoUpdateCheckTicking = true
+      try {
+        await runUpdateCheck()
+      } finally {
+        autoUpdateCheckTicking = false
+      }
+      scheduleAutoUpdateCheck()
+    }
+
+    function startAutoUpdateCheck() {
+      if (autoUpdateCheckListener !== null) return
+      autoUpdateCheckListener = () => {
+        if (autoUpdateCheckTicking) return
+        if (updateCheckDue(readUpdateCheckPrefs())) void autoUpdateCheckTick()
+        else scheduleAutoUpdateCheck()
+      }
+      updateCheckListeners.add(autoUpdateCheckListener)
+      if (updateCheckDue(readUpdateCheckPrefs())) void autoUpdateCheckTick()
+      else scheduleAutoUpdateCheck()
+    }
+
+    function stopAutoUpdateCheck() {
+      clearAutoUpdateCheckTimer()
+      if (autoUpdateCheckListener !== null) {
+        updateCheckListeners.delete(autoUpdateCheckListener)
+        autoUpdateCheckListener = null
+      }
+    }
+
+    function useAutoUpdateCheck() {
+      useEffect(() => {
+        autoUpdateCheckOwners += 1
+        if (autoUpdateCheckOwners === 1) startAutoUpdateCheck()
+        return () => {
+          autoUpdateCheckOwners = Math.max(0, autoUpdateCheckOwners - 1)
+          if (autoUpdateCheckOwners === 0) stopAutoUpdateCheck()
+        }
+      }, [])
+    }
+
+    function formatUpdateCheckTime(stamp) {
+      if (!Number.isFinite(stamp) || stamp <= 0) return ''
+      const date = new Date(stamp)
+      if (Number.isNaN(date.getTime())) return ''
+      const pad = (value) => String(value).padStart(2, '0')
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+    }    function SettingSegmented(props) {
       const options = Array.isArray(props.options) ? props.options : []
       const activeIndex = Math.max(0, options.findIndex((option) => option.value === props.value))
       return h('div', {
@@ -3512,58 +4189,67 @@ window.__ModuleLoader__.load({
       return english ? (en || zh) : (zh || en)
     }
 
-    /** 全局设置里的公告栏与版本更新：公告默认读取本地文件，仅点击检测更新时请求 /update。 */
+    /** 全局设置里的公告栏与版本更新：公告默认读取本地文件；更新可按周期自动检测，也可手动检测。 */
     function UpdatesCard(props) {
       const t = props.t
-      const [annState, setAnnState] = useState(null)
-      const [updating, setUpdating] = useState(false)
-      const [result, setResult] = useState(null)
+      const [annState, setAnnState] = useState(() => {
+        const saved = readUpdateCheckPrefs()
+        if (saved.lastAnnouncements.length > 0) {
+          return {
+            current: saved.lastResult?.ok === true && saved.lastResult.current !== '' ? saved.lastResult.current : PLUGIN_VERSION,
+            items: saved.lastAnnouncements,
+          }
+        }
+        return null
+      })
+      const [updating, setUpdating] = useState(() => updateCheckRunning)
+      const [result, setResult] = useState(() => readUpdateCheckPrefs().lastResult)
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
       const [annOpen, setAnnOpen] = useState(false)
+      const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
       const annExpanded = annOpen === true
       useEffect(() => {
         let alive = true
         ;(async () => {
           try {
+            if (readUpdateCheckPrefs().lastAnnouncements.length > 0) return
             const data = await request(`${API}/announcements`, 10000)
             if (alive) setAnnState({ current: typeof data?.current === 'string' && data.current !== '' ? data.current : PLUGIN_VERSION, items: Array.isArray(data?.items) ? data.items : [] })
           } catch {
-            if (alive) setAnnState({ current: PLUGIN_VERSION, items: [], failed: true })
+            if (alive && readUpdateCheckPrefs().lastAnnouncements.length === 0) setAnnState({ current: PLUGIN_VERSION, items: [], failed: true })
           }
         })()
         return () => { alive = false }
       }, [])
-      const checkUpdate = useCallback(async () => {
-        if (updating) return
-        setUpdating(true)
-        setResult(null)
-        try {
-          const data = await request(`${API}/update`, 12000)
-          setResult({
-            ok: true,
-            latest: typeof data.latest === 'string' ? data.latest : '',
-            current: typeof data.current === 'string' ? data.current : '',
-            hasUpdate: data.hasUpdate === true,
-            url: typeof data.url === 'string' ? data.url : '',
-          })
-          if (Array.isArray(data.announcements) && data.announcements.length > 0) {
+      useEffect(() => {
+        const apply = (snapshot) => {
+          if (snapshot === null || typeof snapshot !== 'object') return
+          setAutoCheck(snapshot)
+          setUpdating(snapshot.running === true)
+          setResult(snapshot.lastResult ?? null)
+          if (Array.isArray(snapshot.lastAnnouncements) && snapshot.lastAnnouncements.length > 0) {
+            const currentVersion = snapshot.lastResult?.ok === true && typeof snapshot.lastResult.current === 'string' && snapshot.lastResult.current !== ''
+              ? snapshot.lastResult.current
+              : PLUGIN_VERSION
             setAnnState((prev) => ({
-              current: typeof data.current === 'string' && data.current !== ''
-                ? data.current
-                : (prev !== null && typeof prev === 'object' ? prev.current : ''),
-              items: data.announcements,
+              current: currentVersion || (prev !== null && typeof prev === 'object' ? prev.current : PLUGIN_VERSION),
+              items: snapshot.lastAnnouncements,
             }))
           }
-        } catch (failure) {
-          setResult({
-            ok: false,
-            code: typeof failure?.code === 'string' ? failure.code : 'NETWORK',
-            status: typeof failure?.status === 'number' ? failure.status : 0,
-          })
-        } finally {
-          setUpdating(false)
         }
+        const unsubscribe = subscribeUpdateCheck(apply)
+        apply(updateCheckSnapshot())
+        return unsubscribe
+      }, [])
+      const checkUpdate = useCallback(async () => {
+        if (updating) return
+        await runUpdateCheck()
       }, [updating])
+      const autoPrefs = normalizeUpdateCheckPrefs(autoCheck !== null && typeof autoCheck === 'object' ? autoCheck : readUpdateCheckPrefs())
+      const lastCheckedTime = formatUpdateCheckTime(autoPrefs.lastCheckedAt)
+      const lastCheckedText = lastCheckedTime === ''
+        ? t('settings.autoCheckNever')
+        : t('settings.autoCheckLast', { time: lastCheckedTime })
       const ann = annState !== null && typeof annState === 'object' ? annState : {}
       const updateResult = result !== null && typeof result === 'object' ? result : null
       const annLoading = annState === null
@@ -3640,6 +4326,7 @@ window.__ModuleLoader__.load({
               role: 'status',
               'aria-live': 'polite',
             }, statusText),
+            h('div', { className: 'fm-set-hint fm-update-last' }, lastCheckedText),
           ),
           h('div', { className: 'fm-update-actions' },
             updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
@@ -3661,6 +4348,27 @@ window.__ModuleLoader__.load({
             h('span', null, updating ? t('settings.checkingUpdate') : t('settings.checkUpdate')),
             ),
           ),
+        ),
+        h('div', { className: 'fm-set-row fm-update-auto-row' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('settings.autoCheckLabel')),
+            h('div', { className: 'fm-set-hint' }, t('settings.autoCheckHint')),
+          ),
+          h(SelectMenu, {
+            id: 'update-check-interval',
+            label: t('settings.autoCheckLabel'),
+            value: autoPrefs.mode,
+            options: [
+              ['startup', t('settings.autoCheckStartup')],
+              ['1', t('settings.autoCheckEvery1')],
+              ['3', t('settings.autoCheckEvery3')],
+              ['7', t('settings.autoCheckEvery7')],
+              ['14', t('settings.autoCheckEvery14')],
+              ['30', t('settings.autoCheckEvery30')],
+              ['off', t('settings.autoCheckOff')],
+            ],
+            onChange: (next) => setAutoCheck(setUpdateCheckMode(next)),
+          }),
         ),
         h('div', {
           id: 'fm-announce-list',
@@ -3863,7 +4571,7 @@ window.__ModuleLoader__.load({
       const habits = props.habits ?? {}
       const projectSettings = props.projectSettings && typeof props.projectSettings === 'object'
         ? props.projectSettings
-        : { enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
+        : { enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
       const savedCustom = typeof projectSettings.customGuidance === 'string' ? projectSettings.customGuidance : ''
       const [customDraftState, setCustomDraft] = useState(savedCustom)
       useEffect(() => { setCustomDraft(savedCustom) }, [savedCustom, props.workspace])
@@ -3887,6 +4595,16 @@ window.__ModuleLoader__.load({
       }, [])
       const uiLocale = props.uiLocale === 'zh' || props.uiLocale === 'en' ? props.uiLocale : 'auto'
       const changeUiLocale = typeof props.onChangeUiLocale === 'function' ? props.onChangeUiLocale : () => {}
+      const memoryStylePresets = [
+        ['standard', 'settings.memoryStyleStandard', 'settings.memoryStyleStandardDesc', 'settings.memoryStyleExampleStandard'],
+        ['compact', 'settings.memoryStyleCompact', 'settings.memoryStyleCompactDesc', 'settings.memoryStyleExampleCompact'],
+        ['structured', 'settings.memoryStyleStructured', 'settings.memoryStyleStructuredDesc', 'settings.memoryStyleExampleStructured'],
+        ['narrative', 'settings.memoryStyleNarrative', 'settings.memoryStyleNarrativeDesc', 'settings.memoryStyleExampleNarrative'],
+        ['action', 'settings.memoryStyleAction', 'settings.memoryStyleActionDesc', 'settings.memoryStyleExampleAction'],
+        ['classical', 'settings.memoryStyleClassical', 'settings.memoryStyleClassicalDesc', 'settings.memoryStyleExampleClassical'],
+      ]
+      const memoryStyle = memoryStylePresets.some(([value]) => value === projectSettings.memoryStyle) ? projectSettings.memoryStyle : 'standard'
+      const currentStylePreset = memoryStylePresets.find(([value]) => value === memoryStyle) ?? memoryStylePresets[0]
       const memoryLanguage = ['auto', 'zh', 'en'].includes(projectSettings.memoryLanguage) ? projectSettings.memoryLanguage : 'auto'
       const captureMode = projectSettings.captureMode === 'explicit' ? 'explicit' : 'standard'
       const decayEnabled = projectSettings.decayEnabled !== false
@@ -4118,6 +4836,36 @@ window.__ModuleLoader__.load({
           onChange: (value) => { if (!busy && !projectBusy && memoryLanguage !== value) saveProjectSettings({ memoryLanguage: value }) },
         }),
       )
+      const memoryStyleRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'memoryStyle' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.memoryStyle')),
+          h('div', { className: 'fm-set-hint' }, t('settings.memoryStyleHint')),
+        ),
+        h('div', { className: 'fm-style-grid', role: 'radiogroup', 'aria-label': t('settings.memoryStyle') },
+          ...memoryStylePresets.map(([value, labelKey, descKey]) => {
+            const selected = memoryStyle === value
+            return h('button', {
+              key: value,
+              type: 'button',
+              role: 'radio',
+              'aria-checked': selected ? 'true' : 'false',
+              className: `fm-style-option${selected ? ' on' : ''}`,
+              disabled: busy || projectBusy,
+              onClick: () => { if (!busy && !projectBusy && !selected) saveProjectSettings({ memoryStyle: value }) },
+            },
+              h('span', { className: 'fm-style-head' },
+                h('span', { className: 'fm-style-dot', 'aria-hidden': 'true' }),
+                h('span', { className: 'fm-style-name' }, t(labelKey)),
+              ),
+              h('span', { className: 'fm-style-desc' }, t(descKey)),
+            )
+          }),
+        ),
+        h('div', { className: 'fm-style-example', 'aria-live': 'polite' },
+          h('span', { className: 'fm-style-example-label' }, t('settings.memoryStyleExampleLabel')),
+          h('span', { className: 'fm-style-example-text' }, t(currentStylePreset[3])),
+        ),
+      )
       const extraGuidanceRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'extraGuidance' },
         h('div', { className: 'fm-set-info' },
           h('div', { className: 'fm-set-label' }, t('settings.extraGuidance')),
@@ -4185,38 +4933,78 @@ window.__ModuleLoader__.load({
       )
       const tidyPresets = [
         { id: 'standard', icon: 'wrench', title: t('settings.tidyPresetStandard'), hint: t('settings.tidyPresetStandardHint') },
+        { id: 'distill', icon: 'flow', title: t('settings.tidyPresetDistill'), hint: t('settings.tidyPresetDistillHint') },
         { id: 'slim', icon: 'flow', title: t('settings.tidyPresetSlim'), hint: t('settings.tidyPresetSlimHint') },
         { id: 'conflict', icon: 'alert', title: t('settings.tidyPresetConflict'), hint: t('settings.tidyPresetConflictHint') },
         { id: 'handoff', icon: 'book', title: t('settings.tidyPresetHandoff'), hint: t('settings.tidyPresetHandoffHint') },
       ]
       const tidyWorkspace = props.workspace || ''
+      const smartCopied = tidyCopied === 'smart'
+      const tidyFlowSteps = [
+        ['judge', 'settings.tidyFlowJudge'],
+        ['maintain', 'settings.tidyFlowMaintain'],
+        ['verify', 'settings.tidyFlowVerify'],
+        ['report', 'settings.tidyFlowReport'],
+      ]
       const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt')),
             h('p', { className: 'fm-card-sub' }, t('settings.tidyPromptHint')),
           ),
-          h('span', { className: 'fm-badge' }, t('settings.tidyPresetCount', { count: tidyPresets.length })),
         ),
-        h('div', { className: 'fm-tidy-list' },
-          ...tidyPresets.map((preset) => {
-            const copied = tidyCopied === preset.id
-            return h('div', { className: 'fm-tidy-row', key: preset.id },
-              h('div', { className: 'fm-tidy-info' },
-                h('div', { className: 'fm-tidy-title' }, h(Icon, { name: preset.icon, size: 12 }), preset.title),
-                h('div', { className: 'fm-tidy-hint' }, preset.hint),
-              ),
-              h('button', {
-                type: 'button',
-                className: `fm-btn ghost fm-tidy-btn${copied ? ' done' : ''}`,
-                'aria-label': `${preset.title} · ${copied ? t('action.copied') : t('action.copy')}`,
-                onClick: async () => {
-                  const mode = await deliverPrompt(tidyPresetPrompt(t, preset.id, tidyWorkspace))
-                  if (mode !== 'failed') setTidyCopied(preset.id)
-                },
-              }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), copied ? t('action.copied') : t('action.copy')),
-            )
-          }),
+        h('div', { className: 'fm-tidy-flow', 'aria-hidden': 'true' },
+          ...tidyFlowSteps.map(([id, key], index) => [
+            h('span', { key: id }, t(key)),
+            index < tidyFlowSteps.length - 1 ? h('i', { key: `${id}-sep` }, '→') : null,
+          ]).flat().filter(Boolean),
+        ),
+        h('div', { className: 'fm-tidy-primary' },
+          h('div', { className: 'fm-tidy-info' },
+            h('div', { className: 'fm-tidy-primary-title' },
+              h(Icon, { name: 'spark', size: 13 }),
+              h('span', null, t('settings.tidySmartTitle')),
+              h('span', { className: 'fm-tidy-recommend' }, t('settings.tidyRecommend')),
+            ),
+            h('div', { className: 'fm-tidy-hint' }, t('settings.tidySmartHint')),
+          ),
+          h('button', {
+            type: 'button',
+            className: `fm-btn primary fm-tidy-btn fm-tidy-smart-btn${smartCopied ? ' done' : ''}`,
+            'aria-label': `${t('settings.tidySmartTitle')} · ${smartCopied ? t('action.copied') : t('settings.tidySmartCopy')}`,
+            onClick: async () => {
+              const mode = await deliverPrompt(tidyPrompt(t, tidyWorkspace, [], memoryStyle))
+              if (mode !== 'failed') setTidyCopied('smart')
+            },
+          }, h(Icon, { name: smartCopied ? 'check' : 'copy', size: 12 }), smartCopied ? t('action.copied') : t('settings.tidySmartCopy')),
+        ),
+        h('details', { className: 'fm-tidy-manual' },
+          h('summary', { className: 'fm-tidy-manual-sum' },
+            h(Icon, { name: 'down', size: 12 }),
+            h('span', { className: 'fm-tidy-manual-title' }, t('settings.tidyManualTitle')),
+            h('span', { className: 'fm-tidy-manual-count' }, t('settings.tidyPresetCount', { count: tidyPresets.length })),
+            h('span', { className: 'fm-tidy-manual-sub' }, t('settings.tidyManualHint')),
+          ),
+          h('div', { className: 'fm-tidy-list' },
+            ...tidyPresets.map((preset) => {
+              const copied = tidyCopied === preset.id
+              return h('div', { className: 'fm-tidy-row', key: preset.id },
+                h('div', { className: 'fm-tidy-info' },
+                  h('div', { className: 'fm-tidy-title' }, h(Icon, { name: preset.icon, size: 12 }), preset.title),
+                  h('div', { className: 'fm-tidy-hint' }, preset.hint),
+                ),
+                h('button', {
+                  type: 'button',
+                  className: `fm-btn ghost fm-tidy-btn${copied ? ' done' : ''}`,
+                  'aria-label': `${preset.title} · ${copied ? t('action.copied') : t('action.copy')}`,
+                  onClick: async () => {
+                    const mode = await deliverPrompt(tidyPresetPrompt(t, preset.id, tidyWorkspace, memoryStyle))
+                    if (mode !== 'failed') setTidyCopied(preset.id)
+                  },
+                }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), copied ? t('action.copied') : t('action.copy')),
+              )
+            }),
+          ),
         ),
       )
       const projectSettingsCard = hasWorkspace
@@ -4234,6 +5022,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'fm-set-group', key: 'memory-personalization' }, t('settings.memoryPersonalization')),
             h('div', { className: 'fm-set-group-hint', key: 'memory-personalization-hint' }, t('settings.memoryPersonalizationHint')),
             memoryLanguageRow,
+            memoryStyleRow,
             extraGuidanceRow,
             captureModeRow,
             h('div', { className: 'fm-set-group', key: 'decay' }, t('settings.decayGroup')),
@@ -4546,6 +5335,26 @@ window.__ModuleLoader__.load({
       )
       const globalMode = props.globalMode === true
       const updatesCard = globalMode ? h(UpdatesCard, { t, uiLocale }) : null
+      const starCard = globalMode
+        ? h('div', { className: 'fm-card fm-anim fm-star-card', key: 'star' },
+            h('div', { className: 'fm-star-main' },
+              h('span', { className: 'fm-star-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'star', size: 15 })),
+              h('div', { className: 'fm-star-copy' },
+                h('div', { className: 'fm-star-title' }, t('settings.starTitle')),
+                h('div', { className: 'fm-star-desc' }, t('settings.starDesc')),
+              ),
+            ),
+            h('a', {
+              className: 'fm-btn primary fm-star-btn',
+              href: GITHUB_REPO_URL,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+            },
+              h(Icon, { name: 'star', size: 12 }),
+              h('span', null, t('settings.starAction')),
+            ),
+          )
+        : null
       // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
       const globalHabitsSection = globalMode
         ? h('div', { className: 'fm-set-subsection', id: 'fm-set-habits', key: 'globalHabits' },
@@ -4627,7 +5436,7 @@ window.__ModuleLoader__.load({
         ? [globalAppearanceCard, languageCard, tidyCopyCard]
         : [projectSettingsCard, projectHabitsCard, pluginCard]
       const settingsSide = globalMode
-        ? [pluginCard, projectSettingsCard]
+        ? [pluginCard, starCard, projectSettingsCard]
         : [languageCard, appearanceCard, tidyCopyCard, projectCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
@@ -5641,10 +6450,12 @@ window.__ModuleLoader__.load({
       const [tab, setTab] = useState(() => TAB_IDS.includes(props?.initialTab) ? props.initialTab : readPrefs(workspace).defaultTab)
       const tabTouchedRef = useRef(false)
       const sessionCachedOverview = canUseSessionCache ? peekSessionOverview(sessionId) : null
-      const [overview, setOverview] = useState(sessionCachedOverview)
+      const workspaceCachedOverview = workspace !== '' ? peekWorkspaceOverview(workspace) : null
+      const cachedOverview = sessionCachedOverview ?? workspaceCachedOverview
+      const [overview, setOverview] = useState(cachedOverview)
       const overviewRef = useRef(null)
       overviewRef.current = overview
-      const [loading, setLoading] = useState(sessionCachedOverview === null)
+      const [loading, setLoading] = useState(cachedOverview === null)
       const [refreshing, setRefreshing] = useState(false)
       const [error, setError] = useState('')
       const [detail, setDetail] = useState(null)
@@ -5779,6 +6590,7 @@ window.__ModuleLoader__.load({
           const prev = overviewRef.current
           const changed = prev !== null && JSON.stringify(prev) !== JSON.stringify(data)
           setOverview(data)
+          if (typeof data?.workspace === 'string' && data.workspace !== '') rememberWorkspaceOverview(data.workspace, data)
           if (silent && prev !== null) {
             setRefreshNote({ at: Date.now(), changed })
             if (announce) showToast(changed ? t('toast.refreshedChanged') : t('toast.refreshedSame'))
@@ -5876,7 +6688,13 @@ window.__ModuleLoader__.load({
         if (canUseSessionCache && overview !== null) {
           rememberSessionOverview(sessionId, overview)
         }
-      }, [overview, sessionId, canUseSessionCache])
+        if (overview !== null) {
+          const cacheWorkspace = typeof overview.workspace === 'string' && overview.workspace !== ''
+            ? overview.workspace
+            : (typeof workspace === 'string' ? workspace : '')
+          if (cacheWorkspace !== '') rememberWorkspaceOverview(cacheWorkspace, overview)
+        }
+      }, [overview, sessionId, canUseSessionCache, workspace])
 
       useEffect(() => {
         if (typeof document === 'undefined' || !prefs.autoRefresh) return undefined
@@ -6308,7 +7126,7 @@ window.__ModuleLoader__.load({
           ),
           h('div', { className: 'fm-health-actions' },
             copyButton('healthPrompt', t('health.copyPrompt'), '', () => handleCopy(
-              tidyPrompt(t, overview.workspace ?? workspace, labels), 'healthPrompt', 'toast.promptCopied',
+              tidyPrompt(t, overview.workspace ?? workspace, labels, overview.projectSettings?.memoryStyle), 'healthPrompt', 'toast.promptCopied',
             ), 'primary'),
           ),
           h('div', { className: 'fm-health-hint' }, t('health.copyHint')),
@@ -6402,7 +7220,7 @@ window.__ModuleLoader__.load({
           ],
           onOpenItem: openDecayItem,
           onCopy: () => handleCopy(
-            tidyPrompt(t, overview.workspace ?? workspace, [t('overview.decayOverdue', { days: latestAge })]),
+            tidyPrompt(t, overview.workspace ?? workspace, [t('overview.decayOverdue', { days: latestAge })], overview.projectSettings?.memoryStyle),
             'decayPrompt',
             'toast.promptCopied',
           ),
@@ -6633,7 +7451,12 @@ window.__ModuleLoader__.load({
       const [refreshing, setRefreshing] = useState(false)
       const [error, setError] = useState('')
       const [selected, setSelected] = useState('')
-      const [viewPrefs, setViewPrefs] = useState(null)
+      const [viewPrefs, setViewPrefs] = useState(() => ({
+        ...readHubViewPrefs(),
+        query: '',
+        filter: 'all',
+        sort: 'default',
+      }))
       const [copiedKey, setCopiedKey] = useState('')
       const [refreshNote, setRefreshNote] = useState(null)
       const [prefs, updatePrefs, resetPrefs] = useUiPrefs(selected)
@@ -6827,17 +7650,29 @@ window.__ModuleLoader__.load({
       const globalNeuralFlow = viewPrefs !== null && typeof viewPrefs === 'object' && typeof viewPrefs.neuralFlow === 'boolean'
         ? viewPrefs.neuralFlow
         : readGlobalUiPrefs().neuralFlow !== false
-      const prefsView = viewPrefs !== null && typeof viewPrefs === 'object'
-        ? {
-          query: typeof viewPrefs.query === 'string' ? viewPrefs.query : '',
-          filter: typeof viewPrefs.filter === 'string' ? viewPrefs.filter : 'all',
-          sort: typeof viewPrefs.sort === 'string' ? viewPrefs.sort : 'default',
-          attentionOpen: viewPrefs.attentionOpen !== false,
-          statusDisplay: globalStatusDisplay,
-          neuralFlow: globalNeuralFlow,
-        }
-        : { query: '', filter: 'all', sort: 'default', attentionOpen: true, statusDisplay: globalStatusDisplay, neuralFlow: globalNeuralFlow }
-      const updateViewPrefs = (patch) => setViewPrefs({ ...prefsView, ...patch })
+      const hubPrefs = normalizeHubViewPrefs(viewPrefs)
+      const prefsView = {
+        query: typeof viewPrefs?.query === 'string' ? viewPrefs.query : '',
+        filter: typeof viewPrefs?.filter === 'string' ? viewPrefs.filter : 'all',
+        sort: typeof viewPrefs?.sort === 'string' ? viewPrefs.sort : 'default',
+        attentionOpen: hubPrefs.attentionOpen,
+        attentionRest: hubPrefs.attentionRest,
+        attentionSnoozeUntil: hubPrefs.attentionSnoozeUntil,
+        statusDisplay: globalStatusDisplay,
+        neuralFlow: globalNeuralFlow,
+      }
+      const updateViewPrefs = (patch) => setViewPrefs((prev) => {
+        const base = prev !== null && typeof prev === 'object'
+          ? prev
+          : { ...normalizeHubViewPrefs(null), query: '', filter: 'all', sort: 'default' }
+        const next = { ...base, ...(patch ?? {}) }
+        writeHubViewPrefs({
+          attentionOpen: next.attentionOpen === true,
+          attentionRest: normalizeAttentionRest(next.attentionRest),
+          attentionSnoozeUntil: Number(next.attentionSnoozeUntil) > 0 ? Number(next.attentionSnoozeUntil) : 0,
+        })
+        return next
+      })
       const updateGlobalStatusDisplay = (value) => {
         const next = normalizeStatusDisplay(value)
         writeGlobalUiPrefs({ ...readGlobalUiPrefs(), statusDisplay: next })
@@ -7071,8 +7906,23 @@ window.__ModuleLoader__.load({
     function hubAttentionQueue(c) {
       const { queueProjects, hubView, prefsView, updateViewPrefs, t, copiedKey, handleCopy, setOpenIntent, setSelected, issueCodesOf } = c
       if (queueProjects.length === 0 || hubView !== 'projects') return null
-      const attentionOpen = prefsView.attentionOpen !== false
-      const toggleAttention = () => updateViewPrefs({ attentionOpen: !attentionOpen })
+      if (Number(prefsView.attentionSnoozeUntil) > Date.now()) return null
+      const attentionOpen = prefsView.attentionOpen === true
+      const attentionRest = normalizeAttentionRest(prefsView.attentionRest)
+      const toggleAttention = () => {
+        if (attentionOpen) {
+          const days = attentionRest === 'forever' ? 0 : Number(attentionRest)
+          const snoozeUntil = Number.isFinite(days) && days > 0 ? Date.now() + days * DAY_MS : 0
+          updateViewPrefs({ attentionOpen: false, attentionSnoozeUntil: snoozeUntil })
+        } else {
+          updateViewPrefs({ attentionOpen: true, attentionSnoozeUntil: 0 })
+        }
+      }
+      const restOptions = [
+        ['forever', t('hub.attentionRestForever'), t('hub.attentionRestForever')],
+        ...ATTENTION_REST_OPTIONS.filter((value) => value !== 'forever')
+          .map((value) => [value, t('hub.attentionRestDayChip', { days: Number(value) }), t('hub.attentionRestDays', { days: Number(value) })]),
+      ]
       return h('div', { className: `fm-card fm-queue fm-anim${attentionOpen ? '' : ' is-collapsed'}`, 'data-open': attentionOpen ? 'true' : 'false' },
         h('div', { className: 'fm-card-head fm-queue-head' },
           h('button', {
@@ -7099,14 +7949,36 @@ window.__ModuleLoader__.load({
           'aria-hidden': attentionOpen ? 'false' : 'true',
         },
           h('div', { className: 'fm-queue-collapse-inner' },
+            h('div', { className: 'fm-queue-rest' },
+              h('span', { className: 'fm-queue-rest-label' }, t('hub.attentionRestLabel')),
+              h('div', { className: 'fm-queue-rest-options', role: 'group', 'aria-label': t('hub.attentionRestLabel') },
+                ...restOptions.map(([value, label, title]) => h('button', {
+                  key: value,
+                  type: 'button',
+                  className: `fm-queue-rest-chip${attentionRest === value ? ' is-active' : ''}`,
+                  'aria-pressed': attentionRest === value ? 'true' : 'false',
+                  title,
+                  onClick: () => updateViewPrefs({ attentionRest: value }),
+                }, label)),
+              ),
+            ),
             ...queueProjects.map((project) => {
               const path = project.workspace ?? ''
               const codes = issueCodesOf(project)
               const labels = codes.map((code) => healthLabel(t, code)).filter(Boolean)
               const key = `hub-copy-${path}`
               const done = copiedKey === key
+              const prefetch = () => prefetchWorkspaceOverview(path)
               return h('div', { className: 'fm-queue-row', key: path },
-                h('button', { type: 'button', className: 'fm-queue-main', title: path, onClick: () => { setOpenIntent(null); setSelected(path) } },
+                h('button', {
+                  type: 'button',
+                  className: 'fm-queue-main',
+                  title: path,
+                  onMouseEnter: prefetch,
+                  onFocus: prefetch,
+                  onPointerDown: prefetch,
+                  onClick: () => { setOpenIntent(null); setSelected(path) },
+                },
                   h('span', { className: 'fm-queue-name' }, projectName(path) || path, h(Icon, { name: 'chevron', size: 12 })),
                   h('span', { className: 'fm-queue-issues' }, labels.length > 0 ? labels.join(' · ') : t('hub.attentionUnlabeled')),
                 ),
@@ -7242,6 +8114,9 @@ window.__ModuleLoader__.load({
               className: 'fm-item fm-project',
               'data-state': rowState,
               title: path,
+              onMouseEnter: () => prefetchWorkspaceOverview(path),
+              onFocus: () => prefetchWorkspaceOverview(path),
+              onPointerDown: () => prefetchWorkspaceOverview(path),
               onClick: () => { setOpenIntent(null); setSelected(path) },
             },
             h('span', { className: 'fm-item-row' },
@@ -7286,6 +8161,7 @@ window.__ModuleLoader__.load({
       )
     }
     function MemoryView(props) {
+      useAutoUpdateCheck()
       const sessionId = props?.sessionId
       if (typeof sessionId === 'string' && sessionId !== '') return h(Panel, props ?? {})
       return h(HubPanel, props ?? {})
@@ -7295,6 +8171,7 @@ window.__ModuleLoader__.load({
     function noPortal() { return null }
     /** 当前对话页右上角的「元记忆」按钮：点击展开丝滑菜单，圆点显示状态，带主动沉淀入口。 */
     function MemoryHeaderButton(props) {
+      useAutoUpdateCheck()
       const [tr, uiLocale] = usePluginT(props?.t)
       const open = props?.open
       const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
@@ -7318,7 +8195,7 @@ window.__ModuleLoader__.load({
       const [portalPos, setPortalPos] = useState(null)
       const [menuPhase, setMenuPhase] = useState('closed')
       const [menuPos, setMenuPos] = useState(null)
-      const [status, setStatus] = useState({ phase: 'loading', enabled: true, projectEnabled: true, exists: false, entries: 0, updatedAt: 0, reviewCodes: [], workspace: '' })
+      const [status, setStatus] = useState({ phase: 'loading', enabled: true, projectEnabled: true, exists: false, entries: 0, updatedAt: 0, reviewCodes: [], workspace: '', memoryStyle: 'standard' })
       const statusRef = useRef(status)
       statusRef.current = status
       const [write, setWrite] = useState(null)
@@ -7355,6 +8232,7 @@ window.__ModuleLoader__.load({
             updatedAt: Number.isFinite(data?.tree?.updatedAt) ? data.tree.updatedAt : 0,
             reviewCodes: issues.map((item) => (typeof item === 'string' ? item : item?.code)).filter(Boolean),
             workspace: typeof data?.workspace === 'string' ? data.workspace : sessionCwd,
+            memoryStyle: typeof data?.projectSettings?.memoryStyle === 'string' ? data.projectSettings.memoryStyle : 'standard',
           })
         } catch {
           setStatus((prev) => prev.phase === 'ready' ? prev : { ...prev, phase: 'error' })
@@ -7767,7 +8645,7 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'fm-btn ghost fm-hmenu-tidy-btn',
               onClick: async () => {
-                await copyAndFlash(tidyPrompt(tr, activeWorkspace, reviewLabels), 'tidy.copied')
+                await copyAndFlash(tidyPrompt(tr, activeWorkspace, reviewLabels, status.memoryStyle), 'tidy.copied')
               },
             }, h(Icon, { name: 'copy', size: 12 }), tr('menu.tidy')),
           )

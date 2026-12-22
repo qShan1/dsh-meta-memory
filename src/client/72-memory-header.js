@@ -1,5 +1,6 @@
     /** 当前对话页右上角的「元记忆」按钮：点击展开丝滑菜单，圆点显示状态，带主动沉淀入口。 */
     function MemoryHeaderButton(props) {
+      useAutoUpdateCheck()
       const [tr, uiLocale] = usePluginT(props?.t)
       const open = props?.open
       const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
@@ -23,7 +24,7 @@
       const [portalPos, setPortalPos] = useState(null)
       const [menuPhase, setMenuPhase] = useState('closed')
       const [menuPos, setMenuPos] = useState(null)
-      const [status, setStatus] = useState({ phase: 'loading', enabled: true, projectEnabled: true, exists: false, entries: 0, updatedAt: 0, reviewCodes: [], workspace: '' })
+      const [status, setStatus] = useState({ phase: 'loading', enabled: true, projectEnabled: true, exists: false, entries: 0, updatedAt: 0, reviewCodes: [], workspace: '', memoryStyle: 'standard' })
       const statusRef = useRef(status)
       statusRef.current = status
       const [write, setWrite] = useState(null)
@@ -60,6 +61,7 @@
             updatedAt: Number.isFinite(data?.tree?.updatedAt) ? data.tree.updatedAt : 0,
             reviewCodes: issues.map((item) => (typeof item === 'string' ? item : item?.code)).filter(Boolean),
             workspace: typeof data?.workspace === 'string' ? data.workspace : sessionCwd,
+            memoryStyle: typeof data?.projectSettings?.memoryStyle === 'string' ? data.projectSettings.memoryStyle : 'standard',
           })
         } catch {
           setStatus((prev) => prev.phase === 'ready' ? prev : { ...prev, phase: 'error' })
@@ -472,7 +474,7 @@
               type: 'button',
               className: 'fm-btn ghost fm-hmenu-tidy-btn',
               onClick: async () => {
-                await copyAndFlash(tidyPrompt(tr, activeWorkspace, reviewLabels), 'tidy.copied')
+                await copyAndFlash(tidyPrompt(tr, activeWorkspace, reviewLabels, status.memoryStyle), 'tidy.copied')
               },
             }, h(Icon, { name: 'copy', size: 12 }), tr('menu.tidy')),
           )

@@ -29,7 +29,18 @@ jobs:
           test "v$VERSION" = "$GITHUB_REF_NAME"
       - name: Run tests
         run: npm test
+      - name: Check whether this version is already on npm
+        id: npm-version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "dsh-meta-memory@$VERSION" version --json 2>/dev/null | grep -q "\"$VERSION\""; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "dsh-meta-memory@$VERSION is already published; skipping npm publish so GitHub Release can still be created."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publish with trusted publishing
+        if: steps.npm-version.outputs.published != 'true'
         run: npm publish
       - name: Extract release notes
         if: startsWith(github.ref, 'refs/tags/v')

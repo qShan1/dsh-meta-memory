@@ -3,8 +3,23 @@
     function hubAttentionQueue(c) {
       const { queueProjects, hubView, prefsView, updateViewPrefs, t, copiedKey, handleCopy, setOpenIntent, setSelected, issueCodesOf } = c
       if (queueProjects.length === 0 || hubView !== 'projects') return null
-      const attentionOpen = prefsView.attentionOpen !== false
-      const toggleAttention = () => updateViewPrefs({ attentionOpen: !attentionOpen })
+      if (Number(prefsView.attentionSnoozeUntil) > Date.now()) return null
+      const attentionOpen = prefsView.attentionOpen === true
+      const attentionRest = normalizeAttentionRest(prefsView.attentionRest)
+      const toggleAttention = () => {
+        if (attentionOpen) {
+          const days = attentionRest === 'forever' ? 0 : Number(attentionRest)
+          const snoozeUntil = Number.isFinite(days) && days > 0 ? Date.now() + days * DAY_MS : 0
+          updateViewPrefs({ attentionOpen: false, attentionSnoozeUntil: snoozeUntil })
+        } else {
+          updateViewPrefs({ attentionOpen: true, attentionSnoozeUntil: 0 })
+        }
+      }
+      const restOptions = [
+        ['forever', t('hub.attentionRestForever'), t('hub.attentionRestForever')],
+        ...ATTENTION_REST_OPTIONS.filter((value) => value !== 'forever')
+          .map((value) => [value, t('hub.attentionRestDayChip', { days: Number(value) }), t('hub.attentionRestDays', { days: Number(value) })]),
+      ]
       return h('div', { className: `fm-card fm-queue fm-anim${attentionOpen ? '' : ' is-collapsed'}`, 'data-open': attentionOpen ? 'true' : 'false' },
         h('div', { className: 'fm-card-head fm-queue-head' },
           h('button', {
@@ -31,14 +46,36 @@
           'aria-hidden': attentionOpen ? 'false' : 'true',
         },
           h('div', { className: 'fm-queue-collapse-inner' },
+            h('div', { className: 'fm-queue-rest' },
+              h('span', { className: 'fm-queue-rest-label' }, t('hub.attentionRestLabel')),
+              h('div', { className: 'fm-queue-rest-options', role: 'group', 'aria-label': t('hub.attentionRestLabel') },
+                ...restOptions.map(([value, label, title]) => h('button', {
+                  key: value,
+                  type: 'button',
+                  className: `fm-queue-rest-chip${attentionRest === value ? ' is-active' : ''}`,
+                  'aria-pressed': attentionRest === value ? 'true' : 'false',
+                  title,
+                  onClick: () => updateViewPrefs({ attentionRest: value }),
+                }, label)),
+              ),
+            ),
             ...queueProjects.map((project) => {
               const path = project.workspace ?? ''
               const codes = issueCodesOf(project)
               const labels = codes.map((code) => healthLabel(t, code)).filter(Boolean)
               const key = `hub-copy-${path}`
               const done = copiedKey === key
+              const prefetch = () => prefetchWorkspaceOverview(path)
               return h('div', { className: 'fm-queue-row', key: path },
-                h('button', { type: 'button', className: 'fm-queue-main', title: path, onClick: () => { setOpenIntent(null); setSelected(path) } },
+                h('button', {
+                  type: 'button',
+                  className: 'fm-queue-main',
+                  title: path,
+                  onMouseEnter: prefetch,
+                  onFocus: prefetch,
+                  onPointerDown: prefetch,
+                  onClick: () => { setOpenIntent(null); setSelected(path) },
+                },
                   h('span', { className: 'fm-queue-name' }, projectName(path) || path, h(Icon, { name: 'chevron', size: 12 })),
                   h('span', { className: 'fm-queue-issues' }, labels.length > 0 ? labels.join(' · ') : t('hub.attentionUnlabeled')),
                 ),
@@ -174,6 +211,9 @@
               className: 'fm-item fm-project',
               'data-state': rowState,
               title: path,
+              onMouseEnter: () => prefetchWorkspaceOverview(path),
+              onFocus: () => prefetchWorkspaceOverview(path),
+              onPointerDown: () => prefetchWorkspaceOverview(path),
               onClick: () => { setOpenIntent(null); setSelected(path) },
             },
             h('span', { className: 'fm-item-row' },

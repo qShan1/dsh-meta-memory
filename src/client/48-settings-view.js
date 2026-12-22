@@ -27,7 +27,7 @@
       const habits = props.habits ?? {}
       const projectSettings = props.projectSettings && typeof props.projectSettings === 'object'
         ? props.projectSettings
-        : { enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
+        : { enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
       const savedCustom = typeof projectSettings.customGuidance === 'string' ? projectSettings.customGuidance : ''
       const [customDraftState, setCustomDraft] = useState(savedCustom)
       useEffect(() => { setCustomDraft(savedCustom) }, [savedCustom, props.workspace])
@@ -51,6 +51,16 @@
       }, [])
       const uiLocale = props.uiLocale === 'zh' || props.uiLocale === 'en' ? props.uiLocale : 'auto'
       const changeUiLocale = typeof props.onChangeUiLocale === 'function' ? props.onChangeUiLocale : () => {}
+      const memoryStylePresets = [
+        ['standard', 'settings.memoryStyleStandard', 'settings.memoryStyleStandardDesc', 'settings.memoryStyleExampleStandard'],
+        ['compact', 'settings.memoryStyleCompact', 'settings.memoryStyleCompactDesc', 'settings.memoryStyleExampleCompact'],
+        ['structured', 'settings.memoryStyleStructured', 'settings.memoryStyleStructuredDesc', 'settings.memoryStyleExampleStructured'],
+        ['narrative', 'settings.memoryStyleNarrative', 'settings.memoryStyleNarrativeDesc', 'settings.memoryStyleExampleNarrative'],
+        ['action', 'settings.memoryStyleAction', 'settings.memoryStyleActionDesc', 'settings.memoryStyleExampleAction'],
+        ['classical', 'settings.memoryStyleClassical', 'settings.memoryStyleClassicalDesc', 'settings.memoryStyleExampleClassical'],
+      ]
+      const memoryStyle = memoryStylePresets.some(([value]) => value === projectSettings.memoryStyle) ? projectSettings.memoryStyle : 'standard'
+      const currentStylePreset = memoryStylePresets.find(([value]) => value === memoryStyle) ?? memoryStylePresets[0]
       const memoryLanguage = ['auto', 'zh', 'en'].includes(projectSettings.memoryLanguage) ? projectSettings.memoryLanguage : 'auto'
       const captureMode = projectSettings.captureMode === 'explicit' ? 'explicit' : 'standard'
       const decayEnabled = projectSettings.decayEnabled !== false
@@ -282,6 +292,36 @@
           onChange: (value) => { if (!busy && !projectBusy && memoryLanguage !== value) saveProjectSettings({ memoryLanguage: value }) },
         }),
       )
+      const memoryStyleRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'memoryStyle' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.memoryStyle')),
+          h('div', { className: 'fm-set-hint' }, t('settings.memoryStyleHint')),
+        ),
+        h('div', { className: 'fm-style-grid', role: 'radiogroup', 'aria-label': t('settings.memoryStyle') },
+          ...memoryStylePresets.map(([value, labelKey, descKey]) => {
+            const selected = memoryStyle === value
+            return h('button', {
+              key: value,
+              type: 'button',
+              role: 'radio',
+              'aria-checked': selected ? 'true' : 'false',
+              className: `fm-style-option${selected ? ' on' : ''}`,
+              disabled: busy || projectBusy,
+              onClick: () => { if (!busy && !projectBusy && !selected) saveProjectSettings({ memoryStyle: value }) },
+            },
+              h('span', { className: 'fm-style-head' },
+                h('span', { className: 'fm-style-dot', 'aria-hidden': 'true' }),
+                h('span', { className: 'fm-style-name' }, t(labelKey)),
+              ),
+              h('span', { className: 'fm-style-desc' }, t(descKey)),
+            )
+          }),
+        ),
+        h('div', { className: 'fm-style-example', 'aria-live': 'polite' },
+          h('span', { className: 'fm-style-example-label' }, t('settings.memoryStyleExampleLabel')),
+          h('span', { className: 'fm-style-example-text' }, t(currentStylePreset[3])),
+        ),
+      )
       const extraGuidanceRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'extraGuidance' },
         h('div', { className: 'fm-set-info' },
           h('div', { className: 'fm-set-label' }, t('settings.extraGuidance')),
@@ -349,38 +389,78 @@
       )
       const tidyPresets = [
         { id: 'standard', icon: 'wrench', title: t('settings.tidyPresetStandard'), hint: t('settings.tidyPresetStandardHint') },
+        { id: 'distill', icon: 'flow', title: t('settings.tidyPresetDistill'), hint: t('settings.tidyPresetDistillHint') },
         { id: 'slim', icon: 'flow', title: t('settings.tidyPresetSlim'), hint: t('settings.tidyPresetSlimHint') },
         { id: 'conflict', icon: 'alert', title: t('settings.tidyPresetConflict'), hint: t('settings.tidyPresetConflictHint') },
         { id: 'handoff', icon: 'book', title: t('settings.tidyPresetHandoff'), hint: t('settings.tidyPresetHandoffHint') },
       ]
       const tidyWorkspace = props.workspace || ''
+      const smartCopied = tidyCopied === 'smart'
+      const tidyFlowSteps = [
+        ['judge', 'settings.tidyFlowJudge'],
+        ['maintain', 'settings.tidyFlowMaintain'],
+        ['verify', 'settings.tidyFlowVerify'],
+        ['report', 'settings.tidyFlowReport'],
+      ]
       const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt')),
             h('p', { className: 'fm-card-sub' }, t('settings.tidyPromptHint')),
           ),
-          h('span', { className: 'fm-badge' }, t('settings.tidyPresetCount', { count: tidyPresets.length })),
         ),
-        h('div', { className: 'fm-tidy-list' },
-          ...tidyPresets.map((preset) => {
-            const copied = tidyCopied === preset.id
-            return h('div', { className: 'fm-tidy-row', key: preset.id },
-              h('div', { className: 'fm-tidy-info' },
-                h('div', { className: 'fm-tidy-title' }, h(Icon, { name: preset.icon, size: 12 }), preset.title),
-                h('div', { className: 'fm-tidy-hint' }, preset.hint),
-              ),
-              h('button', {
-                type: 'button',
-                className: `fm-btn ghost fm-tidy-btn${copied ? ' done' : ''}`,
-                'aria-label': `${preset.title} · ${copied ? t('action.copied') : t('action.copy')}`,
-                onClick: async () => {
-                  const mode = await deliverPrompt(tidyPresetPrompt(t, preset.id, tidyWorkspace))
-                  if (mode !== 'failed') setTidyCopied(preset.id)
-                },
-              }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), copied ? t('action.copied') : t('action.copy')),
-            )
-          }),
+        h('div', { className: 'fm-tidy-flow', 'aria-hidden': 'true' },
+          ...tidyFlowSteps.map(([id, key], index) => [
+            h('span', { key: id }, t(key)),
+            index < tidyFlowSteps.length - 1 ? h('i', { key: `${id}-sep` }, '→') : null,
+          ]).flat().filter(Boolean),
+        ),
+        h('div', { className: 'fm-tidy-primary' },
+          h('div', { className: 'fm-tidy-info' },
+            h('div', { className: 'fm-tidy-primary-title' },
+              h(Icon, { name: 'spark', size: 13 }),
+              h('span', null, t('settings.tidySmartTitle')),
+              h('span', { className: 'fm-tidy-recommend' }, t('settings.tidyRecommend')),
+            ),
+            h('div', { className: 'fm-tidy-hint' }, t('settings.tidySmartHint')),
+          ),
+          h('button', {
+            type: 'button',
+            className: `fm-btn primary fm-tidy-btn fm-tidy-smart-btn${smartCopied ? ' done' : ''}`,
+            'aria-label': `${t('settings.tidySmartTitle')} · ${smartCopied ? t('action.copied') : t('settings.tidySmartCopy')}`,
+            onClick: async () => {
+              const mode = await deliverPrompt(tidyPrompt(t, tidyWorkspace, [], memoryStyle))
+              if (mode !== 'failed') setTidyCopied('smart')
+            },
+          }, h(Icon, { name: smartCopied ? 'check' : 'copy', size: 12 }), smartCopied ? t('action.copied') : t('settings.tidySmartCopy')),
+        ),
+        h('details', { className: 'fm-tidy-manual' },
+          h('summary', { className: 'fm-tidy-manual-sum' },
+            h(Icon, { name: 'down', size: 12 }),
+            h('span', { className: 'fm-tidy-manual-title' }, t('settings.tidyManualTitle')),
+            h('span', { className: 'fm-tidy-manual-count' }, t('settings.tidyPresetCount', { count: tidyPresets.length })),
+            h('span', { className: 'fm-tidy-manual-sub' }, t('settings.tidyManualHint')),
+          ),
+          h('div', { className: 'fm-tidy-list' },
+            ...tidyPresets.map((preset) => {
+              const copied = tidyCopied === preset.id
+              return h('div', { className: 'fm-tidy-row', key: preset.id },
+                h('div', { className: 'fm-tidy-info' },
+                  h('div', { className: 'fm-tidy-title' }, h(Icon, { name: preset.icon, size: 12 }), preset.title),
+                  h('div', { className: 'fm-tidy-hint' }, preset.hint),
+                ),
+                h('button', {
+                  type: 'button',
+                  className: `fm-btn ghost fm-tidy-btn${copied ? ' done' : ''}`,
+                  'aria-label': `${preset.title} · ${copied ? t('action.copied') : t('action.copy')}`,
+                  onClick: async () => {
+                    const mode = await deliverPrompt(tidyPresetPrompt(t, preset.id, tidyWorkspace, memoryStyle))
+                    if (mode !== 'failed') setTidyCopied(preset.id)
+                  },
+                }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), copied ? t('action.copied') : t('action.copy')),
+              )
+            }),
+          ),
         ),
       )
       const projectSettingsCard = hasWorkspace
@@ -398,6 +478,7 @@
             h('div', { className: 'fm-set-group', key: 'memory-personalization' }, t('settings.memoryPersonalization')),
             h('div', { className: 'fm-set-group-hint', key: 'memory-personalization-hint' }, t('settings.memoryPersonalizationHint')),
             memoryLanguageRow,
+            memoryStyleRow,
             extraGuidanceRow,
             captureModeRow,
             h('div', { className: 'fm-set-group', key: 'decay' }, t('settings.decayGroup')),
@@ -710,6 +791,26 @@
       )
       const globalMode = props.globalMode === true
       const updatesCard = globalMode ? h(UpdatesCard, { t, uiLocale }) : null
+      const starCard = globalMode
+        ? h('div', { className: 'fm-card fm-anim fm-star-card', key: 'star' },
+            h('div', { className: 'fm-star-main' },
+              h('span', { className: 'fm-star-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'star', size: 15 })),
+              h('div', { className: 'fm-star-copy' },
+                h('div', { className: 'fm-star-title' }, t('settings.starTitle')),
+                h('div', { className: 'fm-star-desc' }, t('settings.starDesc')),
+              ),
+            ),
+            h('a', {
+              className: 'fm-btn primary fm-star-btn',
+              href: GITHUB_REPO_URL,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+            },
+              h(Icon, { name: 'star', size: 12 }),
+              h('span', null, t('settings.starAction')),
+            ),
+          )
+        : null
       // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
       const globalHabitsSection = globalMode
         ? h('div', { className: 'fm-set-subsection', id: 'fm-set-habits', key: 'globalHabits' },
@@ -791,7 +892,7 @@
         ? [globalAppearanceCard, languageCard, tidyCopyCard]
         : [projectSettingsCard, projectHabitsCard, pluginCard]
       const settingsSide = globalMode
-        ? [pluginCard, projectSettingsCard]
+        ? [pluginCard, starCard, projectSettingsCard]
         : [languageCard, appearanceCard, tidyCopyCard, projectCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'

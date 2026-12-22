@@ -5,58 +5,67 @@
       return english ? (en || zh) : (zh || en)
     }
 
-    /** 全局设置里的公告栏与版本更新：公告默认读取本地文件，仅点击检测更新时请求 /update。 */
+    /** 全局设置里的公告栏与版本更新：公告默认读取本地文件；更新可按周期自动检测，也可手动检测。 */
     function UpdatesCard(props) {
       const t = props.t
-      const [annState, setAnnState] = useState(null)
-      const [updating, setUpdating] = useState(false)
-      const [result, setResult] = useState(null)
+      const [annState, setAnnState] = useState(() => {
+        const saved = readUpdateCheckPrefs()
+        if (saved.lastAnnouncements.length > 0) {
+          return {
+            current: saved.lastResult?.ok === true && saved.lastResult.current !== '' ? saved.lastResult.current : PLUGIN_VERSION,
+            items: saved.lastAnnouncements,
+          }
+        }
+        return null
+      })
+      const [updating, setUpdating] = useState(() => updateCheckRunning)
+      const [result, setResult] = useState(() => readUpdateCheckPrefs().lastResult)
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
       const [annOpen, setAnnOpen] = useState(false)
+      const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
       const annExpanded = annOpen === true
       useEffect(() => {
         let alive = true
         ;(async () => {
           try {
+            if (readUpdateCheckPrefs().lastAnnouncements.length > 0) return
             const data = await request(`${API}/announcements`, 10000)
             if (alive) setAnnState({ current: typeof data?.current === 'string' && data.current !== '' ? data.current : PLUGIN_VERSION, items: Array.isArray(data?.items) ? data.items : [] })
           } catch {
-            if (alive) setAnnState({ current: PLUGIN_VERSION, items: [], failed: true })
+            if (alive && readUpdateCheckPrefs().lastAnnouncements.length === 0) setAnnState({ current: PLUGIN_VERSION, items: [], failed: true })
           }
         })()
         return () => { alive = false }
       }, [])
-      const checkUpdate = useCallback(async () => {
-        if (updating) return
-        setUpdating(true)
-        setResult(null)
-        try {
-          const data = await request(`${API}/update`, 12000)
-          setResult({
-            ok: true,
-            latest: typeof data.latest === 'string' ? data.latest : '',
-            current: typeof data.current === 'string' ? data.current : '',
-            hasUpdate: data.hasUpdate === true,
-            url: typeof data.url === 'string' ? data.url : '',
-          })
-          if (Array.isArray(data.announcements) && data.announcements.length > 0) {
+      useEffect(() => {
+        const apply = (snapshot) => {
+          if (snapshot === null || typeof snapshot !== 'object') return
+          setAutoCheck(snapshot)
+          setUpdating(snapshot.running === true)
+          setResult(snapshot.lastResult ?? null)
+          if (Array.isArray(snapshot.lastAnnouncements) && snapshot.lastAnnouncements.length > 0) {
+            const currentVersion = snapshot.lastResult?.ok === true && typeof snapshot.lastResult.current === 'string' && snapshot.lastResult.current !== ''
+              ? snapshot.lastResult.current
+              : PLUGIN_VERSION
             setAnnState((prev) => ({
-              current: typeof data.current === 'string' && data.current !== ''
-                ? data.current
-                : (prev !== null && typeof prev === 'object' ? prev.current : ''),
-              items: data.announcements,
+              current: currentVersion || (prev !== null && typeof prev === 'object' ? prev.current : PLUGIN_VERSION),
+              items: snapshot.lastAnnouncements,
             }))
           }
-        } catch (failure) {
-          setResult({
-            ok: false,
-            code: typeof failure?.code === 'string' ? failure.code : 'NETWORK',
-            status: typeof failure?.status === 'number' ? failure.status : 0,
-          })
-        } finally {
-          setUpdating(false)
         }
+        const unsubscribe = subscribeUpdateCheck(apply)
+        apply(updateCheckSnapshot())
+        return unsubscribe
+      }, [])
+      const checkUpdate = useCallback(async () => {
+        if (updating) return
+        await runUpdateCheck()
       }, [updating])
+      const autoPrefs = normalizeUpdateCheckPrefs(autoCheck !== null && typeof autoCheck === 'object' ? autoCheck : readUpdateCheckPrefs())
+      const lastCheckedTime = formatUpdateCheckTime(autoPrefs.lastCheckedAt)
+      const lastCheckedText = lastCheckedTime === ''
+        ? t('settings.autoCheckNever')
+        : t('settings.autoCheckLast', { time: lastCheckedTime })
       const ann = annState !== null && typeof annState === 'object' ? annState : {}
       const updateResult = result !== null && typeof result === 'object' ? result : null
       const annLoading = annState === null
@@ -133,6 +142,7 @@
               role: 'status',
               'aria-live': 'polite',
             }, statusText),
+            h('div', { className: 'fm-set-hint fm-update-last' }, lastCheckedText),
           ),
           h('div', { className: 'fm-update-actions' },
             updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
@@ -154,6 +164,27 @@
             h('span', null, updating ? t('settings.checkingUpdate') : t('settings.checkUpdate')),
             ),
           ),
+        ),
+        h('div', { className: 'fm-set-row fm-update-auto-row' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('settings.autoCheckLabel')),
+            h('div', { className: 'fm-set-hint' }, t('settings.autoCheckHint')),
+          ),
+          h(SelectMenu, {
+            id: 'update-check-interval',
+            label: t('settings.autoCheckLabel'),
+            value: autoPrefs.mode,
+            options: [
+              ['startup', t('settings.autoCheckStartup')],
+              ['1', t('settings.autoCheckEvery1')],
+              ['3', t('settings.autoCheckEvery3')],
+              ['7', t('settings.autoCheckEvery7')],
+              ['14', t('settings.autoCheckEvery14')],
+              ['30', t('settings.autoCheckEvery30')],
+              ['off', t('settings.autoCheckOff')],
+            ],
+            onChange: (next) => setAutoCheck(setUpdateCheckMode(next)),
+          }),
         ),
         h('div', {
           id: 'fm-announce-list',

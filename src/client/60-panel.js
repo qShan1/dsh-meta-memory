@@ -15,10 +15,12 @@
       const [tab, setTab] = useState(() => TAB_IDS.includes(props?.initialTab) ? props.initialTab : readPrefs(workspace).defaultTab)
       const tabTouchedRef = useRef(false)
       const sessionCachedOverview = canUseSessionCache ? peekSessionOverview(sessionId) : null
-      const [overview, setOverview] = useState(sessionCachedOverview)
+      const workspaceCachedOverview = workspace !== '' ? peekWorkspaceOverview(workspace) : null
+      const cachedOverview = sessionCachedOverview ?? workspaceCachedOverview
+      const [overview, setOverview] = useState(cachedOverview)
       const overviewRef = useRef(null)
       overviewRef.current = overview
-      const [loading, setLoading] = useState(sessionCachedOverview === null)
+      const [loading, setLoading] = useState(cachedOverview === null)
       const [refreshing, setRefreshing] = useState(false)
       const [error, setError] = useState('')
       const [detail, setDetail] = useState(null)
@@ -153,6 +155,7 @@
           const prev = overviewRef.current
           const changed = prev !== null && JSON.stringify(prev) !== JSON.stringify(data)
           setOverview(data)
+          if (typeof data?.workspace === 'string' && data.workspace !== '') rememberWorkspaceOverview(data.workspace, data)
           if (silent && prev !== null) {
             setRefreshNote({ at: Date.now(), changed })
             if (announce) showToast(changed ? t('toast.refreshedChanged') : t('toast.refreshedSame'))
@@ -250,7 +253,13 @@
         if (canUseSessionCache && overview !== null) {
           rememberSessionOverview(sessionId, overview)
         }
-      }, [overview, sessionId, canUseSessionCache])
+        if (overview !== null) {
+          const cacheWorkspace = typeof overview.workspace === 'string' && overview.workspace !== ''
+            ? overview.workspace
+            : (typeof workspace === 'string' ? workspace : '')
+          if (cacheWorkspace !== '') rememberWorkspaceOverview(cacheWorkspace, overview)
+        }
+      }, [overview, sessionId, canUseSessionCache, workspace])
 
       useEffect(() => {
         if (typeof document === 'undefined' || !prefs.autoRefresh) return undefined

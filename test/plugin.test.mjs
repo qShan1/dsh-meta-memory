@@ -349,7 +349,7 @@ test('项目设置注入：项目内场景与自定义重点实时影响注入�
   } finally { s.cleanup() }
 })
 
-test('用户习惯与自进化：默认关闭不注入；开启后工具写入全局 Markdown 并注入，自进化附整理指令', async () => {
+test('用户习惯与自动更新：默认关闭不注入；开启后工具写入全局 Markdown 并注入，自动更新附精简指令', async () => {
   const s = setup()
   const oldHome = process.env.DSH_META_MEMORY_HOME
   const home = join(s.root, 'meta-home')
@@ -376,8 +376,8 @@ test('用户习惯与自进化：默认关闭不注入；开启后工具写入�
     assert.ok(injected.includes('用户习惯已开'))
     assert.ok(injected.includes('变化时更新旧说法') && injected.includes('不并列冲突项'), '用户习惯提示只记用户明确表达的偏好并在变化时更新')
     assert.ok(injected.includes('偏好：回复直接给结论'))
-    assert.ok(injected.includes('自进化已开'))
-    assert.ok(injected.includes('合并进同一主题的原条目') && injected.includes('不要只追加不合并'), '自进化提示要求同主题合并，不只追加')
+    assert.ok(injected.includes('写入净化'), '自动更新改为写入时就地净化')
+    assert.ok(injected.includes('同主题就地合并更新') && injected.includes('不并列旧说法'), '写入净化要求同主题合并，不只追加')
     assert.ok(injected.length <= 1200)
     const cleared = await tool.execute({ mode: 'delete' }, exec)
     assert.equal(cleared.ok, true)
@@ -389,7 +389,7 @@ test('用户习惯与自进化：默认关闭不注入；开启后工具写入�
   }
 })
 
-test('项目级用户习惯与自进化：默认关闭且独立于全局；项目开关写入 .projectmemory/habits 并注入，不污染记忆条目', async () => {
+test('项目级用户习惯与自动更新：默认关闭且独立于全局；项目开关写入 .projectmemory/habits 并注入，不污染记忆条目', async () => {
   const s = setup()
   const oldHome = process.env.DSH_META_MEMORY_HOME
   const home = join(s.root, 'meta-home')
@@ -411,6 +411,9 @@ test('项目级用户习惯与自进化：默认关闭且独立于全局；项�
     assert.equal(saved.projectSettings.memoryLimitChars, 10)
     const injectedOff = host.sections[0].text({ session })
     assert.ok(injectedOff.includes('本项目用户习惯已开'))
+    assert.ok(injectedOff.includes('写入净化'))
+    assert.ok(injectedOff.includes('记忆维护（本次）'), '超上限在首次会话注入维护提示')
+    assert.ok(injectedOff.includes('超过字符上限（'))
 
     const written = await tool.execute({ body: '- 本项目偏好：回答先给结论' }, exec)
     assert.equal(written.ok, true, written.message)
@@ -423,8 +426,8 @@ test('项目级用户习惯与自进化：默认关闭且独立于全局；项�
     assert.ok(injected.includes('本项目用户习惯已开'))
     assert.ok(injected.includes('本项目用户习惯'))
     assert.ok(injected.includes('项目偏好：回答先给结论'))
-    assert.ok(injected.includes('自进化已开'))
-    assert.ok(injected.includes('记忆瘦身已开'))
+    assert.ok(injected.includes('写入净化'))
+    assert.equal(injected.includes('记忆维护（本次）'), false, '维护提示冷却期内不重复注入')
     assert.ok(injected.length <= 1600)
 
     // 全局开关与项目开关互不替代：关掉项目后，global 的 autoHabits 不会把项目习惯打开。
@@ -460,28 +463,33 @@ test('项目级用户习惯与自进化：默认关闭且独立于全局；项�
   }
 })
 
-test('记忆瘦身：默认不限制不提示；设置上限后超过阈值才在注入里提示整理，不再有健康检查工具', async () => {
+test('记忆债务触发维护：默认关闭不提示；仅设置上限且超限时注入一次维护提示，不再有健康检查工具', async () => {
   const s = setup()
   try {
     const offHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(offHost.ctx, {})
     const offSession = { id: 'slim-off', header: { cwd: s.workspace } }
-    assert.equal(offHost.sections[0].text({ session: offSession }).includes('记忆瘦身'), false)
+    assert.equal(offHost.sections[0].text({ session: offSession }).includes('记忆维护'), false)
     assert.equal(offHost.tools.has('meta_memory_health'), false)
 
     const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(host.ctx, { memoryLimitChars: 10, maxInjectChars: 1200 })
     const session = { id: 'slim-on', header: { cwd: s.workspace } }
     const injected = host.sections[0].text({ session })
-    assert.ok(injected.includes('记忆瘦身已开'))
-    assert.ok(injected.includes('超过上限 10'))
-    assert.ok(injected.includes('优先精简长期未用、已被替代的过时细节'), '瘦身提示优先精简过时细节')
+    assert.ok(injected.includes('记忆维护（本次）'))
+    assert.ok(injected.includes('超过字符上限（'))
+    assert.ok(injected.includes('合并重复') && injected.includes('保留有效约束、决策与下一步'))
     assert.ok(injected.length <= 1200)
     assert.equal(host.tools.has('meta_memory_health'), false)
 
+    // 同一会话再次注入复用缓存；新会话在冷却期内不再重复提示。
+    assert.equal(host.sections[0].text({ session }), injected)
+    const nextSession = host.sections[0].text({ session: { id: 'slim-next', header: { cwd: s.workspace } } })
+    assert.equal(nextSession.includes('记忆维护（本次）'), false, '冷却期内不重复提示')
+
     const highHost = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(highHost.ctx, { memoryLimitChars: 100000 })
-    assert.equal(highHost.sections[0].text({ session: { id: 'slim-high', header: { cwd: s.workspace } } }).includes('记忆瘦身'), false)
+    assert.equal(highHost.sections[0].text({ session: { id: 'slim-high', header: { cwd: s.workspace } } }).includes('记忆维护'), false)
   } finally { s.cleanup() }
 })
 
@@ -650,7 +658,7 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     assert.equal(updated.settings.memoryLimitChars, 8000)
     assert.ok(updated.message.includes('600 → 800'))
     assert.ok(updated.message.includes('关 → 开'))
-    assert.ok(updated.message.includes('记忆瘦身上限（memoryLimitChars）0 → 8000'))
+    assert.ok(updated.message.includes('记忆维护上限（memoryLimitChars）0 → 8000'))
 
     const unknown = await tool.execute({ action: 'update', enabled: false }, exec)
     assert.equal(unknown.ok, false)
@@ -750,15 +758,16 @@ test('子智能体记忆策略：默认只读、关闭不注入且禁用工具�
   } finally { s.cleanup() }
 })
 
-test('记忆个性化：项目记忆语言、补充规则与记录倾向进入主会话注入，不改变已有记忆', async () => {
+test('记忆个性化：项目记忆语言、记忆风格、补充规则与写入时机进入主会话注入，不改变已有记忆', async () => {
   const s = setup()
   try {
-    const saved = await updateProjectSettings(s.workspace, { memoryLanguage: 'en', extraGuidance: '只记接口变更', captureMode: 'explicit' })
+    const saved = await updateProjectSettings(s.workspace, { memoryLanguage: 'en', memoryStyle: 'classical', extraGuidance: '只记接口变更', captureMode: 'explicit' })
     assert.equal(saved.ok, true)
     const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(host.ctx, {})
     const mainText = host.sections[0].text({ session: { id: 'main-pref', header: { cwd: s.workspace } } })
     assert.ok(mainText.includes('记忆标题和正文使用 English'))
+    assert.ok(mainText.includes('浅近文言极简体'))
     assert.ok(mainText.includes('只记接口变更'))
     assert.ok(mainText.includes('只有用户明确要求记录'))
     assert.ok(mainText.includes('### 接手'), '已有中文接手区保留原标题和内容，不自动翻译')

@@ -8,6 +8,9 @@ export const MEMORY_LANGUAGES = Object.freeze(['auto', 'zh', 'en'])
 export const DEFAULT_MEMORY_LANGUAGE = 'auto'
 export const CAPTURE_MODES = Object.freeze(['standard', 'explicit'])
 export const DEFAULT_CAPTURE_MODE = 'standard'
+// 记忆风格是完整预设：同时决定条目的结构、密度与语气，不只是换一种文风。
+export const MEMORY_STYLES = Object.freeze(['standard', 'compact', 'structured', 'narrative', 'action', 'classical'])
+export const DEFAULT_MEMORY_STYLE = 'standard'
 
 const GUIDANCE = {
   general: '只记面向智能体的目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步，不写汇报、流水账或历史',
@@ -50,6 +53,31 @@ export function captureModeInstruction(value) {
   return normalizeCaptureMode(value) === 'explicit'
     ? '只有用户明确要求记录，或出现必须保留的稳定结论与约束时才更新记忆，其余情况不要主动写入'
     : ''
+}
+
+export function normalizeMemoryStyle(value) {
+  return MEMORY_STYLES.includes(value) ? value : DEFAULT_MEMORY_STYLE
+}
+
+/** 非默认模式才追加一段短指令，默认标准保持注入精简；命令、路径、数字始终照抄。 */
+export function memoryStyleInstruction(value) {
+  const style = normalizeMemoryStyle(value)
+  if (style === 'compact') {
+    return '记忆风格：极简电报体。短句与关键词，省虚词和客套；只留结论、约束和下一步；命令、路径、数字照抄，不得产生歧义'
+  }
+  if (style === 'structured') {
+    return '记忆风格：结构化条目。先写结论，再按需用「依据：」「约束：」「下一步：」分项，没有内容的字段省略；命令、路径、数字照抄'
+  }
+  if (style === 'narrative') {
+    return '记忆风格：叙事条目。用 1–3 句交代背景、选择变化及其原因，保留关键结论和约束；不写成汇报，也不只留干结论'
+  }
+  if (style === 'action') {
+    return '记忆风格：行动清单。只记可执行事项、检查点、约束和下一步；每条用动词开头、可直接照做，省略过程与背景'
+  }
+  if (style === 'classical') {
+    return '记忆风格：浅近文言极简体。能省则省，不炫技；中文用浅近文言，英文从简；正文不要加“之乎者也”式套话；命令、路径、数字照抄，不得产生歧义'
+  }
+  return ''
 }
 
 export function sceneGuidance(value, customGuidance = '') {

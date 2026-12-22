@@ -125,3 +125,11 @@ test('远端公告：合法数据返回标准化列表，失败或非法数据�
   const invalid = await fetchRemoteAnnouncements({ fetchImpl: async () => ({ ok: true, status: 200, async json() { return { nope: true } } }) })
   assert.equal(invalid, null)
 })
+
+test('发布工作流：npm 同版本已发布时跳过重复发布，仍继续创建 GitHub Release', () => {
+  const workflow = readFileSync(join(root, '.github', 'workflows', 'publish.yml'), 'utf8')
+  assert.ok(workflow.includes('Check whether this version is already on npm'))
+  assert.ok(workflow.includes("steps.npm-version.outputs.published != 'true'"))
+  assert.ok(workflow.includes('Create GitHub release'))
+  assert.ok(workflow.includes('gh release view'), 'Release 创建保持幂等')
+})

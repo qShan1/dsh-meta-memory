@@ -27,8 +27,8 @@ const LABELS_ZH = {
   tools: '智能体工具',
   maxInjectChars: '注入预算',
   autoHabits: '自动累积用户习惯',
-  autoEvolve: '自进化整理',
-  memoryLimitChars: '记忆瘦身上限',
+  autoEvolve: '会话中自动更新记忆（写入净化 + 债务维护）',
+  memoryLimitChars: '记忆维护上限',
   subagentMode: '子智能体记忆策略',
   httpApi: '面板接口',
 }
@@ -39,8 +39,8 @@ const LABELS_EN = {
   tools: 'agent tools',
   maxInjectChars: 'injection budget',
   autoHabits: 'auto-accumulate user habits',
-  autoEvolve: 'memory tidy-up hints',
-  memoryLimitChars: 'memory slimming limit',
+  autoEvolve: 'in-session memory update hints (write hygiene + debt-triggered maintenance)',
+  memoryLimitChars: 'memory maintenance limit',
   subagentMode: 'subagent memory policy',
   httpApi: 'panel API',
 }
@@ -253,11 +253,11 @@ function settingsSummary(settings) {
     `- tools（智能体工具；可改）: ${mark(settings.tools)}`,
     `- maxInjectChars（注入预算，200–4000；可改）: ${settings.maxInjectChars}`,
     `- autoHabits（自动累积用户习惯；可改）: ${mark(settings.autoHabits)}`,
-    `- autoEvolve（自进化整理提示；可改）: ${mark(settings.autoEvolve)}`,
-    `- memoryLimitChars（记忆瘦身上限，0=不限制，默认 0；可改）: ${settings.memoryLimitChars === 0 ? '0（不限制）' : settings.memoryLimitChars}`,
+    `- autoEvolve（会话中自动更新记忆：写入时就地净化，仅在记忆债务累积时触发全局维护；非后台任务；可改）: ${mark(settings.autoEvolve)}`,
+    `- memoryLimitChars（记忆维护上限，超过即记为记忆债务；0=不限制，默认 0；可改）: ${settings.memoryLimitChars === 0 ? '0（不限制）' : settings.memoryLimitChars}`,
     `- subagentMode（子智能体记忆策略 readonly/off/inherit，默认 readonly；可改）: ${settings.subagentMode}`,
     `- httpApi（面板接口；只读，修改需在 DSH 插件设置中操作并重载）: ${mark(settings.httpApi)}`,
-    '说明：项目级的记忆场景、记忆语言、补充规则、记录倾向，以及项目自己的习惯开关、自进化与瘦身上限保存在项目内的 .projectmemory/settings.json；项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与全局用户习惯分开。元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
+    '说明：项目级的记忆场景、记忆语言、记忆风格（标准/极简/结构化/叙事/行动清单/文言极简）、补充规则、写入时机，以及项目自己的习惯开关、会话中自动更新与维护上限保存在项目内的 .projectmemory/settings.json；项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与全局用户习惯分开。自动更新采用写入时就地净化，全局维护只在记忆债务（超上限、重复、汇报式或过长等）累积并满足新增写入与冷却条件时提示一次；维护元数据保存在 .projectmemory/maintenance.json，不是记忆事实源。记忆边界由提示词统一约束：只记事实/决策/偏好/约束/任务五类稳定信息，不记代码、文档、规则、汇报或流水账。元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
   ].join('\n')
 }
 

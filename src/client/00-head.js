@@ -25,10 +25,14 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.6'
+    const PLUGIN_VERSION = '1.2.7'
+    const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
     const PREFS_KEY_PREFIX = 'dsh-meta-memory:ui-prefs:'
+    const HUB_VIEW_KEY = 'dsh-meta-memory:hub-view'
+    const ATTENTION_REST_OPTIONS = ['forever', '1', '3', '7', '14']
+    const DAY_MS = 24 * 60 * 60 * 1000
     const ONBOARDING_KEY_PREFIX = 'dsh-meta-memory:onboarding:'
     const ANNOUNCEMENT_SEEN_KEY = 'dsh-meta-memory:announcement-seen'
     const OPEN_SETTINGS_EVENT = 'dsh-meta-memory:open-project-settings'

@@ -15,11 +15,15 @@
       const actions = props?.inputActions ?? null
       const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
       if (actions !== null && typeof actions === 'object' && typeof actions.setDraft === 'function') {
+        const changed = composerBridge.actions !== actions || composerBridge.sessionId !== sessionId
         composerBridge.actions = actions
         composerBridge.sessionId = sessionId
         if (typeof draftValue === 'string') {
           composerBridge.draft = draftValue
           composerBridge.hasDraft = true
+        } else if (changed) {
+          composerBridge.draft = ''
+          composerBridge.hasDraft = false
         }
       }
       useEffect(() => () => {
@@ -33,55 +37,6 @@
       return null
     }
 
-    function isNodeVisible(node) {
-      if (node === null || node === undefined) return false
-      try {
-        if (typeof node.getClientRects === 'function' && node.getClientRects().length === 0) return false
-        if (typeof node.getBoundingClientRect === 'function') {
-          const rect = node.getBoundingClientRect()
-          if (rect.width === 0 && rect.height === 0) return false
-        }
-        if (node.ownerDocument?.defaultView && typeof node.ownerDocument.defaultView.getComputedStyle === 'function') {
-          const style = node.ownerDocument.defaultView.getComputedStyle(node)
-          if (style && (style.display === 'none' || style.visibility === 'hidden')) return false
-        }
-      } catch { return false }
-      return true
-    }
-
-    function findComposerInput(sessionId) {
-      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return null
-      try {
-        if (typeof document.querySelector === 'function' && typeof sessionId === 'string' && sessionId !== '') {
-          const escaped = sessionId.replace(/["\\]/g, '\\$&')
-          const scoped = document.querySelector(`[data-conversation-session="${escaped}"] [data-composer-input]`)
-          if (scoped !== null) return scoped
-        }
-        const all = Array.from(document.querySelectorAll('[data-composer-input]'))
-        const visible = all.find(isNodeVisible)
-        return visible ?? all[0] ?? null
-      } catch { return null }
-    }
-
-    function focusComposerInput(sessionId) {
-      const editor = findComposerInput(sessionId)
-      if (editor === null) return false
-      try { if (typeof editor.scrollIntoView === 'function') editor.scrollIntoView({ block: 'nearest' }) } catch { /* 滚动失败只影响视口定位 */ }
-      try { if (typeof editor.focus === 'function') editor.focus({ preventScroll: true }) } catch {
-        try { if (typeof editor.focus === 'function') editor.focus() } catch { /* 聚焦失败时保留草稿 */ }
-      }
-      return true
-    }
-
-    function scheduleComposerFocus(sessionId) {
-      const run = () => { focusComposerInput(sessionId) }
-      run()
-      try {
-        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run)
-        else if (typeof setTimeout === 'function') setTimeout(run, 0)
-      } catch { /* 没有帧调度时只保留立即聚焦 */ }
-    }
-
     /**
      * 把提示词写进当前对话输入框并聚焦；已有草稿时追加而不是覆盖。
      * 返回 'filled' | 'appended' | 'exists' | false。
@@ -91,10 +46,21 @@
       if (clean === '') return false
       const bridge = composerBridge
       const actions = bridge.actions
-      if (actions === null || typeof actions !== 'object' || typeof actions.setDraft !== 'function') return false
+      if (actions === null || typeof actions !== 'object' || typeof actions.setDraft !== 'function') {
+        noteHostComposerResult('failed', 'bridge-unavailable')
+        return false
+      }
       // 输入框已卸载或隐藏时不再写入宿主编辑器，避免对已销毁的编辑器更新导致空白页。
-      const editor = findComposerInput(bridge.sessionId)
-      if (editor === null || !isNodeVisible(editor)) return false
+      const probe = hostComposerLookup(bridge.sessionId)
+      const editor = probe.element
+      if (editor === null) {
+        noteHostComposerResult('failed', !probe.supported ? 'dom-unavailable' : probe.source === 'query-error' ? 'dom-query-failed' : 'editor-missing')
+        return false
+      }
+      if (!isNodeVisible(editor)) {
+        noteHostComposerResult('failed', 'editor-hidden')
+        return false
+      }
       const current = bridge.hasDraft && typeof bridge.draft === 'string' ? bridge.draft : ''
       let next = clean
       let mode = 'filled'
@@ -108,11 +74,15 @@
         }
       }
       if (mode !== 'exists') {
-        try { actions.setDraft(next) } catch { return false }
+        try { actions.setDraft(next) } catch {
+          noteHostComposerResult('failed', 'set-draft-failed')
+          return false
+        }
         bridge.draft = next
         bridge.hasDraft = true
       }
       scheduleComposerFocus(bridge.sessionId)
+      noteHostComposerResult(mode)
       return mode
     }
 
@@ -127,7 +97,12 @@
       let copied = false
       try { copied = await copyText(clean) } catch { copied = false }
       if (inserted !== false) return inserted
-      return copied ? 'copied' : 'failed'
+      if (copied) {
+        markHostComposerCopied()
+        return 'copied'
+      }
+      noteHostComposerResult('failed', currentHostComposerIssue() || 'clipboard-failed')
+      return 'failed'
     }
 
     function promptResultKey(t, mode, fallbackKey) {
@@ -221,6 +196,9 @@
         case 'heart':
           body = [h('path', { key: 'a', d: 'M12 20.2s-7.2-4.4-7.2-9.6a4.1 4.1 0 0 1 7.2-2.7 4.1 4.1 0 0 1 7.2 2.7c0 5.2-7.2 9.6-7.2 9.6z' })]
           break
+        case 'star':
+          body = [h('path', { key: 'a', d: 'M12 3.8l2.55 5.17 5.71.83-4.13 4.03.98 5.69L12 16.84l-5.11 2.68.98-5.69L3.74 9.8l5.71-.83z' })]
+          break
         case 'bell':
           body = [h('path', { key: 'a', d: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z' }), h('path', { key: 'b', d: 'M10 20.5a2.2 2.2 0 0 0 4 0' })]
           break
@@ -260,16 +238,41 @@
       return name === '' ? '' : t('tidy.projectLabel', { project: name })
     }
 
-    function tidyPresetPrompt(t, presetId, projectPath) {
+    function memoryStyleLabel(t, style) {
+      const key = style === 'standard'
+        ? 'settings.memoryStyleStandard'
+        : style === 'compact'
+          ? 'settings.memoryStyleCompact'
+          : style === 'structured'
+            ? 'settings.memoryStyleStructured'
+            : style === 'narrative'
+              ? 'settings.memoryStyleNarrative'
+              : style === 'action'
+                ? 'settings.memoryStyleAction'
+                : style === 'classical'
+                  ? 'settings.memoryStyleClassical'
+                  : ''
+      return key === '' ? '' : t(key)
+    }
+
+    function withStyleNote(t, prompt, style) {
+      const label = memoryStyleLabel(t, style)
+      if (label === '') return prompt
+      return `${prompt}\n\n${t('tidy.styleNote', { style: label })}`
+    }
+
+    function tidyPresetPrompt(t, presetId, projectPath, style = '') {
       const project = tidyProjectLabel(t, projectPath)
-      const key = presetId === 'slim'
-        ? 'tidy.promptSlim'
-        : presetId === 'conflict'
-          ? 'tidy.promptConflict'
-          : presetId === 'handoff'
-            ? 'tidy.promptHandoff'
-            : 'tidy.genericPrompt'
-      return t(key, { project })
+      const key = presetId === 'distill'
+        ? 'tidy.promptDistill'
+        : presetId === 'slim'
+          ? 'tidy.promptSlim'
+          : presetId === 'conflict'
+            ? 'tidy.promptConflict'
+            : presetId === 'handoff'
+              ? 'tidy.promptHandoff'
+              : 'tidy.genericPrompt'
+      return withStyleNote(t, t(key, { project }), style)
     }
 
     function createPrompt(t, projectPath) {
@@ -277,11 +280,11 @@
       return t('menu.createPrompt', { project })
     }
 
-    function tidyPrompt(t, projectPath, labels) {
+    function tidyPrompt(t, projectPath, labels, style = '') {
       const list = Array.isArray(labels) ? labels.filter(Boolean) : []
       const project = tidyProjectLabel(t, projectPath)
-      if (list.length === 0) return t('tidy.genericPrompt', { project })
+      if (list.length === 0) return withStyleNote(t, t('tidy.genericPrompt', { project }), style)
       const issues = list.join('、')
-      return t('health.promptText', { project: projectName(projectPath) || t('panel.title'), count: list.length, issues })
+      return withStyleNote(t, t('tidy.promptIssues', { project, count: list.length, issues }), style)
     }
 

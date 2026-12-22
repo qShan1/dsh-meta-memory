@@ -8,8 +8,14 @@ import { readMemory, HANDOFF_TITLE, isHandoffTitle } from '../engine/store.js'
 import { readHabits, readProjectHabits, habitExcerpt, USER_HABITS_TITLE, USER_HABITS_LIMIT } from '../engine/habits.js'
 import { readProjectSettings } from '../engine/project-settings.js'
 import {
-  captureModeInstruction, cleanExtraGuidance, memoryLanguageInstruction, sceneGuidance,
+  captureModeInstruction, cleanExtraGuidance, memoryLanguageInstruction, memoryStyleInstruction, sceneGuidance,
 } from '../engine/scenes.js'
+import { memoryBoundaryInstruction } from '../engine/boundaries.js'
+import {
+  WRITE_HYGIENE_INSTRUCTION, WRITE_HYGIENE_INSTRUCTION_EN,
+  evaluateMaintenance, maintenanceCueText, markMaintenanceOffered,
+} from '../engine/maintenance.js'
+import { reviewMemory } from '../engine/review.js'
 import {
   workspaceOfSession, service, bindEffect, rememberWorkspace, isSubagentSession,
 } from '../engine/host.js'
@@ -69,9 +75,43 @@ function guidanceFor(options) {
     sceneGuidance(options.scene, options.customGuidance),
     cleanExtraGuidance(options.extraGuidance),
     memoryLanguageInstruction(options.memoryLanguage),
+    memoryStyleInstruction(options.memoryStyle),
     captureModeInstruction(options.captureMode),
+    memoryBoundaryInstruction(),
   ].filter((part) => typeof part === 'string' && part.trim() !== '')
   return parts.join('；')
+}
+
+function injectionLanguage(options) {
+  return options.memoryLanguage === 'en' ? 'en' : 'zh'
+}
+
+/** 只读评估记忆债务；不触发冷却，不写维护状态。 */
+function maintenanceForBlock(workspace, memory, options) {
+  const readOnly = options.subagentReadOnly === true
+  const autoEvolve = options.autoEvolve === true && !readOnly
+  const memoryLimitChars = typeof options.memoryLimitChars === 'number' && Number.isFinite(options.memoryLimitChars) ? options.memoryLimitChars : 0
+  if (readOnly || !memory.exists || memory.sections.length === 0) return null
+  if (!autoEvolve && memoryLimitChars <= 0) return null
+  const language = injectionLanguage(options)
+  let issues = []
+  try { issues = reviewMemory(memory).issues } catch { /* 审核失败时不阻塞注入 */ }
+  const evaluation = evaluateMaintenance({
+    root: workspace,
+    memory,
+    issues,
+    settings: {
+      memoryLimitChars,
+      tidyReminderDays: Number.isInteger(options.tidyReminderDays) ? options.tidyReminderDays : 10,
+    },
+    state: options.maintenanceState,
+    sessionId: typeof options.sessionId === 'string' ? options.sessionId : '',
+    now: typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now(),
+    enabled: true,
+    language,
+  })
+  const enabled = autoEvolve || evaluation.overLimit
+  return { language, evaluation: enabled ? evaluation : { ...evaluation, due: false } }
 }
 
 /** 构建注入块；没有记忆文件且未开启可选习惯/自进化时返回空串。 */
@@ -83,8 +123,12 @@ export function buildBlock(workspace, options = {}) {
   const globalHabitsOn = options.globalHabits === true
   const autoEvolve = options.autoEvolve === true && options.subagentReadOnly !== true
   const readOnly = options.subagentReadOnly === true
-  const memoryLimitChars = Number.isFinite(options.memoryLimitChars) ? options.memoryLimitChars : 0
   const guidance = guidanceFor(options)
+  const maintenance = maintenanceForBlock(workspace, memory, options)
+  const hygieneText = injectionLanguage(options) === 'en' ? WRITE_HYGIENE_INSTRUCTION_EN : WRITE_HYGIENE_INSTRUCTION
+  const maintenanceCue = maintenance !== null && maintenance.evaluation.due
+    ? maintenanceCueText(maintenance.evaluation, maintenance.language)
+    : ''
   const habitBody = typeof options.habits === 'string' ? options.habits.trim() : ''
   const globalHabitBody = typeof options.globalHabitBody === 'string' ? options.globalHabitBody.trim() : ''
   if (!hasProject && !projectHabitsOn && !globalHabitsOn && !autoEvolve) return ''
@@ -95,23 +139,19 @@ export function buildBlock(workspace, options = {}) {
     if (readOnly) {
       lines.push('规则以 AGENTS.md 为准。子智能体记忆只读：可看接手区与下方条目标题，细节用 meta_memory_search / meta_memory_read 查询；不要写入或修改记忆，需要更新时把结论交回主智能体。')
     } else {
-      lines.push(`规则以 AGENTS.md 为准。先看接手区（给新会话的入口摘要）；细节用 meta_memory_search / meta_memory_read 查；有稳定结论、下一步或用户要求记录时用 meta_memory_update 更新，${guidance}；接手区保持简短，整理时保留有效结论、勿直接删。`)
+      lines.push(`规则以 AGENTS.md 为准。先看接手区；细节用 meta_memory_search / meta_memory_read 查；稳定结论或用户要求记录时用 meta_memory_update 更新；${guidance}；接手区保持简短，整理保留有效结论。`)
     }
   } else if (!readOnly) {
     lines.push('项目还没有 PROJECT_MEMORY.md；有稳定执行结论或用户要求记录时用 meta_memory_update 建立。')
   }
-  if (autoEvolve) {
-    lines.push('自进化已开：发现过时结论、矛盾或被用户纠正的决定时，先 meta_memory_list / meta_memory_read 再更新或删除，整理时只删汇报、重复和过时内容，保留有效结论与未完成项；零散结论合并进同一主题的原条目，不要只追加不合并。')
-  }
+  if (maintenanceCue !== '') lines.push(maintenanceCue)
+  if (autoEvolve) lines.push(hygieneText)
   if (!readOnly && projectHabitsOn && globalHabitsOn) {
     lines.push(`用户习惯已开（本项目与全局）：用户本人明确表达稳定的协作偏好、习惯或明确纠正时，用 meta_memory_habit 记录（≤${USER_HABITS_LIMIT} 字符）；本项目偏好传 scope:"project"，跨项目偏好传 scope:"global"；只记长期偏好，变化时更新旧说法，不并列冲突项，不记一次性要求、助手推测、项目细节、密钥或隐私。`)
   } else if (!readOnly && projectHabitsOn) {
     lines.push(`本项目用户习惯已开：用户本人明确表达在本项目内稳定的协作偏好、习惯或明确纠正时，用 meta_memory_habit（scope:"project"）记录（≤${USER_HABITS_LIMIT} 字符）；只记长期偏好，变化时更新旧说法，不并列冲突项，不记一次性要求、助手推测、密钥或隐私。`)
   } else if (!readOnly && globalHabitsOn) {
     lines.push(`全局用户习惯已开：用户本人明确表达跨项目的稳定偏好、习惯或明确纠正时，用 meta_memory_habit（scope:"global"）记录（≤${USER_HABITS_LIMIT} 字符）；只记长期偏好，变化时更新旧说法，不并列冲突项，不记一次性要求、助手推测、项目细节、密钥或隐私。`)
-  }
-  if (hasProject && !readOnly && memoryLimitChars > 0 && memory.chars > memoryLimitChars) {
-    lines.push(`记忆瘦身已开：当前记忆 ${memory.chars} 字符，超过上限 ${memoryLimitChars}；完成主任务后整理：优先精简长期未用、已被替代的过时细节，合并重复、删掉汇报/流水账/过时内容、拆分大条目，保留有效结论、约束和下一步，整理后用 meta_memory_list / meta_memory_read 复查。`)
   }
   const habitBlocks = []
   if (!readOnly && projectHabitsOn && habitBody !== '') {
@@ -140,7 +180,15 @@ export function buildBlock(workspace, options = {}) {
     }
     if (titleLine !== '') lines.push('', titleLine)
   }
-  return clip(lines.join('\n'), budget)
+  const text = clip(lines.join('\n'), budget)
+  if (options.claimMaintenance === true && maintenanceCue !== '' && text.includes(maintenanceCue)) {
+    markMaintenanceOffered(workspace, {
+      sessionId: typeof options.sessionId === 'string' ? options.sessionId : '',
+      at: typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now(),
+      score: maintenance?.evaluation?.score ?? 0,
+    })
+  }
+  return text
 }
 
 /** 解析当前配置 + 项目设置，按与注入完全相同的规则构建预览块（只读、不冻结）。 */
@@ -152,7 +200,7 @@ export function previewProjectInjection(workspace, config) {
   const globalMemoryLimit = Number.isFinite(config?.memoryLimitChars) ? config.memoryLimitChars : 0
   let projectSettings = {
     enabled: true, scene: 'general', customGuidance: '',
-    memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard',
+    memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard',
     autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false,
   }
   try { projectSettings = readProjectSettings(workspace) } catch { /* 项目设置不可读时按默认值 */ }
@@ -169,6 +217,16 @@ export function previewProjectInjection(workspace, config) {
     try { globalHabitBody = readHabits().body } catch { /* 全局习惯不可读时仍注入指令 */ }
   }
   const memory = readMemory(workspace)
+  const tidyReminderDays = Number.isInteger(projectSettings.tidyReminderDays) ? projectSettings.tidyReminderDays : 10
+  const maintenanceOptions = {
+    autoEvolve,
+    memoryLimitChars,
+    tidyReminderDays,
+    memoryLanguage: projectSettings.memoryLanguage,
+    subagentReadOnly: false,
+    sessionId: '',
+  }
+  const maintenance = injectEnabled ? maintenanceForBlock(workspace, memory, maintenanceOptions) : null
   let text = ''
   if (injectEnabled) {
     text = buildBlock(workspace, {
@@ -183,11 +241,24 @@ export function previewProjectInjection(workspace, config) {
       scene: projectSettings.scene,
       customGuidance: projectSettings.customGuidance,
       memoryLanguage: projectSettings.memoryLanguage,
+      memoryStyle: projectSettings.memoryStyle,
       extraGuidance: projectSettings.extraGuidance,
       captureMode: projectSettings.captureMode,
       subagentReadOnly: false,
+      tidyReminderDays,
+      claimMaintenance: false,
     })
   }
+  const maintenanceInfo = maintenance === null
+    ? { due: false, score: 0, reasons: [] }
+    : {
+        due: injectEnabled && projectEnabled && maintenance.evaluation.due,
+        score: maintenance.evaluation.score,
+        reasons: maintenance.evaluation.reasons,
+        cooldownActive: maintenance.evaluation.cooldownActive,
+        dirtyWrites: maintenance.evaluation.dirtyWrites,
+        dirtyChars: maintenance.evaluation.dirtyChars,
+      }
   return {
     text,
     chars: text.length,
@@ -201,6 +272,7 @@ export function previewProjectInjection(workspace, config) {
     globalHabits,
     autoEvolve,
     memoryLimitChars,
+    maintenance: maintenanceInfo,
     decayEnabled: projectSettings.decayEnabled !== false,
     tidyReminderDays: projectSettings.tidyReminderDays,
   }
@@ -244,20 +316,22 @@ export function apply({ ctx, config, log }) {
       const globalMemoryLimit = Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0
       let projectSettings = {
         enabled: true, scene: 'general', customGuidance: '',
-        memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard',
-        autoHabits: false, autoEvolve: false, memoryLimitChars: 0, exists: false,
+        memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard',
+        autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false,
       }
       try { projectSettings = readProjectSettings(workspace) } catch { /* 项目设置不可读时按默认值 */ }
       const projectEnabled = projectSettings.enabled !== false
       const projectHabits = projectSettings.autoHabits === true
       const autoEvolve = projectSettings.exists === true ? projectSettings.autoEvolve === true : globalAutoEvolve
       const memoryLimitChars = projectSettings.exists === true ? projectSettings.memoryLimitChars : globalMemoryLimit
+      const tidyReminderDays = Number.isInteger(projectSettings.tidyReminderDays) ? projectSettings.tidyReminderDays : 10
       const scene = projectSettings.scene
       const customGuidance = projectSettings.customGuidance
       const memoryLanguage = projectSettings.memoryLanguage
+      const memoryStyle = projectSettings.memoryStyle
       const extraGuidance = projectSettings.extraGuidance
       const captureMode = projectSettings.captureMode
-      const signature = `${config.maxInjectChars}|${projectHabits ? 1 : 0}|${globalHabits ? 1 : 0}|${autoEvolve ? 1 : 0}|${memoryLimitChars}|${projectEnabled ? 1 : 0}|${scene}|${customGuidance}|${memoryLanguage}|${extraGuidance}|${captureMode}|${subagentMode}`
+      const signature = `${config.maxInjectChars}|${projectHabits ? 1 : 0}|${globalHabits ? 1 : 0}|${autoEvolve ? 1 : 0}|${memoryLimitChars}|${tidyReminderDays}|${projectEnabled ? 1 : 0}|${scene}|${customGuidance}|${memoryLanguage}|${memoryStyle}|${extraGuidance}|${captureMode}|${subagentMode}`
       const cached = frozen.get(key)
       if (cached !== undefined && cached.workspace === workspace && cached.signature === signature) return cached.text
       let text = ''
@@ -278,10 +352,14 @@ export function apply({ ctx, config, log }) {
           globalHabitBody,
           autoEvolve,
           memoryLimitChars,
+          tidyReminderDays,
+          sessionId: id,
+          claimMaintenance: true,
           projectEnabled,
           scene,
           customGuidance,
           memoryLanguage,
+          memoryStyle,
           extraGuidance,
           captureMode,
           subagentReadOnly,
