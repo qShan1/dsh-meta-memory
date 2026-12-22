@@ -2313,3 +2313,78 @@ test('全插件前端交互升级：注入预览、搜索高亮、项目设置�
   }).tree
   assert.ok(JSON.stringify(hubTree).includes('fm-hub-clear'), '总控搜索激活时提供清除筛选按钮')
 })
+
+test('历史快照搜索与差异折叠、习惯编辑器快捷保存', () => {
+  assert.ok(zh['history.searchPlaceholder'] && zh['history.noMatch'] && zh['history.onlyChanges'] && zh['history.showAllLines'], '历史搜索与差异折叠中文词条齐全')
+  assert.ok(en['history.searchPlaceholder'] && en['history.noMatch'] && en['history.onlyChanges'] && en['history.showAllLines'], '历史搜索与差异折叠英文词条齐全')
+  assert.ok(zh['habits.unsaved'] && zh['habits.discard'] && zh['habits.saveShortcut'], '习惯编辑器快捷保存中文词条齐全')
+  assert.ok(en['habits.unsaved'] && en['habits.discard'] && en['habits.saveShortcut'], '习惯编辑器快捷保存英文词条齐全')
+  assert.ok(source.includes("id: 'fm-hist-search'") && source.includes("event?.key !== '/'"), '历史快照搜索支持 / 聚焦与 Esc 清除')
+  assert.ok(source.includes('sectionTitles') && source.includes('fm-hist-title-hit'), '历史快照搜索覆盖条目标题并展示命中标题')
+  assert.ok(source.includes('onlyChanges') && source.includes('fm-hist-fold-bar') && source.includes('.fm-hist-fold-bar{'), '历史差异默认折叠未变化行并可切换显示全部行')
+  assert.ok(source.includes('onEditorKeyDown') && source.includes("(key !== 'enter' && key !== 's')") && source.includes('habits.saveShortcut'), '习惯编辑器支持 Ctrl / Cmd + Enter 或 S 保存并显示提示')
+  assert.ok(source.includes('habits.discard') && source.includes('const discard = () =>') && source.includes('setBody(savedText)'), '习惯编辑器提供撤销未保存修改')
+
+  const overview = {
+    ok: true, revision: 'rev-current', workspace: 'E:/demo/project', file: 'PROJECT_MEMORY.md', state: 'ready',
+    handoff: '', tree: { exists: true, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+    habits: { enabled: false, exists: false, chars: 0 },
+  }
+  const find = (node, predicate, out = []) => {
+    if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
+    if (node === null || typeof node !== 'object') return out
+    if (predicate(node)) out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
+    return out
+  }
+  const historyProps = {
+    entries: [
+      { id: 'snap-1', time: 1766196000000, reason: 'write', detail: '自动整理', revision: 'rev-1', entries: 3, chars: 120, sectionTitles: ['登录流程', '部署脚本'] },
+      { id: 'snap-2', time: 1766110000000, reason: 'import', detail: '导入覆盖', revision: 'rev-2', entries: 2, chars: 80, sectionTitles: ['偏好设置'] },
+    ],
+    loading: false,
+    error: '',
+    selectedId: 'snap-1',
+    detail: {
+      snapshot: { time: 1766196000000, reason: 'write', detail: '自动整理' },
+      diff: {
+        summary: { added: 0, changed: 1, removed: 0, unchanged: 0 },
+        entries: [{ title: '登录流程', status: 'changed', lines: [{ type: 'del', text: '旧登录方式' }, { type: 'same', text: '相同上下文' }, { type: 'add', text: '新登录方式' }] }],
+      },
+    },
+    detailLoading: false, detailError: '', confirmId: '', busy: false, note: '', refreshTick: 0,
+    retention: null, retentionBusy: false, clearConfirm: false, clearing: false,
+    query: '登录', onlyChanges: true,
+  }
+  const historyTree = mountClientView({
+    slot: 'main',
+    props: { sessionId: 'sess-1' },
+    overrides: { Panel: { tab: 'history', overview, loading: false }, HistoryPanel: historyProps },
+  }).tree
+  const historyJson = JSON.stringify(historyTree)
+  assert.equal(find(historyTree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-hist-row')).length, 1, '历史快照按关键词过滤')
+  assert.ok(historyJson.includes('fm-hist-title-hit') && historyJson.includes('"className":"fm-mark"'), '历史搜索命中条目标题并高亮')
+  assert.ok(historyJson.includes('fm-hist-fold-bar') && historyJson.includes('history.foldedLines'), '历史差异展示折叠提示')
+  assert.equal(historyJson.includes('相同上下文'), false, '仅看变化行时隐藏未变化行')
+  const expandedHistoryTree = mountClientView({
+    slot: 'main',
+    props: { sessionId: 'sess-1' },
+    overrides: { Panel: { tab: 'history', overview, loading: false }, HistoryPanel: { ...historyProps, query: '', onlyChanges: false } },
+  }).tree
+  assert.ok(JSON.stringify(expandedHistoryTree).includes('相同上下文'), '切回显示全部行后恢复未变化行')
+
+  const habitsTree = mountClientView({
+    slot: 'main',
+    props: { workspace: 'E:/demo/project', sessionId: 'sess-1' },
+    overrides: {
+      Panel: { tab: 'settings', overview, loading: false },
+      HabitsManager: { open: true, loading: false, loaded: true, body: '- 新偏好', savedBody: '- 旧偏好', revision: 'rev-h', busy: false, error: '', note: '', confirmClear: false },
+    },
+  }).tree
+  const habitsJson = JSON.stringify(habitsTree)
+  const editor = find(habitsTree, (node) => node.props?.className?.includes('fm-habits-textarea'))
+  assert.equal(editor.length, 1)
+  assert.equal(typeof editor[0].props.onKeyDown, 'function', '习惯编辑器绑定快捷键处理')
+  assert.ok(habitsJson.includes('habits.saveShortcut') && habitsJson.includes('habits.discard') && habitsJson.includes('habits.unsaved'), '习惯编辑器展示快捷保存、撤销与未保存状态')
+})

@@ -606,5 +606,17 @@
   "overview.injectPercent": "预算占用 {percent}%",
   "overview.injectBudget": "注入预算占用",
   "overview.injectCopy": "复制注入预览文本",
-  "overview.injectRefresh": "重新生成注入预览"
+  "overview.injectRefresh": "重新生成注入预览",
+  "history.searchPlaceholder": "搜索快照：原因、说明、时间或条目标题",
+  "history.searchCount": "显示 {shown} / {total} 份快照",
+  "history.noMatch": "没有匹配的历史快照",
+  "history.noMatchHint": "换个关键词试试，或清除搜索查看全部快照。",
+  "history.clearSearch": "清除搜索",
+  "history.onlyChanges": "仅看变化行",
+  "history.showAllLines": "显示全部行",
+  "history.foldedLines": "已折叠 {count} 行未变化",
+  "history.allLinesShown": "正在显示全部 {count} 行未变化内容",
+  "habits.unsaved": "有未保存修改",
+  "habits.discard": "撤销修改",
+  "habits.saveShortcut": "Ctrl / ⌘ + Enter 保存"
 }

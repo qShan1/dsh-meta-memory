@@ -642,6 +642,15 @@ window.__ModuleLoader__.load({
       'history.hint': '每次写入、导入或回滚前会自动保存上一版（最多保留 20 份），可设置自动清理期限；可查看与当前内容的差异并一键回滚。',
       'history.empty': '暂无历史快照',
       'history.emptyHint': '下一次写入、导入或回滚前会自动生成第一份快照。',
+      'history.searchPlaceholder': '搜索快照：原因、说明、时间或条目标题',
+      'history.searchCount': '显示 {shown} / {total} 份快照',
+      'history.noMatch': '没有匹配的历史快照',
+      'history.noMatchHint': '换个关键词试试，或清除搜索查看全部快照。',
+      'history.clearSearch': '清除搜索',
+      'history.onlyChanges': '仅看变化行',
+      'history.showAllLines': '显示全部行',
+      'history.foldedLines': '已折叠 {count} 行未变化',
+      'history.allLinesShown': '正在显示全部 {count} 行未变化内容',
       'history.errorTitle': '历史记录读取失败',
       'history.meta': '{entries} 条 · {chars} 字',
       'history.viewDiff': '查看差异',
@@ -757,6 +766,9 @@ window.__ModuleLoader__.load({
       'habits.placeholder': '写入希望在所有项目中长期记住的用户偏好、协作习惯与禁忌事项…',
       'habits.projectPlaceholder': '写入只在本项目中长期记住的偏好、协作习惯与禁忌事项…',
       'habits.counter': '{count} / {limit} 字',
+      'habits.unsaved': '有未保存修改',
+      'habits.discard': '撤销修改',
+      'habits.saveShortcut': 'Ctrl / ⌘ + Enter 保存',
       'habits.saving': '保存中…',
       'habits.saved': '用户习惯已保存。',
       'habits.cleared': '用户习惯已清空。',
@@ -1250,6 +1262,15 @@ window.__ModuleLoader__.load({
       'history.hint': 'The previous version is saved automatically before each write, import or restore (last 20 kept), with an optional auto-clean period. Compare it with current memory and restore in one click.',
       'history.empty': 'No history snapshots yet',
       'history.emptyHint': 'The first snapshot will be created automatically before the next write, import or restore.',
+      'history.searchPlaceholder': 'Search snapshots: reason, detail, time or section title',
+      'history.searchCount': 'Showing {shown} / {total} snapshots',
+      'history.noMatch': 'No matching snapshots',
+      'history.noMatchHint': 'Try another keyword or clear the search to see all snapshots.',
+      'history.clearSearch': 'Clear search',
+      'history.onlyChanges': 'Changes only',
+      'history.showAllLines': 'Show all lines',
+      'history.foldedLines': '{count} unchanged lines hidden',
+      'history.allLinesShown': 'Showing all {count} unchanged lines',
       'history.errorTitle': 'Could not load history',
       'history.meta': '{entries} entries · {chars} chars',
       'history.viewDiff': 'View changes',
@@ -1365,6 +1386,9 @@ window.__ModuleLoader__.load({
       'habits.placeholder': 'Write long-term preferences, collaboration habits and things to avoid across all projects…',
       'habits.projectPlaceholder': 'Write preferences, collaboration habits and things to avoid that apply only to this project…',
       'habits.counter': '{count} / {limit} chars',
+      'habits.unsaved': 'Unsaved changes',
+      'habits.discard': 'Discard changes',
+      'habits.saveShortcut': 'Ctrl / ⌘ + Enter to save',
       'habits.saving': 'Saving…',
       'habits.saved': 'User habits saved.',
       'habits.cleared': 'User habits cleared.',
@@ -3227,6 +3251,15 @@ window.__ModuleLoader__.load({
 .fm-dir-toggle-all{min-height:26px;height:26px;padding:0 8px;font-size:11px}
 .fm-hub-clear{min-height:30px;height:30px;padding:0 9px;font-size:11px}
 .fm-root[data-motion-buttons="off"] .fm-inject-meter-fill{transition:none}
+.fm-hist-search-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.fm-hist-filter{flex:1 1 220px;max-width:480px}
+.fm-hist-title-hit{display:inline-flex;align-items:center;max-width:220px;height:19px;padding:0 6px;border-radius:5px;background:var(--fm-accent-soft);color:var(--fm-accent);font-size:10.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-hist-fold-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 9px;padding:5px 7px 5px 9px;border-radius:9px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
+.fm-hist-fold-note{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-hist-fold-toggle{min-height:26px;height:26px;padding:0 8px;font-size:11px}
+.fm-habits-meta{display:flex;align-items:center;gap:6px 9px;flex-wrap:wrap;min-width:0}
+.fm-habits-dirty{display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:6px;background:rgba(217,154,43,.13);color:#986510;font-size:10.5px;font-weight:600;white-space:nowrap}
+.fm-habits-shortcut{font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -4224,6 +4257,25 @@ window.__ModuleLoader__.load({
       const charCount = Array.from(bodyText).length
       const changed = bodyText !== savedText
       const overLimit = charCount > limit
+      const discard = () => {
+        if (busy || !changed) return
+        setBody(savedText)
+        setError('')
+        setNote('')
+        setConfirmClear(false)
+      }
+      const onEditorKeyDown = (event) => {
+        if (event?.key === 'Escape' && confirmClear) {
+          event.preventDefault()
+          setConfirmClear(false)
+          return
+        }
+        const key = String(event?.key ?? '').toLowerCase()
+        if (!(event?.ctrlKey || event?.metaKey) || (key !== 'enter' && key !== 's')) return
+        event.preventDefault()
+        if (confirmClear || busy || loading || !changed || overLimit) return
+        save('upsert')
+      }
       const managerTitle = scope === 'project' ? t('habits.projectManager') : t('habits.manager')
       const managerHint = scope === 'project' ? t('habits.projectManagerHint') : t('habits.managerHint')
       const editorPlaceholder = scope === 'project' ? t('habits.projectPlaceholder') : t('habits.placeholder')
@@ -4270,9 +4322,14 @@ window.__ModuleLoader__.load({
                       'aria-label': t('habits.editorLabel'),
                       disabled: busy || loading,
                       onChange: (event) => { if (event?.target) setBody(String(event.target.value)) },
+                      onKeyDown: onEditorKeyDown,
                     }),
                     h('div', { className: 'fm-habits-editor-foot' },
-                      h('span', { className: overLimit ? 'fm-set-hint fm-set-warn' : 'fm-set-hint' }, t('habits.counter', { count: charCount, limit })),
+                      h('div', { className: 'fm-habits-meta' },
+                        h('span', { className: overLimit ? 'fm-set-hint fm-set-warn' : 'fm-set-hint' }, t('habits.counter', { count: charCount, limit })),
+                        changed ? h('span', { className: 'fm-habits-dirty' }, t('habits.unsaved')) : null,
+                        h('span', { className: 'fm-habits-shortcut' }, t('habits.saveShortcut')),
+                      ),
                       h('div', { className: 'fm-hero-actions' },
                         confirmClear
                           ? [
@@ -4280,8 +4337,9 @@ window.__ModuleLoader__.load({
                             h('button', { key: 'confirm', type: 'button', className: 'fm-btn danger', disabled: busy || loading, onClick: () => save('delete') }, busy ? t('habits.saving') : t('habits.confirmClear')),
                           ]
                           : [
+                            h('button', { key: 'discard', type: 'button', className: 'fm-btn ghost', disabled: busy || loading || !changed, onClick: discard }, t('habits.discard')),
                             h('button', { key: 'clear', type: 'button', className: 'fm-btn ghost', disabled: busy || loading || (savedText === '' && bodyText === ''), onClick: () => setConfirmClear(true) }, t('habits.clear')),
-                            h('button', { key: 'save', type: 'button', className: 'fm-btn', disabled: busy || loading || !changed || overLimit, onClick: () => save('upsert') }, busy ? t('habits.saving') : t('action.save')),
+                            h('button', { key: 'save', type: 'button', className: 'fm-btn', title: t('habits.saveShortcut'), disabled: busy || loading || !changed || overLimit, onClick: () => save('upsert') }, busy ? t('habits.saving') : t('action.save')),
                           ],
                       ),
                     ),
@@ -6030,6 +6088,8 @@ window.__ModuleLoader__.load({
       const [retentionBusy, setRetentionBusy] = useState(false)
       const [clearConfirm, setClearConfirm] = useState(false)
       const [clearing, setClearing] = useState(false)
+      const [query, setQuery] = useState('')
+      const [onlyChanges, setOnlyChanges] = useState(true)
       const list = Array.isArray(entries) ? entries : null
       const selectedRef = useRef('')
       selectedRef.current = selectedId
@@ -6042,6 +6102,23 @@ window.__ModuleLoader__.load({
       const detailBusy = detailLoading === true
       const noteText = typeof note === 'string' ? note : ''
       const confirmTarget = typeof confirmId === 'string' ? confirmId : ''
+      const searchText = typeof query === 'string' ? query.trim().toLowerCase() : ''
+      const reasonKeyOf = (value) => `history.reason.${['write', 'import', 'restore'].includes(value) ? value : 'write'}`
+      const filteredList = list === null
+        ? null
+        : (searchText === ''
+          ? list
+          : list.filter((entry) => {
+            const titleText = Array.isArray(entry.sectionTitles) ? entry.sectionTitles.join(' ') : ''
+            const haystack = [
+              t(reasonKeyOf(entry.reason)),
+              entry.detail ?? '',
+              formatHistoryTime(entry.time, props.uiLocale),
+              titleText,
+              entry.reason ?? '',
+            ].join(' ').toLowerCase()
+            return haystack.includes(searchText)
+          }))
 
       const loadList = useCallback(async () => {
         setLoading(true)
@@ -6066,6 +6143,23 @@ window.__ModuleLoader__.load({
         }
       }, [buildParams, t])
       useEffect(() => { loadList() }, [loadList, revision, refreshTick])
+
+      useEffect(() => {
+        if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onKeyDown = (event) => {
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
+          const target = event?.target
+          const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const node = typeof document.getElementById === 'function' ? document.getElementById('fm-hist-search') : null
+          if (!node || typeof node.focus !== 'function') return
+          event.preventDefault()
+          node.focus()
+          if (typeof node.select === 'function') node.select()
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+      }, [])
 
       const closeDetail = useCallback(() => {
         detailSeq.current += 1
@@ -6206,17 +6300,33 @@ window.__ModuleLoader__.load({
             h('div', { className: 'fm-empty-hint' }, t('history.emptyHint')),
           )
         }
+        if (filteredList === null || filteredList.length === 0) {
+          return h('div', { className: 'fm-empty' },
+            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
+            h('div', { className: 'fm-empty-title' }, t('history.noMatch')),
+            h('div', { className: 'fm-empty-hint' }, t('history.noMatchHint')),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              onClick: () => setQuery(''),
+            }, t('history.clearSearch')),
+          )
+        }
         return h('div', { className: 'fm-hist-list' },
-          ...list.map((entry) => {
+          ...filteredList.map((entry) => {
             const isOpen = selected === entry.id
+            const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
+              ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
+              : []
             return h('div', {
               key: entry.id,
               className: `fm-hist-row${isOpen ? ' on' : ''}`,
             },
             h('div', { className: 'fm-hist-row-main' },
-              h('span', { className: 'fm-hist-reason' }, t(`history.reason.${['write', 'import', 'restore'].includes(entry.reason) ? entry.reason : 'write'}`)),
+              h('span', { className: 'fm-hist-reason' }, t(reasonKeyOf(entry.reason))),
               h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
-              entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, entry.detail) : null,
+              entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, highlightText(entry.detail, query)) : null,
+              ...titleHits.map((title) => h('span', { key: title, className: 'fm-hist-title-hit' }, highlightText(title, query))),
               h('span', { className: 'fm-hist-meta' }, t('history.meta', { entries: entry.entries, chars: entry.chars })),
             ),
             h('button', {
@@ -6247,6 +6357,11 @@ window.__ModuleLoader__.load({
         const diff = detail.diff ?? { summary: {}, entries: [] }
         const snapshot = detail.snapshot ?? {}
         const confirming = confirmTarget === selected && selected !== ''
+        const changeEntries = Array.isArray(diff.entries) ? diff.entries : []
+        const hiddenSameLines = changeEntries.reduce((total, entry) => {
+          const lines = Array.isArray(entry.lines) ? entry.lines : []
+          return total + lines.filter((line) => line.type === 'same').length
+        }, 0)
         return h('div', { className: 'fm-card fm-hist-detail' },
           h('div', { className: 'fm-card-head' },
             h('div', null,
@@ -6266,26 +6381,81 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'fm-note fm-hist-warning' }, h(Icon, { name: 'alert', size: 13 }), t('history.restoreWarning'))
             : null,
           renderSummary(diff),
-          (Array.isArray(diff.entries) && diff.entries.length > 0)
+          hiddenSameLines > 0
+            ? h('div', { className: 'fm-hist-fold-bar' },
+              h('span', { className: 'fm-hist-fold-note' },
+                h(Icon, { name: onlyChanges ? 'list' : 'text', size: 12 }),
+                onlyChanges ? t('history.foldedLines', { count: hiddenSameLines }) : t('history.allLinesShown'),
+              ),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost fm-hist-fold-toggle',
+                'aria-pressed': onlyChanges ? 'true' : 'false',
+                onClick: () => setOnlyChanges((value) => !value),
+              }, h(Icon, { name: onlyChanges ? 'file' : 'list', size: 12 }), onlyChanges ? t('history.showAllLines') : t('history.onlyChanges')),
+            )
+            : null,
+          changeEntries.length > 0
             ? h('div', { className: 'fm-hist-changes' },
-              ...diff.entries.map((entry, index) => h('div', { className: 'fm-hist-change', key: `${entry.title}-${index}` },
-                h('div', { className: 'fm-hist-change-head' },
-                  h('span', { className: 'fm-hist-status', 'data-status': entry.status }, t(`history.status.${entry.status}`)),
-                  h('span', { className: 'fm-hist-change-title' }, entry.title),
-                ),
-                h('pre', { className: 'fm-hist-diff' },
-                  ...(Array.isArray(entry.lines) ? entry.lines : []).map((line, lineIndex) => h('div', {
-                    key: lineIndex,
-                    className: `fm-hist-line fm-hist-line-${line.type}`,
-                  }, `${line.type === 'add' ? '+' : (line.type === 'del' ? '-' : ' ')} ${line.text}`)),
-                ),
-              )))
+              ...changeEntries.map((entry, index) => {
+                const rawLines = Array.isArray(entry.lines) ? entry.lines : []
+                const visibleLines = onlyChanges ? rawLines.filter((line) => line.type !== 'same') : rawLines
+                return h('div', { className: 'fm-hist-change', key: `${entry.title}-${index}` },
+                  h('div', { className: 'fm-hist-change-head' },
+                    h('span', { className: 'fm-hist-status', 'data-status': entry.status }, t(`history.status.${entry.status}`)),
+                    h('span', { className: 'fm-hist-change-title' }, entry.title),
+                  ),
+                  h('pre', { className: 'fm-hist-diff' },
+                    ...visibleLines.map((line, lineIndex) => h('div', {
+                      key: lineIndex,
+                      className: `fm-hist-line fm-hist-line-${line.type}`,
+                    }, `${line.type === 'add' ? '+' : (line.type === 'del' ? '-' : ' ')} ${line.text}`)),
+                  ),
+                )
+              }))
             : h('div', { className: 'fm-note' }, h(Icon, { name: 'check', size: 13 }), t('history.sameAsCurrent')),
         )
       }
 
       const hasEntries = list !== null && list.length > 0
       const retentionOptions = ['0', '3', '7', '30'].map((value) => [value, t(`history.retention.${value}`)])
+      const searchBar = hasEntries
+        ? h('div', { className: 'fm-hist-search-row' },
+          h('div', { className: 'fm-filter fm-hist-filter' },
+            h(Icon, { name: 'search', size: 13 }),
+            h('input', {
+              id: 'fm-hist-search',
+              type: 'text',
+              className: 'fm-input',
+              value: query,
+              placeholder: t('history.searchPlaceholder'),
+              'aria-label': t('history.searchPlaceholder'),
+              onChange: (event) => setQuery(String(event?.target?.value ?? '')),
+              onKeyDown: (event) => {
+                if (event?.key !== 'Escape') return
+                if (query !== '') {
+                  event.preventDefault()
+                  setQuery('')
+                } else if (typeof event?.currentTarget?.blur === 'function') {
+                  event.currentTarget.blur()
+                }
+              },
+            }),
+            searchText !== ''
+              ? h('button', {
+                type: 'button',
+                className: 'fm-filter-clear',
+                title: t('history.clearSearch'),
+                'aria-label': t('history.clearSearch'),
+                onClick: () => setQuery(''),
+              }, h(Icon, { name: 'close', size: 12 }))
+              : null,
+          ),
+          searchText !== ''
+            ? h('span', { className: 'fm-badge' }, t('history.searchCount', { shown: filteredList?.length ?? 0, total: list.length }))
+            : null,
+        )
+        : null
 
       return h('div', {
         className: 'fm-main fm-anim',
@@ -6354,6 +6524,7 @@ window.__ModuleLoader__.load({
           selected === '' && detailErrorText !== ''
             ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, detailErrorText))
             : null,
+          searchBar,
           renderList(),
         ),
         h('div', {

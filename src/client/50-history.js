@@ -33,6 +33,8 @@
       const [retentionBusy, setRetentionBusy] = useState(false)
       const [clearConfirm, setClearConfirm] = useState(false)
       const [clearing, setClearing] = useState(false)
+      const [query, setQuery] = useState('')
+      const [onlyChanges, setOnlyChanges] = useState(true)
       const list = Array.isArray(entries) ? entries : null
       const selectedRef = useRef('')
       selectedRef.current = selectedId
@@ -45,6 +47,23 @@
       const detailBusy = detailLoading === true
       const noteText = typeof note === 'string' ? note : ''
       const confirmTarget = typeof confirmId === 'string' ? confirmId : ''
+      const searchText = typeof query === 'string' ? query.trim().toLowerCase() : ''
+      const reasonKeyOf = (value) => `history.reason.${['write', 'import', 'restore'].includes(value) ? value : 'write'}`
+      const filteredList = list === null
+        ? null
+        : (searchText === ''
+          ? list
+          : list.filter((entry) => {
+            const titleText = Array.isArray(entry.sectionTitles) ? entry.sectionTitles.join(' ') : ''
+            const haystack = [
+              t(reasonKeyOf(entry.reason)),
+              entry.detail ?? '',
+              formatHistoryTime(entry.time, props.uiLocale),
+              titleText,
+              entry.reason ?? '',
+            ].join(' ').toLowerCase()
+            return haystack.includes(searchText)
+          }))
 
       const loadList = useCallback(async () => {
         setLoading(true)
@@ -69,6 +88,23 @@
         }
       }, [buildParams, t])
       useEffect(() => { loadList() }, [loadList, revision, refreshTick])
+
+      useEffect(() => {
+        if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onKeyDown = (event) => {
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
+          const target = event?.target
+          const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const node = typeof document.getElementById === 'function' ? document.getElementById('fm-hist-search') : null
+          if (!node || typeof node.focus !== 'function') return
+          event.preventDefault()
+          node.focus()
+          if (typeof node.select === 'function') node.select()
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+      }, [])
 
       const closeDetail = useCallback(() => {
         detailSeq.current += 1
@@ -209,17 +245,33 @@
             h('div', { className: 'fm-empty-hint' }, t('history.emptyHint')),
           )
         }
+        if (filteredList === null || filteredList.length === 0) {
+          return h('div', { className: 'fm-empty' },
+            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
+            h('div', { className: 'fm-empty-title' }, t('history.noMatch')),
+            h('div', { className: 'fm-empty-hint' }, t('history.noMatchHint')),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              onClick: () => setQuery(''),
+            }, t('history.clearSearch')),
+          )
+        }
         return h('div', { className: 'fm-hist-list' },
-          ...list.map((entry) => {
+          ...filteredList.map((entry) => {
             const isOpen = selected === entry.id
+            const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
+              ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
+              : []
             return h('div', {
               key: entry.id,
               className: `fm-hist-row${isOpen ? ' on' : ''}`,
             },
             h('div', { className: 'fm-hist-row-main' },
-              h('span', { className: 'fm-hist-reason' }, t(`history.reason.${['write', 'import', 'restore'].includes(entry.reason) ? entry.reason : 'write'}`)),
+              h('span', { className: 'fm-hist-reason' }, t(reasonKeyOf(entry.reason))),
               h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
-              entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, entry.detail) : null,
+              entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, highlightText(entry.detail, query)) : null,
+              ...titleHits.map((title) => h('span', { key: title, className: 'fm-hist-title-hit' }, highlightText(title, query))),
               h('span', { className: 'fm-hist-meta' }, t('history.meta', { entries: entry.entries, chars: entry.chars })),
             ),
             h('button', {
@@ -250,6 +302,11 @@
         const diff = detail.diff ?? { summary: {}, entries: [] }
         const snapshot = detail.snapshot ?? {}
         const confirming = confirmTarget === selected && selected !== ''
+        const changeEntries = Array.isArray(diff.entries) ? diff.entries : []
+        const hiddenSameLines = changeEntries.reduce((total, entry) => {
+          const lines = Array.isArray(entry.lines) ? entry.lines : []
+          return total + lines.filter((line) => line.type === 'same').length
+        }, 0)
         return h('div', { className: 'fm-card fm-hist-detail' },
           h('div', { className: 'fm-card-head' },
             h('div', null,
@@ -269,26 +326,81 @@
             ? h('div', { className: 'fm-note fm-hist-warning' }, h(Icon, { name: 'alert', size: 13 }), t('history.restoreWarning'))
             : null,
           renderSummary(diff),
-          (Array.isArray(diff.entries) && diff.entries.length > 0)
+          hiddenSameLines > 0
+            ? h('div', { className: 'fm-hist-fold-bar' },
+              h('span', { className: 'fm-hist-fold-note' },
+                h(Icon, { name: onlyChanges ? 'list' : 'text', size: 12 }),
+                onlyChanges ? t('history.foldedLines', { count: hiddenSameLines }) : t('history.allLinesShown'),
+              ),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost fm-hist-fold-toggle',
+                'aria-pressed': onlyChanges ? 'true' : 'false',
+                onClick: () => setOnlyChanges((value) => !value),
+              }, h(Icon, { name: onlyChanges ? 'file' : 'list', size: 12 }), onlyChanges ? t('history.showAllLines') : t('history.onlyChanges')),
+            )
+            : null,
+          changeEntries.length > 0
             ? h('div', { className: 'fm-hist-changes' },
-              ...diff.entries.map((entry, index) => h('div', { className: 'fm-hist-change', key: `${entry.title}-${index}` },
-                h('div', { className: 'fm-hist-change-head' },
-                  h('span', { className: 'fm-hist-status', 'data-status': entry.status }, t(`history.status.${entry.status}`)),
-                  h('span', { className: 'fm-hist-change-title' }, entry.title),
-                ),
-                h('pre', { className: 'fm-hist-diff' },
-                  ...(Array.isArray(entry.lines) ? entry.lines : []).map((line, lineIndex) => h('div', {
-                    key: lineIndex,
-                    className: `fm-hist-line fm-hist-line-${line.type}`,
-                  }, `${line.type === 'add' ? '+' : (line.type === 'del' ? '-' : ' ')} ${line.text}`)),
-                ),
-              )))
+              ...changeEntries.map((entry, index) => {
+                const rawLines = Array.isArray(entry.lines) ? entry.lines : []
+                const visibleLines = onlyChanges ? rawLines.filter((line) => line.type !== 'same') : rawLines
+                return h('div', { className: 'fm-hist-change', key: `${entry.title}-${index}` },
+                  h('div', { className: 'fm-hist-change-head' },
+                    h('span', { className: 'fm-hist-status', 'data-status': entry.status }, t(`history.status.${entry.status}`)),
+                    h('span', { className: 'fm-hist-change-title' }, entry.title),
+                  ),
+                  h('pre', { className: 'fm-hist-diff' },
+                    ...visibleLines.map((line, lineIndex) => h('div', {
+                      key: lineIndex,
+                      className: `fm-hist-line fm-hist-line-${line.type}`,
+                    }, `${line.type === 'add' ? '+' : (line.type === 'del' ? '-' : ' ')} ${line.text}`)),
+                  ),
+                )
+              }))
             : h('div', { className: 'fm-note' }, h(Icon, { name: 'check', size: 13 }), t('history.sameAsCurrent')),
         )
       }
 
       const hasEntries = list !== null && list.length > 0
       const retentionOptions = ['0', '3', '7', '30'].map((value) => [value, t(`history.retention.${value}`)])
+      const searchBar = hasEntries
+        ? h('div', { className: 'fm-hist-search-row' },
+          h('div', { className: 'fm-filter fm-hist-filter' },
+            h(Icon, { name: 'search', size: 13 }),
+            h('input', {
+              id: 'fm-hist-search',
+              type: 'text',
+              className: 'fm-input',
+              value: query,
+              placeholder: t('history.searchPlaceholder'),
+              'aria-label': t('history.searchPlaceholder'),
+              onChange: (event) => setQuery(String(event?.target?.value ?? '')),
+              onKeyDown: (event) => {
+                if (event?.key !== 'Escape') return
+                if (query !== '') {
+                  event.preventDefault()
+                  setQuery('')
+                } else if (typeof event?.currentTarget?.blur === 'function') {
+                  event.currentTarget.blur()
+                }
+              },
+            }),
+            searchText !== ''
+              ? h('button', {
+                type: 'button',
+                className: 'fm-filter-clear',
+                title: t('history.clearSearch'),
+                'aria-label': t('history.clearSearch'),
+                onClick: () => setQuery(''),
+              }, h(Icon, { name: 'close', size: 12 }))
+              : null,
+          ),
+          searchText !== ''
+            ? h('span', { className: 'fm-badge' }, t('history.searchCount', { shown: filteredList?.length ?? 0, total: list.length }))
+            : null,
+        )
+        : null
 
       return h('div', {
         className: 'fm-main fm-anim',
@@ -357,6 +469,7 @@
           selected === '' && detailErrorText !== ''
             ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, detailErrorText))
             : null,
+          searchBar,
           renderList(),
         ),
         h('div', {

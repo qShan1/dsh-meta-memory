@@ -606,5 +606,17 @@
   "overview.injectPercent": "{percent}% of budget used",
   "overview.injectBudget": "Injection budget usage",
   "overview.injectCopy": "Copy injection preview text",
-  "overview.injectRefresh": "Regenerate injection preview"
+  "overview.injectRefresh": "Regenerate injection preview",
+  "history.searchPlaceholder": "Search snapshots: reason, detail, time or section title",
+  "history.searchCount": "Showing {shown} / {total} snapshots",
+  "history.noMatch": "No matching snapshots",
+  "history.noMatchHint": "Try another keyword or clear the search to see all snapshots.",
+  "history.clearSearch": "Clear search",
+  "history.onlyChanges": "Changes only",
+  "history.showAllLines": "Show all lines",
+  "history.foldedLines": "{count} unchanged lines hidden",
+  "history.allLinesShown": "Showing all {count} unchanged lines",
+  "habits.unsaved": "Unsaved changes",
+  "habits.discard": "Discard changes",
+  "habits.saveShortcut": "Ctrl / ⌘ + Enter to save"
 }

@@ -87,6 +87,25 @@
       const charCount = Array.from(bodyText).length
       const changed = bodyText !== savedText
       const overLimit = charCount > limit
+      const discard = () => {
+        if (busy || !changed) return
+        setBody(savedText)
+        setError('')
+        setNote('')
+        setConfirmClear(false)
+      }
+      const onEditorKeyDown = (event) => {
+        if (event?.key === 'Escape' && confirmClear) {
+          event.preventDefault()
+          setConfirmClear(false)
+          return
+        }
+        const key = String(event?.key ?? '').toLowerCase()
+        if (!(event?.ctrlKey || event?.metaKey) || (key !== 'enter' && key !== 's')) return
+        event.preventDefault()
+        if (confirmClear || busy || loading || !changed || overLimit) return
+        save('upsert')
+      }
       const managerTitle = scope === 'project' ? t('habits.projectManager') : t('habits.manager')
       const managerHint = scope === 'project' ? t('habits.projectManagerHint') : t('habits.managerHint')
       const editorPlaceholder = scope === 'project' ? t('habits.projectPlaceholder') : t('habits.placeholder')
@@ -133,9 +152,14 @@
                       'aria-label': t('habits.editorLabel'),
                       disabled: busy || loading,
                       onChange: (event) => { if (event?.target) setBody(String(event.target.value)) },
+                      onKeyDown: onEditorKeyDown,
                     }),
                     h('div', { className: 'fm-habits-editor-foot' },
-                      h('span', { className: overLimit ? 'fm-set-hint fm-set-warn' : 'fm-set-hint' }, t('habits.counter', { count: charCount, limit })),
+                      h('div', { className: 'fm-habits-meta' },
+                        h('span', { className: overLimit ? 'fm-set-hint fm-set-warn' : 'fm-set-hint' }, t('habits.counter', { count: charCount, limit })),
+                        changed ? h('span', { className: 'fm-habits-dirty' }, t('habits.unsaved')) : null,
+                        h('span', { className: 'fm-habits-shortcut' }, t('habits.saveShortcut')),
+                      ),
                       h('div', { className: 'fm-hero-actions' },
                         confirmClear
                           ? [
@@ -143,8 +167,9 @@
                             h('button', { key: 'confirm', type: 'button', className: 'fm-btn danger', disabled: busy || loading, onClick: () => save('delete') }, busy ? t('habits.saving') : t('habits.confirmClear')),
                           ]
                           : [
+                            h('button', { key: 'discard', type: 'button', className: 'fm-btn ghost', disabled: busy || loading || !changed, onClick: discard }, t('habits.discard')),
                             h('button', { key: 'clear', type: 'button', className: 'fm-btn ghost', disabled: busy || loading || (savedText === '' && bodyText === ''), onClick: () => setConfirmClear(true) }, t('habits.clear')),
-                            h('button', { key: 'save', type: 'button', className: 'fm-btn', disabled: busy || loading || !changed || overLimit, onClick: () => save('upsert') }, busy ? t('habits.saving') : t('action.save')),
+                            h('button', { key: 'save', type: 'button', className: 'fm-btn', title: t('habits.saveShortcut'), disabled: busy || loading || !changed || overLimit, onClick: () => save('upsert') }, busy ? t('habits.saving') : t('action.save')),
                           ],
                       ),
                     ),

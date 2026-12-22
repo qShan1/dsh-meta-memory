@@ -27,6 +27,10 @@ function cleanSections(sections) {
 
 function cleanMeta(snapshot) {
   const sections = Array.isArray(snapshot?.sections) ? snapshot.sections : []
+  const sectionTitles = sections
+    .map((item) => String(item?.title ?? '').trim())
+    .filter(Boolean)
+    .slice(0, 60)
   return {
     id: String(snapshot?.id ?? ''),
     time: Number.isFinite(Number(snapshot?.time)) ? Number(snapshot.time) : 0,
@@ -35,6 +39,7 @@ function cleanMeta(snapshot) {
     revision: String(snapshot?.revision ?? ''),
     entries: Number.isFinite(Number(snapshot?.entries)) ? Number(snapshot.entries) : sections.length,
     chars: Number.isFinite(Number(snapshot?.chars)) ? Number(snapshot.chars) : sections.reduce((sum, item) => sum + String(item?.body ?? '').length, 0),
+    sectionTitles,
   }
 }
 

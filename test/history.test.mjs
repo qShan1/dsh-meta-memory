@@ -31,6 +31,7 @@ test('历史快照：写入前保存上一版，可查看差异并回滚，回�
     assert.equal(afterWrite.length, 1)
     assert.equal(afterWrite[0].reason, 'write')
     assert.equal(afterWrite[0].detail, '决定')
+    assert.ok(afterWrite[0].sectionTitles.includes('决定'), '历史列表摘要携带条目标题用于前端搜索')
 
     const afterDelete = await saveMemory(s.workspace, { title: '决定', mode: 'delete' })
     assert.equal(afterDelete.ok, true)
