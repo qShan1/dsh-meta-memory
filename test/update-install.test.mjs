@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { installLatestUpdate, resolveInstallTarget } from '../engine/update-install.js'
+import { buildPnpmUpdateCommand, installLatestUpdate, resolveInstallTarget } from '../engine/update-install.js'
 import { REGISTRY_LATEST_URL } from '../engine/updates.js'
 
 function makeTarGz(files) {
@@ -159,11 +159,24 @@ test('自动安装：Windows pnpm profile 要求退出 DSH 后用 pnpm 更新，
     assert.equal(result.ok, false)
     assert.equal(result.code, 'PNPM_RESTART_REQUIRED')
     assert.equal(result.latest, '9.9.9')
-    assert.match(result.command, /^Set-Location -LiteralPath '.*'; pnpm add dsh-meta-memory@9\.9\.9 --save-exact --ignore-scripts$/)
+    assert.match(result.command, /^Set-Location -LiteralPath '.*'; pnpm add dsh-meta-memory@9\.9\.9 --save-exact --ignore-scripts --config\.minimum-release-age=0$/)
     assert.deepEqual(calls, [REGISTRY_LATEST_URL], '只查询版本元数据，不下载或替换 tarball')
     assert.equal(JSON.parse(readFileSync(join(s.installDir, 'package.json'), 'utf8')).version, '1.0.0')
     assert.equal(readFileSync(join(s.installDir, 'index.js'), 'utf8'), '// old index\n')
   } finally { rmSync(s.root, { recursive: true, force: true }) }
+})
+
+test('更新命令：优先使用 DSH 自带 CLI 并显式放行本次新包冷却检查', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-update-command-'))
+  try {
+    const cli = join(root, 'dsh.cmd')
+    const profileDir = join(root, 'profiles', 'desktop')
+    writeFileSync(cli, '', 'utf8')
+    const command = buildPnpmUpdateCommand(profileDir, '9.9.9', { dshCli: cli })
+    assert.match(command, /^Set-Location -LiteralPath '.*profiles[\\/]desktop'; & '.*dsh\.cmd' plugin --profile desktop add dsh-meta-memory@9\.9\.9 --save-exact --ignore-scripts --config\.minimum-release-age=0$/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('自动安装：完整性不符、包名不符、路径穿越与缺少依赖声明时拒绝安装且不破坏旧版', async () => {

@@ -92,10 +92,29 @@ function pnpmLockReferencesVersion(profileDir, version) {
   }
 }
 
-/** Windows 桌面 profile 运行时由 pnpm/桌面壳管理，生成退出 DSH 后执行的标准 pnpm 更新命令。 */
-export function buildPnpmUpdateCommand(profileDir, version) {
-  const escapedPath = String(profileDir).replace(/'/g, "''")
-  return `Set-Location -LiteralPath '${escapedPath}'; pnpm add ${PACKAGE_NAME}@${version} --save-exact --ignore-scripts`
+function shellSingleQuote(value) {
+  return `'${String(value).replace(/'/g, "''")}'`
+}
+
+function resolveDshCli(options = {}) {
+  if (typeof options.dshCli === 'string' && options.dshCli.trim() !== '' && existsSync(options.dshCli)) return options.dshCli
+  if (process.platform !== 'win32') return ''
+  const candidate = join(dirname(process.execPath), 'resources', 'runtime', 'cli', 'bin', 'dsh.cmd')
+  return existsSync(candidate) ? candidate : ''
+}
+
+/** Windows 桌面 profile 运行时由 pnpm/桌面壳管理，生成退出 DSH 后执行的标准更新命令。 */
+export function buildPnpmUpdateCommand(profileDir, version, options = {}) {
+  const resolvedProfileDir = resolve(profileDir)
+  const escapedPath = shellSingleQuote(resolvedProfileDir)
+  const profileName = basename(resolvedProfileDir)
+  const safeProfileName = /^[\w.-]+$/.test(profileName) ? profileName : 'desktop'
+  const pnpmArgs = `add ${PACKAGE_NAME}@${version} --save-exact --ignore-scripts --config.minimum-release-age=0`
+  const dshCli = resolveDshCli(options)
+  const updateCommand = dshCli === ''
+    ? `pnpm ${pnpmArgs}`
+    : `& ${shellSingleQuote(dshCli)} plugin --profile ${safeProfileName} ${pnpmArgs}`
+  return `Set-Location -LiteralPath ${escapedPath}; ${updateCommand}`
 }
 
 async function fetchJson(url, timeoutMs, options) {
@@ -306,7 +325,7 @@ export async function installLatestUpdate(options = {}) {
     }
     const platform = options.platform ?? process.platform
     if (target.lockfile === 'pnpm-lock.yaml' && platform === 'win32' && options.allowRunningReplace !== true) {
-      const command = buildPnpmUpdateCommand(target.profileDir, latest)
+      const command = buildPnpmUpdateCommand(target.profileDir, latest, { dshCli: options.dshCli })
       return fail(
         'PNPM_RESTART_REQUIRED',
         'Windows 上的 pnpm profile 需要在完全退出 DSH 后通过 pnpm 更新，以避免文件占用和 lockfile 漂移。',

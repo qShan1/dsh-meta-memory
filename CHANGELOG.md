@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- **Windows pnpm 桌面更新路径修正**：检测到 Windows 下 profile 存在 `pnpm-lock.yaml` 时，不再在 DSH 运行期间直接替换插件目录，而是返回需完全退出 DSH 后执行的 `pnpm add dsh-meta-memory@<版本> --save-exact --ignore-scripts` 命令；前端按错误码显示中英文操作说明和可复制命令，避免 `ERR_PNPM_EPERM` 文件占用、`package.json` 与锁文件不一致以及第三方插件管理器后续重建时回退。
+- **Windows pnpm 桌面更新路径修正**：检测到 Windows 下 profile 存在 `pnpm-lock.yaml` 时，不再在 DSH 运行期间直接替换插件目录，而是返回需完全退出 DSH 后执行的更新命令；命令优先调用 DSH 自带 CLI，并为用户明确发起的单次更新传入 `--config.minimum-release-age=0`，避免 pnpm 11 新包冷却策略与桌面管理器回调差异导致安装失败。前端按错误码显示中英文操作说明和可复制命令，避免 `ERR_PNPM_EPERM` 文件占用、`package.json` 与锁文件不一致以及第三方插件管理器后续重建时回退。
 
 ## 1.2.12
 
