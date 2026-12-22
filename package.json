@@ -17,7 +17,7 @@
   "main": "index.js",
   "license": "MIT",
   "bin": {
-    "meta-memory-mcp": "./bin/meta-memory-mcp.mjs"
+    "meta-memory-mcp": "bin/meta-memory-mcp.mjs"
   },
   "exports": {
     ".": "./index.js",
