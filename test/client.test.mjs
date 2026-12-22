@@ -726,7 +726,7 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
       async json() {
         return {
           ok: true, current: '1.2.0', latest: '9.9.9', hasUpdate: true,
-          url: 'https://www.npmjs.com/package/dsh-meta-memory', announcements: [],
+          url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', announcements: [],
         }
       },
     }
@@ -774,10 +774,30 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
   assert.equal(fetchCalls[0].init.method, undefined, '检测更新使用 GET')
   const checking = renderHub({ 18: true })
   assert.ok(JSON.stringify(checking).includes('settings.checkingUpdate'), '检测中按钮显示检测中状态')
-  const available = renderHub({ 19: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://www.npmjs.com/package/dsh-meta-memory' } })
+  const available = renderHub({ 19: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9' } })
   const availableJson = JSON.stringify(available)
   assert.ok(availableJson.includes('settings.updateAvailable'), '已有结果时显示发现新版本')
   assert.ok(availableJson.includes('fm-update-link'), '发现新版本时提供版本页链接')
+  let releaseLink = null
+  let installButton = null
+  const scan = (node) => {
+    if (Array.isArray(node)) { node.forEach(scan); return }
+    if (!node || typeof node !== 'object') return
+    if (node.type === 'a' && JSON.stringify(node.children).includes('settings.updateView')) releaseLink = node
+    if (node.type === 'button' && JSON.stringify(node.children).includes('settings.updateInstall')) installButton = node
+    if (Array.isArray(node.children)) node.children.forEach(scan)
+  }
+  scan(available)
+  assert.ok(releaseLink, '找到版本发布页链接')
+  assert.equal(releaseLink.props.href, 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', '发布页链接指向 GitHub Release 而不是 npm')
+  assert.ok(installButton, '发现新版本时提供安装更新按钮')
+  await installButton.props.onClick()
+  assert.equal(fetchCalls.length, 2)
+  assert.equal(fetchCalls[1].url, '/dsh-meta-memory/api/update-install')
+  assert.equal(fetchCalls[1].init.method, 'POST')
+  assert.ok(source.includes('`${API}/update-install`'), '安装按钮调用 /update-install')
+  const installed = renderHub({ 19: { ok: true, latest: '9.9.9', current: '1.2.0', hasUpdate: true, url: 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', install: { phase: 'installed', message: '', version: '9.9.9' } } })
+  assert.ok(JSON.stringify(installed).includes('settings.updateInstalled'), '安装完成后显示已安装并提示重启')
   const failed = renderHub({ 19: { ok: false, code: 'UPDATE_TIMEOUT' } })
   assert.ok(JSON.stringify(failed).includes('settings.updateTimeout'), '超时显示可读错误')
   const routeMissing = renderHub({ 19: { ok: false, code: 'NOT_FOUND', status: 404 } })

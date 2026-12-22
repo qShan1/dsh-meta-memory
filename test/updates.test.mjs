@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  CURRENT_VERSION, PACKAGE_URL, REGISTRY_LATEST_URL, ANNOUNCEMENTS_URL,
+  CURRENT_VERSION, PACKAGE_URL, GITHUB_REPO_URL, RELEASES_URL, REGISTRY_LATEST_URL, ANNOUNCEMENTS_URL,
   compareVersions, normalizeAnnouncements, readBundledAnnouncements,
-  checkForUpdate, fetchRemoteAnnouncements,
+  releaseUrlFor, checkForUpdate, fetchRemoteAnnouncements,
 } from '../engine/updates.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -68,7 +68,13 @@ test('检测更新：请求 npm latest，返回最新版本/是否有更新；�
   assert.equal(update.current, CURRENT_VERSION)
   assert.equal(update.latest, '9.9.9')
   assert.equal(update.hasUpdate, true)
-  assert.equal(update.url, PACKAGE_URL)
+  assert.equal(update.url, `${RELEASES_URL}/tag/v9.9.9`)
+  assert.notEqual(update.url, PACKAGE_URL)
+  assert.equal(GITHUB_REPO_URL, 'https://github.com/qShan1/dsh-meta-memory')
+  assert.equal(releaseUrlFor('1.2.10'), `${RELEASES_URL}/tag/v1.2.10`)
+  assert.equal(releaseUrlFor('v1.2.10'), `${RELEASES_URL}/tag/v1.2.10`)
+  assert.equal(releaseUrlFor('bad/version'), `${RELEASES_URL}/latest`)
+  assert.equal(releaseUrlFor(''), `${RELEASES_URL}/latest`)
   assert.ok(update.checkedAt > 0)
   assert.equal(calls[0].url, REGISTRY_LATEST_URL)
   assert.equal(calls[0].init.headers['user-agent'], `dsh-meta-memory/${CURRENT_VERSION}`)

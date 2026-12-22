@@ -20,6 +20,9 @@
       })
       const [updating, setUpdating] = useState(() => updateCheckRunning)
       const [result, setResult] = useState(() => readUpdateCheckPrefs().lastResult)
+      const installState = result !== null && typeof result === 'object' && result.install !== null && typeof result.install === 'object'
+        ? result.install
+        : { phase: 'idle', message: '', version: '' }
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
       const [annOpen, setAnnOpen] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
@@ -61,6 +64,19 @@
         if (updating) return
         await runUpdateCheck()
       }, [updating])
+      const installUpdate = useCallback(async () => {
+        if (installState.phase === 'installing') return
+        const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
+        const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
+        withInstall({ phase: 'installing', message: '', version })
+        try {
+          const data = await request(`${API}/update-install`, 120000, { method: 'POST' })
+          const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
+          withInstall({ phase: 'installed', message: '', version: installed })
+        } catch (failure) {
+          withInstall({ phase: 'failed', message: typeof failure?.message === 'string' ? failure.message : '', version })
+        }
+      }, [installState.phase, result])
       const autoPrefs = normalizeUpdateCheckPrefs(autoCheck !== null && typeof autoCheck === 'object' ? autoCheck : readUpdateCheckPrefs())
       const lastCheckedTime = formatUpdateCheckTime(autoPrefs.lastCheckedAt)
       const lastCheckedText = lastCheckedTime === ''
@@ -90,6 +106,15 @@
             : t('settings.updateCheckFailed'))
       }
       const versionText = `${t('settings.currentVersion')} v${current}`
+      const installPhase = installState !== null && typeof installState === 'object' ? installState.phase : 'idle'
+      const installVersion = installState !== null && typeof installState === 'object' && typeof installState.version === 'string' && installState.version !== ''
+        ? installState.version
+        : (updateResult?.ok === true && typeof updateResult.latest === 'string' ? updateResult.latest : '')
+      let installText = ''
+      if (installPhase === 'installing') installText = t('settings.updateInstalling', { version: installVersion })
+      else if (installPhase === 'installed') installText = t('settings.updateInstalled', { version: installVersion })
+      else if (installPhase === 'failed') installText = t('settings.updateInstallFailed', { message: installState.message || t('settings.updateCheckFailed') })
+      const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
       else if (annFailed) announceContent = h('div', { className: 'fm-announce-empty bad' }, t('settings.announcementsFailed'))
@@ -142,16 +167,32 @@
               role: 'status',
               'aria-live': 'polite',
             }, statusText),
+            installText !== ''
+              ? h('div', {
+                className: `fm-set-hint fm-update-install-state${installPhase === 'installed' ? ' ok' : ''}${installPhase === 'failed' ? ' bad' : ''}`,
+                role: 'status',
+                'aria-live': 'polite',
+              }, installText)
+              : null,
             h('div', { className: 'fm-set-hint fm-update-last' }, lastCheckedText),
           ),
           h('div', { className: 'fm-update-actions' },
-            updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
+            updateAvailable
               ? h('a', {
                 className: 'fm-btn ghost fm-update-link',
                 href: updateResult.url,
                 target: '_blank',
                 rel: 'noopener noreferrer',
               }, t('settings.updateView'))
+              : null,
+            updateAvailable && installPhase !== 'installed'
+              ? h('button', {
+                type: 'button',
+                className: 'fm-btn primary fm-update-install',
+                disabled: updating || installPhase === 'installing',
+                'aria-busy': installPhase === 'installing' ? 'true' : 'false',
+                onClick: installUpdate,
+              }, installPhase === 'installing' ? t('settings.updateInstallingShort') : t('settings.updateInstall'))
               : null,
             h('button', {
               type: 'button',

@@ -37,7 +37,7 @@ const requiredFiles = [
   'engine/store.js', 'engine/format.js', 'engine/snapshot.js', 'engine/fsutil.js', 'engine/actions.js',
   'engine/maintenance.js', 'engine/boundaries.js', 'engine/project-settings.js', 'engine/history.js', 'engine/migrate.js',
   'engine/habits.js', 'engine/rules.js', 'engine/scenes.js', 'engine/settings.js', 'engine/config-schema.js',
-  'engine/host.js', 'engine/search.js', 'engine/bm25.js', 'engine/review.js', 'engine/events.js', 'engine/updates.js', 'engine/portable.js', 'engine/config.js',
+  'engine/host.js', 'engine/search.js', 'engine/bm25.js', 'engine/review.js', 'engine/events.js', 'engine/updates.js', 'engine/update-install.js', 'engine/portable.js', 'engine/config.js',
   'plugins/tools.js', 'plugins/inject.js', 'plugins/http.js', 'plugins/http-routes.js', 'plugins/http-query-routes.js', 'plugins/http-shared.js',
   'bin/meta-memory-mcp.mjs',
   'scripts/doctor.mjs', 'scripts/bench.mjs', 'scripts/export.mjs', 'scripts/import.mjs', 'scripts/build-client.mjs',

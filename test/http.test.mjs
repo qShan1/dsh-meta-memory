@@ -176,7 +176,7 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：不提供检索路由，搜索只走 AI 工具 meta_memory_search；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/memory-delete', '/overview', '/project-settings', '/rules', '/section', '/settings', '/update', '/workspace-hide'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/memory-delete', '/overview', '/project-settings', '/rules', '/section', '/settings', '/update', '/update-install', '/workspace-hide'])
   assert.equal(ROUTES.includes('/search'), false)
   assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
 })
@@ -522,8 +522,11 @@ test('公告与更新：/announcements 返回本地公告与当前版本；/upda
     const host = boot(s)
     const announcementsRoute = host.routes.get(`${API_PREFIX}/announcements`)
     const updateRoute = host.routes.get(`${API_PREFIX}/update`)
+    const installRoute = host.routes.get(`${API_PREFIX}/update-install`)
     assert.ok(announcementsRoute, '应注册 /announcements 路由')
     assert.ok(updateRoute, '应注册 /update 路由')
+    assert.ok(installRoute, '应注册 /update-install 路由')
+    assert.equal((await callRoute(installRoute, { method: 'GET' })).status, 405)
 
     const local = await callRoute(announcementsRoute, { url: '/x' })
     assert.equal(local.status, 200)
@@ -557,7 +560,7 @@ test('公告与更新：/announcements 返回本地公告与当前版本；/upda
     assert.equal(checked.json.current, CURRENT_VERSION)
     assert.equal(checked.json.latest, '9.9.9')
     assert.equal(checked.json.hasUpdate, true)
-    assert.equal(checked.json.url, 'https://www.npmjs.com/package/dsh-meta-memory')
+    assert.equal(checked.json.url, 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9')
     assert.equal(checked.json.announcements[0].id, 'remote-1')
     assert.deepEqual(calls.map((call) => call.url).sort(), [ANNOUNCEMENTS_URL, REGISTRY_LATEST_URL].sort())
     assert.equal(calls.find((call) => call.url === REGISTRY_LATEST_URL).init.headers['user-agent'], `dsh-meta-memory/${CURRENT_VERSION}`)

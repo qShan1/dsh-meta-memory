@@ -11,6 +11,7 @@ import { deleteProjectMemory, initializeProjectMemory, readProjectSettings, upda
 import { saveAgentRules } from '../engine/rules.js'
 import { restoreHiddenWorkspaces, setWorkspaceHidden } from '../engine/hidden-workspaces.js'
 import { currentVersion, readBundledAnnouncements, checkForUpdate, fetchRemoteAnnouncements } from '../engine/updates.js'
+import { installLatestUpdate } from '../engine/update-install.js'
 import { knownWorkspaces } from '../engine/host.js'
 import { queryRoutes } from './http-query-routes.js'
 import {
@@ -18,7 +19,7 @@ import {
   failedSave, sameWorkspace, habitsInfo,
 } from './http-shared.js'
 
-export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview'])
+export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview'])
 
 /** 每个路由的 method 约束与处理函数；handler 返回 [status, payload]，SSE 返回 null。 */
 function endpoints(ctx, config, queries) {
@@ -108,6 +109,21 @@ function endpoints(ctx, config, queries) {
         const [update, announcements] = await Promise.all([checkForUpdate(), fetchRemoteAnnouncements()])
         if (!update.ok) return [502, update]
         return [200, { ...update, announcements }]
+      },
+    },
+    '/update-install': {
+      methods: ['POST'],
+      run: async () => {
+        const result = await installLatestUpdate()
+        if (result.ok) return [200, result]
+        const code = typeof result.code === 'string' ? result.code : ''
+        if (code === 'UPDATE_INSTALL_BUSY' || code === 'LINKED_INSTALL' || code === 'INSTALL_PATH_MISMATCH' || code === 'INSTALL_NOT_FOUND' || code === 'PROFILE_NOT_FOUND' || code === 'PROFILE_UNEXPECTED') {
+          return [409, result]
+        }
+        if (code === 'UPDATE_FETCH_FAILED' || code === 'UPDATE_TIMEOUT' || code === 'UPDATE_BAD_RESPONSE' || code === 'UPDATE_INTEGRITY_FAILED') {
+          return [502, result]
+        }
+        return [500, result]
       },
     },
     '/project-settings': {

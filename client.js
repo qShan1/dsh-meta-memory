@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.10'
+    const PLUGIN_VERSION = '1.2.11'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -325,14 +325,19 @@ window.__ModuleLoader__.load({
       'settings.languageEn': 'English',
       'settings.updates': '公告栏',
       'settings.versionUpdate': '版本更新',
-      'settings.updatesHint': '版本动态与使用公告；可按下方周期自动检测 npm（只检测、不自动安装），也可随时手动检测。',
+      'settings.updatesHint': '版本动态与使用公告；可按下方周期自动检测 npm，也可随时手动检测；发现新版本时可在本页一键安装（源码链接安装不覆盖源码），安装后需完全重启 DSH。',
       'settings.currentVersion': '当前版本',
       'settings.checkUpdate': '检测更新',
       'settings.checkingUpdate': '检测中…',
       'settings.updateIdle': '点击右侧按钮检查 npm 上的最新版本。',
       'settings.updateLatest': '已是最新版本（v{version}）。',
-      'settings.updateAvailable': '发现新版本 v{version}（当前 v{current}）。重新安装插件即可更新。',
-      'settings.updateView': '查看版本页',
+      'settings.updateAvailable': '发现新版本 v{version}（当前 v{current}），可点击「安装更新」。',
+      'settings.updateView': '查看 GitHub 发布页',
+      'settings.updateInstall': '安装更新',
+      'settings.updateInstalling': '正在安装 v{version}…',
+      'settings.updateInstallingShort': '安装中…',
+      'settings.updateInstalled': '已安装 v{version}，请完全退出并重新打开 DSH 生效。',
+      'settings.updateInstallFailed': '安装失败：{message}',
       'settings.updateCheckFailed': '检测失败：无法连接 npm，请检查网络后重试。',
       'settings.updateTimeout': '检测超时，请稍后重试。',
       'settings.updateRouteMissing': '当前 DSH 还没有加载更新接口，请重启 DSH 后再试。',
@@ -899,14 +904,19 @@ window.__ModuleLoader__.load({
       'settings.languageEn': 'English',
       'settings.updates': 'Announcements',
       'settings.versionUpdate': 'Version update',
-      'settings.updatesHint': 'Release notes and announcements; can check npm automatically on a schedule (detect only, never install), or check manually.',
+      'settings.updatesHint': 'Release notes and announcements; can check npm automatically on a schedule, or check manually. When an update is available you can install it from this page (source-link installs are never overwritten); fully restart DSH after installing.',
       'settings.currentVersion': 'Current version',
       'settings.checkUpdate': 'Check for updates',
       'settings.checkingUpdate': 'Checking…',
       'settings.updateIdle': 'Click the button to check the latest version on npm.',
       'settings.updateLatest': 'You are up to date (v{version}).',
-      'settings.updateAvailable': 'New version v{version} available (current v{current}). Reinstall the plugin to update.',
-      'settings.updateView': 'View release page',
+      'settings.updateAvailable': 'New version v{version} available (current v{current}). Click "Install update".',
+      'settings.updateView': 'View GitHub release',
+      'settings.updateInstall': 'Install update',
+      'settings.updateInstalling': 'Installing v{version}…',
+      'settings.updateInstallingShort': 'Installing…',
+      'settings.updateInstalled': 'Installed v{version}. Fully quit and reopen DSH to apply.',
+      'settings.updateInstallFailed': 'Install failed: {message}',
       'settings.updateCheckFailed': 'Check failed: cannot reach npm. Check your network and retry.',
       'settings.updateTimeout': 'Check timed out. Try again later.',
       'settings.updateRouteMissing': 'This DSH instance has not loaded the update endpoint yet. Restart DSH and try again.',
@@ -2050,8 +2060,8 @@ window.__ModuleLoader__.load({
 /* 全局设置：更新与公告栏 */
 .fm-update-version{font-variant-numeric:tabular-nums}
 .fm-update-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 12px}
-.fm-update-state.ok{color:var(--fm-accent)}
-.fm-update-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
+.fm-update-state.ok,.fm-update-install-state.ok{color:var(--fm-accent)}
+.fm-update-state.bad,.fm-update-install-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-update-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none}
 .fm-update-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
 .fm-update-last{font-variant-numeric:tabular-nums}
@@ -4216,6 +4226,9 @@ window.__ModuleLoader__.load({
       })
       const [updating, setUpdating] = useState(() => updateCheckRunning)
       const [result, setResult] = useState(() => readUpdateCheckPrefs().lastResult)
+      const installState = result !== null && typeof result === 'object' && result.install !== null && typeof result.install === 'object'
+        ? result.install
+        : { phase: 'idle', message: '', version: '' }
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
       const [annOpen, setAnnOpen] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
@@ -4257,6 +4270,19 @@ window.__ModuleLoader__.load({
         if (updating) return
         await runUpdateCheck()
       }, [updating])
+      const installUpdate = useCallback(async () => {
+        if (installState.phase === 'installing') return
+        const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
+        const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
+        withInstall({ phase: 'installing', message: '', version })
+        try {
+          const data = await request(`${API}/update-install`, 120000, { method: 'POST' })
+          const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
+          withInstall({ phase: 'installed', message: '', version: installed })
+        } catch (failure) {
+          withInstall({ phase: 'failed', message: typeof failure?.message === 'string' ? failure.message : '', version })
+        }
+      }, [installState.phase, result])
       const autoPrefs = normalizeUpdateCheckPrefs(autoCheck !== null && typeof autoCheck === 'object' ? autoCheck : readUpdateCheckPrefs())
       const lastCheckedTime = formatUpdateCheckTime(autoPrefs.lastCheckedAt)
       const lastCheckedText = lastCheckedTime === ''
@@ -4286,6 +4312,15 @@ window.__ModuleLoader__.load({
             : t('settings.updateCheckFailed'))
       }
       const versionText = `${t('settings.currentVersion')} v${current}`
+      const installPhase = installState !== null && typeof installState === 'object' ? installState.phase : 'idle'
+      const installVersion = installState !== null && typeof installState === 'object' && typeof installState.version === 'string' && installState.version !== ''
+        ? installState.version
+        : (updateResult?.ok === true && typeof updateResult.latest === 'string' ? updateResult.latest : '')
+      let installText = ''
+      if (installPhase === 'installing') installText = t('settings.updateInstalling', { version: installVersion })
+      else if (installPhase === 'installed') installText = t('settings.updateInstalled', { version: installVersion })
+      else if (installPhase === 'failed') installText = t('settings.updateInstallFailed', { message: installState.message || t('settings.updateCheckFailed') })
+      const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
       else if (annFailed) announceContent = h('div', { className: 'fm-announce-empty bad' }, t('settings.announcementsFailed'))
@@ -4338,16 +4373,32 @@ window.__ModuleLoader__.load({
               role: 'status',
               'aria-live': 'polite',
             }, statusText),
+            installText !== ''
+              ? h('div', {
+                className: `fm-set-hint fm-update-install-state${installPhase === 'installed' ? ' ok' : ''}${installPhase === 'failed' ? ' bad' : ''}`,
+                role: 'status',
+                'aria-live': 'polite',
+              }, installText)
+              : null,
             h('div', { className: 'fm-set-hint fm-update-last' }, lastCheckedText),
           ),
           h('div', { className: 'fm-update-actions' },
-            updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
+            updateAvailable
               ? h('a', {
                 className: 'fm-btn ghost fm-update-link',
                 href: updateResult.url,
                 target: '_blank',
                 rel: 'noopener noreferrer',
               }, t('settings.updateView'))
+              : null,
+            updateAvailable && installPhase !== 'installed'
+              ? h('button', {
+                type: 'button',
+                className: 'fm-btn primary fm-update-install',
+                disabled: updating || installPhase === 'installing',
+                'aria-busy': installPhase === 'installing' ? 'true' : 'false',
+                onClick: installUpdate,
+              }, installPhase === 'installing' ? t('settings.updateInstallingShort') : t('settings.updateInstall'))
               : null,
             h('button', {
               type: 'button',

@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.11",
+      "date": "2026-12-22",
+      "version": "1.2.11",
+      "title": {
+        "zh": "元记忆 1.2.11 已发布",
+        "en": "Meta Memory 1.2.11 released"
+      },
+      "body": {
+        "zh": "版本更新入口改进：发现新版本后可直接点击「安装更新」，自动从 npm 下载并校验更新包，备份旧版后替换当前 profile 的插件目录并同步依赖版本，完成后提示完全重启 DSH 生效；本地源码链接安装或安装路径不一致时会拒绝覆盖；版本发布页链接改为 GitHub Release，不再指向 npm 页面。",
+        "en": "Update experience improvements: when a new version is available you can click Install update to download and verify the npm tarball, back up the old version, replace the plugin folder in the current profile, and update the dependency version; fully restart DSH to apply. Source-link installs and mismatched install paths are refused instead of overwriting source files, and the release link now opens GitHub Releases instead of npm."
+      }
+    },
+    {
       "id": "1.2.10",
       "date": "2026-12-22",
       "version": "1.2.10",

@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const PACKAGE_NAME = 'dsh-meta-memory'
 export const PACKAGE_URL = 'https://www.npmjs.com/package/dsh-meta-memory'
+export const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
+export const RELEASES_URL = `${GITHUB_REPO_URL}/releases`
 export const REGISTRY_LATEST_URL = 'https://registry.npmjs.org/dsh-meta-memory/latest'
 export const ANNOUNCEMENTS_URL = 'https://raw.githubusercontent.com/qShan1/dsh-meta-memory/main/announcements.json'
 export const DEFAULT_TIMEOUT_MS = 6000
@@ -66,6 +68,12 @@ export function compareVersions(a, b) {
   return 0
 }
 
+/** GitHub 发布页地址：已知合法版本时指向对应 tag，否则退回 releases/latest。 */
+export function releaseUrlFor(version) {
+  const clean = typeof version === 'string' ? version.trim().replace(/^v/i, '') : ''
+  return parseVersion(clean) === null ? `${RELEASES_URL}/latest` : `${RELEASES_URL}/tag/v${clean}`
+}
+
 function codedError(code, message) {
   const error = new Error(message)
   error.code = code
@@ -116,7 +124,7 @@ export async function checkForUpdate(options = {}) {
       current,
       latest,
       hasUpdate: diff !== null && diff > 0,
-      url: PACKAGE_URL,
+      url: releaseUrlFor(latest),
       checkedAt,
     }
   } catch (error) {
@@ -125,7 +133,7 @@ export async function checkForUpdate(options = {}) {
       code: typeof error?.code === 'string' ? error.code : 'UPDATE_FETCH_FAILED',
       message: error instanceof Error ? error.message : String(error),
       current,
-      url: PACKAGE_URL,
+      url: `${RELEASES_URL}/latest`,
       checkedAt,
     }
   }

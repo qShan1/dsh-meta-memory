@@ -28,7 +28,7 @@
 dsh plugin --profile desktop add dsh-meta-memory
 ```
 
-把 `desktop` 换成实际使用的 profile；升级可重新执行添加命令。卸载执行 `remove` 子命令。
+把 `desktop` 换成实际使用的 profile。升级可重新执行添加命令，也可以在面板设置 → 公告栏 → 版本更新里检测到新版本后点击「安装更新」：它会从 npm 下载并校验最新包、备份旧版后替换当前 profile 安装目录，完成后完全重启 DSH 生效；本地源码链接安装会提示手动更新，不会被覆盖。卸载执行 `remove` 子命令。
 
 <details>
 <summary>本地源码安装</summary>
@@ -98,6 +98,6 @@ dsh plugin --profile desktop add dsh-meta-memory
 
 ## 隐私与许可
 
-- 记忆保存在项目本地，不运行后台常驻任务或轮询；更新检查只请求 npm registry 与 GitHub 的版本/公告信息（默认每次启动 DSH 时自动检查一次，可在全局设置里改为按天周期检查或关闭），记忆内容不会上传。
+- 记忆保存在项目本地，不运行后台常驻任务或轮询；更新检查只请求 npm registry 与 GitHub 的版本/公告信息（默认每次启动 DSH 时自动检查一次，可在全局设置里改为按天周期检查或关闭），只有手动点击「安装更新」时才会从 npm 下载更新包（不会上传记忆内容）。
 - 写入时拒绝常见密钥、令牌、私钥和内网地址；用户习惯默认关闭，开启后才由智能体记录。
 - 本项目采用 [MIT 许可](./LICENSE)；安全说明、第三方声明与版本记录见 [SECURITY.md](./SECURITY.md)、[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) 和 [CHANGELOG.md](./CHANGELOG.md)。

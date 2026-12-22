@@ -354,8 +354,8 @@
 /* 全局设置：更新与公告栏 */
 .fm-update-version{font-variant-numeric:tabular-nums}
 .fm-update-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 12px}
-.fm-update-state.ok{color:var(--fm-accent)}
-.fm-update-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
+.fm-update-state.ok,.fm-update-install-state.ok{color:var(--fm-accent)}
+.fm-update-state.bad,.fm-update-install-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-update-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none}
 .fm-update-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
 .fm-update-last{font-variant-numeric:tabular-nums}
