@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.10",
+      "date": "2026-12-22",
+      "version": "1.2.10",
+      "title": {
+        "zh": "元记忆 1.2.10 已发布",
+        "en": "Meta Memory 1.2.10 released"
+      },
+      "body": {
+        "zh": "记忆写入与整理修正：空正文或只有类型/适用条件元信息的内容会被写入与导入校验拒绝；写入后发现同一条目或跨条目结构相同但数值不同会非阻塞提醒，待整理列出「数值可能冲突」并纳入维护债务，明确写了不同适用条件的条目不算冲突，编号步骤/记录清单不会被误报；设置页与面板的维护提示词统一为保守合并，只在事实确实重复时合并，相似但不同的结论保留并区分适用条件；待整理新项补齐中英文界面映射。",
+        "en": "Write and maintenance fixes: empty bodies or content containing only kind/applicability metadata are rejected by shared validation on save and import; writes now warn about same-entry or cross-entry lines with identical structure but different values, and review lists possible conflicting values in maintenance debt, while entries with distinct explicit applicability are left alone and numbered steps or record lists are not misreported; maintenance prompts in settings and the panel now ask for conservative merging that only merges genuinely repeated facts and keeps similar but distinct conclusions with clear applicability; the new review issue has matching English and Chinese UI labels."
+      }
+    },
+    {
       "id": "1.2.9",
       "date": "2026-12-22",
       "version": "1.2.9",
