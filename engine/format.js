@@ -3,6 +3,7 @@
 
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { parseBoundaryMeta } from './boundaries.js'
 
 export const MEMORY_FILE = 'PROJECT_MEMORY.md'
 export const SHARD_DIR = '.projectmemory'
@@ -173,6 +174,7 @@ export function validateEntry(title, body) {
   if (cleanTitle === '' || /[\r\n]/.test(cleanTitle)) return '标题不能为空，也不能换行。'
   if (charCount(cleanTitle) > MAX_TITLE_CHARS) return `标题有 ${charCount(cleanTitle)} 个字符，超过上限 ${MAX_TITLE_CHARS}；请缩短。`
   if (cleanBody === '') return '正文不能为空；要删除请传 mode: "delete"。'
+  if (parseBoundaryMeta(cleanBody).content.trim() === '') return '正文不能为空（类型/适用条件元信息不算正文）；要删除请传 mode: "delete"。'
   if (isHandoffTitle(cleanTitle) && cleanBody.split('\n').some((line) => /^##\s+/.test(line))) {
     return '接手区（接手 / Handoff）正文不能有以 "## " 开头的行，否则会被当成新条目拆出去；小标题请改用 "###" 或列表。'
   }

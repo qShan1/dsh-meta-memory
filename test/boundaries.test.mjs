@@ -11,7 +11,7 @@ import {
 } from '../engine/boundaries.js'
 import { toolList, toolRead, toolSearch, toolUpdate } from '../engine/actions.js'
 import { reviewMemory } from '../engine/review.js'
-import { readMemory } from '../engine/store.js'
+import { readMemory, saveMemory } from '../engine/store.js'
 import { buildBlock } from '../plugins/inject.js'
 
 test('记忆边界：类型归一化与解释', () => {
@@ -135,6 +135,8 @@ test('记忆边界：共享类型元信息不算重复内容，写入重复/汇�
 
     const metaOnly = await toolUpdate(workspace, { title: '只有元信息', body: '> 类型：决策', kind: 'decision' })
     assert.equal(metaOnly.ok, false, '只有类型元信息的正文不算有效正文')
+    const directMetaOnly = await saveMemory(workspace, { title: '导入空壳', body: '> 类型：决策' })
+    assert.equal(directMetaOnly.ok, false, '底层保存与导入同样拒绝只有类型元信息的正文')
     const beforeBlank = await toolUpdate(workspace, { title: '空白保护', body: '- 已有有效结论。', kind: 'decision' })
     assert.equal(beforeBlank.ok, true)
     const blankUpdate = await toolUpdate(workspace, { title: '空白保护', body: '   ', kind: 'decision' })
