@@ -356,6 +356,7 @@
 .fm-update-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 12px}
 .fm-update-state.ok,.fm-update-install-state.ok{color:var(--fm-accent)}
 .fm-update-state.bad,.fm-update-install-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
+.fm-update-install-state.warn{color:var(--dsw-alias-state-warning-primary,#9a6700)}
 .fm-update-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none}
 .fm-update-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
 .fm-update-last{font-variant-numeric:tabular-nums}

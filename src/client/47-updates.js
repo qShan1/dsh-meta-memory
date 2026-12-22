@@ -5,6 +5,22 @@
       return english ? (en || zh) : (zh || en)
     }
 
+    const INSTALL_ERROR_KEYS = {
+      UPDATE_INSTALL_BUSY: 'settings.updateErrBusy',
+      LINKED_INSTALL: 'settings.updateErrLinked',
+      INSTALL_PATH_MISMATCH: 'settings.updateErrPathMismatch',
+      INSTALL_NOT_FOUND: 'settings.updateErrInstallNotFound',
+      PROFILE_NOT_FOUND: 'settings.updateErrProfileNotFound',
+      PROFILE_UNEXPECTED: 'settings.updateErrProfileInvalid',
+      UPDATE_FETCH_FAILED: 'settings.updateErrFetch',
+      NETWORK: 'settings.updateErrFetch',
+      UPDATE_TIMEOUT: 'settings.updateErrTimeout',
+      TIMEOUT: 'settings.updateErrTimeout',
+      UPDATE_BAD_RESPONSE: 'settings.updateErrBadResponse',
+      UPDATE_INTEGRITY_FAILED: 'settings.updateErrIntegrity',
+      UPDATE_PACKAGE_INVALID: 'settings.updateErrPackageInvalid',
+    }
+
     /** 全局设置里的公告栏与版本更新：公告默认读取本地文件；更新可按周期自动检测，也可手动检测。 */
     function UpdatesCard(props) {
       const t = props.t
@@ -45,7 +61,17 @@
           if (snapshot === null || typeof snapshot !== 'object') return
           setAutoCheck(snapshot)
           setUpdating(snapshot.running === true)
-          setResult(snapshot.lastResult ?? null)
+          setResult((previous) => {
+            const next = snapshot.lastResult ?? null
+            const install = previous !== null && typeof previous === 'object' ? previous.install : null
+            if (next !== null && typeof next === 'object' && install !== null && typeof install === 'object'
+              && typeof install.version === 'string' && install.version !== ''
+              && (install.phase === 'installing' || install.phase === 'installed' || install.phase === 'failed')
+              && next.latest === install.version) {
+              return { ...next, install }
+            }
+            return next
+          })
           if (Array.isArray(snapshot.lastAnnouncements) && snapshot.lastAnnouncements.length > 0) {
             const currentVersion = snapshot.lastResult?.ok === true && typeof snapshot.lastResult.current === 'string' && snapshot.lastResult.current !== ''
               ? snapshot.lastResult.current
@@ -68,13 +94,25 @@
         if (installState.phase === 'installing') return
         const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
         const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
-        withInstall({ phase: 'installing', message: '', version })
+        withInstall({ phase: 'installing', message: '', code: '', warningCode: '', version })
         try {
           const data = await request(`${API}/update-install`, 120000, { method: 'POST' })
           const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
-          withInstall({ phase: 'installed', message: '', version: installed })
+          withInstall({
+            phase: 'installed',
+            message: '',
+            code: '',
+            warningCode: typeof data?.warningCode === 'string' ? data.warningCode : '',
+            version: installed,
+          })
         } catch (failure) {
-          withInstall({ phase: 'failed', message: typeof failure?.message === 'string' ? failure.message : '', version })
+          withInstall({
+            phase: 'failed',
+            message: typeof failure?.message === 'string' ? failure.message : '',
+            code: typeof failure?.code === 'string' ? failure.code : '',
+            warningCode: '',
+            version,
+          })
         }
       }, [installState.phase, result])
       const autoPrefs = normalizeUpdateCheckPrefs(autoCheck !== null && typeof autoCheck === 'object' ? autoCheck : readUpdateCheckPrefs())
@@ -111,9 +149,20 @@
         ? installState.version
         : (updateResult?.ok === true && typeof updateResult.latest === 'string' ? updateResult.latest : '')
       let installText = ''
-      if (installPhase === 'installing') installText = t('settings.updateInstalling', { version: installVersion })
-      else if (installPhase === 'installed') installText = t('settings.updateInstalled', { version: installVersion })
-      else if (installPhase === 'failed') installText = t('settings.updateInstallFailed', { message: installState.message || t('settings.updateCheckFailed') })
+      let installWarning = ''
+      if (installPhase === 'installing') installText = installVersion !== ''
+        ? t('settings.updateInstalling', { version: installVersion })
+        : t('settings.updateInstallingShort')
+      else if (installPhase === 'installed') {
+        installText = t('settings.updateInstalled', { version: installVersion })
+        if (installState.warningCode === 'PNPM_LOCKFILE_STALE') installWarning = t('settings.updatePnpmWarn')
+      } else if (installPhase === 'failed') {
+        const errorKey = INSTALL_ERROR_KEYS[installState.code]
+        const message = errorKey !== undefined
+          ? t(errorKey)
+          : t('settings.updateInstallFailed', { message: installState.message || t('settings.updateCheckFailed') })
+        installText = message
+      }
       const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
@@ -173,6 +222,12 @@
                 role: 'status',
                 'aria-live': 'polite',
               }, installText)
+              : null,
+            installWarning !== ''
+              ? h('div', {
+                className: 'fm-set-hint fm-update-install-state warn',
+                role: 'status',
+              }, installWarning)
               : null,
             h('div', { className: 'fm-set-hint fm-update-last' }, lastCheckedText),
           ),

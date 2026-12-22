@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.11'
+    const PLUGIN_VERSION = '1.2.12'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -338,11 +338,23 @@ window.__ModuleLoader__.load({
       'settings.updateInstallingShort': '安装中…',
       'settings.updateInstalled': '已安装 v{version}，请完全退出并重新打开 DSH 生效。',
       'settings.updateInstallFailed': '安装失败：{message}',
+      'settings.updateErrBusy': '已有安装任务进行中，请等待当前安装结束。',
+      'settings.updateErrLinked': '当前是源码或本地链接安装，不能用一键更新覆盖；请更新源码，或改用 DSH 插件管理器安装。',
+      'settings.updateErrPathMismatch': '当前运行目录和 profile 安装目录不一致，已停止覆盖；请完全重启 DSH 后重试，或用插件管理器更新。',
+      'settings.updateErrInstallNotFound': '没有找到完整的插件安装目录，建议通过 DSH 插件管理器重新安装。',
+      'settings.updateErrProfileNotFound': '找不到 DSH profile 或其 package.json，无法自动替换安装目录。',
+      'settings.updateErrProfileInvalid': 'DSH profile 配置或依赖声明异常，已停止安装；请检查 package.json 后用插件管理器更新。',
+      'settings.updateErrFetch': '下载更新失败，请检查网络后重试。',
+      'settings.updateErrTimeout': '下载或校验更新超时，请稍后重试。',
+      'settings.updateErrBadResponse': 'npm 返回的更新信息无效，请稍后重试或从 GitHub Release 下载。',
+      'settings.updateErrIntegrity': '更新包完整性校验失败，已停止安装；请稍后重试。',
+      'settings.updateErrPackageInvalid': '更新包结构或必要文件异常，已停止安装。',
+      'settings.updatePnpmWarn': '文件已替换，但 pnpm-lock.yaml 仍记录旧版本；若 DSH 后续按锁文件执行 pnpm install，可能回退。请优先用 DSH 插件管理器更新，或让 pnpm 重新解析依赖。',
       'settings.updateCheckFailed': '检测失败：无法连接 npm，请检查网络后重试。',
       'settings.updateTimeout': '检测超时，请稍后重试。',
       'settings.updateRouteMissing': '当前 DSH 还没有加载更新接口，请重启 DSH 后再试。',
       'settings.autoCheckLabel': '自动检查更新',
-      'settings.autoCheckHint': '默认每次启动 DSH 时检测一次；也可按设定周期自动检测 npm 新版本并提示，只检测、不自动安装。',
+      'settings.autoCheckHint': '默认每次启动 DSH 时检测一次，也可按设定周期自动检测并提醒；自动检查不会安装，发现新版本后可手动更新。',
       'settings.autoCheckStartup': '每次启动 DSH 时（检查一次）',
       'settings.autoCheckEvery1': '每 1 天',
       'settings.autoCheckEvery3': '每 3 天',
@@ -917,11 +929,23 @@ window.__ModuleLoader__.load({
       'settings.updateInstallingShort': 'Installing…',
       'settings.updateInstalled': 'Installed v{version}. Fully quit and reopen DSH to apply.',
       'settings.updateInstallFailed': 'Install failed: {message}',
+      'settings.updateErrBusy': 'Another installation is already running. Wait for it to finish.',
+      'settings.updateErrLinked': 'This is a linked local/source install, so one-click update will not overwrite it. Update the source or install via the DSH plugin manager.',
+      'settings.updateErrPathMismatch': 'The running plugin path does not match the profile install path. Restart DSH completely and retry, or update via the plugin manager.',
+      'settings.updateErrInstallNotFound': 'A complete plugin install directory was not found. Reinstall it via the DSH plugin manager.',
+      'settings.updateErrProfileNotFound': 'The DSH profile or its package.json was not found; cannot replace the install directory.',
+      'settings.updateErrProfileInvalid': 'The DSH profile configuration or dependency declaration is invalid, so installation stopped. Check package.json or use the plugin manager.',
+      'settings.updateErrFetch': 'Download failed. Check your network and retry.',
+      'settings.updateErrTimeout': 'The download or verification timed out. Try again later.',
+      'settings.updateErrBadResponse': 'npm returned invalid update metadata. Try again later or download from GitHub Releases.',
+      'settings.updateErrIntegrity': 'Package integrity verification failed, so installation stopped. Try again later.',
+      'settings.updateErrPackageInvalid': 'The update package structure or required files are invalid, so installation stopped.',
+      'settings.updatePnpmWarn': 'Files were replaced, but pnpm-lock.yaml still references the old version. A later pnpm install driven by DSH may roll it back. Prefer the DSH plugin manager or let pnpm resolve dependencies again.',
       'settings.updateCheckFailed': 'Check failed: cannot reach npm. Check your network and retry.',
       'settings.updateTimeout': 'Check timed out. Try again later.',
       'settings.updateRouteMissing': 'This DSH instance has not loaded the update endpoint yet. Restart DSH and try again.',
       'settings.autoCheckLabel': 'Automatic update check',
-      'settings.autoCheckHint': 'Checks npm once on each DSH launch by default, or on your chosen schedule; it only notifies you and never installs updates.',
+      'settings.autoCheckHint': 'Checks once per DSH launch by default, or on a chosen schedule and only notifies you; automatic checks never install. Use Install update manually when a new version is available.',
       'settings.autoCheckStartup': 'On each DSH launch (once)',
       'settings.autoCheckEvery1': 'Every day',
       'settings.autoCheckEvery3': 'Every 3 days',
@@ -2062,6 +2086,7 @@ window.__ModuleLoader__.load({
 .fm-update-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 12px}
 .fm-update-state.ok,.fm-update-install-state.ok{color:var(--fm-accent)}
 .fm-update-state.bad,.fm-update-install-state.bad{color:var(--dsw-alias-state-error-primary,#cf222e)}
+.fm-update-install-state.warn{color:var(--dsw-alias-state-warning-primary,#9a6700)}
 .fm-update-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;flex:none}
 .fm-update-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
 .fm-update-last{font-variant-numeric:tabular-nums}
@@ -3662,7 +3687,7 @@ window.__ModuleLoader__.load({
           value: Object.freeze({ composer: () => hostComposerDiagnose() }),
         })
       }
-    } catch { /* 调试入口不可用不影响输入框桥接 */ }/** 更新检查偏好：默认每次启动 DSH 自动检测一次；也可选择按天周期检测或关闭。只检测，不自动安装。 */
+    } catch { /* 调试入口不可用不影响输入框桥接 */ }/** 更新检查偏好：默认每次启动 DSH 自动检测一次；也可选择按天周期检测或关闭。自动检查只提醒，安装由用户手动触发。 */
     const UPDATE_CHECK_PREF_KEY = 'dsh-meta-memory:update-check'
     const UPDATE_CHECK_EVENT = 'dsh-meta-memory:update-check-change'
     const UPDATE_CHECK_DAY_MS = 24 * 60 * 60 * 1000
@@ -4211,6 +4236,22 @@ window.__ModuleLoader__.load({
       return english ? (en || zh) : (zh || en)
     }
 
+    const INSTALL_ERROR_KEYS = {
+      UPDATE_INSTALL_BUSY: 'settings.updateErrBusy',
+      LINKED_INSTALL: 'settings.updateErrLinked',
+      INSTALL_PATH_MISMATCH: 'settings.updateErrPathMismatch',
+      INSTALL_NOT_FOUND: 'settings.updateErrInstallNotFound',
+      PROFILE_NOT_FOUND: 'settings.updateErrProfileNotFound',
+      PROFILE_UNEXPECTED: 'settings.updateErrProfileInvalid',
+      UPDATE_FETCH_FAILED: 'settings.updateErrFetch',
+      NETWORK: 'settings.updateErrFetch',
+      UPDATE_TIMEOUT: 'settings.updateErrTimeout',
+      TIMEOUT: 'settings.updateErrTimeout',
+      UPDATE_BAD_RESPONSE: 'settings.updateErrBadResponse',
+      UPDATE_INTEGRITY_FAILED: 'settings.updateErrIntegrity',
+      UPDATE_PACKAGE_INVALID: 'settings.updateErrPackageInvalid',
+    }
+
     /** 全局设置里的公告栏与版本更新：公告默认读取本地文件；更新可按周期自动检测，也可手动检测。 */
     function UpdatesCard(props) {
       const t = props.t
@@ -4251,7 +4292,17 @@ window.__ModuleLoader__.load({
           if (snapshot === null || typeof snapshot !== 'object') return
           setAutoCheck(snapshot)
           setUpdating(snapshot.running === true)
-          setResult(snapshot.lastResult ?? null)
+          setResult((previous) => {
+            const next = snapshot.lastResult ?? null
+            const install = previous !== null && typeof previous === 'object' ? previous.install : null
+            if (next !== null && typeof next === 'object' && install !== null && typeof install === 'object'
+              && typeof install.version === 'string' && install.version !== ''
+              && (install.phase === 'installing' || install.phase === 'installed' || install.phase === 'failed')
+              && next.latest === install.version) {
+              return { ...next, install }
+            }
+            return next
+          })
           if (Array.isArray(snapshot.lastAnnouncements) && snapshot.lastAnnouncements.length > 0) {
             const currentVersion = snapshot.lastResult?.ok === true && typeof snapshot.lastResult.current === 'string' && snapshot.lastResult.current !== ''
               ? snapshot.lastResult.current
@@ -4274,13 +4325,25 @@ window.__ModuleLoader__.load({
         if (installState.phase === 'installing') return
         const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
         const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
-        withInstall({ phase: 'installing', message: '', version })
+        withInstall({ phase: 'installing', message: '', code: '', warningCode: '', version })
         try {
           const data = await request(`${API}/update-install`, 120000, { method: 'POST' })
           const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
-          withInstall({ phase: 'installed', message: '', version: installed })
+          withInstall({
+            phase: 'installed',
+            message: '',
+            code: '',
+            warningCode: typeof data?.warningCode === 'string' ? data.warningCode : '',
+            version: installed,
+          })
         } catch (failure) {
-          withInstall({ phase: 'failed', message: typeof failure?.message === 'string' ? failure.message : '', version })
+          withInstall({
+            phase: 'failed',
+            message: typeof failure?.message === 'string' ? failure.message : '',
+            code: typeof failure?.code === 'string' ? failure.code : '',
+            warningCode: '',
+            version,
+          })
         }
       }, [installState.phase, result])
       const autoPrefs = normalizeUpdateCheckPrefs(autoCheck !== null && typeof autoCheck === 'object' ? autoCheck : readUpdateCheckPrefs())
@@ -4317,9 +4380,20 @@ window.__ModuleLoader__.load({
         ? installState.version
         : (updateResult?.ok === true && typeof updateResult.latest === 'string' ? updateResult.latest : '')
       let installText = ''
-      if (installPhase === 'installing') installText = t('settings.updateInstalling', { version: installVersion })
-      else if (installPhase === 'installed') installText = t('settings.updateInstalled', { version: installVersion })
-      else if (installPhase === 'failed') installText = t('settings.updateInstallFailed', { message: installState.message || t('settings.updateCheckFailed') })
+      let installWarning = ''
+      if (installPhase === 'installing') installText = installVersion !== ''
+        ? t('settings.updateInstalling', { version: installVersion })
+        : t('settings.updateInstallingShort')
+      else if (installPhase === 'installed') {
+        installText = t('settings.updateInstalled', { version: installVersion })
+        if (installState.warningCode === 'PNPM_LOCKFILE_STALE') installWarning = t('settings.updatePnpmWarn')
+      } else if (installPhase === 'failed') {
+        const errorKey = INSTALL_ERROR_KEYS[installState.code]
+        const message = errorKey !== undefined
+          ? t(errorKey)
+          : t('settings.updateInstallFailed', { message: installState.message || t('settings.updateCheckFailed') })
+        installText = message
+      }
       const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
@@ -4379,6 +4453,12 @@ window.__ModuleLoader__.load({
                 role: 'status',
                 'aria-live': 'polite',
               }, installText)
+              : null,
+            installWarning !== ''
+              ? h('div', {
+                className: 'fm-set-hint fm-update-install-state warn',
+                role: 'status',
+              }, installWarning)
               : null,
             h('div', { className: 'fm-set-hint fm-update-last' }, lastCheckedText),
           ),

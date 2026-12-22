@@ -1,4 +1,4 @@
-/** 更新检查偏好：默认每次启动 DSH 自动检测一次；也可选择按天周期检测或关闭。只检测，不自动安装。 */
+/** 更新检查偏好：默认每次启动 DSH 自动检测一次；也可选择按天周期检测或关闭。自动检查只提醒，安装由用户手动触发。 */
     const UPDATE_CHECK_PREF_KEY = 'dsh-meta-memory:update-check'
     const UPDATE_CHECK_EVENT = 'dsh-meta-memory:update-check-change'
     const UPDATE_CHECK_DAY_MS = 24 * 60 * 60 * 1000

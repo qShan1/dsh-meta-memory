@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.12",
+      "date": "2026-12-22",
+      "version": "1.2.12",
+      "title": {
+        "zh": "元记忆 1.2.12 已发布",
+        "en": "Meta Memory 1.2.12 released"
+      },
+      "body": {
+        "zh": "更新器收尾：安装失败按错误码显示中英文原因，重新检测更新不会立刻清掉安装结果；pnpm-lock.yaml 未同步时会明确提示后续包管理器安装可能回退。历史快照写入减少重复解析，自动更新说明也改为“只提醒、可手动安装”的准确口径。",
+        "en": "Updater polish: install failures now show localized reasons by error code, and rechecking updates no longer clears the install result immediately. An unsynced pnpm-lock.yaml produces a clear warning that a later package-manager install may roll back the files. History writes parse fewer snapshots, and automatic-update wording now accurately says checks only notify while installation remains manual."
+      }
+    },
+    {
       "id": "1.2.11",
       "date": "2026-12-22",
       "version": "1.2.11",

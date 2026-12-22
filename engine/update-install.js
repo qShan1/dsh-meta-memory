@@ -78,7 +78,18 @@ export function resolveInstallTarget(options = {}) {
   const installedPkg = readJsonFile(join(installDir, 'package.json'))
   if (installedPkg === null || installedPkg.name !== PACKAGE_NAME) return fail('INSTALL_NOT_FOUND', `安装目录里没有有效的 ${PACKAGE_NAME} 包。`)
   const installedVersion = typeof installedPkg.version === 'string' && installedPkg.version.trim() !== '' ? installedPkg.version.trim() : CURRENT_VERSION
-  return { ok: true, profileDir, profileFile, installDir, dependency, installedVersion }
+  const lockfile = existsSync(join(profileDir, 'pnpm-lock.yaml')) ? 'pnpm-lock.yaml' : ''
+  return { ok: true, profileDir, profileFile, installDir, dependency, installedVersion, lockfile }
+}
+
+function pnpmLockReferencesVersion(profileDir, version) {
+  try {
+    const text = readFileSync(join(profileDir, 'pnpm-lock.yaml'), 'utf8')
+    const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`dsh-meta-memory@${escaped}(?:[:(]|$)`, 'm').test(text)
+  } catch {
+    return false
+  }
 }
 
 async function fetchJson(url, timeoutMs, options) {
@@ -336,9 +347,16 @@ export async function installLatestUpdate(options = {}) {
       try { if (existsSync(profileTemp)) unlinkSync(profileTemp) } catch { /* 忽略清理失败 */ }
       return fail('UPDATE_INSTALL_FAILED', `安装 v${latest} 失败：${error instanceof Error ? error.message : String(error)}${rollbackNote}`, { current, latest })
     }
+    let warningCode = ''
+    let warning = ''
+    if (target.lockfile === 'pnpm-lock.yaml' && !pnpmLockReferencesVersion(target.profileDir, latest)) {
+      warningCode = 'PNPM_LOCKFILE_STALE'
+      warning = '插件文件已替换，但 pnpm-lock.yaml 仍记录旧版本；若 DSH 或手动执行 pnpm install 按锁文件重建依赖，可能回退。请优先通过 DSH 插件管理器更新，或在确认后让 pnpm 重新解析依赖。'
+    }
     return {
       ok: true, alreadyInstalled: false, current, latest, installedVersion: latest, previousVersion: current,
       profileDir: target.profileDir, backupPath: backupDir, restartRequired: true,
+      warningCode, warning,
       message: `已安装 v${latest}（原 v${current}）；请完全退出并重新打开 DSH 生效。`,
     }
   } finally {

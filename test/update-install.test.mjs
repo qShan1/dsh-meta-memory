@@ -129,6 +129,27 @@ test('自动安装：校验 Https tarball、sha512、包结构并替换安装目
   } finally { rmSync(s.root, { recursive: true, force: true }) }
 })
 
+test('自动安装：检测到未同步的 pnpm-lock.yaml 时返回非阻断警告', async () => {
+  const s = setupProfile('1.0.0')
+  try {
+    writeFileSync(join(s.profileDir, 'pnpm-lock.yaml'), [
+      'lockfileVersion: \'9.0\'',
+      'packages:',
+      '  dsh-meta-memory@1.0.0:',
+      '    resolution: {integrity: sha512-old}',
+      '',
+    ].join('\n'), 'utf8')
+    const tarball = makeTarGz(baseFiles('9.9.9'))
+    const integrity = `sha512-${createHash('sha512').update(tarball).digest('base64')}`
+    const { fetchImpl } = fakeFetch({ version: '9.9.9', tarball, integrity })
+    const result = await installLatestUpdate({ profileDir: s.profileDir, pluginRoot: s.installDir, fetchImpl })
+    assert.equal(result.ok, true)
+    assert.equal(result.warningCode, 'PNPM_LOCKFILE_STALE')
+    assert.match(result.warning, /pnpm-lock/)
+    assert.match(readFileSync(join(s.profileDir, 'pnpm-lock.yaml'), 'utf8'), /dsh-meta-memory@1\.0\.0/)
+  } finally { rmSync(s.root, { recursive: true, force: true }) }
+})
+
 test('自动安装：完整性不符、包名不符、路径穿越与缺少依赖声明时拒绝安装且不破坏旧版', async () => {
   const s = setupProfile('1.0.0')
   try {

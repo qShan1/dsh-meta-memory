@@ -38,24 +38,55 @@ function cleanMeta(snapshot) {
   }
 }
 
-function sortedSnapshotFiles(root) {
-  let names = []
+function snapshotFileNames(root) {
   try {
-    names = readdirSync(historyDir(root), { withFileTypes: true })
+    return readdirSync(historyDir(root), { withFileTypes: true })
       .filter((entry) => entry.isFile() && /^[a-z0-9][a-z0-9-]*\.json$/.test(entry.name))
       .map((entry) => entry.name)
   } catch {
     return []
   }
-  const rows = []
-  for (const name of names) {
-    try {
-      const parsed = JSON.parse(readFileSync(join(historyDir(root), name), 'utf8'))
-      rows.push({ name, snapshot: parsed })
-    } catch { /* 忽略损坏的快照文件 */ }
+}
+
+function snapshotTimeFromName(name) {
+  const id = name.endsWith('.json') ? name.slice(0, -5) : name
+  const prefix = id.split('-')[0]
+  const time = Number.parseInt(prefix, 36)
+  return Number.isFinite(time) ? time : 0
+}
+
+function compareSnapshotNames(a, b) {
+  return snapshotTimeFromName(b) - snapshotTimeFromName(a) || b.localeCompare(a)
+}
+
+function sortedSnapshotNames(root) {
+  return snapshotFileNames(root).sort(compareSnapshotNames)
+}
+
+function readSnapshotFile(root, name) {
+  try {
+    return JSON.parse(readFileSync(join(historyDir(root), name), 'utf8'))
+  } catch {
+    return null
   }
-  rows.sort((a, b) => (Number(b.snapshot?.time) || 0) - (Number(a.snapshot?.time) || 0) || b.name.localeCompare(a.name))
+}
+
+function sortedSnapshotFiles(root) {
+  const rows = []
+  for (const name of sortedSnapshotNames(root)) {
+    const snapshot = readSnapshotFile(root, name)
+    if (snapshot !== null) rows.push({ name, snapshot })
+  }
+  rows.sort((a, b) => (Number(b.snapshot?.time) || 0) - (Number(a.snapshot?.time) || 0) || compareSnapshotNames(a.name, b.name))
   return rows
+}
+
+function latestSnapshotFile(root) {
+  for (const name of sortedSnapshotNames(root)) {
+    const snapshot = readSnapshotFile(root, name)
+    if (snapshot !== null) return { name, snapshot }
+  }
+  return undefined
 }
 
 /**
@@ -66,7 +97,8 @@ export function recordHistory(root, memory, meta = {}) {
   try {
     if (!memory || memory.exists !== true || !Array.isArray(memory.sections)) return null
     const revision = String(memory.revision ?? '')
-    const latest = listHistory(root, 1)[0]
+    const latestRow = latestSnapshotFile(root)
+    const latest = latestRow === undefined ? undefined : cleanMeta(latestRow.snapshot)
     if (revision !== '' && latest !== undefined && latest.revision === revision) return null
     const sections = cleanSections(memory.sections)
     const now = Date.now()
@@ -85,8 +117,8 @@ export function recordHistory(root, memory, meta = {}) {
     }
     mkdirSync(historyDir(root), { recursive: true })
     atomicWrite(snapshotPath(root, id), JSON.stringify(snapshot))
-    for (const stale of sortedSnapshotFiles(root).slice(HISTORY_LIMIT)) {
-      try { unlinkSync(join(historyDir(root), stale.name)) } catch { /* 忽略清理失败 */ }
+    for (const staleName of sortedSnapshotNames(root).slice(HISTORY_LIMIT)) {
+      try { unlinkSync(join(historyDir(root), staleName)) } catch { /* 忽略清理失败 */ }
     }
     return snapshot
   } catch {
@@ -114,11 +146,11 @@ export function pruneHistory(root, retentionDays, now = Date.now()) {
 
 /** 清空当前项目的全部历史快照，返回删除数量；当前记忆正文不受影响。 */
 export function clearHistory(root) {
-  const rows = sortedSnapshotFiles(root)
+  const names = sortedSnapshotNames(root)
   let removed = 0
-  for (const row of rows) {
+  for (const name of names) {
     try {
-      unlinkSync(join(historyDir(root), row.name))
+      unlinkSync(join(historyDir(root), name))
       removed += 1
     } catch { /* 忽略清理失败 */ }
   }
