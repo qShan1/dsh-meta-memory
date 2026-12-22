@@ -153,6 +153,7 @@ test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一�
   assert.equal(en['settings.autoEvolve'].includes('Self-evolving'), false)
   assert.equal(zh['settings.projectAutoEvolve'].includes('自进化'), false)
   assert.ok(zh['tidy.promptConflict'].includes('偏好变化时以用户最新明确说法为准') && zh['tidy.promptSlim'].includes('长期未用或已被新说法替代'), '冲突整理与瘦身提示处理偏好变化和过时内容')
+  assert.ok(zh['health.code.conflicting_values'] === '数值可能冲突' && en['health.code.conflicting_values'] === 'Possible conflicting values' && source.includes("'conflicting_values'"), '数值可能冲突项在中英文界面都有映射')
   assert.ok(zh['settings.sceneDescChat'].includes('喜欢/不喜欢') && zh['settings.sceneDescDev'].includes('协作偏好') && zh['settings.sceneDescGeneral'].includes('用户稳定偏好'), '各场景说明同步偏好记录范围')
   const readme = readFileSync(join(root, 'README.md'), 'utf8')
   assert.equal(readme.includes('零依赖'), false, 'README 不再承诺零依赖等定位')

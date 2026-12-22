@@ -114,7 +114,7 @@
     }
 
     const HEALTH_CODES = new Set([
-      'duplicate_titles', 'duplicate_content', 'no_handoff', 'handoff_too_long',
+      'duplicate_titles', 'duplicate_content', 'conflicting_values', 'no_handoff', 'handoff_too_long',
       'report_like', 'long_sections', 'long_memory', 'sensitive',
     ])
 
