@@ -131,6 +131,21 @@ test('记忆边界：共享类型元信息不算重复内容，写入重复/汇�
   }
 })
 
+test('记忆边界：明确且不同的适用条件不算重复内容', async () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'dfm-boundary-applies-'))
+  try {
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), '# 项目记忆\n\n## 接手\n\n- 目标：验证适用条件区分。\n', 'utf8')
+    const dev = await toolUpdate(workspace, { title: '开发规则', body: '- 必须开启详细日志模式。', kind: 'constraint', appliesTo: '开发环境' })
+    const prod = await toolUpdate(workspace, { title: '生产规则', body: '- 必须开启详细日志模式。', kind: 'constraint', appliesTo: '生产环境' })
+    assert.equal(dev.ok, true)
+    assert.equal(prod.ok, true)
+    assert.equal('warnings' in prod, false, '适用条件明确不同时不提示重复内容')
+    assert.equal(reviewMemory(readMemory(workspace)).issues.some((issue) => issue.code === 'duplicate_content'), false, '待整理不把不同适用条件的相同正文算重复')
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+  }
+})
+
 test('记忆边界：工具列表、读取与检索返回类型和适用条件，旧条目仍兼容', async () => {
   const workspace = mkdtempSync(join(tmpdir(), 'dfm-boundary-'))
   try {

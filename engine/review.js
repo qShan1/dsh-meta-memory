@@ -34,19 +34,44 @@ function normalizedContentLines(body) {
   return lines
 }
 
+function compatibleApplies(a, b) {
+  return a === '' || b === '' || a === b
+}
+
 function duplicateContent(memory) {
+  const sections = memory.sections
+    .filter((section) => !isHandoffTitle(section.title))
+    .map((section, index) => ({
+      index,
+      title: section.title,
+      appliesTo: parseBoundaryMeta(section.body).appliesTo,
+      lines: normalizedContentLines(section.body),
+    }))
   const byLine = new Map()
-  for (const section of memory.sections) {
-    if (isHandoffTitle(section.title)) continue
-    for (const line of normalizedContentLines(section.body)) {
+  for (const section of sections) {
+    for (const line of section.lines) {
       const list = byLine.get(line) ?? []
-      list.push(section.title)
+      list.push(section)
       byLine.set(line, list)
     }
   }
-  return [...byLine.entries()]
-    .filter(([, titles]) => new Set(titles).size > 1)
-    .map(([line, titles]) => ({ line, titles: [...new Set(titles)] }))
+  const repeated = []
+  for (const [line, entries] of byLine) {
+    const unique = [...new Map(entries.map((entry) => [`${entry.index}\n${entry.title}`, entry])).values()]
+    if (unique.length < 2) continue
+    const titles = new Set()
+    for (let i = 0; i < unique.length; i += 1) {
+      for (let j = i + 1; j < unique.length; j += 1) {
+        const a = unique[i]
+        const b = unique[j]
+        if (a.title === b.title || !compatibleApplies(a.appliesTo, b.appliesTo)) continue
+        titles.add(a.title)
+        titles.add(b.title)
+      }
+    }
+    if (titles.size > 1) repeated.push({ line, titles: [...titles] })
+  }
+  return repeated
 }
 
 const reviewCache = new WeakMap()
@@ -141,10 +166,13 @@ export function reviewWriteWarnings(memory, title) {
 
   if (!isHandoffTitle(targetTitle)) {
     const ownLines = new Set(targets.flatMap((section) => normalizedContentLines(section.body)))
+    const ownApplies = new Set(targets.map((section) => parseBoundaryMeta(section.body).appliesTo).filter((value) => value !== ''))
     const matches = []
     const seen = new Set()
     for (const section of memory.sections) {
       if (section.title === targetTitle || isHandoffTitle(section.title)) continue
+      const otherApplies = parseBoundaryMeta(section.body).appliesTo
+      if (otherApplies !== '' && ownApplies.size > 0 && !ownApplies.has(otherApplies)) continue
       for (const line of normalizedContentLines(section.body)) {
         if (!ownLines.has(line)) continue
         const key = `${section.title}\n${line}`
@@ -156,7 +184,7 @@ export function reviewWriteWarnings(memory, title) {
     if (matches.length > 0) {
       const otherTitles = [...new Set(matches.map((item) => item.title))].slice(0, 3)
       const sample = matches[0].line.length > 28 ? `${matches[0].line.slice(0, 27)}…` : matches[0].line
-      warnings.push(`提醒：这条内容与「${otherTitles.join('」「')}」有重复内容（「${sample}」）；确认后合并到同一条，避免重复记忆或新旧说法并存。`)
+      warnings.push(`提醒：这条内容与「${otherTitles.join('」「')}」有重复内容（「${sample}」）；确认后合并到同一条（若适用条件不同则保留并区分），避免重复记忆或新旧说法并存。`)
     }
   }
   return warnings
