@@ -101,3 +101,14 @@ dsh plugin --profile desktop add dsh-meta-memory
 - 记忆保存在项目本地，不运行后台常驻任务或轮询；更新检查只请求 npm registry 与 GitHub 的版本/公告信息（默认每次启动 DSH 时自动检查一次，可在全局设置里改为按天周期检查或关闭），只有手动点击「安装更新」时才会从 npm 下载更新包（不会上传记忆内容）。
 - 写入时拒绝常见密钥、令牌、私钥和内网地址；用户习惯默认关闭，开启后才由智能体记录。
 - 本项目采用 [MIT 许可](./LICENSE)；安全说明、第三方声明与版本记录见 [SECURITY.md](./SECURITY.md)、[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) 和 [CHANGELOG.md](./CHANGELOG.md)。
+
+## 赞赏支持
+
+如果这个插件对你有帮助，可以请作者喝杯咖啡。赞赏完全自愿，不影响插件功能与后续更新。
+
+<table>
+  <tr>
+    <td align="center"><img src="./assets/reward-qr-wechat.jpg" width="180" alt="微信赞赏码"><br>微信</td>
+    <td align="center"><img src="./assets/reward-qr-alipay.jpg" width="180" alt="支付宝赞赏码"><br>支付宝</td>
+  </tr>
+</table>
