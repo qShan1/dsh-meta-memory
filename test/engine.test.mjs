@@ -233,7 +233,7 @@ test('工作目录键：尾斜杠归一，Windows 忽略大小写，POSIX 保留
     assert.notEqual(workspaceKey('/tmp/App'), workspaceKey('/tmp/app'))
     assert.notEqual(workspaceKey('/tmp/a\\b'), workspaceKey('/tmp/a/b'))
   }
-  assert.equal(isDshProfileDir('C:\\Users\\21115\\.dsh\\profiles\\desktop'), true)
+  assert.equal(isDshProfileDir('C:\\Users\\demo\\.dsh\\profiles\\desktop'), true)
   assert.equal(isDshProfileDir('/home/u/.dsh/profiles/desktop/'), true)
   assert.equal(isDshProfileDir('/home/u/.dsh/profiles'), false)
   assert.equal(isDshProfileDir('/home/u/work/.dsh/profiles-notes'), false)

@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.14",
+      "date": "2026-12-23",
+      "version": "1.2.14",
+      "title": {
+        "zh": "元记忆 1.2.14 已发布",
+        "en": "Meta Memory 1.2.14 released"
+      },
+      "body": {
+        "zh": "公开说明整理：安全说明明确版本更新检查会访问 npm 与 GitHub，但项目记忆只保存在本地、不会上传；精简插件描述，并清理公告中的内部实现细节。功能与界面保持不变。",
+        "en": "Public documentation cleanup: the security notes now make clear that update checks contact npm and GitHub while project memory stays local and is never uploaded; the package description is shortened and internal implementation details are removed from announcements. Features and interface stay unchanged."
+      }
+    },
+    {
       "id": "1.2.13",
       "date": "2026-12-23",
       "version": "1.2.13",
@@ -10,8 +23,8 @@
         "en": "Meta Memory 1.2.13 released"
       },
       "body": {
-        "zh": "冲突处理与诊断升级：健康面板的数值冲突可直接「保留 A / 保留 B / 编辑合并」，原子写入并记录可回滚历史；检索返回命中原因与未命中说明；注入预览按分段展示预算去向；新增健康风险提示。前端交互同步升级：历史搜索与差异折叠、习惯撤销与快捷保存、总控/目录搜索与快捷键、项目设置吸顶导航、右上角菜单键盘操作；更新与公告交互、Windows pnpm 更新路径、旧版备份保留一份，以及发布流程先确认 npm 版本可见再建 GitHub Release。",
-        "en": "Conflict resolution and diagnostics: numeric conflicts in the health panel can be resolved with keep A, keep B, or edit-and-merge, written atomically with rollback history; search returns match reasons and miss diagnostics; injection preview shows per-part budget usage; health risk hints are added. Frontend interactions are upgraded as well: history search and diff folding, habit undo and save shortcuts, hub/catalog search and keyboard shortcuts, sticky project-settings navigation, and keyboard menu navigation; updater and announcement interactions, the Windows pnpm update path, keeping one previous backup, and publishing confirm npm visibility before creating GitHub Release."
+        "zh": "冲突处理与诊断升级：健康面板的数值冲突可直接选择「保留 A / 保留 B / 编辑合并」，并记录可回滚历史；搜索会说明命中原因或未命中的原因；注入预览按分段展示字符预算与截断情况；新增健康风险提示。界面交互同步升级：历史快照搜索与差异折叠、习惯撤销与快捷保存、搜索快捷键、设置页分区导航和菜单键盘操作；更新与公告界面更清晰，Windows 更新指引更稳妥，旧版备份只保留一份。",
+        "en": "Conflict resolution and diagnostics: numeric conflicts in the health panel can be resolved with keep A, keep B, or edit-and-merge, with rollback history; search explains why results matched or missed; injection preview shows per-section budget and truncation; health risk hints are added. Interface interactions are upgraded as well: history search and diff folding, habit undo and save shortcuts, search shortcuts, sticky settings navigation, and keyboard menu navigation; updater and announcements are clearer, Windows update guidance is safer, and only the latest previous backup is kept."
       }
     },
     {
@@ -101,8 +114,8 @@
         "en": "Meta Memory 1.2.6 released"
       },
       "body": {
-        "zh": "本版为架构与测试维护：拆分前端面板、HTTP 路由与存储迁移代码，补充真实渲染交互测试；界面功能与使用方式保持不变，同时精简 README 等公开文档。",
-        "en": "This release is architecture and test maintenance: the frontend panels, HTTP routes and storage migration code are split into smaller modules, with added render-level interaction tests. UI behavior and usage stay unchanged, and public docs such as README are kept concise."
+        "zh": "本版为内部维护版本：优化内部结构与稳定性，界面功能和日常使用方式保持不变。",
+        "en": "This is an internal maintenance release: internal structure and stability are improved while interface features and daily usage stay unchanged."
       }
     },
     {
