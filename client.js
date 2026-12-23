@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.14'
+    const PLUGIN_VERSION = '1.2.15'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -5047,7 +5047,13 @@ window.__ModuleLoader__.load({
           if (!settled) announcementPopupClaimed = false
         }
       }, [])
-      const close = useCallback(() => setPopup(null), [])
+      const close = useCallback(() => {
+        const dialog = dialogRef.current
+        try {
+          if (dialog && typeof dialog.close === 'function' && dialog.open === true) dialog.close()
+        } catch { /* 忽略关闭异常 */ }
+        setPopup(null)
+      }, [])
       useEffect(() => {
         if (popup === null || popup === undefined || typeof document === 'undefined') return undefined
         const dialog = dialogRef.current
@@ -8716,7 +8722,6 @@ window.__ModuleLoader__.load({
       }, [load, selected, prefs.autoRefresh, hubView])
 
       useEffect(() => {
-        useEffect(() => {
         if (selected !== '' || hubView !== 'projects' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
         const onKeyDown = (event) => {
           if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
@@ -8733,7 +8738,8 @@ window.__ModuleLoader__.load({
         return () => document.removeEventListener('keydown', onKeyDown)
       }, [hubView, selected])
 
-      const applyIntent = (intent) => {
+      useEffect(() => {
+        const applyIntent = (intent) => {
           if (!intent || typeof intent !== 'object' || typeof intent.workspace !== 'string' || intent.workspace.trim() === '') return
           const path = intent.workspace.trim()
           setHubView('projects')

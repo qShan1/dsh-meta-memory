@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import {
-  mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync,
+  mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync, utimesSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -278,6 +278,9 @@ test('跨文件：外部改动分片、新增分片或修改入口后快照自�
 
     const extraName = shardNameOf('外部新增')
     writeFileSync(join(s.workspace, SHARD_DIR, extraName), '# 外部新增\n\n- 直接落盘的分片\n', 'utf8')
+    // 部分文件系统目录 mtime 粒度较粗，显式推进时间戳，避免新建分片与上一次快照落在同一刻度。
+    const bumped = new Date(Date.now() + 2000)
+    utimesSync(join(s.workspace, SHARD_DIR), bumped, bumped)
     const third = readMemory(s.workspace)
     assert.ok(third.sections.some((x) => x.title === '外部新增'))
     assert.ok(searchMemory(s.workspace, '落盘', 5).items.some((x) => x.title === '外部新增'))

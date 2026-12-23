@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.15",
+      "date": "2026-12-23",
+      "version": "1.2.15",
+      "title": {
+        "zh": "元记忆 1.2.15 已发布",
+        "en": "Meta Memory 1.2.15 released"
+      },
+      "body": {
+        "zh": "界面问题修复：解决更新后元记忆总览空白、关闭公告弹窗后项目记忆无法滚动以及注入概览展开后无法收起的问题。",
+        "en": "UI fixes: resolve the blank Meta Memory overview after updating, the project memory page not scrolling after closing the announcement popup, and the injection preview not collapsing after expanding."
+      }
+    },
+    {
       "id": "1.2.14",
       "date": "2026-12-23",
       "version": "1.2.14",

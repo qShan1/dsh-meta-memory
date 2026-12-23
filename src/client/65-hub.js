@@ -153,7 +153,6 @@
       }, [load, selected, prefs.autoRefresh, hubView])
 
       useEffect(() => {
-        useEffect(() => {
         if (selected !== '' || hubView !== 'projects' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
         const onKeyDown = (event) => {
           if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
@@ -170,7 +169,8 @@
         return () => document.removeEventListener('keydown', onKeyDown)
       }, [hubView, selected])
 
-      const applyIntent = (intent) => {
+      useEffect(() => {
+        const applyIntent = (intent) => {
           if (!intent || typeof intent !== 'object' || typeof intent.workspace !== 'string' || intent.workspace.trim() === '') return
           const path = intent.workspace.trim()
           setHubView('projects')

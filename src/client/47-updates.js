@@ -609,7 +609,13 @@
           if (!settled) announcementPopupClaimed = false
         }
       }, [])
-      const close = useCallback(() => setPopup(null), [])
+      const close = useCallback(() => {
+        const dialog = dialogRef.current
+        try {
+          if (dialog && typeof dialog.close === 'function' && dialog.open === true) dialog.close()
+        } catch { /* 忽略关闭异常 */ }
+        setPopup(null)
+      }, [])
       useEffect(() => {
         if (popup === null || popup === undefined || typeof document === 'undefined') return undefined
         const dialog = dialogRef.current
