@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.15'
+    const PLUGIN_VERSION = '1.2.16'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -3270,10 +3270,10 @@ window.__ModuleLoader__.load({
   .fm-cat-rail{gap:12px;padding:8px 2px 10px}
   .fm-cat-node{flex:1 0 172px}
 }
-/* 宿主主面板高度适配：插槽外包层没有高度时，也保证 .fm-root 撑满可用空间并自己处理滚轮滚动 */
+/* 宿主主面板高度适配：插槽外包层即使是 display:contents，也强制成为撑满高度的纵向 flex 容器，由 .fm-root 独占滚动 */
 :has(> .fm-root){min-width:0;min-height:0}
-:is(div,main):has(> .fm-root){display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
-:is(div,main):has(> .fm-root) > .fm-root{flex:1 1 auto;height:auto;max-height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+:is(div,main):has(> .fm-root){display:flex!important;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;overflow:hidden}
+:is(div,main):has(> .fm-root) > .fm-root{flex:1 1 0%;height:100%;max-height:100%;min-height:0;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch}
 /* 记忆风格：六种完整预设以卡片呈现，并实时展示当前风格的写入示例 */
 .fm-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;margin-top:7px}
 .fm-style-option{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;padding:8px 9px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 62%,transparent);color:var(--dsw-alias-label-primary,#1f2328);text-align:left;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,box-shadow .18s ease,transform .26s var(--fm-spring)}
@@ -3297,7 +3297,9 @@ window.__ModuleLoader__.load({
   .fm-style-example{flex-direction:column;gap:3px}
 }
 .fm-root[data-motion-buttons="off"] .fm-style-option{transition:none}
-.fm-inject-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.fm-inject-card{overflow-anchor:none}
+.fm-inject-card .fm-card-head>div:first-child{min-width:0;flex:1 1 180px}
+.fm-inject-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;flex:none;max-width:100%}
 .fm-inject-refresh{width:32px;min-width:32px;padding:0}
 .fm-inject-meter{height:5px;margin-top:8px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-border-l1,rgba(0,0,0,.08)) 75%,transparent);overflow:hidden}
 .fm-inject-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--fm-accent);transition:width .35s ease}
@@ -7055,6 +7057,7 @@ window.__ModuleLoader__.load({
       const copied = copiedState === true
       const seq = useRef(0)
       const copyTimer = useRef(null)
+      const toggleRef = useRef(null)
       useEffect(() => () => {
         if (copyTimer.current !== null) clearTimeout(copyTimer.current)
       }, [])
@@ -7072,13 +7075,19 @@ window.__ModuleLoader__.load({
           if (mine === seq.current) setLoading(false)
         }
       }, [buildParams, t])
-      const toggle = () => {
-        if (open) {
-          setOpen(false)
-          return
+      const keepToggleVisible = () => {
+        // 展开/收起会改变卡片高度，宿主滚动容器可能做滚动锚定；把按钮拉回视野，避免它看起来凭空消失。
+        const node = toggleRef.current
+        if (node && typeof node.scrollIntoView === 'function') {
+          try { node.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } catch { /* 忽略滚动失败 */ }
         }
-        setOpen(true)
-        load()
+      }
+      const toggle = () => {
+        const next = !open
+        setOpen(next)
+        if (next) load()
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(keepToggleVisible))
+        else setTimeout(keepToggleVisible, 0)
       }
       const copyPreview = async () => {
         if (previewText.trim() === '') return
@@ -7228,7 +7237,8 @@ window.__ModuleLoader__.load({
               : null,
             h('button', {
               type: 'button',
-              className: 'fm-btn ghost',
+              ref: toggleRef,
+              className: 'fm-btn ghost fm-inject-toggle',
               'aria-expanded': open ? 'true' : 'false',
               onClick: toggle,
             }, h(Icon, { name: open ? 'down' : 'chevron', size: 12 }), t(open ? 'overview.injectHide' : 'overview.injectToggle')),

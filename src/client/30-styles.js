@@ -1426,10 +1426,10 @@
   .fm-cat-rail{gap:12px;padding:8px 2px 10px}
   .fm-cat-node{flex:1 0 172px}
 }
-/* 宿主主面板高度适配：插槽外包层没有高度时，也保证 .fm-root 撑满可用空间并自己处理滚轮滚动 */
+/* 宿主主面板高度适配：插槽外包层即使是 display:contents，也强制成为撑满高度的纵向 flex 容器，由 .fm-root 独占滚动 */
 :has(> .fm-root){min-width:0;min-height:0}
-:is(div,main):has(> .fm-root){display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
-:is(div,main):has(> .fm-root) > .fm-root{flex:1 1 auto;height:auto;max-height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+:is(div,main):has(> .fm-root){display:flex!important;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;overflow:hidden}
+:is(div,main):has(> .fm-root) > .fm-root{flex:1 1 0%;height:100%;max-height:100%;min-height:0;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch}
 /* 记忆风格：六种完整预设以卡片呈现，并实时展示当前风格的写入示例 */
 .fm-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;margin-top:7px}
 .fm-style-option{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;padding:8px 9px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 62%,transparent);color:var(--dsw-alias-label-primary,#1f2328);text-align:left;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,box-shadow .18s ease,transform .26s var(--fm-spring)}
@@ -1453,7 +1453,9 @@
   .fm-style-example{flex-direction:column;gap:3px}
 }
 .fm-root[data-motion-buttons="off"] .fm-style-option{transition:none}
-.fm-inject-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.fm-inject-card{overflow-anchor:none}
+.fm-inject-card .fm-card-head>div:first-child{min-width:0;flex:1 1 180px}
+.fm-inject-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;flex:none;max-width:100%}
 .fm-inject-refresh{width:32px;min-width:32px;padding:0}
 .fm-inject-meter{height:5px;margin-top:8px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-border-l1,rgba(0,0,0,.08)) 75%,transparent);overflow:hidden}
 .fm-inject-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--fm-accent);transition:width .35s ease}

@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.16",
+      "date": "2026-12-23",
+      "version": "1.2.16",
+      "title": {
+        "zh": "元记忆 1.2.16 已发布",
+        "en": "Meta Memory 1.2.16 released"
+      },
+      "body": {
+        "zh": "界面体验修复：项目记忆页面恢复用滚轮上下滚动；展开或收起注入预览时，操作按钮会保持在视野内，不再看起来突然消失。",
+        "en": "UI fixes: the project memory page scrolls normally with the mouse wheel again, and the injection preview toggle stays in view when expanding or collapsing instead of appearing to vanish."
+      }
+    },
+    {
       "id": "1.2.15",
       "date": "2026-12-23",
       "version": "1.2.15",

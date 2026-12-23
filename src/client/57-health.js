@@ -210,6 +210,7 @@
       const copied = copiedState === true
       const seq = useRef(0)
       const copyTimer = useRef(null)
+      const toggleRef = useRef(null)
       useEffect(() => () => {
         if (copyTimer.current !== null) clearTimeout(copyTimer.current)
       }, [])
@@ -227,13 +228,19 @@
           if (mine === seq.current) setLoading(false)
         }
       }, [buildParams, t])
-      const toggle = () => {
-        if (open) {
-          setOpen(false)
-          return
+      const keepToggleVisible = () => {
+        // 展开/收起会改变卡片高度，宿主滚动容器可能做滚动锚定；把按钮拉回视野，避免它看起来凭空消失。
+        const node = toggleRef.current
+        if (node && typeof node.scrollIntoView === 'function') {
+          try { node.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } catch { /* 忽略滚动失败 */ }
         }
-        setOpen(true)
-        load()
+      }
+      const toggle = () => {
+        const next = !open
+        setOpen(next)
+        if (next) load()
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(keepToggleVisible))
+        else setTimeout(keepToggleVisible, 0)
       }
       const copyPreview = async () => {
         if (previewText.trim() === '') return
@@ -383,7 +390,8 @@
               : null,
             h('button', {
               type: 'button',
-              className: 'fm-btn ghost',
+              ref: toggleRef,
+              className: 'fm-btn ghost fm-inject-toggle',
               'aria-expanded': open ? 'true' : 'false',
               onClick: toggle,
             }, h(Icon, { name: open ? 'down' : 'chevron', size: 12 }), t(open ? 'overview.injectHide' : 'overview.injectToggle')),
