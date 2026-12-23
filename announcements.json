@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.13",
+      "date": "2026-12-23",
+      "version": "1.2.13",
+      "title": {
+        "zh": "元记忆 1.2.13 已发布",
+        "en": "Meta Memory 1.2.13 released"
+      },
+      "body": {
+        "zh": "冲突处理与诊断升级：健康面板的数值冲突可直接「保留 A / 保留 B / 编辑合并」，原子写入并记录可回滚历史；检索返回命中原因与未命中说明；注入预览按分段展示预算去向；新增健康风险提示。前端交互同步升级：历史搜索与差异折叠、习惯撤销与快捷保存、总控/目录搜索与快捷键、项目设置吸顶导航、右上角菜单键盘操作；更新与公告交互、Windows pnpm 更新路径、旧版备份保留一份，以及发布流程先确认 npm 版本可见再建 GitHub Release。",
+        "en": "Conflict resolution and diagnostics: numeric conflicts in the health panel can be resolved with keep A, keep B, or edit-and-merge, written atomically with rollback history; search returns match reasons and miss diagnostics; injection preview shows per-part budget usage; health risk hints are added. Frontend interactions are upgraded as well: history search and diff folding, habit undo and save shortcuts, hub/catalog search and keyboard shortcuts, sticky project-settings navigation, and keyboard menu navigation; updater and announcement interactions, the Windows pnpm update path, keeping one previous backup, and publishing confirm npm visibility before creating GitHub Release."
+      }
+    },
+    {
       "id": "1.2.12",
       "date": "2026-12-22",
       "version": "1.2.12",
