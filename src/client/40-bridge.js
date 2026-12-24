@@ -172,6 +172,9 @@
         case 'chevron':
           body = [h('path', { key: 'a', d: 'M9 6l6 6-6 6' })]
           break
+        case 'up':
+          body = [h('path', { key: 'a', d: 'M12 19V5M6.5 10.5L12 5l5.5 5.5' })]
+          break
         case 'down':
           body = [h('path', { key: 'a', d: 'M6 9l6 6 6-6' })]
           break
@@ -217,6 +220,161 @@
       }, ...body)
     }
 
+    // 插件根节点可能随宿主切换滚动责任：会话视图由 .scrollBody 滚动，总控台由 .fm-root 自身滚动。
+    function isScrollableNode(node) {
+      if (!node || node.nodeType !== 1 || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') return false
+      const view = window.getComputedStyle(node)
+      if (!view || !/(auto|scroll|overlay)/.test(String(view.overflowY || ''))) return false
+      return node.scrollHeight > node.clientHeight + 1
+    }
+
+    function findScrollContainer(node) {
+      let current = node && node.nodeType === 1 ? node : null
+      while (current) {
+        if (isScrollableNode(current)) return current
+        current = current.parentElement ?? null
+      }
+      return null
+    }
+
+    function prefersReducedMotion() {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+      try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches === true } catch { return false }
+    }
+
+    function scrollToRootTop(root, motion) {
+      if (!root) return
+      const scroller = findScrollContainer(root) || root
+      const behavior = motion === 'reduced' || prefersReducedMotion() ? 'auto' : 'smooth'
+      if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: 0, behavior })
+      else scroller.scrollTop = 0
+    }
+
+    // 只更新自己的 DOM 属性和 CSS 变量，避免滚动时触发整个面板重渲染。
+    function ScrollProgressLine(props) {
+      const barRef = useRef(null)
+      const rootRef = props?.rootRef
+      const anchorRef = props?.anchorRef
+      const sticky = props?.sticky !== false
+      useEffect(() => {
+        const root = rootRef?.current
+        if (!root || typeof window === 'undefined') return undefined
+        let scroller = null
+        let raf = 0
+        let resizeObserver = null
+        const scheduleFrame = typeof window.requestAnimationFrame === 'function'
+          ? (fn) => window.requestAnimationFrame(fn)
+          : (fn) => setTimeout(fn, 16)
+        const cancelFrame = typeof window.cancelAnimationFrame === 'function'
+          ? (id) => window.cancelAnimationFrame(id)
+          : (id) => clearTimeout(id)
+        const measure = () => {
+          raf = 0
+          const bar = barRef.current
+          if (!bar) return
+          const anchor = anchorRef?.current
+          let progress = 0
+          let pinned = false
+          if (scroller && scroller.isConnected) {
+            const max = scroller.scrollHeight - scroller.clientHeight
+            if (max > 1) progress = Math.max(0, Math.min(1, scroller.scrollTop / max))
+            if (anchor) {
+              const scrollerRect = scroller.getBoundingClientRect()
+              const anchorRect = anchor.getBoundingClientRect()
+              pinned = sticky && scroller.scrollTop > 1 && anchorRect.top <= scrollerRect.top + 2 && anchorRect.bottom > scrollerRect.top + 1
+            }
+          }
+          if (anchor) anchor.dataset.pinned = pinned ? 'true' : 'false'
+          bar.style.setProperty('--fm-progress', progress.toFixed(3))
+        }
+        const schedule = () => { if (raf === 0) raf = scheduleFrame(measure) }
+        const bind = () => {
+          const next = findScrollContainer(root)
+          if (next !== scroller) {
+            if (scroller) scroller.removeEventListener('scroll', schedule)
+            scroller = next
+            if (scroller) {
+              scroller.addEventListener('scroll', schedule, { passive: true })
+              if (resizeObserver) resizeObserver.observe(scroller)
+            }
+          }
+          schedule()
+        }
+        bind()
+        if (typeof window.ResizeObserver === 'function') {
+          resizeObserver = new window.ResizeObserver(bind)
+          resizeObserver.observe(root)
+          if (root.firstElementChild) resizeObserver.observe(root.firstElementChild)
+          if (scroller) resizeObserver.observe(scroller)
+        }
+        window.addEventListener('resize', bind)
+        return () => {
+          if (raf !== 0) cancelFrame(raf)
+          if (scroller) scroller.removeEventListener('scroll', schedule)
+          if (resizeObserver) resizeObserver.disconnect()
+          window.removeEventListener('resize', bind)
+        }
+      }, [rootRef, anchorRef, sticky])
+      return h('span', { ref: barRef, className: 'fm-tab-progress', 'aria-hidden': 'true' })
+    }
+
+    function PluginFoot(props) {
+      const { rootRef, motion, t } = props ?? {}
+      const [canScroll, setCanScroll] = useState(false)
+      useEffect(() => {
+        const root = rootRef?.current
+        if (!root || typeof window === 'undefined') return undefined
+        let scroller = null
+        let raf = 0
+        let resizeObserver = null
+        const scheduleFrame = typeof window.requestAnimationFrame === 'function'
+          ? (fn) => window.requestAnimationFrame(fn)
+          : (fn) => setTimeout(fn, 16)
+        const cancelFrame = typeof window.cancelAnimationFrame === 'function'
+          ? (id) => window.cancelAnimationFrame(id)
+          : (id) => clearTimeout(id)
+        const measure = () => {
+          raf = 0
+          const scrollable = Boolean(scroller && scroller.scrollHeight > scroller.clientHeight + 1)
+          setCanScroll((prev) => (prev === scrollable ? prev : scrollable))
+        }
+        const schedule = () => { if (raf === 0) raf = scheduleFrame(measure) }
+        const bind = () => {
+          const next = findScrollContainer(root)
+          if (next !== scroller) {
+            scroller = next
+            if (scroller && resizeObserver) resizeObserver.observe(scroller)
+          }
+          schedule()
+        }
+        bind()
+        if (typeof window.ResizeObserver === 'function') {
+          resizeObserver = new window.ResizeObserver(bind)
+          resizeObserver.observe(root)
+          if (root.firstElementChild) resizeObserver.observe(root.firstElementChild)
+          if (scroller) resizeObserver.observe(scroller)
+        }
+        window.addEventListener('resize', bind)
+        return () => {
+          if (raf !== 0) cancelFrame(raf)
+          if (resizeObserver) resizeObserver.disconnect()
+          window.removeEventListener('resize', bind)
+        }
+      }, [rootRef])
+      return h('div', { className: 'fm-foot' },
+        h('span', { className: 'fm-foot-hint' }, t('hint.readonly')),
+        canScroll
+          ? h('button', {
+            type: 'button',
+            className: 'fm-foot-top',
+            title: t('action.backToTop'),
+            'aria-label': t('action.backToTop'),
+            onClick: () => scrollToRootTop(rootRef?.current, motion),
+          }, h(Icon, { name: 'up', size: 11 }), h('span', null, t('action.backToTop')))
+          : null,
+      )
+    }
+
     function projectName(path) {
       const parts = String(path ?? '').split(/[\\/]+/).filter((part) => part !== '')
       return parts.length > 0 ? parts[parts.length - 1] : String(path ?? '')
@@ -239,20 +397,17 @@
     }
 
     function memoryStyleLabel(t, style) {
-      const key = style === 'standard'
-        ? 'settings.memoryStyleStandard'
-        : style === 'compact'
-          ? 'settings.memoryStyleCompact'
-          : style === 'structured'
-            ? 'settings.memoryStyleStructured'
-            : style === 'narrative'
-              ? 'settings.memoryStyleNarrative'
-              : style === 'action'
-                ? 'settings.memoryStyleAction'
-                : style === 'classical'
-                  ? 'settings.memoryStyleClassical'
-                  : ''
-      return key === '' ? '' : t(key)
+      if (typeof style !== 'string' || style === '') return ''
+      const key = style === 'minimal' || style === 'classical'
+        ? 'settings.memoryStyleMinimal'
+        : style === 'brief' || style === 'compact'
+          ? 'settings.memoryStyleBrief'
+          : style === 'caveman'
+            ? 'settings.memoryStyleCaveman'
+            : style === 'detailed' || style === 'narrative'
+              ? 'settings.memoryStyleDetailed'
+              : 'settings.memoryStyleStandard'
+      return t(key)
     }
 
     function withStyleNote(t, prompt, style) {

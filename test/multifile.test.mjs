@@ -494,7 +494,7 @@ test('通用长记忆：接手区超长时待整理提示告警，注入截断�
     assert.ok(block.length <= 600)
     assert.ok(block.includes('接手区超长'))
     assert.ok(block.includes('面向智能体'))
-    assert.ok(block.includes('不写汇报'))
+    assert.ok(block.includes('汇报/流水账少写'))
     assert.ok(block.includes('勿直接删'))
     assert.ok(block.includes('整理时保留关键结论'))
     assert.ok(block.includes('「主题甲」'))

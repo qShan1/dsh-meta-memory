@@ -59,7 +59,7 @@ test('AGENTS.md：文件缺失时保留路径并标记 exists:false', () => {
   }
 })
 
-test('项目设置：全局配置不再含 scene；项目内 .projectmemory/settings.json 保存 general/dev/chat/custom 并影响注入', async () => {
+test('项目设置：全局配置不再含 scene；项目内 .projectmemory/settings.json 保存 standard/dev/chat/design/custom 并影响注入', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dfm-scene-'))
   try {
     const workspace = join(root, 'ws')
@@ -71,16 +71,22 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(settingsView(resolveConfig({})).scene, undefined)
     assert.ok(parseSettingsPatch({ scene: 'dev' }).error.includes('scene'), '全局设置工具不再接受 scene')
 
-    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.equal(existsSync(projectSettingsPath(workspace)), false, '读取默认项目设置不会创建文件')
 
+    const standard = buildBlock(workspace, { maxInjectChars: 1000, scene: 'standard' })
     const general = buildBlock(workspace, { maxInjectChars: 1000, scene: 'general' })
     const dev = buildBlock(workspace, { maxInjectChars: 1000, scene: 'dev' })
     const chat = buildBlock(workspace, { maxInjectChars: 1000, scene: 'chat' })
-    assert.ok(general.includes('规则以 AGENTS.md 为准'))
+    const design = buildBlock(workspace, { maxInjectChars: 1000, scene: 'design' })
+    assert.ok(standard.includes('规则以 AGENTS.md 为准'))
+    assert.ok(standard.includes('通常优先关注面向智能体的目标'))
+    assert.equal(general, standard, '旧 general 场景在注入时兼容映射到 standard')
     assert.ok(dev.includes('接口/命令'))
     assert.ok(chat.includes('人物与关系'))
-    assert.ok(!general.includes('接口/命令'))
+    assert.ok(design.includes('设计决策及原因') && design.includes('组件/资产规范'))
+    assert.ok(!standard.includes('接口/命令'))
+    assert.ok(!standard.includes('设计决策及原因'))
 
     const saved = await updateProjectSettings(workspace, { scene: 'dev' })
     assert.equal(saved.ok, true)
@@ -95,9 +101,9 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(custom.projectSettings.scene, 'custom')
     assert.equal(custom.projectSettings.customGuidance, '只记 实验参数 和结论')
     assert.ok(buildBlock(workspace, { maxInjectChars: 1000, scene: 'custom', customGuidance: custom.projectSettings.customGuidance }).includes('只记 实验参数 和结论'))
-    assert.ok(buildBlock(workspace, { maxInjectChars: 1000, scene: 'custom', customGuidance: '' }).includes('只记面向智能体的目标'))
+    assert.ok(buildBlock(workspace, { maxInjectChars: 1000, scene: 'custom', customGuidance: '' }).includes('通常优先关注面向智能体的目标'))
 
-    const badScene = await updateProjectSettings(workspace, { scene: 'design' })
+    const badScene = await updateProjectSettings(workspace, { scene: 'unknown' })
     assert.equal(badScene.ok, false)
     assert.equal(badScene.code, 'INVALID_ARGUMENT')
     const badEnabled = await updateProjectSettings(workspace, { enabled: 'no' })
@@ -122,44 +128,49 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(readProjectSettings(workspace).scene, 'custom', '非法更新不改变已保存的项目设置')
 
     const personalized = await updateProjectSettings(workspace, {
-      memoryLanguage: 'en', extraGuidance: '  只记可复用结论  ', captureMode: 'explicit', memoryStyle: 'classical',
+      memoryLanguage: 'en', extraGuidance: '  只记可复用结论  ', captureMode: 'explicit', memoryStyle: 'caveman',
     })
     assert.equal(personalized.ok, true)
     assert.equal(personalized.projectSettings.memoryLanguage, 'en')
     assert.equal(personalized.projectSettings.extraGuidance, '只记可复用结论')
     assert.equal(personalized.projectSettings.captureMode, 'explicit')
-    assert.equal(personalized.projectSettings.memoryStyle, 'classical')
+    assert.equal(personalized.projectSettings.memoryStyle, 'caveman')
     const enBlock = buildBlock(workspace, {
-      maxInjectChars: 1200,
+      maxInjectChars: 1600,
       scene: 'custom',
       customGuidance: custom.projectSettings.customGuidance,
       memoryLanguage: 'en',
-      memoryStyle: 'classical',
+      memoryStyle: 'caveman',
       extraGuidance: personalized.projectSettings.extraGuidance,
       captureMode: 'explicit',
     })
     assert.ok(enBlock.includes('记忆标题和正文使用 English'))
     assert.ok(enBlock.includes('只记可复用结论'))
-    assert.ok(enBlock.includes('只有用户明确要求记录'))
-    assert.ok(enBlock.includes('浅近文言极简体'), '文言极简风格进入注入')
+    assert.ok(enBlock.includes('默认不主动写入'))
+    assert.ok(enBlock.includes('穴居人式压缩'), '穴居人写法进入注入')
+    assert.ok(enBlock.includes('不限制思考、回答或工具使用'), '写法提示不限制智能体')
     for (const [style, needle] of [
-      ['compact', '极简电报体'],
-      ['structured', '结构化条目'],
-      ['narrative', '叙事条目'],
-      ['action', '行动清单'],
-      ['classical', '浅近文言极简体'],
+      ['minimal', '极简。'],
+      ['brief', '简。'],
+      ['caveman', '穴居人式压缩'],
+      ['detailed', '详细。'],
     ]) {
-      const block = buildBlock(workspace, { maxInjectChars: 1200, memoryStyle: style })
-      assert.ok(block.includes(needle), `${style} 记忆风格进入注入`)
-      assert.ok(block.includes('记忆风格：'), `${style} 使用记忆风格命名`)
+      const block = buildBlock(workspace, { maxInjectChars: 1600, memoryStyle: style })
+      assert.ok(block.includes(needle), `${style} 记忆写法进入注入`)
+      assert.ok(block.includes('记忆写法偏好'), `${style} 使用记忆写法命名`)
+      assert.equal(block.includes('记忆风格：'), false, `${style} 不再使用旧记忆风格提示`)
     }
-    const structuredSaved = await updateProjectSettings(workspace, { memoryStyle: 'structured' })
-    assert.equal(structuredSaved.ok, true)
-    assert.equal(structuredSaved.projectSettings.memoryStyle, 'structured')
-    assert.equal(readProjectSettings(workspace).memoryStyle, 'structured', '结构化模式持久化到项目设置')
+    const legacyMapped = await updateProjectSettings(workspace, { memoryStyle: 'structured' })
+    assert.equal(legacyMapped.ok, true)
+    assert.equal(legacyMapped.projectSettings.memoryStyle, 'standard', '旧结构化写法兼容映射到标准写法')
+    assert.equal(readProjectSettings(workspace).memoryStyle, 'standard')
+    const legacyCompact = await updateProjectSettings(workspace, { memoryStyle: 'compact' })
+    assert.equal(legacyCompact.ok, true)
+    assert.equal(legacyCompact.projectSettings.memoryStyle, 'brief', '旧极简写法兼容映射到简写法')
     const standardBlock = buildBlock(workspace, { maxInjectChars: 1200, memoryStyle: 'standard' })
-    assert.equal(standardBlock.includes('记忆风格：'), false, '标准风格不追加额外指令，保持注入精简')
+    assert.equal(standardBlock.includes('记忆写法偏好'), false, '标准写法不追加额外指令，保持注入精简')
     assert.ok(standardBlock.includes('记忆边界：'), '注入说明始终包含记忆边界说明')
+    assert.ok(standardBlock.includes('当前要求优先'), '记忆边界明确记忆是数据，不压过当前要求')
     const enInitial = await updateProjectSettings(workspace, { memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard' })
     assert.equal(enInitial.ok, true)
 

@@ -208,11 +208,12 @@
             const path = project.workspace ?? ''
             const rowState = stateOf(project)
             const projectDisabled = project.projectSettings?.enabled === false
-            const projectScene = project.projectSettings?.scene ?? 'general'
+            const projectScene = project.projectSettings?.scene ?? 'standard'
             const sceneLabel = projectScene === 'dev' ? t('settings.sceneDev')
               : projectScene === 'chat' ? t('settings.sceneChat')
-                : projectScene === 'custom' ? t('settings.sceneCustom')
-                  : t('settings.sceneGeneral')
+                : projectScene === 'design' ? t('settings.sceneDesign')
+                  : projectScene === 'custom' ? t('settings.sceneCustom')
+                    : t('settings.sceneStandard')
             const updated = project.updatedAt > 0 ? formatTime(project.updatedAt) : ''
             const issueCodes = issueCodesOf(project)
             const issueLabels = issueCodes.map((code) => healthLabel(t, code))
@@ -253,7 +254,7 @@
                 : null,
               h('span', null, t('hub.projectEntries', { count: project.entries ?? 0 })),
               h('span', null, t('hub.projectChars', { count: project.chars ?? 0 })),
-              projectScene !== 'general' ? h('span', null, t('hub.projectScene', { scene: sceneLabel })) : null,
+              projectScene !== 'standard' && projectScene !== 'general' ? h('span', null, t('hub.projectScene', { scene: sceneLabel })) : null,
               updated === ''
                 ? null
                 : h('span', null, updated),

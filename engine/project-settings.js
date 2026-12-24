@@ -96,8 +96,8 @@ export function parseProjectSettingsPatch(input) {
       if (typeof value !== 'boolean') return { error: 'enabled 必须是布尔值。' }
       patch.enabled = value
     } else if (key === 'scene') {
-      if (!SCENES.includes(value)) return { error: `scene 只能是 ${SCENES.join(' / ')}。` }
-      patch.scene = value
+      if (!SCENES.includes(value) && value !== 'general') return { error: `scene 只能是 ${SCENES.join(' / ')}。` }
+      patch.scene = normalizeScene(value)
     } else if (key === 'customGuidance') {
       if (typeof value !== 'string') return { error: 'customGuidance 必须是字符串。' }
       if (charCount(value) > CUSTOM_GUIDANCE_LIMIT) return { error: `customGuidance 不能超过 ${CUSTOM_GUIDANCE_LIMIT} 个字符。` }
@@ -113,8 +113,9 @@ export function parseProjectSettingsPatch(input) {
       if (!CAPTURE_MODES.includes(value)) return { error: `captureMode 只能是 ${CAPTURE_MODES.join(' / ')}。` }
       patch.captureMode = value
     } else if (key === 'memoryStyle') {
-      if (!MEMORY_STYLES.includes(value)) return { error: `memoryStyle 只能是 ${MEMORY_STYLES.join(' / ')}。` }
-      patch.memoryStyle = value
+      const legacy = ['compact', 'structured', 'narrative', 'action', 'classical'].includes(value)
+      if (!MEMORY_STYLES.includes(value) && !legacy) return { error: `memoryStyle 只能是 ${MEMORY_STYLES.join(' / ')}。` }
+      patch.memoryStyle = normalizeMemoryStyle(value)
     } else if (key === 'autoHabits' || key === 'autoEvolve') {
       if (typeof value !== 'boolean') return { error: `${key} 必须是布尔值。` }
       patch[key] = value

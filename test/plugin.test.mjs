@@ -327,13 +327,13 @@ test('项目设置注入：项目内场景与自定义重点实时影响注入�
     plugin.apply(host.ctx, { maxInjectChars: 1200 })
     const session = { id: 'scene-1', header: { cwd: s.workspace } }
     const before = host.sections[0].text({ session })
-    assert.ok(before.includes('只记面向智能体的目标'))
-    assert.ok(before.includes('用户稳定偏好'), '通用场景补充用户稳定偏好')
+    assert.ok(before.includes('通常优先关注面向智能体的目标'))
+    assert.ok(before.includes('用户稳定偏好'), '标准场景补充用户稳定偏好')
     const saved = await updateProjectSettings(s.workspace, { scene: 'custom', customGuidance: '只记实验参数与结论' })
     assert.equal(saved.ok, true)
     const custom = host.sections[0].text({ session })
     assert.ok(custom.includes('只记实验参数与结论'))
-    assert.equal(custom.includes('只记面向智能体的目标'), false, '场景变化后不能命中旧缓存')
+    assert.equal(custom.includes('通常优先关注面向智能体的目标'), false, '场景变化后不能命中旧缓存')
     await updateProjectSettings(s.workspace, { scene: 'dev' })
     assert.ok(host.sections[0].text({ session }).includes('接口/命令'))
     assert.ok(host.sections[0].text({ session }).includes('协作偏好'), '开发场景补充协作偏好')
@@ -341,6 +341,9 @@ test('项目设置注入：项目内场景与自定义重点实时影响注入�
     const chatInjected = host.sections[0].text({ session })
     assert.ok(chatInjected.includes('用户明确说出的稳定偏好') && chatInjected.includes('喜欢/不喜欢'), '聊天场景只记用户明确说出的稳定偏好与沟通方式')
     assert.ok(chatInjected.includes('称呼与沟通方式'), '聊天场景包含称呼与沟通方式')
+    await updateProjectSettings(s.workspace, { scene: 'design' })
+    const designInjected = host.sections[0].text({ session })
+    assert.ok(designInjected.includes('设计决策及原因') && designInjected.includes('组件/资产规范'), '设计场景补充设计决策与规范')
     await updateProjectSettings(s.workspace, { scene: 'dev' })
     await updateProjectSettings(s.workspace, { enabled: false })
     assert.equal(host.sections[0].text({ session }), '', '项目关闭后整段注入为空，且不受旧缓存影响')
@@ -758,18 +761,21 @@ test('子智能体记忆策略：默认只读、关闭不注入且禁用工具�
   } finally { s.cleanup() }
 })
 
-test('记忆个性化：项目记忆语言、记忆风格、补充规则与写入时机进入主会话注入，不改变已有记忆', async () => {
+test('记忆个性化：项目记忆语言、记忆写法、补充说明与写入时机进入主会话注入，不改变已有记忆', async () => {
   const s = setup()
   try {
-    const saved = await updateProjectSettings(s.workspace, { memoryLanguage: 'en', memoryStyle: 'classical', extraGuidance: '只记接口变更', captureMode: 'explicit' })
+    const saved = await updateProjectSettings(s.workspace, { memoryLanguage: 'en', memoryStyle: 'caveman', extraGuidance: '只记接口变更', captureMode: 'explicit' })
     assert.equal(saved.ok, true)
     const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
-    plugin.apply(host.ctx, {})
+    plugin.apply(host.ctx, { maxInjectChars: 1600 })
     const mainText = host.sections[0].text({ session: { id: 'main-pref', header: { cwd: s.workspace } } })
     assert.ok(mainText.includes('记忆标题和正文使用 English'))
-    assert.ok(mainText.includes('浅近文言极简体'))
+    assert.ok(mainText.includes('穴居人式压缩'))
+    assert.ok(mainText.includes('不限制思考、回答或工具使用'), '写法提示明确不限制智能体')
+    assert.ok(mainText.includes('保留事实、原因、命令、路径、数字、技术术语和否定词'))
     assert.ok(mainText.includes('只记接口变更'))
-    assert.ok(mainText.includes('只有用户明确要求记录'))
+    assert.ok(mainText.includes('默认不主动写入'))
+    assert.ok(mainText.includes('用户明确要求记录'))
     assert.ok(mainText.includes('### 接手'), '已有中文接手区保留原标题和内容，不自动翻译')
 
     const subSession = { id: 'sub-pref', header: { cwd: s.workspace, origin: 'subagent' } }

@@ -165,19 +165,19 @@ export function buildBlockDetailed(workspace, options = {}) {
     if (readOnly) {
       add('rules', '规则以 AGENTS.md 为准。子智能体记忆只读：可看接手区与下方条目标题，细节用 meta_memory_search / meta_memory_read 查询；不要写入或修改记忆，需要更新时把结论交回主智能体。')
     } else {
-      add('rules', `规则以 AGENTS.md 为准。先看接手区；细节用 meta_memory_search / meta_memory_read 查；稳定结论或用户要求记录时用 meta_memory_update 更新；${guidance}；接手区保持简短，整理保留有效结论。`)
+      add('rules', `规则以 AGENTS.md 为准。先看接手区；细节用 meta_memory_search / meta_memory_read 查；有长期结论或用户要求时用 meta_memory_update 更新；${guidance}；接手区保持简短，整理保留有效结论。`)
     }
   } else if (!readOnly) {
-    add('rules', '项目还没有 PROJECT_MEMORY.md；有稳定执行结论或用户要求记录时用 meta_memory_update 建立。')
+    add('rules', '项目还没有 PROJECT_MEMORY.md；有长期结论或用户要求记录时用 meta_memory_update 建立。')
   }
   if (maintenanceCue !== '') add('maintenance', maintenanceCue)
   if (autoEvolve) add('hygiene', hygieneText)
   if (!readOnly && projectHabitsOn && globalHabitsOn) {
-    add('habits_instruction', `用户习惯已开（本项目与全局）：用户本人明确表达稳定的协作偏好、习惯或明确纠正时，用 meta_memory_habit 记录（≤${USER_HABITS_LIMIT} 字符）；本项目偏好传 scope:"project"，跨项目偏好传 scope:"global"；只记长期偏好，变化时更新旧说法，不并列冲突项，不记一次性要求、助手推测、项目细节、密钥或隐私。`)
+    add('habits_instruction', `用户习惯已开（本项目与全局）：用户本人明确表达稳定的协作偏好、习惯或明确纠正时，可用 meta_memory_habit 记录（≤${USER_HABITS_LIMIT} 字符）；本项目偏好传 scope:"project"，跨项目偏好传 scope:"global"；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、项目细节、密钥或隐私一般不必写入。`)
   } else if (!readOnly && projectHabitsOn) {
-    add('habits_instruction', `本项目用户习惯已开：用户本人明确表达在本项目内稳定的协作偏好、习惯或明确纠正时，用 meta_memory_habit（scope:"project"）记录（≤${USER_HABITS_LIMIT} 字符）；只记长期偏好，变化时更新旧说法，不并列冲突项，不记一次性要求、助手推测、密钥或隐私。`)
+    add('habits_instruction', `本项目用户习惯已开：用户本人明确表达在本项目内稳定的协作偏好、习惯或明确纠正时，可用 meta_memory_habit（scope:"project"）记录（≤${USER_HABITS_LIMIT} 字符）；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、密钥或隐私一般不必写入。`)
   } else if (!readOnly && globalHabitsOn) {
-    add('habits_instruction', `全局用户习惯已开：用户本人明确表达跨项目的稳定偏好、习惯或明确纠正时，用 meta_memory_habit（scope:"global"）记录（≤${USER_HABITS_LIMIT} 字符）；只记长期偏好，变化时更新旧说法，不并列冲突项，不记一次性要求、助手推测、项目细节、密钥或隐私。`)
+    add('habits_instruction', `全局用户习惯已开：用户本人明确表达跨项目的稳定偏好、习惯或明确纠正时，可用 meta_memory_habit（scope:"global"）记录（≤${USER_HABITS_LIMIT} 字符）；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、项目细节、密钥或隐私一般不必写入。`)
   }
   const habitBlocks = []
   if (!readOnly && projectHabitsOn && habitBody !== '') {
@@ -237,7 +237,7 @@ export function previewProjectInjection(workspace, config) {
   const globalAutoEvolve = config?.autoEvolve === true
   const globalMemoryLimit = Number.isFinite(config?.memoryLimitChars) ? config.memoryLimitChars : 0
   let projectSettings = {
-    enabled: true, scene: 'general', customGuidance: '',
+    enabled: true, scene: 'standard', customGuidance: '',
     memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard',
     autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false,
   }
@@ -386,7 +386,7 @@ export function apply({ ctx, config, log }) {
       const globalAutoEvolve = config.autoEvolve === true
       const globalMemoryLimit = Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0
       let projectSettings = {
-        enabled: true, scene: 'general', customGuidance: '',
+        enabled: true, scene: 'standard', customGuidance: '',
         memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard',
         autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false,
       }

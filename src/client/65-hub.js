@@ -25,6 +25,7 @@
       const seq = useRef(0)
       const toastTimer = useRef(null)
       const copyTimer = useRef(null)
+      const rootRef = useRef(null)
 
       useEffect(() => () => {
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
@@ -283,11 +284,12 @@
         if (query !== '') {
           const path = String(project.workspace ?? '').toLowerCase()
           const name = projectName(project.workspace ?? '').toLowerCase()
-          const sceneValue = project?.projectSettings?.scene ?? 'general'
+          const sceneValue = project?.projectSettings?.scene ?? 'standard'
           const sceneLabel = sceneValue === 'dev' ? t('settings.sceneDev')
             : sceneValue === 'chat' ? t('settings.sceneChat')
-              : sceneValue === 'custom' ? t('settings.sceneCustom')
-                : t('settings.sceneGeneral')
+              : sceneValue === 'design' ? t('settings.sceneDesign')
+                : sceneValue === 'custom' ? t('settings.sceneCustom')
+                  : t('settings.sceneStandard')
           const issueLabels = issueCodesOf(project).map((code) => healthLabel(t, code)).filter(Boolean)
           const haystack = [path, name, t(STATES[rowState] ?? 'state.missing'), sceneLabel, ...issueLabels].join(' ').toLowerCase()
           if (!haystack.includes(query)) return false
@@ -319,7 +321,7 @@
       const firstLoad = loading && catalog === null
       const attentionProjects = projects.filter((project) => stateOf(project) === 'attention')
       const attentionCount = attentionProjects.length
-      const createdCount = projects.filter((project) => project.exists === true).length
+      const readyCount = projects.filter((project) => stateOf(project) === 'ready').length
       const missingCount = projects.filter((project) => {
         const value = stateOf(project)
         return value === 'missing' || value === 'empty'
@@ -348,8 +350,11 @@
       const noteNode = noteText !== ''
         ? h('span', { className: 'fm-refresh-note' }, h(Icon, { name: 'check', size: 12 }), h('span', { className: 'fm-refresh-text' }, noteText))
         : null
+      const toggleStatFilter = (value) => updateViewPrefs({ filter: prefsView.filter === value ? 'all' : value })
+      const allStatActive = prefsView.filter === 'all' && String(prefsView.query ?? '').trim() === ''
 
       return h('div', {
+        ref: rootRef,
         className: 'fm-root fm-hub',
         'data-dsh-meta-memory': '1',
         'data-view': 'hub',
@@ -447,10 +452,30 @@
           : h('div', { key: 'projects', className: 'fm-main fm-anim' },
             catalog !== null || firstLoad
               ? h('div', { className: 'fm-stats' },
-                statCard({ index: 0, icon: 'layers', label: t('hub.projects'), value: projects.length, tone: 'accent' }),
-                statCard({ index: 1, icon: 'file', label: t('hub.statReady'), value: createdCount, tone: 'ready' }),
-                statCard({ index: 2, icon: 'alert', label: t('hub.statAttention'), value: attentionCount, tone: 'attention' }),
-                statCard({ index: 3, icon: 'inbox', label: t('hub.statMissing'), value: missingCount, tone: 'muted' }),
+                statCard({
+                  index: 0, icon: 'layers', label: t('hub.projects'), value: projects.length, tone: 'accent',
+                  active: allStatActive,
+                  title: `${t('hub.projects')} · ${t('hub.statFilterAll')}`,
+                  onClick: () => updateViewPrefs({ query: '', filter: 'all' }),
+                }),
+                statCard({
+                  index: 1, icon: 'file', label: t('hub.statReady'), value: readyCount, tone: 'ready',
+                  active: prefsView.filter === 'ready',
+                  title: `${t('hub.statReady')} · ${t('hub.statFilter')}`,
+                  onClick: () => toggleStatFilter('ready'),
+                }),
+                statCard({
+                  index: 2, icon: 'alert', label: t('hub.statAttention'), value: attentionCount, tone: 'attention',
+                  active: prefsView.filter === 'attention',
+                  title: `${t('hub.statAttention')} · ${t('hub.statFilter')}`,
+                  onClick: () => toggleStatFilter('attention'),
+                }),
+                statCard({
+                  index: 3, icon: 'inbox', label: t('hub.statMissing'), value: missingCount, tone: 'muted',
+                  active: prefsView.filter === 'missing',
+                  title: `${t('hub.statMissing')} · ${t('hub.statFilter')}`,
+                  onClick: () => toggleStatFilter('missing'),
+                }),
               )
               : null,
             firstLoad
@@ -473,7 +498,7 @@
                 : null,
           ),
 
-        h('div', { className: 'fm-foot' }, t('hint.readonly')),
+        h(PluginFoot, { rootRef, motion: prefs.motion, t }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)

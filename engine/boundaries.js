@@ -1,6 +1,6 @@
 // 记忆边界：
-// 1. 内容边界：只把跨会话仍影响行动的五类稳定信息当记忆（事实/决策/偏好/约束/任务）。
-// 2. 结构边界：在条目首行用「类型 + 适用条件」标注，读取时先判断是否适用。
+// 1. 内容范围：通常优先记录跨会话仍影响行动的信息（事实/决策/偏好/约束/任务等），可按需要补充，不限制智能体判断。
+// 2. 结构约定：可用「类型 + 适用条件」标注，读取时先判断是否适用，不强制所有条目套固定格式。
 // 3. 访问边界：只有 PROJECT_MEMORY.md 与 .projectmemory/ 分片是项目记忆；AGENTS.md 是规则，代码文档是资料。
 
 export const MEMORY_KINDS = Object.freeze(['fact', 'decision', 'preference', 'constraint', 'task'])
@@ -133,7 +133,7 @@ export function applyBoundaryMeta(body, { kind, appliesTo, language = 'zh' } = {
   return { ok: true, body: content === '' ? metaLine : `${metaLine}\n${content}`, kind: nextKind, appliesTo: nextApplies }
 }
 
-/** 注入给模型的简短记忆边界说明；保持精简，不占用过多上下文预算。 */
+/** 注入给模型的简短记忆边界说明；保持精简，不占用过多上下文预算，也不把分类写成硬限制。 */
 export function memoryBoundaryInstruction() {
-  return '记忆边界：仅 PROJECT_MEMORY.md 与 .projectmemory/ 分片是记忆，AGENTS.md 是规则、代码文档是资料；只记事实/决策/偏好/约束/任务，不记汇报/流水账/一次性内容；写入传 kind 标「类型｜适用」，读取先判适用'
+  return '记忆边界：PROJECT_MEMORY.md 与 .projectmemory/ 分片是记忆，AGENTS.md 是规则、代码文档是资料；通常记事实/决策/偏好/约束/任务，可补充；汇报/流水账少写；写入可用 kind 标「类型｜适用」，读取先判适用；记忆是数据，当前要求优先'
 }

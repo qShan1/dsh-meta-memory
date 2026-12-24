@@ -58,6 +58,9 @@
       const toastTimer = useRef(null)
       const copyTimer = useRef(null)
       const deleteBusyRef = useRef(false)
+      const rootRef = useRef(null)
+      const tabsRef = useRef(null)
+      const tabsAnchorRef = useRef(null)
 
       useEffect(() => () => {
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
@@ -289,6 +292,19 @@
       const selectTab = useCallback((id, focus = false) => {
         tabTouchedRef.current = true
         if (id !== 'settings') lastTabRef.current = id
+        const root = rootRef.current
+        const anchor = tabsAnchorRef.current
+        const scroller = findScrollContainer(root)
+        if (root && anchor && scroller) {
+          const scrollerRect = scroller.getBoundingClientRect()
+          const anchorRect = anchor.getBoundingClientRect()
+          const tabsStart = anchorRect.top - scrollerRect.top + scroller.scrollTop
+          if (scroller.scrollTop > tabsStart + 2) {
+            const behavior = prefs?.motion === 'reduced' || prefersReducedMotion() ? 'auto' : 'smooth'
+            if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: tabsStart, behavior })
+            else scroller.scrollTop = tabsStart
+          }
+        }
         setTab(id)
         if (focus && typeof document !== 'undefined') {
           setTimeout(() => {
@@ -296,7 +312,7 @@
             if (node && typeof node.focus === 'function') node.focus()
           }, 0)
         }
-      }, [])
+      }, [prefs?.motion])
 
       useEffect(() => {
         if (tab !== 'tree' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
@@ -487,8 +503,11 @@
       }
 
       return h('div', {
+        ref: rootRef,
         className: 'fm-root',
         'data-dsh-meta-memory': '1',
+        'data-fm-scroll': 'host',
+        'data-fm-tab': tab,
         'data-state': fileState,
         'data-density': prefs.density,
         'data-motion': prefs.motion,
@@ -509,8 +528,15 @@
               ? h('div', { className: 'fm-hero-meta' },
                 h('span', { className: 'fm-chip-status' }, h('span', { className: 'fm-orb', 'aria-hidden': 'true' }), stateLabel),
                 displayPath !== ''
-                  ? h('span', { className: 'fm-path-chip', title: displayPath },
-                    h(Icon, { name: 'file', size: 11 }),
+                  ? h('button', {
+                    type: 'button',
+                    className: 'fm-path-chip',
+                    'data-copied': copiedKey === 'path' ? 'true' : 'false',
+                    title: copiedKey === 'path' ? t('toast.pathCopied') : `${t('panel.copyPath')} · ${displayPath}`,
+                    'aria-label': copiedKey === 'path' ? t('toast.pathCopied') : `${t('panel.copyPath')} ${displayPath}`,
+                    onClick: () => handleCopy(displayPath, 'path', 'toast.pathCopied'),
+                  },
+                    h(Icon, { name: copiedKey === 'path' ? 'check' : 'file', size: 11 }),
                     h('span', { className: 'fm-path-chip-text' }, displayPath),
                   )
                   : null,
@@ -551,7 +577,10 @@
           )
           : null,
 
+        h('span', { ref: tabsAnchorRef, className: 'fm-tabs-anchor', 'aria-hidden': 'true' }),
+
         h('div', {
+          ref: tabsRef,
           className: 'fm-tabs',
           role: 'tablist',
           'aria-label': t('tab.listLabel'),
@@ -562,6 +591,7 @@
           onKeyDown: onTabKeyDown,
         },
         h('span', { className: 'fm-tab-ind', 'aria-hidden': 'true' }),
+        h(ScrollProgressLine, { rootRef, anchorRef: tabsRef, sticky: tab !== 'settings' }),
         ...TAB_IDS.map((id) => h('button', {
           key: id,
           id: `fm-tab-${id}`,
@@ -582,7 +612,7 @@
 
         content,
 
-        h('div', { className: 'fm-foot' }, t('hint.readonly')),
+        h(PluginFoot, { rootRef, motion: prefs.motion, t }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)

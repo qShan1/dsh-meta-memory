@@ -2,13 +2,28 @@
 
     function panelStatCard(opts, firstLoad) {
       const value = firstLoad ? null : opts.value
-      return h('div', { className: 'fm-stat', 'data-tone': opts.tone || 'accent', style: { '--fm-i': opts.index }, title: opts.title },
+      const interactive = !firstLoad && typeof opts.onClick === 'function'
+      const tag = interactive ? 'button' : 'div'
+      const attrs = {
+        className: 'fm-stat',
+        'data-tone': opts.tone || 'accent',
+        style: { '--fm-i': opts.index },
+        title: opts.title,
+      }
+      if (interactive) {
+        attrs.type = 'button'
+        attrs.onClick = opts.onClick
+        attrs['data-interactive'] = 'true'
+        attrs['aria-pressed'] = opts.active === true ? 'true' : 'false'
+      }
+      if (interactive || opts.active === true) attrs['data-active'] = opts.active === true ? 'true' : 'false'
+      return h(tag, attrs,
         h('span', { className: 'fm-stat-icon' }, h(Icon, { name: opts.icon, size: 15 })),
         h('span', { className: 'fm-stat-body' },
           h('span', { className: 'fm-stat-top' }, h('span', null, opts.label)),
           firstLoad
-            ? h('div', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
-            : h('div', { className: `n${opts.small ? ' small' : ''}` }, value),
+            ? h('span', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
+            : h('span', { className: `n${opts.small ? ' small' : ''}` }, value),
         ),
       )
     }
@@ -34,13 +49,14 @@
 
     function panelEmptyPromptText(overview, t) {
       const ps = overview?.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
-      const scene = ps.scene === 'dev' || ps.scene === 'chat' || ps.scene === 'custom' ? ps.scene : 'general'
+      const scene = ps.scene === 'dev' || ps.scene === 'chat' || ps.scene === 'design' || ps.scene === 'custom' ? ps.scene : 'standard'
       if (scene === 'custom') {
         const guidance = typeof ps.customGuidance === 'string' ? ps.customGuidance.trim() : ''
         return guidance !== '' ? t('empty.promptTextCustom', { guidance }) : t('empty.promptText')
       }
       if (scene === 'dev') return t('empty.promptTextDev')
       if (scene === 'chat') return t('empty.promptTextChat')
+      if (scene === 'design') return t('empty.promptTextDesign')
       return t('empty.promptText')
     }
 

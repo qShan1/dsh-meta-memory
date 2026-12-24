@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.17",
+      "date": "2026-12-24",
+      "version": "1.2.17",
+      "title": {
+        "zh": "元记忆 1.2.17 已发布",
+        "en": "Meta Memory 1.2.17 released"
+      },
+      "body": {
+        "zh": "适配 DSH 0.4：支持在 DSH 0.4.0-alpha.1 中正常加载并显示工作区项目。记忆场景与写法改为独立配置：场景（标准 / 开发 / 聊天 / 设计 / 自定义）决定记录重点，写法（极简 / 简 / 穴居人 / 标准 / 详细）决定正文详略，两者可自由组合，且不限制智能体的思考、回答或工具使用；旧版设置自动兼容。关闭新鲜度后隐藏相关维护提醒；总览统计卡片支持点击筛选，设置页与工具描述同步精简。",
+        "en": "DSH 0.4 support: loads and lists workspace projects normally in DSH 0.4.0-alpha.1. Memory scene and writing style are now configured independently: the scene (standard, dev, chat, design, custom) sets what to focus on, while the style (minimal, brief, caveman, standard, detailed) sets how detailed memory text is, freely combinable and never restricting the agent's thinking, replies, or tool use; existing settings migrate automatically. Turning freshness off now hides related maintenance reminders; overview stat cards can filter projects, and settings and tool descriptions are streamlined."
+      }
+    },
+    {
       "id": "1.2.16",
       "date": "2026-12-23",
       "version": "1.2.16",

@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.16'
+    const PLUGIN_VERSION = '1.2.17'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -159,7 +159,7 @@ window.__ModuleLoader__.load({
       { id: 'other', icon: 'tag', key: 'cat.other', re: /.*/ },
     ]
 
-    const DICT_ZH = {
+        const DICT_ZH = {
       'tab.memory': '元记忆',
       'tab.overview': '概览',
       'tab.handoff': '接手区',
@@ -168,6 +168,7 @@ window.__ModuleLoader__.load({
       'tab.listLabel': '元记忆视图',
       'panel.title': '元记忆',
       'panel.subtitle': '项目记忆的接手区、分类目录与整理状态。',
+      'panel.copyPath': '复制项目路径',
       'hub.title': '元记忆',
       'hub.subtitle': '跨项目查看记忆状态、处理待整理项与界面设置。',
       'hub.projects': '项目',
@@ -205,6 +206,8 @@ window.__ModuleLoader__.load({
       'hub.sortAttention': '待整理优先',
       'hub.sortName': '名称排序',
       'hub.showingCount': '显示 {shown} / {total} 个项目',
+      'hub.statFilter': '点击筛选，再次点击取消',
+      'hub.statFilterAll': '清空搜索并显示全部项目',
       'hub.noMatch': '没有匹配的项目',
       'hub.noMatchHint': '换个关键词或筛选条件，或清除后查看全部项目。',
       'hub.clearFilters': '清除筛选',
@@ -218,6 +221,7 @@ window.__ModuleLoader__.load({
       'action.copied': '已复制',
       'action.open': '打开',
       'action.settings': '全局设置',
+      'action.backToTop': '回到顶部',
       'status.project': '项目',
       'status.entries': '条目',
       'status.chars': '字符',
@@ -257,12 +261,12 @@ window.__ModuleLoader__.load({
       'conflict.done': '冲突已处理，可在历史里回滚',
       'conflict.keepBothHint': '若两条都有效，可改成两条并标明各自适用条件；保存后会删掉冲突的另一行。',
       'tidy.projectLabel': '「{project}」',
-      'tidy.genericPrompt': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（事实确实重复→合并进一条，相似但不同→保留并区分适用条件）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。记忆健康就说明无需维护，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
-      'tidy.promptIssues': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n已知待维护项（{count} 项）：{issues}。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容，并核对这些已知项。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（事实确实重复→合并进一条，相似但不同→保留并区分适用条件）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。若检查后无需维护，说明原因，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
-      'tidy.promptDistill': '请对当前项目{project}的元记忆做蒸馏提炼：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；把流水账、过程记录、冗长背景和碎片条目浓缩成可复用的稳定结论、约束与下一步，删掉没有长期价值的细节；事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
-      'tidy.promptSlim': '请对当前项目{project}的元记忆做精简瘦身：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；只合并事实确实重复的碎片和条目，相似但不同的保留并区分适用条件；优先删掉长期未用或已被新说法替代的过时细节、冗长背景、汇报式内容和流水账；把每条压缩成可执行的要点，保留约束、接口/命令、关键决策和下一步；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
-      'tidy.promptConflict': '请检查当前项目{project}的元记忆是否存在冲突或过时内容：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；找出前后矛盾、重复规则、已过期版本或与当前代码/约定不一致的描述，按最新有效结论更新，相似但不同的保留并区分适用条件；偏好变化时以用户最新明确说法为准，无法判断的列出来问我，不要自行编造；保留约束和下一步；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
-      'tidy.promptHandoff': '请重写当前项目{project}的元记忆接手区：先用 meta_memory_list 和 meta_memory_read 查看现有记忆，只保留新智能体接手需要知道的目标、关键约定、入口/常用命令和下一步；删掉进展流水账、汇报式内容和重复背景，控制在便于新会话快速阅读的长度；保留原有有效主题，不写新功能代码；只保留事实/决策/偏好/约束/任务五类稳定记忆，删掉汇报、流水账和一次性内容，并给条目补上类型与适用条件；保持现有记忆语言，并按项目当前记忆风格书写；完成后用 meta_memory_list 复查，并简短汇报改了什么。',
+      'tidy.genericPrompt': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（事实确实重复→合并进一条，相似但不同→保留并区分适用条件）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。记忆健康就说明无需维护，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
+      'tidy.promptIssues': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n已知待维护项（{count} 项）：{issues}。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容，并核对这些已知项。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（事实确实重复→合并进一条，相似但不同→保留并区分适用条件）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。若检查后无需维护，说明原因，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
+      'tidy.promptDistill': '请对当前项目{project}的元记忆做蒸馏提炼：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；把流水账、过程记录、冗长背景和碎片条目浓缩成可复用的稳定结论、约束与下一步，删掉没有长期价值的细节；事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
+      'tidy.promptSlim': '请对当前项目{project}的元记忆做精简瘦身：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；只合并事实确实重复的碎片和条目，相似但不同的保留并区分适用条件；优先删掉长期未用或已被新说法替代的过时细节、冗长背景、汇报式内容和流水账；把每条压缩成可执行的要点，保留约束、接口/命令、关键决策和下一步；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
+      'tidy.promptConflict': '请检查当前项目{project}的元记忆是否存在冲突或过时内容：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；找出前后矛盾、重复规则、已过期版本或与当前代码/约定不一致的描述，按最新有效结论更新，相似但不同的保留并区分适用条件；偏好变化时以用户最新明确说法为准，无法判断的列出来问我，不要自行编造；保留约束和下一步；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
+      'tidy.promptHandoff': '请重写当前项目{project}的元记忆接手区：先用 meta_memory_list 和 meta_memory_read 查看现有记忆，优先保留新智能体接手需要知道的目标、关键约定、入口/常用命令和下一步；删掉进展流水账、汇报式内容和重复背景，控制在便于新会话快速阅读的长度；保留原有有效主题，不写新功能代码；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）；完成后用 meta_memory_list 复查，并简短汇报改了什么。',
       'tidy.copied': '已复制维护提示词',
       'health.code.duplicate_titles': '有重复标题',
       'health.code.duplicate_content': '有重复内容',
@@ -448,18 +452,18 @@ window.__ModuleLoader__.load({
       'settings.habits': '全局用户习惯',
       'settings.habitsHint': '跨项目生效的用户习惯，默认关闭；只通过注入指令与工具工作，不运行后台任务。',
       'settings.autoHabits': '自动累积全局用户习惯',
-      'settings.autoHabitsHint': '开启后，每次注入会附上跨项目的用户习惯，并提示智能体用 meta_memory_habit（scope:"global"）记录用户本人明确表达的稳定偏好和明确纠正，变化时更新旧说法；不记一次性要求、项目细节、密钥或隐私。',
+      'settings.autoHabitsHint': '开启后注入跨项目用户习惯，并允许用 meta_memory_habit（scope:"global"）记录用户明确表达的稳定偏好或纠正。',
       'settings.projectHabits': '习惯与记忆维护',
-      'settings.projectHabitsHint': '仅对当前项目生效，默认关闭；项目习惯保存在 .projectmemory/habits/USER_HABITS.md，与项目记忆和全局习惯分开；记忆更新只在会话中发生，不在后台运行。',
+      'settings.projectHabitsHint': '仅当前项目生效，默认关闭；项目习惯保存在 .projectmemory/habits/USER_HABITS.md，与项目记忆、全局习惯分开。',
       'settings.projectAutoHabits': '自动累积本项目用户习惯',
-      'settings.projectAutoHabitsHint': '开启后，本项目会话会注入项目用户习惯，并提示智能体用 meta_memory_habit（scope:"project"）记录本项目内用户明确表达的稳定协作偏好与明确纠正，变化时更新旧说法；不记一次性要求、密钥或隐私。',
+      'settings.projectAutoHabitsHint': '开启后注入本项目用户习惯，并允许用 meta_memory_habit（scope:"project"）记录用户明确表达的稳定协作偏好或纠正。',
       'settings.projectAutoEvolve': '会话中自动更新项目记忆',
-      'settings.projectAutoEvolveHint': '开启后，写入记忆时提示先查重、事实确实重复时就地合并更新（相似但不同保留并区分适用条件），纠正或偏好变化时改原条目；只有记忆债务累积到阈值（超上限、重复、汇报式或过长等）且满足新增写入与冷却时，才在新会话提示一次维护；不是后台任务，只改记忆文件。',
+      'settings.projectAutoEvolveHint': '开启后在会话中写入时先查重并就地更新，必要时提示维护；不是后台任务。',
       'settings.projectMemoryLimit': '项目记忆维护上限',
       'settings.projectMemoryLimitHint': '当前项目记忆总字符超过此值时记为记忆债务；满足维护触发条件后会提示整理；0 表示不限制（默认关闭）。',
       'settings.projectHabitsPathHint': '项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，跟随项目、与全局用户习惯分开。',
       'settings.autoEvolve': '会话中自动更新记忆',
-      'settings.autoEvolveHint': '开启后，写入记忆时先查重、事实确实重复时就地合并更新（相似但不同保留并区分适用条件）；只有记忆债务累积并满足新增写入与冷却条件时，才会话提示一次维护；不是后台任务，只改记忆文件。',
+      'settings.autoEvolveHint': '开启后在会话中写入时先查重并就地更新，必要时提示维护；不是后台任务。',
       'settings.memoryLimit': '记忆维护上限',
       'settings.memoryLimitHint': '记忆总字符超过此值时记为记忆债务；满足维护触发条件后会提示压缩整理；0 或不限表示不限制（默认关闭）。',
       'settings.unlimited': '不限',
@@ -517,42 +521,39 @@ window.__ModuleLoader__.load({
       'settings.prefsScope': '界面偏好按当前项目保存：',
       'settings.prefsNoProject': '界面密度、强调色、默认页等偏好按项目保存，请进入具体项目后在「项目设置」页修改；右上角状态按钮显示方式为全局设置。',
       'settings.projectSettings': '项目记忆',
-      'settings.projectSettingsHint': '在项目的「项目设置」页中修改；保存在项目内 .projectmemory/settings.json，跟随项目，影响该项目的元记忆提示、记忆语言、记忆风格和空项目模板。',
+      'settings.projectSettingsHint': '在项目的「项目设置」页中修改；保存在项目内 .projectmemory/settings.json，跟随项目，影响该项目的元记忆提示、记忆语言、记忆写法和空项目模板。',
       'settings.projectSettingsNoProject': '项目记忆按项目保存；请进入具体项目后，在「项目设置」页修改。',
       'settings.memoryPersonalization': '记忆个性化',
-      'settings.memoryPersonalizationHint': '只影响这个项目的记忆判断与写法（哪些算记忆、用什么风格、何时写入），不会改变界面语言；保存在 .projectmemory/settings.json。',
+      'settings.memoryPersonalizationHint': '只影响这个项目的记录重点、写法和写入时机，不限制思考或回答，也不会改变界面语言；保存在 .projectmemory/settings.json。',
       'settings.memoryLanguage': '记忆语言',
       'settings.memoryLanguageHint': '只影响之后写入的标题和正文，不自动翻译已有记忆；English 新项目使用 Handoff 标题。',
       'settings.memoryLanguageAuto': '跟随对话',
       'settings.memoryLanguageZh': '中文',
       'settings.memoryLanguageEn': 'English',
-      'tidy.styleNote': '本次记忆风格：{style}；若系统提示中带有该风格的写法要求，一并遵守。',
-      'settings.memoryStyle': '记忆风格',
-      'settings.memoryStyleHint': '决定记忆怎么写：通用选标准，工程决策选结构化，调研创作选叙事，冲刺执行选行动清单，省 token 选极简或文言极简；只影响之后写入，不自动改写已有记忆，改写请用记忆维护；命令、路径和数字保留原文。',
+      'tidy.styleNote': '本次写入参考写法：{style}；只影响记忆正文的详略和压缩方式，不限制思考、回答或工具使用；与当前任务或安全要求冲突时以当前判断为准。',
+      'settings.memoryStyle': '记忆写法',
+      'settings.memoryStyleHint': '决定记忆正文写多细、怎么压缩；只影响之后写入的记忆，不自动改写已有记忆，改写请用记忆维护；命令、路径和数字原样保留。',
+      'settings.memoryStyleMinimal': '极简',
+      'settings.memoryStyleMinimalDesc': '只留结论、约束和下一步，可用短句或关键词。',
+      'settings.memoryStyleBrief': '简',
+      'settings.memoryStyleBriefDesc': '短句写清结论和关键原因，省略展开背景。',
+      'settings.memoryStyleCaveman': '穴居人',
+      'settings.memoryStyleCavemanDesc': '省客套、虚词和完整句法，保留事实、原因、命令、路径、数字与否定词；不角色扮演，影响理解时改用清晰表达。',
       'settings.memoryStyleStandard': '标准',
-      'settings.memoryStyleCompact': '极简',
-      'settings.memoryStyleStructured': '结构化',
-      'settings.memoryStyleNarrative': '叙事',
-      'settings.memoryStyleAction': '行动清单',
-      'settings.memoryStyleClassical': '文言极简',
-      'settings.memoryStyleStandardDesc': '清晰条目，结论配必要背景；通用默认。',
-      'settings.memoryStyleCompactDesc': '电报体关键词短句，压缩字数省 token。',
-      'settings.memoryStyleStructuredDesc': '结论 / 依据 / 下一步分项，工程决策友好。',
-      'settings.memoryStyleNarrativeDesc': '保留来龙去脉与原因，适合调研、策划、创作。',
-      'settings.memoryStyleActionDesc': '只留可执行事项与检查点，适合冲刺与流程。',
-      'settings.memoryStyleClassicalDesc': '浅近文言极简，高密度笔记，不炫技。',
-      'settings.memoryStyleExampleLabel': '写法示例（中性示例，仅展示格式）',
+      'settings.memoryStyleStandardDesc': '清晰条目，结论配必要原因；通用默认。',
+      'settings.memoryStyleDetailed': '详细',
+      'settings.memoryStyleDetailedDesc': '需要时保留背景、权衡和来龙去脉；简单事实仍可简短，不写流水账。',
+      'settings.memoryStyleExampleLabel': '写法示例（中性示例，仅展示详略）',
+      'settings.memoryStyleExampleMinimal': '周会周四下午；三楼会议室；会前确认名单。',
+      'settings.memoryStyleExampleBrief': '周会周四下午，在三楼会议室；会前确认参会名单。',
+      'settings.memoryStyleExampleCaveman': '周会=周四下午。地点=三楼会议室。会前=确认名单。',
       'settings.memoryStyleExampleStandard': '周会固定在周四下午；地点在三楼会议室；下次会前确认参会名单。',
-      'settings.memoryStyleExampleCompact': '周会=周四下午；地点=三楼会议室；下次确认参会名单',
-      'settings.memoryStyleExampleStructured': '结论：周会改到周四下午｜依据：多数人周四有空｜下一步：确认会议室',
-      'settings.memoryStyleExampleNarrative': '原定周三的周会与评审冲突，讨论后改到周四下午；地点仍在三楼会议室，下次会前确认参会名单。',
-      'settings.memoryStyleExampleAction': '[ ] 确认周四下午会议室；[ ] 通知全员新时间；[ ] 会前收集议题',
-      'settings.memoryStyleExampleClassical': '周会改周四下午，地三楼会议室；下次会前定名单。',
-      'settings.extraGuidance': '补充记忆规则',
-      'settings.extraGuidanceHint': '任意场景都会追加，最多 240 字；例如“只记接口变更，不记 UI 细节”。',
-      'settings.extraGuidancePlaceholder': '例如：标题带模块名；只记接口变更，不记 UI 细节（≤240 字）',
+      'settings.memoryStyleExampleDetailed': '周会原定周三，因与评审冲突讨论后改到周四下午；地点仍在三楼会议室。下次会前确认参会名单。',
+      'settings.extraGuidance': '补充记录说明',
+      'settings.extraGuidanceHint': '任意场景都会追加，最多 240 字；用来补充偏好或说明，不是硬性限制，例如“标题带模块名，接口变更优先”。',
+      'settings.extraGuidancePlaceholder': '例如：标题带模块名；接口变更优先（≤240 字）',
       'settings.captureMode': '写入时机',
-      'settings.captureModeHint': '标准：按场景记录稳定结论与下一步；仅明确要求：只在用户明确要求或必须保留结论时写入。',
+      'settings.captureModeHint': '标准：按场景记录长期有用的结论与下一步；仅明确要求：默认不主动写入，用户明确要求或出现重要稳定结论时再记。',
       'settings.captureStandard': '标准',
       'settings.captureExplicit': '仅明确要求',
       'settings.projectEnabled': '为此项目启用元记忆',
@@ -562,17 +563,19 @@ window.__ModuleLoader__.load({
       'settings.initializeHint': '创建 PROJECT_MEMORY.md 的最小接手模板；已有记忆时不会覆盖。',
       'settings.initializing': '初始化中…',
       'settings.scene': '记忆场景',
-      'settings.sceneHint': '只调整注入提示的记录重点；记忆文件格式与工具不变。',
-      'settings.sceneGeneral': '通用',
+      'settings.sceneHint': '只调整注入提示通常优先关注什么，不限制思考或回答方式；可与记忆写法自由组合。',
+      'settings.sceneStandard': '标准',
       'settings.sceneDev': '开发',
       'settings.sceneChat': '聊天',
+      'settings.sceneDesign': '设计',
       'settings.sceneCustom': '自定义',
-      'settings.sceneDescGeneral': '记录目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步。',
-      'settings.sceneDescDev': '记录目标、决策、接口/命令、约定、坑、协作偏好与下一步。',
-      'settings.sceneDescChat': '记录人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件与未完成话题；偏好变化时更新旧说法。',
-      'settings.sceneDescCustom': '使用下面的自定义记录重点；留空时按通用场景。',
-      'settings.sceneCustomLabel': '自定义记录重点',
-      'settings.sceneCustomPlaceholder': '例如：只记实验参数、素材路径和待验证结论（≤240 字）',
+      'settings.sceneDescStandard': '通常优先记录目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步；可按项目需要补充其他长期信息。',
+      'settings.sceneDescDev': '通常优先记录目标、决策及原因、接口/命令、约定、坑、协作偏好与下一步；可按需要补充其他执行信息。',
+      'settings.sceneDescChat': '通常优先记录人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件与未完成话题；重要事件可保留简短来龙去脉，变化时更新旧说法。',
+      'settings.sceneDescDesign': '通常优先记录视觉/产品规则、风格与参考、设计决策及原因、组件/资产规范、限制条件、评审结论与待确认项。',
+      'settings.sceneDescCustom': '使用下面的自定义关注点；留空时按标准场景。',
+      'settings.sceneCustomLabel': '自定义关注点',
+      'settings.sceneCustomPlaceholder': '例如：优先记实验参数、素材路径和待验证结论（≤240 字）',
       'settings.rules': '规则文件（AGENTS.md）',
       'settings.rulesHint': 'DSH 自动读取的全局与项目级规则；可在总控或项目概览中直接查看和编辑。',
       'settings.rulesGlobal': '全局',
@@ -602,10 +605,11 @@ window.__ModuleLoader__.load({
       'empty.seedHint': '可选：复制提示词，让智能体读取 README、AGENTS.md、package.json 等关键文件后生成初稿；空目录不必使用。',
       'empty.seedPrompt': '请阅读当前项目的 README、AGENTS.md、package.json 等关键文件，用元记忆生成适合智能体接手的初版 PROJECT_MEMORY.md：接手区只留目标、关键约定、入口和下一步，再补 2–4 个高价值主题；不确定的先问我；不写汇报和流水账。已有记忆时不要覆盖。完成后简短告诉我写了什么。',
       'empty.seedCopied': '已复制初稿指令，粘贴到当前对话发送',
-      'empty.promptText': '请用元记忆把当前项目面向智能体执行的约定、关键决策、用户稳定偏好和下一步记到 PROJECT_MEMORY.md，不写汇报和流水账。',
-      'empty.promptTextDev': '请用元记忆把当前项目面向智能体执行的目标、关键决策、接口/命令、约定、协作偏好、坑和下一步记到 PROJECT_MEMORY.md，不写汇报和流水账。',
-      'empty.promptTextChat': '请用元记忆把当前项目里的人物关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件和未完成话题记到 PROJECT_MEMORY.md；偏好只记用户本人表达，变化时更新旧条目；不写寒暄、流水账或隐私。',
-      'empty.promptTextCustom': '请用元记忆把当前项目需要长期保留的信息记到 PROJECT_MEMORY.md，记录重点：{guidance}；不写汇报和流水账。',
+      'empty.promptText': '请用元记忆把当前项目通常需要长期保留的约定、关键决策、稳定偏好和下一步记到 PROJECT_MEMORY.md；可按需补充其他长期信息。',
+      'empty.promptTextDev': '请用元记忆把当前项目通常需要长期保留的目标、决策及原因、接口/命令、约定、协作偏好、坑和下一步记到 PROJECT_MEMORY.md；可按需补充其他执行信息。',
+      'empty.promptTextChat': '请用元记忆把当前项目里的人物关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件和未完成话题记到 PROJECT_MEMORY.md；重要事件可保留简短来龙去脉，变化时更新旧条目；不要记寒暄或隐私。',
+      'empty.promptTextDesign': '请用元记忆把当前项目通常需要长期保留的视觉/产品规则、风格参考、设计决策及原因、组件/资产规范、限制和待确认项记到 PROJECT_MEMORY.md。',
+      'empty.promptTextCustom': '请用元记忆把当前项目需要长期保留的信息记到 PROJECT_MEMORY.md，优先关注：{guidance}；可按需补充其他长期信息。',
       'onboard.title': '为这个项目开启元记忆？',
       'onboard.text': '当前项目还没有 PROJECT_MEMORY.md（未启用）。可以初始化一份最小记忆，或复制创建提示词让智能体根据项目内容创建；之后新会话会自动带上接手提示和记录重点。',
       'onboard.goSettings': '去项目设置',
@@ -712,18 +716,17 @@ window.__ModuleLoader__.load({
       'hub.neuralOpenProject': '打开项目概览',
       'settings.neuralFlow': '神经流页面',
       'settings.neuralFlowHint': '在元记忆总控顶部显示「神经流」展示页，用于浏览项目→分类的连接并跳转；默认开启，仅全局配置。',
-      'settings.rulesHint': 'DSH 自动读取的全局与项目级规则；可在总控或项目概览中直接查看和编辑。',
       'settings.rulesEdit': '编辑规则',
       'settings.rulesSave': '保存规则',
       'settings.rulesSaved': '规则文件已保存。',
       'settings.rulesEmpty': '这个规则文件还没有内容，点「编辑规则」开始写入。',
       'settings.rulesLimit': '最多 {limit} 字符',
       'settings.rulesMeta': '{chars} 字符 · {lines} 行',
-      'settings.decayGroup': '记忆衰退与整理提醒',
-      'settings.decayEnabled': '记忆衰退与提醒',
-      'settings.decayHint': '按更新时间把记忆分为新鲜 / 变淡 / 沉睡，并在较久未整理时提醒；只做提示，不会自动删除或改动检索。',
+      'settings.decayGroup': '记忆新鲜度与衰退',
+      'settings.decayEnabled': '开启记忆新鲜度与衰退',
+      'settings.decayHint': '开启后按更新时间把记忆分为新鲜 / 变淡 / 沉睡，并在较久未整理时提醒；只作提示，不自动删除或改动检索。',
       'settings.tidyReminderDays': '维护提醒间隔',
-      'settings.tidyReminderDaysHint': '内容超过间隔天数未更新时，在概览提醒你复制维护提示词。',
+      'settings.tidyReminderDaysHint': '开启新鲜度与衰退后，内容超过间隔天数未更新时在概览提醒你复制维护提示词。',
       'settings.tidyReminder.0': '不提醒',
       'settings.tidyReminder.7': '每 7 天',
       'settings.tidyReminder.10': '每 10 天',
@@ -816,6 +819,7 @@ window.__ModuleLoader__.load({
       'tab.listLabel': 'Meta Memory views',
       'panel.title': 'Meta Memory',
       'panel.subtitle': 'Handoff, categorized outline and tidy status for this project.',
+      'panel.copyPath': 'Copy project path',
       'hub.title': 'Meta Memory',
       'hub.subtitle': 'Project memory status, tidy queue and interface settings.',
       'hub.projects': 'Projects',
@@ -853,6 +857,8 @@ window.__ModuleLoader__.load({
       'hub.sortAttention': 'Needs tidy first',
       'hub.sortName': 'Name',
       'hub.showingCount': 'Showing {shown} / {total} projects',
+      'hub.statFilter': 'Click to filter; click again to clear',
+      'hub.statFilterAll': 'Clear search and show all projects',
       'hub.noMatch': 'No matching projects',
       'hub.noMatchHint': 'Try another keyword or filter, or clear filters to see all projects.',
       'hub.clearFilters': 'Clear filters',
@@ -866,6 +872,7 @@ window.__ModuleLoader__.load({
       'action.copied': 'Copied',
       'action.open': 'Open',
       'action.settings': 'Global settings',
+      'action.backToTop': 'Back to top',
       'status.project': 'Project',
       'status.entries': 'Entries',
       'status.chars': 'Chars',
@@ -905,12 +912,12 @@ window.__ModuleLoader__.load({
       'conflict.done': 'Conflict resolved; you can roll it back in History',
       'conflict.keepBothHint': 'If both lines are valid, keep both and state when each applies; saving removes the other conflicting line.',
       'tidy.projectLabel': ' "{project}"',
-      'tidy.genericPrompt': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (only truly duplicated facts → one entry; similar but distinct facts → keep and distinguish applicability), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If memory is healthy, say so and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
-      'tidy.promptIssues': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nKnown items to maintain ({count}): {issues}.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content, and check these known items.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (only truly duplicated facts → one entry; similar but distinct facts → keep and distinguish applicability), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If nothing needs maintenance, explain why and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
-      'tidy.promptDistill': 'Please distill the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; condense activity logs, process notes, long background and fragmented items into reusable stable conclusions, constraints and next steps, and remove details without long-term value; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
-      'tidy.promptSlim': 'Please slim down the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge fragmented items only when facts are truly duplicated, keeping similar but distinct items with their applicability, prioritize removing stale details that are long unused or superseded, remove long background, report-like content and activity logs, compress each entry into actionable points, keep constraints, interfaces/commands, key decisions and next steps, keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
-      'tidy.promptConflict': 'Please check the Meta Memory of this project{project} for conflicts or stale content: first call meta_memory_list for all entries and meta_memory_read when needed; find contradictions, duplicate rules, outdated versions or descriptions inconsistent with the current code/conventions, update by the latest valid conclusion while keeping similar but distinct items with their applicability; for preference changes follow the user\'s latest explicit wording; list anything uncertain and ask me instead of making it up; keep constraints and next steps, keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
-      'tidy.promptHandoff': 'Please rewrite the Handoff section of the Meta Memory of this project{project}: first call meta_memory_list and meta_memory_read to inspect existing memory; keep only the goal, key conventions, entry points/common commands and next steps a new agent needs; remove progress logs, report-like content and repeated background so it is quick to read in a new session; keep existing valid topics and do not write feature code; keep only the five kinds of durable memory (fact, decision, preference, constraint, task), drop reports, activity logs and one-off details, and tag entries with kind and applicability; keep the existing language and follow the project\'s current memory style; verify with meta_memory_list and briefly tell me what changed when done.',
+      'tidy.genericPrompt': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (only truly duplicated facts → one entry; similar but distinct facts → keep and distinguish applicability), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If memory is healthy, say so and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
+      'tidy.promptIssues': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nKnown items to maintain ({count}): {issues}.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content, and check these known items.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (only truly duplicated facts → one entry; similar but distinct facts → keep and distinguish applicability), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If nothing needs maintenance, explain why and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
+      'tidy.promptDistill': 'Please distill the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; condense activity logs, process notes, long background and fragmented items into reusable stable conclusions, constraints and next steps, and remove details without long-term value; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
+      'tidy.promptSlim': 'Please slim down the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge fragmented items only when facts are truly duplicated, keeping similar but distinct items with their applicability, prioritize removing stale details that are long unused or superseded, remove long background, report-like content and activity logs, compress each entry into actionable points, keep constraints, interfaces/commands, key decisions and next steps, usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
+      'tidy.promptConflict': 'Please check the Meta Memory of this project{project} for conflicts or stale content: first call meta_memory_list for all entries and meta_memory_read when needed; find contradictions, duplicate rules, outdated versions or descriptions inconsistent with the current code/conventions, update by the latest valid conclusion while keeping similar but distinct items with their applicability; for preference changes follow the user\'s latest explicit wording; list anything uncertain and ask me instead of making it up; keep constraints and next steps, usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
+      'tidy.promptHandoff': 'Please rewrite the Handoff section of the Meta Memory of this project{project}: first call meta_memory_list and meta_memory_read to inspect existing memory; prioritize the goal, key conventions, entry points/common commands and next steps a new agent needs; remove progress logs, report-like content and repeated background so it is quick to read in a new session; keep existing valid topics and do not write feature code; usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment; verify with meta_memory_list and briefly tell me what changed when done.',
       'tidy.copied': 'Maintenance prompt copied',
       'health.code.duplicate_titles': 'Duplicate titles',
       'health.code.duplicate_content': 'Duplicate content',
@@ -1096,18 +1103,18 @@ window.__ModuleLoader__.load({
       'settings.habits': 'Global user habits',
       'settings.habitsHint': 'Cross-project user habits, off by default; driven only by injected instructions and tools, with no background tasks.',
       'settings.autoHabits': 'Auto-accumulate global user habits',
-      'settings.autoHabitsHint': 'When on, injection includes cross-project user habits and asks the agent to record stable preferences the user states explicitly and explicit corrections via meta_memory_habit (scope:"global"), updating the old wording when a preference changes; skips one-off requests, project details, secrets and private data.',
+      'settings.autoHabitsHint': 'Includes cross-project user habits and lets the agent record user-stated stable preferences or corrections via meta_memory_habit (scope:"global").',
       'settings.projectHabits': 'Habits & memory maintenance',
-      'settings.projectHabitsHint': 'Applies only to this project and is off by default; project habits live in .projectmemory/habits/USER_HABITS.md, separate from project memory and global habits; memory updates happen only inside conversations, never in the background.',
+      'settings.projectHabitsHint': 'Applies only to this project and is off by default; project habits live in .projectmemory/habits/USER_HABITS.md, separate from project memory and global habits.',
       'settings.projectAutoHabits': 'Auto-accumulate this project\'s user habits',
-      'settings.projectAutoHabitsHint': 'When on, this project\'s sessions include its project user habits and prompts the agent to record collaboration preferences the user states explicitly and explicit corrections via meta_memory_habit (scope:"project"), updating the old wording when a preference changes; skips one-off requests, secrets and private data.',
+      'settings.projectAutoHabitsHint': 'Includes this project\'s user habits and lets the agent record user-stated collaboration preferences or corrections via meta_memory_habit (scope:"project").',
       'settings.projectAutoEvolve': 'Update project memory during chat',
-      'settings.projectAutoEvolveHint': 'When on, writes prompt duplicate checks and in-place merges only for truly duplicated facts (keeping similar but distinct items with their applicability), editing the existing entry on corrections or preference changes. Only accumulated memory debt (over limit, duplicates, report-like or oversized content) with enough new writes and outside cooldown triggers one maintenance prompt in a new session; not a background task; memory files only.',
+      'settings.projectAutoEvolveHint': 'Checks duplicates and updates memory in place during chat, prompting maintenance when needed; not a background task.',
       'settings.projectMemoryLimit': 'Project memory maintenance limit',
       'settings.projectMemoryLimitHint': 'When this project\'s total memory chars exceed this value it counts as memory debt; maintenance is prompted once trigger conditions are met; 0 means no limit (off by default).',
       'settings.projectHabitsPathHint': 'Project user habits are saved in .projectmemory/habits/USER_HABITS.md; they follow this project and stay separate from global user habits.',
       'settings.autoEvolve': 'Update memory during chat',
-      'settings.autoEvolveHint': 'When on, writes prompt duplicate checks and in-place merges only for truly duplicated facts while keeping similar but distinct items with their applicability; only accumulated memory debt with enough new writes and outside cooldown triggers one maintenance prompt in a conversation; not a background task; memory files only.',
+      'settings.autoEvolveHint': 'Checks duplicates and updates memory in place during chat, prompting maintenance when needed; not a background task.',
       'settings.memoryLimit': 'Memory maintenance limit',
       'settings.memoryLimitHint': 'When total memory chars exceed this value it counts as memory debt; compaction is prompted once trigger conditions are met; 0 or Unlimited means no limit (off by default).',
       'settings.unlimited': 'Unlimited',
@@ -1165,42 +1172,39 @@ window.__ModuleLoader__.load({
       'settings.prefsScope': 'UI preferences are saved for this project:',
       'settings.prefsNoProject': 'Density, accent, default tab and motion are saved per project; open a project and change them on its Project settings tab. The header button display is a global setting.',
       'settings.projectSettings': 'Project memory',
-      'settings.projectSettingsHint': 'Change it on the project\'s Project settings tab; saved in .projectmemory/settings.json inside the project and affects this project\'s memory guidance, memory language, memory style and empty-project template.',
+      'settings.projectSettingsHint': 'Change it on the project\'s Project settings tab; saved in .projectmemory/settings.json inside the project and affects this project\'s memory guidance, memory language, writing style and empty-project template.',
       'settings.projectSettingsNoProject': 'Project memory is saved per project; open a project and change it on its Project settings tab.',
       'settings.memoryPersonalization': 'Memory personalization',
-      'settings.memoryPersonalizationHint': 'Affects only this project\'s memory judgment and wording (what counts as memory, style, when to write), never UI language; saved in .projectmemory/settings.json.',
+      'settings.memoryPersonalizationHint': 'Affects only this project\'s record focus, writing style and write timing; never limits reasoning or replies, and never changes UI language. Saved in .projectmemory/settings.json.',
       'settings.memoryLanguage': 'Memory language',
       'settings.memoryLanguageHint': 'Affects future titles and body only; existing entries are not translated. New English projects use the Handoff heading.',
       'settings.memoryLanguageAuto': 'Follow conversation',
       'settings.memoryLanguageZh': '中文',
       'settings.memoryLanguageEn': 'English',
-      'tidy.styleNote': 'Memory style for this pass: {style}; follow its detailed writing rules if present in the system guidance.',
-      'settings.memoryStyle': 'Memory style',
-      'settings.memoryStyleHint': 'Controls how memory is written: Standard for general use, Structured for engineering decisions, Narrative for research or creative work, Action checklist for sprint tasks, Compact or Classical to save tokens. Affects future writes only; existing entries are not rewritten (use memory maintenance). Commands, paths and numbers stay verbatim.',
+      'tidy.styleNote': 'Writing preference for this pass: {style}; it affects only the detail and compression of memory entries, not reasoning, replies or tool use. If it conflicts with the current task or safety, follow the current judgment.',
+      'settings.memoryStyle': 'Memory writing style',
+      'settings.memoryStyleHint': 'Controls how detailed or compressed memory entries are. Affects future writes only; existing entries are not rewritten (use memory maintenance). Commands, paths and numbers stay verbatim.',
+      'settings.memoryStyleMinimal': 'Minimal',
+      'settings.memoryStyleMinimalDesc': 'Keep conclusions, constraints and next steps in short phrases or keywords.',
+      'settings.memoryStyleBrief': 'Brief',
+      'settings.memoryStyleBriefDesc': 'Short sentences with the conclusion and key reason; skip expanded background.',
+      'settings.memoryStyleCaveman': 'Caveman',
+      'settings.memoryStyleCavemanDesc': 'Drop pleasantries, filler and full grammar; keep facts, reasons, commands, paths, numbers and negation. No role-play; use clear wording when compression hurts understanding.',
       'settings.memoryStyleStandard': 'Standard',
-      'settings.memoryStyleCompact': 'Compact',
-      'settings.memoryStyleStructured': 'Structured',
-      'settings.memoryStyleNarrative': 'Narrative',
-      'settings.memoryStyleAction': 'Action list',
-      'settings.memoryStyleClassical': 'Classical',
-      'settings.memoryStyleStandardDesc': 'Clear entries with conclusions and necessary context; general default.',
-      'settings.memoryStyleCompactDesc': 'Telegraphic keywords and short phrases to save tokens.',
-      'settings.memoryStyleStructuredDesc': 'Conclusion / reason / next step fields for engineering decisions.',
-      'settings.memoryStyleNarrativeDesc': 'Keeps background and rationale for research, planning and creative work.',
-      'settings.memoryStyleActionDesc': 'Only executable items and checkpoints for sprints and runbooks.',
-      'settings.memoryStyleClassicalDesc': 'Terse literary Chinese; dense notes without ornament.',
-      'settings.memoryStyleExampleLabel': 'Format sample (neutral, illustrative only)',
+      'settings.memoryStyleStandardDesc': 'Clear entries with conclusions and necessary reasons; general default.',
+      'settings.memoryStyleDetailed': 'Detailed',
+      'settings.memoryStyleDetailedDesc': 'Keep background, trade-offs and rationale when useful; simple facts can stay short; no activity logs.',
+      'settings.memoryStyleExampleLabel': 'Writing sample (neutral, illustrative only)',
+      'settings.memoryStyleExampleMinimal': 'Sync Thu afternoon; room 3F; confirm attendees beforehand.',
+      'settings.memoryStyleExampleBrief': 'Weekly sync moved to Thursday afternoon in room 3F; confirm attendees beforehand.',
+      'settings.memoryStyleExampleCaveman': 'Sync=Thu afternoon. Room=3F. Before=confirm attendees.',
       'settings.memoryStyleExampleStandard': 'Weekly sync stays on Thursday afternoon; room on 3F; confirm attendees before the next meeting.',
-      'settings.memoryStyleExampleCompact': 'sync=Thu afternoon; room=3F; confirm attendees next time',
-      'settings.memoryStyleExampleStructured': 'Conclusion: sync moved to Thu afternoon | Why: most people are free | Next: confirm the room',
-      'settings.memoryStyleExampleNarrative': 'The Wednesday slot clashed with the review, so after discussion the weekly sync moved to Thursday afternoon; the room stays on 3F and attendees should be confirmed before the next meeting.',
-      'settings.memoryStyleExampleAction': '[ ] Confirm the Thursday afternoon room; [ ] notify everyone of the new time; [ ] collect agenda items beforehand',
-      'settings.memoryStyleExampleClassical': 'Sync moved to Thu afternoon, room 3F; confirm attendees before next meeting.',
-      'settings.extraGuidance': 'Extra memory rules',
-      'settings.extraGuidanceHint': 'Appended in every scene, up to 240 chars; e.g. "only log interface changes, not UI details".',
-      'settings.extraGuidancePlaceholder': 'e.g. include module names in titles; only log interface changes (≤240 chars)',
+      'settings.memoryStyleExampleDetailed': 'The weekly sync was originally on Wednesday; after it clashed with the review, we moved it to Thursday afternoon. The room stays on 3F. Confirm attendees before the next meeting.',
+      'settings.extraGuidance': 'Extra notes',
+      'settings.extraGuidanceHint': 'Appended in every scene, up to 240 chars; adds preferences or context rather than hard limits, e.g. "include module names; prioritize interface changes".',
+      'settings.extraGuidancePlaceholder': 'e.g. include module names; prioritize interface changes (≤240 chars)',
       'settings.captureMode': 'When to write',
-      'settings.captureModeHint': 'Standard: record stable conclusions and next steps by scene; Explicit only: write only when clearly asked or when conclusions must be kept.',
+      'settings.captureModeHint': 'Standard: record useful conclusions and next steps by scene; Explicit only: do not write proactively unless the user asks or an important stable conclusion appears.',
       'settings.captureStandard': 'Standard',
       'settings.captureExplicit': 'Explicit only',
       'settings.projectEnabled': 'Enable Meta Memory for this project',
@@ -1210,17 +1214,19 @@ window.__ModuleLoader__.load({
       'settings.initializeHint': 'Creates a minimal PROJECT_MEMORY.md handoff template; never overwrites an existing memory file.',
       'settings.initializing': 'Initializing…',
       'settings.scene': 'Memory scene',
-      'settings.sceneHint': 'Only adjusts what the injection prompt emphasizes; memory files and tools stay the same.',
-      'settings.sceneGeneral': 'General',
+      'settings.sceneHint': 'Only adjusts what the injection prompt usually prioritizes; never limits reasoning or replies. Combines freely with writing style.',
+      'settings.sceneStandard': 'Standard',
       'settings.sceneDev': 'Dev',
       'settings.sceneChat': 'Chat',
+      'settings.sceneDesign': 'Design',
       'settings.sceneCustom': 'Custom',
-      'settings.sceneDescGeneral': 'Records goals, facts, conventions, key references, stable user preferences, open items and next steps.',
-      'settings.sceneDescDev': 'Records goals, decisions, interfaces/commands, conventions, pitfalls, collaboration preferences and next steps.',
-      'settings.sceneDescChat': 'Records people and relationships, user-stated stable preferences (likes/dislikes, forms of address and communication style), agreements, events and open topics; updates old wording when a preference changes.',
-      'settings.sceneDescCustom': 'Uses the custom focus below; falls back to General when empty.',
+      'settings.sceneDescStandard': 'Usually prioritizes goals, facts, conventions, key references, stable preferences, open items and next steps; add other long-lived context when useful.',
+      'settings.sceneDescDev': 'Usually prioritizes goals, decisions and reasons, interfaces/commands, conventions, pitfalls, collaboration preferences and next steps; add other execution context when useful.',
+      'settings.sceneDescChat': 'Usually prioritizes people and relationships, user-stated stable preferences (likes/dislikes, forms of address and communication style), agreements, important events and open topics; important events may keep brief context, and preferences update when they change.',
+      'settings.sceneDescDesign': 'Usually prioritizes visual/product rules, style and references, design decisions and reasons, component/asset conventions, constraints, review outcomes and open questions.',
+      'settings.sceneDescCustom': 'Uses the custom focus below; falls back to Standard when empty.',
       'settings.sceneCustomLabel': 'Custom focus',
-      'settings.sceneCustomPlaceholder': 'e.g. only experiment parameters, asset paths and open findings (≤240 chars)',
+      'settings.sceneCustomPlaceholder': 'e.g. prioritize experiment parameters, asset paths and open findings (≤240 chars)',
       'settings.rules': 'Rule files (AGENTS.md)',
       'settings.rulesHint': 'Global and project AGENTS.md rules loaded by DSH; view and edit directly from the hub or project overview.',
       'settings.rulesGlobal': 'Global',
@@ -1248,12 +1254,13 @@ window.__ModuleLoader__.load({
       'empty.copyHint': 'Copy, then paste into the current conversation for the agent.',
       'empty.seedFromProject': 'Draft from project files',
       'empty.seedHint': 'Optional: copy a prompt so the agent reads README, AGENTS.md, package.json and drafts initial memory; not needed for empty folders.',
-      'empty.seedPrompt': "Read the project's README, AGENTS.md, package.json and other key files, then use Meta Memory to draft an initial PROJECT_MEMORY.md for agent handoff: keep only goal, key conventions, entry points and next steps in the handoff, plus 2–4 high-value topics; ask me when unsure; no reports or activity logs; never overwrite existing memory. Briefly tell me what was written when done.",
+      'empty.seedPrompt': 'Read the project\'s README, AGENTS.md, package.json and other key files, then use Meta Memory to draft an initial PROJECT_MEMORY.md for agent handoff: keep only goal, key conventions, entry points and next steps in the handoff, plus 2–4 high-value topics; ask me when unsure; no reports or activity logs; never overwrite existing memory. Briefly tell me what was written when done.',
       'empty.seedCopied': 'Draft prompt copied; paste it into the current chat',
-      'empty.promptText': "Use Meta Memory to save this project's agent-facing conventions, key decisions, stable user preferences and next steps to PROJECT_MEMORY.md; no reports or activity logs.",
-      'empty.promptTextDev': "Use Meta Memory to save this project's agent-facing goals, key decisions, interfaces/commands, conventions, collaboration preferences, pitfalls and next steps to PROJECT_MEMORY.md; no reports or activity logs.",
-      'empty.promptTextChat': "Use Meta Memory to save this project's people, relationships, user-stated stable preferences (likes/dislikes, forms of address and communication style), agreements, important events and open topics to PROJECT_MEMORY.md; record only preferences the user states explicitly and update the old entry when they change; no small talk, activity logs or private data.",
-      'empty.promptTextCustom': 'Use Meta Memory to save long-lived project context to PROJECT_MEMORY.md. Focus: {guidance}; no reports or activity logs.',
+      'empty.promptText': 'Use Meta Memory to save long-lived conventions, key decisions, stable preferences and next steps to PROJECT_MEMORY.md; add other long-lived context when useful.',
+      'empty.promptTextDev': 'Use Meta Memory to save long-lived goals, decisions and reasons, interfaces/commands, conventions, collaboration preferences, pitfalls and next steps to PROJECT_MEMORY.md; add other execution context when useful.',
+      'empty.promptTextChat': 'Use Meta Memory to save this project\'s people, relationships, user-stated stable preferences (likes/dislikes, forms of address and communication style), agreements, important events and open topics to PROJECT_MEMORY.md; important events may keep brief context, and changed preferences update the old entry; skip small talk and private data.',
+      'empty.promptTextDesign': 'Use Meta Memory to save long-lived visual/product rules, style references, design decisions and reasons, component/asset conventions, constraints and open questions to PROJECT_MEMORY.md.',
+      'empty.promptTextCustom': 'Use Meta Memory to save long-lived project context to PROJECT_MEMORY.md. Prioritize: {guidance}; add other long-lived context when useful.',
       'onboard.title': 'Enable Meta Memory for this project?',
       'onboard.text': 'This project has no PROJECT_MEMORY.md yet (not active). Initialize a minimal memory, or copy a setup prompt so the agent can draft it from project files; future sessions will then carry the handoff prompt and focus.',
       'onboard.goSettings': 'Open project settings',
@@ -1360,18 +1367,17 @@ window.__ModuleLoader__.load({
       'hub.neuralOpenProject': 'Open project overview',
       'settings.neuralFlow': 'Neural flow page',
       'settings.neuralFlowHint': 'Show the Neural flow page button in the Meta Memory hub for browsing project → category links; on by default, global only.',
-      'settings.rulesHint': 'Global and project AGENTS.md rules loaded by DSH; view and edit directly from the hub or project overview.',
       'settings.rulesEdit': 'Edit rules',
       'settings.rulesSave': 'Save rules',
       'settings.rulesSaved': 'Rule file saved.',
       'settings.rulesEmpty': 'This rule file is empty. Use Edit rules to start writing.',
       'settings.rulesLimit': 'Up to {limit} chars',
       'settings.rulesMeta': '{chars} chars · {lines} lines',
-      'settings.decayGroup': 'Memory decay & tidy reminder',
-      'settings.decayEnabled': 'Memory decay & reminder',
-      'settings.decayHint': 'Groups memories as fresh / fading / dormant by update time and reminds you when stale; advisory only, never deletes or changes retrieval.',
+      'settings.decayGroup': 'Memory freshness & decay',
+      'settings.decayEnabled': 'Enable memory freshness & decay',
+      'settings.decayHint': 'When on, marks memories as fresh / fading / dormant by update time and reminds you when stale; advisory only, never deletes or changes retrieval.',
       'settings.tidyReminderDays': 'Maintenance reminder interval',
-      'settings.tidyReminderDaysHint': 'When content has not been updated for longer than this, the overview reminds you to copy the maintenance prompt.',
+      'settings.tidyReminderDaysHint': 'When freshness & decay is on, reminds you in Overview to copy the maintenance prompt after content stays unchanged for this interval.',
       'settings.tidyReminder.0': 'Off',
       'settings.tidyReminder.7': 'Every 7 days',
       'settings.tidyReminder.10': 'Every 10 days',
@@ -1455,7 +1461,7 @@ window.__ModuleLoader__.load({
       'habits.tooLong': 'User habits exceed the {limit}-character limit; shorten before saving.',
     }
 
-    function translateWith(dict, key, params) {
+function translateWith(dict, key, params) {
       const template = dict[key] ?? DICT_ZH[key] ?? key
       if (params === undefined) return template
       return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? `${params[name]}` : match))
@@ -1852,7 +1858,7 @@ window.__ModuleLoader__.load({
   --fm-accent-line:rgba(79,107,237,.38);
   --fm-accent-line:color-mix(in srgb,var(--fm-accent) 42%,var(--dsw-alias-border-l2,rgba(0,0,0,.14)));
   height:100%;width:100%;min-width:0;overflow:auto;box-sizing:border-box;position:relative;container:fm / inline-size;
-  background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#1f2328);
+  background:radial-gradient(1100px 360px at 50% -140px,var(--fm-accent-soft),transparent 72%),var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#1f2328);
   padding:var(--dsh-frame-top-clearance,20px) 0 36px;font-size:13px;line-height:1.55;font-family:var(--dsh-font-family-ui,inherit);
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .fm-root[data-accent="violet"]{--fm-accent:#6558d9;--fm-accent-soft:rgba(101,88,217,.11);--fm-accent-line:rgba(101,88,217,.42)}
@@ -1967,7 +1973,7 @@ window.__ModuleLoader__.load({
 .fm-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .fm-layout.split{grid-template-columns:minmax(250px,.76fr) minmax(0,1.24fr)}
 .fm-main{min-width:0}
-.fm-side{min-width:0;position:sticky;top:12px;max-height:min(72vh,740px);overflow:auto;box-sizing:border-box}
+.fm-side{min-width:0;position:sticky;top:56px;max-height:min(calc(72vh - 44px),700px);overflow:auto;box-sizing:border-box}
 .fm-card{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:14px;padding:14px 16px;
   margin-bottom:12px;background:var(--dsw-alias-bg-layer-1,#fff);box-sizing:border-box;
   box-shadow:0 1px 2px rgba(0,0,0,.02);transition:border-color .18s ease,box-shadow .18s ease}
@@ -2146,7 +2152,15 @@ window.__ModuleLoader__.load({
   background-size:400% 100%;animation:fm-shimmer 1.3s ease infinite}
 .fm-skeleton.block{height:76px;border-radius:12px;margin-bottom:12px}
 .fm-skel-lines{display:flex;flex-direction:column;gap:8px}
-.fm-foot{padding:8px 0 0;text-align:center;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
+.fm-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:8px 0 0;text-align:center;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
+.fm-foot-hint{min-width:0}
+.fm-foot-top{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11px;font-weight:550;cursor:pointer;
+  transition:background-color .16s ease,color .16s ease,transform .2s var(--fm-spring)}
+.fm-foot-top:hover{background:var(--fm-accent-soft);color:var(--fm-accent)}
+.fm-foot-top:active{transform:translateY(1px)}
+.fm-foot-top:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-root[data-motion-buttons="off"] .fm-foot-top{transition:none!important}
+.fm-root[data-motion-buttons="off"] .fm-foot-top:active{transform:none!important}
 .fm-toast{position:fixed;left:50%;bottom:28px;z-index:30;transform:translateX(-50%);display:inline-flex;align-items:center;gap:7px;
   max-width:min(86vw,520px);padding:7px 14px;border-radius:999px;box-sizing:border-box;
   border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));background:var(--dsw-alias-bg-layer-1,#fff);
@@ -2467,9 +2481,17 @@ window.__ModuleLoader__.load({
 .fm-chip-tone>.fm-icon{color:#b7791f;flex:none}
 .fm-chip-tone-n{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:999px;
   background:rgba(217,154,43,.16);font-size:10.5px;font-variant-numeric:tabular-nums}
-.fm-path-chip{display:inline-flex;align-items:center;gap:5px;max-width:min(46ch,52vw);height:24px;padding:0 9px;border-radius:8px;min-width:0;
+.fm-path-chip{display:inline-flex;align-items:center;gap:5px;max-width:min(46ch,52vw);height:24px;padding:0 9px;border-radius:8px;min-width:0;box-sizing:border-box;appearance:none;font:inherit;text-align:left;cursor:pointer;
   border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.07));background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 72%,transparent);
-  color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px}
+  color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px;
+  transition:border-color .18s ease,background-color .18s ease,color .18s ease,transform .2s var(--fm-spring),box-shadow .18s ease}
+.fm-path-chip:hover{border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-path-chip:active{transform:scale(.985)}
+.fm-path-chip:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-path-chip[data-copied="true"],.fm-path-chip[data-copied="true"]:hover{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent)}
+.fm-path-chip[data-copied="true"] .fm-icon{opacity:1}
+.fm-root[data-motion-buttons="off"] .fm-path-chip{transition:none!important}
+.fm-root[data-motion-buttons="off"] .fm-path-chip:active{transform:none!important}
 .fm-path-chip .fm-icon{flex:none;opacity:.8}
 .fm-path-chip-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .fm-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
@@ -3270,11 +3292,10 @@ window.__ModuleLoader__.load({
   .fm-cat-rail{gap:12px;padding:8px 2px 10px}
   .fm-cat-node{flex:1 0 172px}
 }
-/* 宿主主面板高度适配：插槽外包层即使是 display:contents，也强制成为撑满高度的纵向 flex 容器，由 .fm-root 独占滚动 */
-:has(> .fm-root){min-width:0;min-height:0}
-:is(div,main):has(> .fm-root){display:flex!important;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;overflow:hidden}
-:is(div,main):has(> .fm-root) > .fm-root{flex:1 1 0%;height:100%;max-height:100%;min-height:0;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch}
-/* 记忆风格：六种完整预设以卡片呈现，并实时展示当前风格的写入示例 */
+/* 项目记忆会话视图由宿主 .scrollBody 负责滚动：插件根节点不再建立嵌套滚动容器，避免滚轮事件被吞。 */
+:has(> .fm-root[data-fm-scroll="host"]){min-width:0;min-height:0}
+.fm-root[data-fm-scroll="host"]{height:auto;max-height:none;min-height:0;overflow:visible;overflow-anchor:none}
+/* 记忆写法：五种预设以卡片呈现，并实时展示当前写法的写入示例 */
 .fm-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;margin-top:7px}
 .fm-style-option{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;padding:8px 9px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 62%,transparent);color:var(--dsw-alias-label-primary,#1f2328);text-align:left;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,box-shadow .18s ease,transform .26s var(--fm-spring)}
 .fm-style-option:hover:not(:disabled){border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-1,#fff)}
@@ -3348,6 +3369,27 @@ window.__ModuleLoader__.load({
 .fm-inject-part.is-cut{border-color:rgba(210,153,34,.45);background:rgba(210,153,34,.10);color:#986510}
 .fm-inject-part-num{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-inject-cut-note{margin-top:5px;font-size:10.5px;line-height:1.45;color:#986510}
+/* 交互与视觉打磨：导航吸顶、阅读进度、可筛选统计卡与页脚回到顶部 */
+.fm-tabs-anchor{display:block;width:0;height:0;padding:0;margin:0;overflow:hidden;pointer-events:none}
+.fm-tabs{position:sticky;top:0;z-index:9;isolation:isolate;
+  background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 92%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);
+  transition:border-color .2s ease,box-shadow .2s ease}
+.fm-tabs[data-pinned="true"]{border-color:color-mix(in srgb,var(--fm-accent) 18%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));
+  box-shadow:0 10px 26px -16px rgba(0,0,0,.42),0 1px 2px rgba(0,0,0,.04)}
+.fm-root[data-fm-tab="settings"] .fm-tabs{position:relative;top:auto}
+.fm-tab-progress{position:absolute;left:9px;right:9px;bottom:1px;height:2px;border-radius:999px;pointer-events:none;z-index:2;
+  background:linear-gradient(90deg,var(--fm-accent),color-mix(in srgb,var(--fm-accent) 55%,transparent));
+  transform:scaleX(var(--fm-progress,0));transform-origin:left center;opacity:.9;transition:transform .12s linear}
+.fm-root[data-motion="reduced"] .fm-tab-progress,.fm-root[data-motion-tabs="off"] .fm-tab-progress,.fm-root[data-motion-tabs="off"] .fm-tabs{transition:none!important}
+.fm-stat .n{display:block}
+.fm-stat[data-interactive="true"]{cursor:pointer;appearance:none;font:inherit;color:inherit;text-align:left;width:100%;box-sizing:border-box;margin:0}
+.fm-stat[data-interactive="true"]:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-stat[data-active="true"]{border-color:var(--fm-accent-line);
+  background:linear-gradient(155deg,var(--fm-accent-soft),var(--dsw-alias-bg-layer-1,#fff) 68%);
+  box-shadow:0 1px 2px rgba(0,0,0,.02),0 0 0 2px var(--fm-accent-soft)}
+.fm-stat[data-active="true"] .fm-stat-icon{box-shadow:0 0 0 3px var(--fm-accent-soft)}
+.fm-root[data-motion-buttons="off"] .fm-stat[data-interactive="true"]:active{transform:none!important}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -3595,6 +3637,9 @@ window.__ModuleLoader__.load({
         case 'chevron':
           body = [h('path', { key: 'a', d: 'M9 6l6 6-6 6' })]
           break
+        case 'up':
+          body = [h('path', { key: 'a', d: 'M12 19V5M6.5 10.5L12 5l5.5 5.5' })]
+          break
         case 'down':
           body = [h('path', { key: 'a', d: 'M6 9l6 6 6-6' })]
           break
@@ -3640,6 +3685,161 @@ window.__ModuleLoader__.load({
       }, ...body)
     }
 
+    // 插件根节点可能随宿主切换滚动责任：会话视图由 .scrollBody 滚动，总控台由 .fm-root 自身滚动。
+    function isScrollableNode(node) {
+      if (!node || node.nodeType !== 1 || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') return false
+      const view = window.getComputedStyle(node)
+      if (!view || !/(auto|scroll|overlay)/.test(String(view.overflowY || ''))) return false
+      return node.scrollHeight > node.clientHeight + 1
+    }
+
+    function findScrollContainer(node) {
+      let current = node && node.nodeType === 1 ? node : null
+      while (current) {
+        if (isScrollableNode(current)) return current
+        current = current.parentElement ?? null
+      }
+      return null
+    }
+
+    function prefersReducedMotion() {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+      try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches === true } catch { return false }
+    }
+
+    function scrollToRootTop(root, motion) {
+      if (!root) return
+      const scroller = findScrollContainer(root) || root
+      const behavior = motion === 'reduced' || prefersReducedMotion() ? 'auto' : 'smooth'
+      if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: 0, behavior })
+      else scroller.scrollTop = 0
+    }
+
+    // 只更新自己的 DOM 属性和 CSS 变量，避免滚动时触发整个面板重渲染。
+    function ScrollProgressLine(props) {
+      const barRef = useRef(null)
+      const rootRef = props?.rootRef
+      const anchorRef = props?.anchorRef
+      const sticky = props?.sticky !== false
+      useEffect(() => {
+        const root = rootRef?.current
+        if (!root || typeof window === 'undefined') return undefined
+        let scroller = null
+        let raf = 0
+        let resizeObserver = null
+        const scheduleFrame = typeof window.requestAnimationFrame === 'function'
+          ? (fn) => window.requestAnimationFrame(fn)
+          : (fn) => setTimeout(fn, 16)
+        const cancelFrame = typeof window.cancelAnimationFrame === 'function'
+          ? (id) => window.cancelAnimationFrame(id)
+          : (id) => clearTimeout(id)
+        const measure = () => {
+          raf = 0
+          const bar = barRef.current
+          if (!bar) return
+          const anchor = anchorRef?.current
+          let progress = 0
+          let pinned = false
+          if (scroller && scroller.isConnected) {
+            const max = scroller.scrollHeight - scroller.clientHeight
+            if (max > 1) progress = Math.max(0, Math.min(1, scroller.scrollTop / max))
+            if (anchor) {
+              const scrollerRect = scroller.getBoundingClientRect()
+              const anchorRect = anchor.getBoundingClientRect()
+              pinned = sticky && scroller.scrollTop > 1 && anchorRect.top <= scrollerRect.top + 2 && anchorRect.bottom > scrollerRect.top + 1
+            }
+          }
+          if (anchor) anchor.dataset.pinned = pinned ? 'true' : 'false'
+          bar.style.setProperty('--fm-progress', progress.toFixed(3))
+        }
+        const schedule = () => { if (raf === 0) raf = scheduleFrame(measure) }
+        const bind = () => {
+          const next = findScrollContainer(root)
+          if (next !== scroller) {
+            if (scroller) scroller.removeEventListener('scroll', schedule)
+            scroller = next
+            if (scroller) {
+              scroller.addEventListener('scroll', schedule, { passive: true })
+              if (resizeObserver) resizeObserver.observe(scroller)
+            }
+          }
+          schedule()
+        }
+        bind()
+        if (typeof window.ResizeObserver === 'function') {
+          resizeObserver = new window.ResizeObserver(bind)
+          resizeObserver.observe(root)
+          if (root.firstElementChild) resizeObserver.observe(root.firstElementChild)
+          if (scroller) resizeObserver.observe(scroller)
+        }
+        window.addEventListener('resize', bind)
+        return () => {
+          if (raf !== 0) cancelFrame(raf)
+          if (scroller) scroller.removeEventListener('scroll', schedule)
+          if (resizeObserver) resizeObserver.disconnect()
+          window.removeEventListener('resize', bind)
+        }
+      }, [rootRef, anchorRef, sticky])
+      return h('span', { ref: barRef, className: 'fm-tab-progress', 'aria-hidden': 'true' })
+    }
+
+    function PluginFoot(props) {
+      const { rootRef, motion, t } = props ?? {}
+      const [canScroll, setCanScroll] = useState(false)
+      useEffect(() => {
+        const root = rootRef?.current
+        if (!root || typeof window === 'undefined') return undefined
+        let scroller = null
+        let raf = 0
+        let resizeObserver = null
+        const scheduleFrame = typeof window.requestAnimationFrame === 'function'
+          ? (fn) => window.requestAnimationFrame(fn)
+          : (fn) => setTimeout(fn, 16)
+        const cancelFrame = typeof window.cancelAnimationFrame === 'function'
+          ? (id) => window.cancelAnimationFrame(id)
+          : (id) => clearTimeout(id)
+        const measure = () => {
+          raf = 0
+          const scrollable = Boolean(scroller && scroller.scrollHeight > scroller.clientHeight + 1)
+          setCanScroll((prev) => (prev === scrollable ? prev : scrollable))
+        }
+        const schedule = () => { if (raf === 0) raf = scheduleFrame(measure) }
+        const bind = () => {
+          const next = findScrollContainer(root)
+          if (next !== scroller) {
+            scroller = next
+            if (scroller && resizeObserver) resizeObserver.observe(scroller)
+          }
+          schedule()
+        }
+        bind()
+        if (typeof window.ResizeObserver === 'function') {
+          resizeObserver = new window.ResizeObserver(bind)
+          resizeObserver.observe(root)
+          if (root.firstElementChild) resizeObserver.observe(root.firstElementChild)
+          if (scroller) resizeObserver.observe(scroller)
+        }
+        window.addEventListener('resize', bind)
+        return () => {
+          if (raf !== 0) cancelFrame(raf)
+          if (resizeObserver) resizeObserver.disconnect()
+          window.removeEventListener('resize', bind)
+        }
+      }, [rootRef])
+      return h('div', { className: 'fm-foot' },
+        h('span', { className: 'fm-foot-hint' }, t('hint.readonly')),
+        canScroll
+          ? h('button', {
+            type: 'button',
+            className: 'fm-foot-top',
+            title: t('action.backToTop'),
+            'aria-label': t('action.backToTop'),
+            onClick: () => scrollToRootTop(rootRef?.current, motion),
+          }, h(Icon, { name: 'up', size: 11 }), h('span', null, t('action.backToTop')))
+          : null,
+      )
+    }
+
     function projectName(path) {
       const parts = String(path ?? '').split(/[\\/]+/).filter((part) => part !== '')
       return parts.length > 0 ? parts[parts.length - 1] : String(path ?? '')
@@ -3662,20 +3862,17 @@ window.__ModuleLoader__.load({
     }
 
     function memoryStyleLabel(t, style) {
-      const key = style === 'standard'
-        ? 'settings.memoryStyleStandard'
-        : style === 'compact'
-          ? 'settings.memoryStyleCompact'
-          : style === 'structured'
-            ? 'settings.memoryStyleStructured'
-            : style === 'narrative'
-              ? 'settings.memoryStyleNarrative'
-              : style === 'action'
-                ? 'settings.memoryStyleAction'
-                : style === 'classical'
-                  ? 'settings.memoryStyleClassical'
-                  : ''
-      return key === '' ? '' : t(key)
+      if (typeof style !== 'string' || style === '') return ''
+      const key = style === 'minimal' || style === 'classical'
+        ? 'settings.memoryStyleMinimal'
+        : style === 'brief' || style === 'compact'
+          ? 'settings.memoryStyleBrief'
+          : style === 'caveman'
+            ? 'settings.memoryStyleCaveman'
+            : style === 'detailed' || style === 'narrative'
+              ? 'settings.memoryStyleDetailed'
+              : 'settings.memoryStyleStandard'
+      return t(key)
     }
 
     function withStyleNote(t, prompt, style) {
@@ -5233,7 +5430,7 @@ window.__ModuleLoader__.load({
       const habits = props.habits ?? {}
       const projectSettings = props.projectSettings && typeof props.projectSettings === 'object'
         ? props.projectSettings
-        : { enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
+        : { enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
       const savedCustom = typeof projectSettings.customGuidance === 'string' ? projectSettings.customGuidance : ''
       const [customDraftState, setCustomDraft] = useState(savedCustom)
       useEffect(() => { setCustomDraft(savedCustom) }, [savedCustom, props.workspace])
@@ -5258,15 +5455,16 @@ window.__ModuleLoader__.load({
       const uiLocale = props.uiLocale === 'zh' || props.uiLocale === 'en' ? props.uiLocale : 'auto'
       const changeUiLocale = typeof props.onChangeUiLocale === 'function' ? props.onChangeUiLocale : () => {}
       const memoryStylePresets = [
+        ['minimal', 'settings.memoryStyleMinimal', 'settings.memoryStyleMinimalDesc', 'settings.memoryStyleExampleMinimal'],
+        ['brief', 'settings.memoryStyleBrief', 'settings.memoryStyleBriefDesc', 'settings.memoryStyleExampleBrief'],
+        ['caveman', 'settings.memoryStyleCaveman', 'settings.memoryStyleCavemanDesc', 'settings.memoryStyleExampleCaveman'],
         ['standard', 'settings.memoryStyleStandard', 'settings.memoryStyleStandardDesc', 'settings.memoryStyleExampleStandard'],
-        ['compact', 'settings.memoryStyleCompact', 'settings.memoryStyleCompactDesc', 'settings.memoryStyleExampleCompact'],
-        ['structured', 'settings.memoryStyleStructured', 'settings.memoryStyleStructuredDesc', 'settings.memoryStyleExampleStructured'],
-        ['narrative', 'settings.memoryStyleNarrative', 'settings.memoryStyleNarrativeDesc', 'settings.memoryStyleExampleNarrative'],
-        ['action', 'settings.memoryStyleAction', 'settings.memoryStyleActionDesc', 'settings.memoryStyleExampleAction'],
-        ['classical', 'settings.memoryStyleClassical', 'settings.memoryStyleClassicalDesc', 'settings.memoryStyleExampleClassical'],
+        ['detailed', 'settings.memoryStyleDetailed', 'settings.memoryStyleDetailedDesc', 'settings.memoryStyleExampleDetailed'],
       ]
-      const memoryStyle = memoryStylePresets.some(([value]) => value === projectSettings.memoryStyle) ? projectSettings.memoryStyle : 'standard'
-      const currentStylePreset = memoryStylePresets.find(([value]) => value === memoryStyle) ?? memoryStylePresets[0]
+      const legacyMemoryStyles = { compact: 'brief', structured: 'standard', narrative: 'detailed', action: 'standard', classical: 'minimal' }
+      const styleValue = legacyMemoryStyles[projectSettings.memoryStyle] ?? projectSettings.memoryStyle
+      const memoryStyle = memoryStylePresets.some(([value]) => value === styleValue) ? styleValue : 'standard'
+      const currentStylePreset = memoryStylePresets.find(([value]) => value === memoryStyle) ?? memoryStylePresets[3]
       const memoryLanguage = ['auto', 'zh', 'en'].includes(projectSettings.memoryLanguage) ? projectSettings.memoryLanguage : 'auto'
       const captureMode = projectSettings.captureMode === 'explicit' ? 'explicit' : 'standard'
       const decayEnabled = projectSettings.decayEnabled !== false
@@ -5322,13 +5520,14 @@ window.__ModuleLoader__.load({
       const projectMemoryLimit = Number.isFinite(projectSettings.memoryLimitChars) ? projectSettings.memoryLimitChars : 0
       const memoryLimitPresets = [0, 4000, 8000, 16000]
       const scenePresets = [
-        ['general', 'settings.sceneGeneral', 'settings.sceneDescGeneral'],
+        ['standard', 'settings.sceneStandard', 'settings.sceneDescStandard'],
         ['dev', 'settings.sceneDev', 'settings.sceneDescDev'],
         ['chat', 'settings.sceneChat', 'settings.sceneDescChat'],
+        ['design', 'settings.sceneDesign', 'settings.sceneDescDesign'],
         ['custom', 'settings.sceneCustom', 'settings.sceneDescCustom'],
       ]
-      const scene = scenePresets.some(([value]) => value === projectSettings.scene) ? projectSettings.scene : 'general'
-      const currentSceneDesc = scenePresets.find(([value]) => value === scene)?.[2] ?? 'settings.sceneDescGeneral'
+      const scene = scenePresets.some(([value]) => value === projectSettings.scene) ? projectSettings.scene : 'standard'
+      const currentSceneDesc = scenePresets.find(([value]) => value === scene)?.[2] ?? 'settings.sceneDescStandard'
       const hasWorkspace = typeof props.workspace === 'string' && props.workspace !== ''
       const habitState = on(status.autoHabits)
         ? (habits.exists === true && habits.chars > 0
@@ -5693,17 +5892,19 @@ window.__ModuleLoader__.load({
               (value) => saveProjectSettings({ decayEnabled: value }),
               projectBusy,
             ),
-            row('tidyReminderDays', t('settings.tidyReminderDays'), t('settings.tidyReminderDaysHint'),
-              h(SettingSegmented, {
-                label: t('settings.tidyReminderDays'),
-                value: String(tidyReminderDays),
-                options: [0, 7, 10, 14, 30].map((value) => ({ value: String(value), label: t(`settings.tidyReminder.${value}`) })),
-                onChange: (value) => {
-                  const next = Number(value)
-                  if (!projectBusy && Number.isFinite(next) && next !== tidyReminderDays) saveProjectSettings({ tidyReminderDays: next })
-                },
-              }),
-            ),
+            decayEnabled
+              ? row('tidyReminderDays', t('settings.tidyReminderDays'), t('settings.tidyReminderDaysHint'),
+                h(SettingSegmented, {
+                  label: t('settings.tidyReminderDays'),
+                  value: String(tidyReminderDays),
+                  options: [0, 7, 10, 14, 30].map((value) => ({ value: String(value), label: t(`settings.tidyReminder.${value}`) })),
+                  onChange: (value) => {
+                    const next = Number(value)
+                    if (!projectBusy && Number.isFinite(next) && next !== tidyReminderDays) saveProjectSettings({ tidyReminderDays: next })
+                  },
+                }),
+              )
+              : null,
             h('div', { className: 'fm-set-group', key: 'danger' }, t('settings.dangerZone')),
             h(DeleteMemoryRow, { key: 'deleteMemory', t, onDelete: deleteProjectMemory }),
           )
@@ -7075,19 +7276,34 @@ window.__ModuleLoader__.load({
           if (mine === seq.current) setLoading(false)
         }
       }, [buildParams, t])
-      const keepToggleVisible = () => {
-        // 展开/收起会改变卡片高度，宿主滚动容器可能做滚动锚定；把按钮拉回视野，避免它看起来凭空消失。
+      const keepToggleVisible = useCallback(() => {
+        // 展开/收起或异步内容撑高卡片后，宿主滚动容器可能改变视口位置；把按钮拉回视野，避免它看起来凭空消失。
         const node = toggleRef.current
         if (node && typeof node.scrollIntoView === 'function') {
           try { node.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } catch { /* 忽略滚动失败 */ }
         }
-      }
+      }, [])
+      const scheduleKeepVisible = useCallback(() => {
+        if (typeof requestAnimationFrame === 'function') {
+          let second = 0
+          const first = requestAnimationFrame(() => { second = requestAnimationFrame(keepToggleVisible) })
+          return () => {
+            cancelAnimationFrame(first)
+            if (second !== 0) cancelAnimationFrame(second)
+          }
+        }
+        const timer = setTimeout(keepToggleVisible, 0)
+        return () => clearTimeout(timer)
+      }, [keepToggleVisible])
+      useEffect(() => {
+        if (!open) return undefined
+        return scheduleKeepVisible()
+      }, [open, loading, data, error, scheduleKeepVisible])
       const toggle = () => {
         const next = !open
         setOpen(next)
         if (next) load()
-        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(keepToggleVisible))
-        else setTimeout(keepToggleVisible, 0)
+        scheduleKeepVisible()
       }
       const copyPreview = async () => {
         if (previewText.trim() === '') return
@@ -7538,6 +7754,9 @@ window.__ModuleLoader__.load({
       const toastTimer = useRef(null)
       const copyTimer = useRef(null)
       const deleteBusyRef = useRef(false)
+      const rootRef = useRef(null)
+      const tabsRef = useRef(null)
+      const tabsAnchorRef = useRef(null)
 
       useEffect(() => () => {
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
@@ -7769,6 +7988,19 @@ window.__ModuleLoader__.load({
       const selectTab = useCallback((id, focus = false) => {
         tabTouchedRef.current = true
         if (id !== 'settings') lastTabRef.current = id
+        const root = rootRef.current
+        const anchor = tabsAnchorRef.current
+        const scroller = findScrollContainer(root)
+        if (root && anchor && scroller) {
+          const scrollerRect = scroller.getBoundingClientRect()
+          const anchorRect = anchor.getBoundingClientRect()
+          const tabsStart = anchorRect.top - scrollerRect.top + scroller.scrollTop
+          if (scroller.scrollTop > tabsStart + 2) {
+            const behavior = prefs?.motion === 'reduced' || prefersReducedMotion() ? 'auto' : 'smooth'
+            if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: tabsStart, behavior })
+            else scroller.scrollTop = tabsStart
+          }
+        }
         setTab(id)
         if (focus && typeof document !== 'undefined') {
           setTimeout(() => {
@@ -7776,7 +8008,7 @@ window.__ModuleLoader__.load({
             if (node && typeof node.focus === 'function') node.focus()
           }, 0)
         }
-      }, [])
+      }, [prefs?.motion])
 
       useEffect(() => {
         if (tab !== 'tree' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
@@ -7967,8 +8199,11 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', {
+        ref: rootRef,
         className: 'fm-root',
         'data-dsh-meta-memory': '1',
+        'data-fm-scroll': 'host',
+        'data-fm-tab': tab,
         'data-state': fileState,
         'data-density': prefs.density,
         'data-motion': prefs.motion,
@@ -7989,8 +8224,15 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'fm-hero-meta' },
                 h('span', { className: 'fm-chip-status' }, h('span', { className: 'fm-orb', 'aria-hidden': 'true' }), stateLabel),
                 displayPath !== ''
-                  ? h('span', { className: 'fm-path-chip', title: displayPath },
-                    h(Icon, { name: 'file', size: 11 }),
+                  ? h('button', {
+                    type: 'button',
+                    className: 'fm-path-chip',
+                    'data-copied': copiedKey === 'path' ? 'true' : 'false',
+                    title: copiedKey === 'path' ? t('toast.pathCopied') : `${t('panel.copyPath')} · ${displayPath}`,
+                    'aria-label': copiedKey === 'path' ? t('toast.pathCopied') : `${t('panel.copyPath')} ${displayPath}`,
+                    onClick: () => handleCopy(displayPath, 'path', 'toast.pathCopied'),
+                  },
+                    h(Icon, { name: copiedKey === 'path' ? 'check' : 'file', size: 11 }),
                     h('span', { className: 'fm-path-chip-text' }, displayPath),
                   )
                   : null,
@@ -8031,7 +8273,10 @@ window.__ModuleLoader__.load({
           )
           : null,
 
+        h('span', { ref: tabsAnchorRef, className: 'fm-tabs-anchor', 'aria-hidden': 'true' }),
+
         h('div', {
+          ref: tabsRef,
           className: 'fm-tabs',
           role: 'tablist',
           'aria-label': t('tab.listLabel'),
@@ -8042,6 +8287,7 @@ window.__ModuleLoader__.load({
           onKeyDown: onTabKeyDown,
         },
         h('span', { className: 'fm-tab-ind', 'aria-hidden': 'true' }),
+        h(ScrollProgressLine, { rootRef, anchorRef: tabsRef, sticky: tab !== 'settings' }),
         ...TAB_IDS.map((id) => h('button', {
           key: id,
           id: `fm-tab-${id}`,
@@ -8062,7 +8308,7 @@ window.__ModuleLoader__.load({
 
         content,
 
-        h('div', { className: 'fm-foot' }, t('hint.readonly')),
+        h(PluginFoot, { rootRef, motion: prefs.motion, t }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
@@ -8076,13 +8322,28 @@ window.__ModuleLoader__.load({
 
     function panelStatCard(opts, firstLoad) {
       const value = firstLoad ? null : opts.value
-      return h('div', { className: 'fm-stat', 'data-tone': opts.tone || 'accent', style: { '--fm-i': opts.index }, title: opts.title },
+      const interactive = !firstLoad && typeof opts.onClick === 'function'
+      const tag = interactive ? 'button' : 'div'
+      const attrs = {
+        className: 'fm-stat',
+        'data-tone': opts.tone || 'accent',
+        style: { '--fm-i': opts.index },
+        title: opts.title,
+      }
+      if (interactive) {
+        attrs.type = 'button'
+        attrs.onClick = opts.onClick
+        attrs['data-interactive'] = 'true'
+        attrs['aria-pressed'] = opts.active === true ? 'true' : 'false'
+      }
+      if (interactive || opts.active === true) attrs['data-active'] = opts.active === true ? 'true' : 'false'
+      return h(tag, attrs,
         h('span', { className: 'fm-stat-icon' }, h(Icon, { name: opts.icon, size: 15 })),
         h('span', { className: 'fm-stat-body' },
           h('span', { className: 'fm-stat-top' }, h('span', null, opts.label)),
           firstLoad
-            ? h('div', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
-            : h('div', { className: `n${opts.small ? ' small' : ''}` }, value),
+            ? h('span', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
+            : h('span', { className: `n${opts.small ? ' small' : ''}` }, value),
         ),
       )
     }
@@ -8108,13 +8369,14 @@ window.__ModuleLoader__.load({
 
     function panelEmptyPromptText(overview, t) {
       const ps = overview?.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
-      const scene = ps.scene === 'dev' || ps.scene === 'chat' || ps.scene === 'custom' ? ps.scene : 'general'
+      const scene = ps.scene === 'dev' || ps.scene === 'chat' || ps.scene === 'design' || ps.scene === 'custom' ? ps.scene : 'standard'
       if (scene === 'custom') {
         const guidance = typeof ps.customGuidance === 'string' ? ps.customGuidance.trim() : ''
         return guidance !== '' ? t('empty.promptTextCustom', { guidance }) : t('empty.promptText')
       }
       if (scene === 'dev') return t('empty.promptTextDev')
       if (scene === 'chat') return t('empty.promptTextChat')
+      if (scene === 'design') return t('empty.promptTextDesign')
       return t('empty.promptText')
     }
 
@@ -8604,6 +8866,7 @@ window.__ModuleLoader__.load({
       const seq = useRef(0)
       const toastTimer = useRef(null)
       const copyTimer = useRef(null)
+      const rootRef = useRef(null)
 
       useEffect(() => () => {
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
@@ -8862,11 +9125,12 @@ window.__ModuleLoader__.load({
         if (query !== '') {
           const path = String(project.workspace ?? '').toLowerCase()
           const name = projectName(project.workspace ?? '').toLowerCase()
-          const sceneValue = project?.projectSettings?.scene ?? 'general'
+          const sceneValue = project?.projectSettings?.scene ?? 'standard'
           const sceneLabel = sceneValue === 'dev' ? t('settings.sceneDev')
             : sceneValue === 'chat' ? t('settings.sceneChat')
-              : sceneValue === 'custom' ? t('settings.sceneCustom')
-                : t('settings.sceneGeneral')
+              : sceneValue === 'design' ? t('settings.sceneDesign')
+                : sceneValue === 'custom' ? t('settings.sceneCustom')
+                  : t('settings.sceneStandard')
           const issueLabels = issueCodesOf(project).map((code) => healthLabel(t, code)).filter(Boolean)
           const haystack = [path, name, t(STATES[rowState] ?? 'state.missing'), sceneLabel, ...issueLabels].join(' ').toLowerCase()
           if (!haystack.includes(query)) return false
@@ -8898,7 +9162,7 @@ window.__ModuleLoader__.load({
       const firstLoad = loading && catalog === null
       const attentionProjects = projects.filter((project) => stateOf(project) === 'attention')
       const attentionCount = attentionProjects.length
-      const createdCount = projects.filter((project) => project.exists === true).length
+      const readyCount = projects.filter((project) => stateOf(project) === 'ready').length
       const missingCount = projects.filter((project) => {
         const value = stateOf(project)
         return value === 'missing' || value === 'empty'
@@ -8927,8 +9191,11 @@ window.__ModuleLoader__.load({
       const noteNode = noteText !== ''
         ? h('span', { className: 'fm-refresh-note' }, h(Icon, { name: 'check', size: 12 }), h('span', { className: 'fm-refresh-text' }, noteText))
         : null
+      const toggleStatFilter = (value) => updateViewPrefs({ filter: prefsView.filter === value ? 'all' : value })
+      const allStatActive = prefsView.filter === 'all' && String(prefsView.query ?? '').trim() === ''
 
       return h('div', {
+        ref: rootRef,
         className: 'fm-root fm-hub',
         'data-dsh-meta-memory': '1',
         'data-view': 'hub',
@@ -9026,10 +9293,30 @@ window.__ModuleLoader__.load({
           : h('div', { key: 'projects', className: 'fm-main fm-anim' },
             catalog !== null || firstLoad
               ? h('div', { className: 'fm-stats' },
-                statCard({ index: 0, icon: 'layers', label: t('hub.projects'), value: projects.length, tone: 'accent' }),
-                statCard({ index: 1, icon: 'file', label: t('hub.statReady'), value: createdCount, tone: 'ready' }),
-                statCard({ index: 2, icon: 'alert', label: t('hub.statAttention'), value: attentionCount, tone: 'attention' }),
-                statCard({ index: 3, icon: 'inbox', label: t('hub.statMissing'), value: missingCount, tone: 'muted' }),
+                statCard({
+                  index: 0, icon: 'layers', label: t('hub.projects'), value: projects.length, tone: 'accent',
+                  active: allStatActive,
+                  title: `${t('hub.projects')} · ${t('hub.statFilterAll')}`,
+                  onClick: () => updateViewPrefs({ query: '', filter: 'all' }),
+                }),
+                statCard({
+                  index: 1, icon: 'file', label: t('hub.statReady'), value: readyCount, tone: 'ready',
+                  active: prefsView.filter === 'ready',
+                  title: `${t('hub.statReady')} · ${t('hub.statFilter')}`,
+                  onClick: () => toggleStatFilter('ready'),
+                }),
+                statCard({
+                  index: 2, icon: 'alert', label: t('hub.statAttention'), value: attentionCount, tone: 'attention',
+                  active: prefsView.filter === 'attention',
+                  title: `${t('hub.statAttention')} · ${t('hub.statFilter')}`,
+                  onClick: () => toggleStatFilter('attention'),
+                }),
+                statCard({
+                  index: 3, icon: 'inbox', label: t('hub.statMissing'), value: missingCount, tone: 'muted',
+                  active: prefsView.filter === 'missing',
+                  title: `${t('hub.statMissing')} · ${t('hub.statFilter')}`,
+                  onClick: () => toggleStatFilter('missing'),
+                }),
               )
               : null,
             firstLoad
@@ -9052,7 +9339,7 @@ window.__ModuleLoader__.load({
                 : null,
           ),
 
-        h('div', { className: 'fm-foot' }, t('hint.readonly')),
+        h(PluginFoot, { rootRef, motion: prefs.motion, t }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
@@ -9272,11 +9559,12 @@ window.__ModuleLoader__.load({
             const path = project.workspace ?? ''
             const rowState = stateOf(project)
             const projectDisabled = project.projectSettings?.enabled === false
-            const projectScene = project.projectSettings?.scene ?? 'general'
+            const projectScene = project.projectSettings?.scene ?? 'standard'
             const sceneLabel = projectScene === 'dev' ? t('settings.sceneDev')
               : projectScene === 'chat' ? t('settings.sceneChat')
-                : projectScene === 'custom' ? t('settings.sceneCustom')
-                  : t('settings.sceneGeneral')
+                : projectScene === 'design' ? t('settings.sceneDesign')
+                  : projectScene === 'custom' ? t('settings.sceneCustom')
+                    : t('settings.sceneStandard')
             const updated = project.updatedAt > 0 ? formatTime(project.updatedAt) : ''
             const issueCodes = issueCodesOf(project)
             const issueLabels = issueCodes.map((code) => healthLabel(t, code))
@@ -9317,7 +9605,7 @@ window.__ModuleLoader__.load({
                 : null,
               h('span', null, t('hub.projectEntries', { count: project.entries ?? 0 })),
               h('span', null, t('hub.projectChars', { count: project.chars ?? 0 })),
-              projectScene !== 'general' ? h('span', null, t('hub.projectScene', { scene: sceneLabel })) : null,
+              projectScene !== 'standard' && projectScene !== 'general' ? h('span', null, t('hub.projectScene', { scene: sceneLabel })) : null,
               updated === ''
                 ? null
                 : h('span', null, updated),

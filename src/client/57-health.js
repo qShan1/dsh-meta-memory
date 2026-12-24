@@ -228,19 +228,34 @@
           if (mine === seq.current) setLoading(false)
         }
       }, [buildParams, t])
-      const keepToggleVisible = () => {
-        // 展开/收起会改变卡片高度，宿主滚动容器可能做滚动锚定；把按钮拉回视野，避免它看起来凭空消失。
+      const keepToggleVisible = useCallback(() => {
+        // 展开/收起或异步内容撑高卡片后，宿主滚动容器可能改变视口位置；把按钮拉回视野，避免它看起来凭空消失。
         const node = toggleRef.current
         if (node && typeof node.scrollIntoView === 'function') {
           try { node.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } catch { /* 忽略滚动失败 */ }
         }
-      }
+      }, [])
+      const scheduleKeepVisible = useCallback(() => {
+        if (typeof requestAnimationFrame === 'function') {
+          let second = 0
+          const first = requestAnimationFrame(() => { second = requestAnimationFrame(keepToggleVisible) })
+          return () => {
+            cancelAnimationFrame(first)
+            if (second !== 0) cancelAnimationFrame(second)
+          }
+        }
+        const timer = setTimeout(keepToggleVisible, 0)
+        return () => clearTimeout(timer)
+      }, [keepToggleVisible])
+      useEffect(() => {
+        if (!open) return undefined
+        return scheduleKeepVisible()
+      }, [open, loading, data, error, scheduleKeepVisible])
       const toggle = () => {
         const next = !open
         setOpen(next)
         if (next) load()
-        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(keepToggleVisible))
-        else setTimeout(keepToggleVisible, 0)
+        scheduleKeepVisible()
       }
       const copyPreview = async () => {
         if (previewText.trim() === '') return

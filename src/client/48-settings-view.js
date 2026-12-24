@@ -27,7 +27,7 @@
       const habits = props.habits ?? {}
       const projectSettings = props.projectSettings && typeof props.projectSettings === 'object'
         ? props.projectSettings
-        : { enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
+        : { enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
       const savedCustom = typeof projectSettings.customGuidance === 'string' ? projectSettings.customGuidance : ''
       const [customDraftState, setCustomDraft] = useState(savedCustom)
       useEffect(() => { setCustomDraft(savedCustom) }, [savedCustom, props.workspace])
@@ -52,15 +52,16 @@
       const uiLocale = props.uiLocale === 'zh' || props.uiLocale === 'en' ? props.uiLocale : 'auto'
       const changeUiLocale = typeof props.onChangeUiLocale === 'function' ? props.onChangeUiLocale : () => {}
       const memoryStylePresets = [
+        ['minimal', 'settings.memoryStyleMinimal', 'settings.memoryStyleMinimalDesc', 'settings.memoryStyleExampleMinimal'],
+        ['brief', 'settings.memoryStyleBrief', 'settings.memoryStyleBriefDesc', 'settings.memoryStyleExampleBrief'],
+        ['caveman', 'settings.memoryStyleCaveman', 'settings.memoryStyleCavemanDesc', 'settings.memoryStyleExampleCaveman'],
         ['standard', 'settings.memoryStyleStandard', 'settings.memoryStyleStandardDesc', 'settings.memoryStyleExampleStandard'],
-        ['compact', 'settings.memoryStyleCompact', 'settings.memoryStyleCompactDesc', 'settings.memoryStyleExampleCompact'],
-        ['structured', 'settings.memoryStyleStructured', 'settings.memoryStyleStructuredDesc', 'settings.memoryStyleExampleStructured'],
-        ['narrative', 'settings.memoryStyleNarrative', 'settings.memoryStyleNarrativeDesc', 'settings.memoryStyleExampleNarrative'],
-        ['action', 'settings.memoryStyleAction', 'settings.memoryStyleActionDesc', 'settings.memoryStyleExampleAction'],
-        ['classical', 'settings.memoryStyleClassical', 'settings.memoryStyleClassicalDesc', 'settings.memoryStyleExampleClassical'],
+        ['detailed', 'settings.memoryStyleDetailed', 'settings.memoryStyleDetailedDesc', 'settings.memoryStyleExampleDetailed'],
       ]
-      const memoryStyle = memoryStylePresets.some(([value]) => value === projectSettings.memoryStyle) ? projectSettings.memoryStyle : 'standard'
-      const currentStylePreset = memoryStylePresets.find(([value]) => value === memoryStyle) ?? memoryStylePresets[0]
+      const legacyMemoryStyles = { compact: 'brief', structured: 'standard', narrative: 'detailed', action: 'standard', classical: 'minimal' }
+      const styleValue = legacyMemoryStyles[projectSettings.memoryStyle] ?? projectSettings.memoryStyle
+      const memoryStyle = memoryStylePresets.some(([value]) => value === styleValue) ? styleValue : 'standard'
+      const currentStylePreset = memoryStylePresets.find(([value]) => value === memoryStyle) ?? memoryStylePresets[3]
       const memoryLanguage = ['auto', 'zh', 'en'].includes(projectSettings.memoryLanguage) ? projectSettings.memoryLanguage : 'auto'
       const captureMode = projectSettings.captureMode === 'explicit' ? 'explicit' : 'standard'
       const decayEnabled = projectSettings.decayEnabled !== false
@@ -116,13 +117,14 @@
       const projectMemoryLimit = Number.isFinite(projectSettings.memoryLimitChars) ? projectSettings.memoryLimitChars : 0
       const memoryLimitPresets = [0, 4000, 8000, 16000]
       const scenePresets = [
-        ['general', 'settings.sceneGeneral', 'settings.sceneDescGeneral'],
+        ['standard', 'settings.sceneStandard', 'settings.sceneDescStandard'],
         ['dev', 'settings.sceneDev', 'settings.sceneDescDev'],
         ['chat', 'settings.sceneChat', 'settings.sceneDescChat'],
+        ['design', 'settings.sceneDesign', 'settings.sceneDescDesign'],
         ['custom', 'settings.sceneCustom', 'settings.sceneDescCustom'],
       ]
-      const scene = scenePresets.some(([value]) => value === projectSettings.scene) ? projectSettings.scene : 'general'
-      const currentSceneDesc = scenePresets.find(([value]) => value === scene)?.[2] ?? 'settings.sceneDescGeneral'
+      const scene = scenePresets.some(([value]) => value === projectSettings.scene) ? projectSettings.scene : 'standard'
+      const currentSceneDesc = scenePresets.find(([value]) => value === scene)?.[2] ?? 'settings.sceneDescStandard'
       const hasWorkspace = typeof props.workspace === 'string' && props.workspace !== ''
       const habitState = on(status.autoHabits)
         ? (habits.exists === true && habits.chars > 0
@@ -487,17 +489,19 @@
               (value) => saveProjectSettings({ decayEnabled: value }),
               projectBusy,
             ),
-            row('tidyReminderDays', t('settings.tidyReminderDays'), t('settings.tidyReminderDaysHint'),
-              h(SettingSegmented, {
-                label: t('settings.tidyReminderDays'),
-                value: String(tidyReminderDays),
-                options: [0, 7, 10, 14, 30].map((value) => ({ value: String(value), label: t(`settings.tidyReminder.${value}`) })),
-                onChange: (value) => {
-                  const next = Number(value)
-                  if (!projectBusy && Number.isFinite(next) && next !== tidyReminderDays) saveProjectSettings({ tidyReminderDays: next })
-                },
-              }),
-            ),
+            decayEnabled
+              ? row('tidyReminderDays', t('settings.tidyReminderDays'), t('settings.tidyReminderDaysHint'),
+                h(SettingSegmented, {
+                  label: t('settings.tidyReminderDays'),
+                  value: String(tidyReminderDays),
+                  options: [0, 7, 10, 14, 30].map((value) => ({ value: String(value), label: t(`settings.tidyReminder.${value}`) })),
+                  onChange: (value) => {
+                    const next = Number(value)
+                    if (!projectBusy && Number.isFinite(next) && next !== tidyReminderDays) saveProjectSettings({ tidyReminderDays: next })
+                  },
+                }),
+              )
+              : null,
             h('div', { className: 'fm-set-group', key: 'danger' }, t('settings.dangerZone')),
             h(DeleteMemoryRow, { key: 'deleteMemory', t, onDelete: deleteProjectMemory }),
           )

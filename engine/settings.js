@@ -257,7 +257,7 @@ function settingsSummary(settings) {
     `- memoryLimitChars（记忆维护上限，超过即记为记忆债务；0=不限制，默认 0；可改）: ${settings.memoryLimitChars === 0 ? '0（不限制）' : settings.memoryLimitChars}`,
     `- subagentMode（子智能体记忆策略 readonly/off/inherit，默认 readonly；可改）: ${settings.subagentMode}`,
     `- httpApi（面板接口；只读，修改需在 DSH 插件设置中操作并重载）: ${mark(settings.httpApi)}`,
-    '说明：项目级的记忆场景、记忆语言、记忆风格（标准/极简/结构化/叙事/行动清单/文言极简）、补充规则、写入时机，以及项目自己的习惯开关、会话中自动更新与维护上限保存在项目内的 .projectmemory/settings.json；项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与全局用户习惯分开。自动更新采用写入时就地净化，全局维护只在记忆债务（超上限、重复、汇报式或过长等）累积并满足新增写入与冷却条件时提示一次；维护元数据保存在 .projectmemory/maintenance.json，不是记忆事实源。记忆边界由提示词统一约束：只记事实/决策/偏好/约束/任务五类稳定信息，不记代码、文档、规则、汇报或流水账。元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
+    '说明：项目级的记忆场景、记忆语言、记忆写法（极简/简/穴居人/标准/详细）、补充说明、写入时机与新鲜度/维护选项保存在项目内的 .projectmemory/settings.json；场景决定通常关注什么重点，写法决定记忆正文的详略与压缩方式，两者独立组合，只影响后续写入的提示，不限制思考、回答或工具使用，也不自动改写已有记忆。通常优先记录事实/决策/偏好/约束/任务等长期有用信息，可按需要补充其他长期信息，不写代码、文档、规则、过程汇报或一次性内容；写入时可用类型与适用条件标注，读取时先判断是否适用。自动更新是会话中的写入与维护提示，不是后台任务；维护元数据保存在 .projectmemory/maintenance.json，不是记忆事实源。项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与全局用户习惯分开。元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
   ].join('\n')
 }
 

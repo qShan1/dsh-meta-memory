@@ -1,25 +1,48 @@
-// 记忆场景预设：同一套 Markdown 记忆与工具，按项目场景调整注入提示的记录重点。
+// 记忆场景与写法预设：同一套 Markdown 记忆与工具，按项目偏好调整注入提示的关注重点和记忆正文的详略。
+// 场景回答“通常记什么重点”，写法回答“记忆正文写多细、怎么压缩”，两者独立组合，都不限制智能体思考、回答或调用工具。
 
-export const SCENES = Object.freeze(['general', 'dev', 'chat', 'custom'])
-export const DEFAULT_SCENE = 'general'
+export const SCENES = Object.freeze(['standard', 'dev', 'chat', 'design', 'custom'])
+export const DEFAULT_SCENE = 'standard'
 export const CUSTOM_GUIDANCE_LIMIT = 240
 export const EXTRA_GUIDANCE_LIMIT = 240
 export const MEMORY_LANGUAGES = Object.freeze(['auto', 'zh', 'en'])
 export const DEFAULT_MEMORY_LANGUAGE = 'auto'
 export const CAPTURE_MODES = Object.freeze(['standard', 'explicit'])
 export const DEFAULT_CAPTURE_MODE = 'standard'
-// 记忆风格是完整预设：同时决定条目的结构、密度与语气，不只是换一种文风。
-export const MEMORY_STYLES = Object.freeze(['standard', 'compact', 'structured', 'narrative', 'action', 'classical'])
+// 写法只影响写入记忆的正文，不改变事实源、分类体系或工具行为。
+export const MEMORY_STYLES = Object.freeze(['minimal', 'brief', 'caveman', 'standard', 'detailed'])
 export const DEFAULT_MEMORY_STYLE = 'standard'
 
+// 兼容旧版项目设置：旧值读取时平滑映射到新预设，避免已有项目设置读坏。
+const SCENE_ALIASES = Object.freeze({
+  general: 'standard',
+})
+const STYLE_ALIASES = Object.freeze({
+  standard: 'standard',
+  compact: 'brief',
+  structured: 'standard',
+  narrative: 'detailed',
+  action: 'standard',
+  classical: 'minimal',
+})
+
 const GUIDANCE = {
-  general: '只记面向智能体的目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步，不写汇报、流水账或历史',
-  dev: '只记面向智能体执行的目标、决策、接口/命令、约定、坑、协作偏好与下一步，不写汇报、流水账或历史',
-  chat: '只记人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件、未完成话题与下一步，不写寒暄、流水账或隐私',
+  standard: '通常优先关注面向智能体的目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步',
+  dev: '通常优先关注面向智能体执行的目标、决策及原因、接口/命令、约定、坑、协作偏好与下一步；可按需要补充其他执行相关信息',
+  chat: '通常优先关注人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件、未完成话题与下一步；重要事件可保留简短来龙去脉，偏好变化时以用户最新明确说法为准',
+  design: '通常优先关注视觉与产品规则、风格与参考、设计决策及原因、组件/资产规范、限制条件、评审结论、待确认项与下一步；可按需要保留参考来源或理由',
+}
+
+const STYLE_INSTRUCTIONS = {
+  minimal: '记忆写法偏好（仅影响记忆正文的详略和压缩，不限制思考、回答或工具使用）：极简。优先只留结论、约束和下一步，可用短句或关键词；命令、路径、数字原样保留，不为压缩制造歧义',
+  brief: '记忆写法偏好（仅影响记忆正文的详略和压缩，不限制思考、回答或工具使用）：简。用短句写清结论和关键原因，省略展开背景；命令、路径、数字原样保留',
+  caveman: '记忆写法偏好（仅影响记忆正文的详略和压缩，不限制思考、回答或工具使用）：穴居人式压缩。可省去客套、语气词、可省虚词和完整句法，允许短句或碎片；保留事实、原因、命令、路径、数字、技术术语和否定词；不做角色扮演，不编造缩写，压缩影响理解或安全时改用清晰表达',
+  detailed: '记忆写法偏好（仅影响记忆正文的详略和压缩，不限制思考、回答或工具使用）：详细。需要时保留背景、权衡和来龙去脉，方便后续理解；简单事实或偏好可以保持简短，不需要每条都展开，不写流水账',
 }
 
 export function normalizeScene(value) {
-  return SCENES.includes(value) ? value : DEFAULT_SCENE
+  if (SCENES.includes(value)) return value
+  return SCENE_ALIASES[value] ?? DEFAULT_SCENE
 }
 
 export function cleanCustomGuidance(value) {
@@ -46,45 +69,31 @@ export function memoryLanguageInstruction(value) {
   const language = normalizeMemoryLanguage(value)
   if (language === 'en') return '记忆标题和正文使用 English，接手区标题用「Handoff」'
   if (language === 'zh') return '记忆标题和正文使用中文，接手区标题用「接手」'
-  return '记忆语言跟随用户当前对话语言；已有记忆保持原有语言'
+  return '记忆语言跟随当前对话语言；已有记忆保持原语言'
 }
 
 export function captureModeInstruction(value) {
   return normalizeCaptureMode(value) === 'explicit'
-    ? '只有用户明确要求记录，或出现必须保留的稳定结论与约束时才更新记忆，其余情况不要主动写入'
+    ? '写入时机偏好（默认不主动写入）：用户明确要求记录，或出现会明显影响后续协作的稳定结论、约束时，可以更新记忆'
     : ''
 }
 
 export function normalizeMemoryStyle(value) {
-  return MEMORY_STYLES.includes(value) ? value : DEFAULT_MEMORY_STYLE
+  if (MEMORY_STYLES.includes(value)) return value
+  return STYLE_ALIASES[value] ?? DEFAULT_MEMORY_STYLE
 }
 
-/** 非默认模式才追加一段短指令，默认标准保持注入精简；命令、路径、数字始终照抄。 */
+/** 标准写法不追加额外指令以保持注入精简；其他写法只补充正文详略偏好。 */
 export function memoryStyleInstruction(value) {
   const style = normalizeMemoryStyle(value)
-  if (style === 'compact') {
-    return '记忆风格：极简电报体。短句与关键词，省虚词和客套；只留结论、约束和下一步；命令、路径、数字照抄，不得产生歧义'
-  }
-  if (style === 'structured') {
-    return '记忆风格：结构化条目。先写结论，再按需用「依据：」「约束：」「下一步：」分项，没有内容的字段省略；命令、路径、数字照抄'
-  }
-  if (style === 'narrative') {
-    return '记忆风格：叙事条目。用 1–3 句交代背景、选择变化及其原因，保留关键结论和约束；不写成汇报，也不只留干结论'
-  }
-  if (style === 'action') {
-    return '记忆风格：行动清单。只记可执行事项、检查点、约束和下一步；每条用动词开头、可直接照做，省略过程与背景'
-  }
-  if (style === 'classical') {
-    return '记忆风格：浅近文言极简体。能省则省，不炫技；中文用浅近文言，英文从简；正文不要加“之乎者也”式套话；命令、路径、数字照抄，不得产生歧义'
-  }
-  return ''
+  return STYLE_INSTRUCTIONS[style] ?? ''
 }
 
 export function sceneGuidance(value, customGuidance = '') {
   const scene = normalizeScene(value)
   if (scene === 'custom') {
     const custom = cleanCustomGuidance(customGuidance)
-    return custom !== '' ? custom : GUIDANCE.general
+    return custom !== '' ? custom : GUIDANCE.standard
   }
   return GUIDANCE[scene]
 }

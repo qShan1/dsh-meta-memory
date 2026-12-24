@@ -136,20 +136,23 @@ test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一�
   assert.ok(en['tidy.genericPrompt'].includes('Diagnose') && en['tidy.genericPrompt'].includes('Verify & report'), '英文智能维护提示同步完整闭环')
   assert.equal(zh['health.promptText'], undefined, '旧版固定整理提示已由带已知项的智能维护提示替代')
   assert.ok(zh['tidy.promptIssues'].includes('{issues}') && zh['tidy.promptDistill'].includes('蒸馏提炼'), '维护提示支持已知项和蒸馏专项')
-  assert.ok(zh['settings.memoryStyle'] === '记忆风格' && zh['settings.memoryStyleHint'].includes('不自动改写已有记忆'), '记忆风格词条说明影响范围')
-  assert.ok(zh['settings.memoryStyleClassical'] === '文言极简' && zh['settings.memoryStyleStructured'] === '结构化' && zh['settings.memoryStyleNarrative'] === '叙事' && zh['settings.memoryStyleAction'] === '行动清单', '记忆风格包含六种完整预设')
-  assert.ok(zh['settings.memoryStyleExampleStructured'].includes('结论') && zh['settings.memoryStyleExampleAction'].includes('[ ]'), '记忆风格提供可感知的中性格式示例')
-  assert.ok(zh['settings.memoryStyleExampleStandard'].includes('周会') && zh['settings.memoryStyleExampleStandard'].includes('会议室'), '记忆风格示例使用中性日常格式，不混入具体技术或文件名')
+  assert.ok(zh['settings.memoryStyle'] === '记忆写法' && zh['settings.memoryStyleHint'].includes('不自动改写已有记忆'), '记忆写法词条说明影响范围')
+  assert.ok(zh['settings.memoryStyleMinimal'] === '极简' && zh['settings.memoryStyleBrief'] === '简' && zh['settings.memoryStyleCaveman'] === '穴居人' && zh['settings.memoryStyleStandard'] === '标准' && zh['settings.memoryStyleDetailed'] === '详细', '记忆写法包含五种完整预设')
+  assert.equal(zh['settings.memoryStyleStructured'], undefined, '旧结构化写法不再作为全局预设')
+  assert.ok(zh['settings.memoryStyleExampleCaveman'].includes('=') && zh['settings.memoryStyleExampleDetailed'].includes('周会'), '记忆写法提供可感知的中性示例')
+  assert.ok(zh['settings.memoryStyleExampleStandard'].includes('周会') && zh['settings.memoryStyleExampleStandard'].includes('会议室'), '记忆写法示例使用中性日常格式，不混入具体技术或文件名')
   assert.equal(/SQLite|repo\.ts|engine\/config\.js|npm test/.test(JSON.stringify(zh)), false, '词条示例不出现具体技术或文件名')
-  assert.ok(zh['tidy.styleNote'].includes('{style}') && zh['tidy.genericPrompt'].includes('记忆风格'), '维护提示说明本次记忆风格')
-  assert.ok(zh['tidy.genericPrompt'].includes('类型与适用条件') && zh['tidy.genericPrompt'].includes('五类稳定记忆'), '维护提示要求补齐记忆边界元信息')
-  assert.ok(en['settings.memoryStyle'] === 'Memory style' && en['settings.memoryStyleStructured'] === 'Structured' && en['settings.memoryStyleAction'] === 'Action list' && en['settings.memoryStyleClassical'] === 'Classical', '英文记忆风格与新预设同步')
-  assert.ok(en['tidy.styleNote'].includes('{style}') && zh['settings.autoEvolve'].includes('会话中自动更新'), '自进化文案收敛为会话中自动更新')
+  assert.ok(zh['tidy.styleNote'].includes('{style}') && zh['settings.memoryStyleCavemanDesc'].includes('保留事实') && zh['tidy.styleNote'].includes('不限制思考'), '维护提示说明写法只影响详略与压缩')
+  assert.ok(zh['tidy.genericPrompt'].includes('类型与适用条件') && zh['tidy.genericPrompt'].includes('不必硬套分类') && !zh['tidy.genericPrompt'].includes('五类稳定记忆'), '维护提示要求尽量补齐分类但不再强制五类')
+  assert.ok(en['settings.memoryStyle'] === 'Memory writing style' && en['settings.memoryStyleMinimal'] === 'Minimal' && en['settings.memoryStyleCaveman'] === 'Caveman' && en['settings.memoryStyleDetailed'] === 'Detailed', '英文记忆写法与新预设同步')
+  assert.ok(en['tidy.styleNote'].includes('{style}') && en['tidy.styleNote'].includes('not reasoning'), '英文维护提示说明写法不限制思考与回答')
+  assert.ok(zh['tidy.styleNote'].includes('{style}') && zh['settings.autoEvolve'].includes('会话中自动更新'), '自进化文案收敛为会话中自动更新')
   assert.equal(en['settings.autoEvolve'].includes('Self-evolving'), false)
   assert.equal(zh['settings.projectAutoEvolve'].includes('自进化'), false)
   assert.ok(zh['tidy.promptConflict'].includes('偏好变化时以用户最新明确说法为准') && zh['tidy.promptSlim'].includes('长期未用或已被新说法替代'), '冲突整理与瘦身提示处理偏好变化和过时内容')
   assert.ok(zh['health.code.conflicting_values'] === '数值可能冲突' && en['health.code.conflicting_values'] === 'Possible conflicting values' && source.includes("'conflicting_values'"), '数值可能冲突项在中英文界面都有映射')
-  assert.ok(zh['settings.sceneDescChat'].includes('喜欢/不喜欢') && zh['settings.sceneDescDev'].includes('协作偏好') && zh['settings.sceneDescGeneral'].includes('用户稳定偏好'), '各场景说明同步偏好记录范围')
+  assert.ok(zh['settings.sceneDescChat'].includes('喜欢/不喜欢') && zh['settings.sceneDescDev'].includes('协作偏好') && zh['settings.sceneDescStandard'].includes('用户稳定偏好') && zh['settings.sceneDescDesign'].includes('设计决策'), '各场景说明同步记录重点')
+  assert.ok(zh['settings.sceneHint'].includes('不限制思考或回答方式') && zh['settings.sceneHint'].includes('可与记忆写法自由组合'), '场景说明明确不限制智能体且与写法独立')
   const readme = readFileSync(join(root, 'README.md'), 'utf8')
   assert.equal(readme.includes('零依赖'), false, 'README 不再承诺零依赖等定位')
   assert.ok(readme.includes('项目级长期记忆') && readme.includes('PROJECT_MEMORY.md'), 'README 保持面向用户的精简介绍')
@@ -588,10 +591,11 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
   assert.equal(json.includes('action.settings'), false, '项目面板顶部不再重复设置按钮，设置入口保留在标签页')
   assert.ok(json.includes('settings.memoryPersonalization'), '设置页提供记忆个性化设置')
   assert.ok(json.includes('settings.memoryLanguage'), '设置页提供记忆语言')
-  assert.ok(json.includes('settings.memoryStyle') && json.includes('fm-style-grid') && json.includes('role":"radiogroup'), '设置页用可选卡片展示记忆风格')
-  assert.ok(json.includes('settings.memoryStyleStructured') && json.includes('settings.memoryStyleNarrative') && json.includes('settings.memoryStyleAction') && json.includes('settings.memoryStyleClassical'), '设置页提供六种记忆风格')
-  assert.ok(json.includes('settings.memoryStyleExampleLabel') && json.includes('fm-style-example-text') && json.includes('settings.memoryStyleExampleStandard'), '设置页实时显示当前记忆风格的写入示例')
-  assert.ok(source.includes('saveProjectSettings({ memoryStyle: value })'), '记忆风格通过项目设置保存')
+  assert.ok(json.includes('settings.memoryStyle') && json.includes('fm-style-grid') && json.includes('role":"radiogroup'), '设置页用可选卡片展示记忆写法')
+  assert.ok(json.includes('settings.memoryStyleMinimal') && json.includes('settings.memoryStyleBrief') && json.includes('settings.memoryStyleCaveman') && json.includes('settings.memoryStyleDetailed'), '设置页提供五种记忆写法')
+  assert.equal(json.includes('settings.memoryStyleStructured'), false, '设置页不再提供旧结构化写法')
+  assert.ok(json.includes('settings.memoryStyleExampleLabel') && json.includes('fm-style-example-text') && json.includes('settings.memoryStyleExampleStandard'), '设置页实时显示当前记忆写法的写入示例')
+  assert.ok(source.includes('saveProjectSettings({ memoryStyle: value })'), '记忆写法通过项目设置保存')
   assert.ok(json.includes('settings.extraGuidance'), '设置页提供补充规则')
   assert.ok(json.includes('settings.captureMode'), '设置页提供写入时机')
   assert.ok(json.includes('settings.support'), '设置页底部提供默认折叠的赞赏支持')
@@ -1789,7 +1793,9 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.equal(find(snoozedQueueTree, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue')).length, 0, '设置 1 天内不显示后，待整理清单在期限内隐藏')
   assert.ok(source.includes('.fm-queue-main{padding:7px 8px;margin:0;'), '待整理清单不再用负 margin，避免左侧被折叠容器裁切')
   assert.ok(source.includes('.fm-btn.primary.done,.fm-btn.primary.done:hover:not(:disabled)') && source.includes('background:var(--fm-accent-soft)'), '主按钮复制完成态保留可读文字，不再纯蓝无字')
-  assert.ok(source.includes(':is(div,main):has(> .fm-root) > .fm-root') && source.includes('overflow-y:auto'), '宿主插槽包装层也能让面板撑满并纵向滚动')
+  assert.ok(source.includes("'data-fm-scroll': 'host'") && source.includes('.fm-root[data-fm-scroll="host"]'), '项目记忆会话视图标记为宿主滚动模式')
+  assert.ok(/\.fm-root\[data-fm-scroll="host"\]\{[^}]*overflow:visible/.test(source), '根节点不再建立嵌套滚动容器，滚轮交由宿主滚动区域处理')
+  assert.ok(!/\.fm-root\[data-fm-scroll="host"\]\{[^}]*overscroll-behavior:contain/.test(source), '根节点不设置 overscroll-behavior:contain，避免吞掉滚轮事件')
   assert.ok(source.includes('prefetchWorkspaceOverview') && source.includes('peekWorkspaceOverview') && source.includes('rememberWorkspaceOverview'), '总控悬停预取概览并缓存，点击项目可直接显示')
   assert.ok(JSON.stringify(collapsedQueueTree).includes('onMouseEnter') || source.includes('prefetchWorkspaceOverview(path)'), '项目入口悬停/聚焦时预取概览')
 
@@ -2002,8 +2008,8 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
     status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
     habits: { enabled: false, exists: false, chars: 0 },
     projectSettings: {
-      version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '',
-      captureMode: 'standard', memoryStyle: 'classical', autoHabits: true, autoEvolve: true, memoryLimitChars: 8000, exists: true,
+      version: 1, enabled: true, scene: 'design', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '',
+      captureMode: 'standard', memoryStyle: 'caveman', autoHabits: true, autoEvolve: true, memoryLimitChars: 8000, exists: true,
     },
     projectHabits: { enabled: true, exists: true, chars: 12 },
   }
@@ -2043,8 +2049,9 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
   assert.ok(projectText.includes('settings.projectMemoryLimit') && projectText.includes('settings.projectMemoryLimitHint'))
   assert.ok(projectText.includes('settings.habitsStoreOn'), '项目习惯徽标读取项目习惯字数')
   const settingsText = JSON.stringify(tree)
-  assert.ok(settingsText.includes('settings.memoryStyle') && settingsText.includes('settings.memoryStyleClassical') && settingsText.includes('settings.memoryStyleStructured') && settingsText.includes('settings.memoryStyleNarrative') && settingsText.includes('settings.memoryStyleAction'), '项目设置页展示六种记忆风格选项')
-  assert.ok(settingsText.includes('fm-style-example-text') && settingsText.includes('settings.memoryStyleExampleClassical'), '项目设置页显示当前记忆风格的写入示例')
+  assert.ok(settingsText.includes('settings.memoryStyle') && settingsText.includes('settings.memoryStyleMinimal') && settingsText.includes('settings.memoryStyleBrief') && settingsText.includes('settings.memoryStyleCaveman') && settingsText.includes('settings.memoryStyleDetailed'), '项目设置页展示五种记忆写法选项')
+  assert.equal(settingsText.includes('settings.memoryStyleStructured'), false, '项目设置页不再展示旧结构化写法')
+  assert.ok(settingsText.includes('fm-style-example-text') && settingsText.includes('settings.memoryStyleExampleCaveman'), '项目设置页显示当前记忆写法的写入示例')
   const managers = find(tree, (node) => node.props?.className?.includes('fm-habits-manager'))
   const projectManager = managers.find((node) => node.props?.['data-scope'] === 'project')
   assert.ok(projectManager, '项目设置页挂载 scope=project 的习惯管理面板')
@@ -2441,4 +2448,129 @@ test('冲突面板、健康风险与注入预算去向', async () => {
   assert.ok(calls.some((call) => call.url.includes('/conflict-resolve')), '点击保留 A 调用冲突处理接口')
   assert.ok(calls.some((call) => call.url.includes('/overview')), '冲突处理后刷新概览')
   assert.ok(treeJson.includes('fm-inject-breakdown') && treeJson.includes('fm-inject-part is-cut') && treeJson.includes('overview.injectPart.rules'), '注入预览展示预算分段与截断标记')
+})
+
+test('交互打磨：项目页吸顶导航、路径一键复制与页脚回到顶部', async () => {
+  const overview = {
+    ok: true, revision: 'rev-ui', workspace: 'E:/demo/ui', file: 'PROJECT_MEMORY.md', state: 'ready',
+    handoff: '', projectSettings: { enabled: true, decayEnabled: true, tidyReminderDays: 10, memoryStyle: 'standard' },
+    review: { count: 0, issues: [] },
+    tree: {
+      exists: true, unreadable: false, entries: 1, chars: 20, totalLines: 1, updatedAt: Date.now(),
+      sections: [{ title: '进展', preview: '完成界面打磨', lines: 1, chars: 20, updatedAt: Date.now() }],
+    },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+    rules: {},
+  }
+  const copied = []
+  const mounted = mountClientView({
+    slot: 'main',
+    props: { workspace: 'E:/demo/ui', sessionId: 'sess-1' },
+    clientOptions: { navigator: { clipboard: { writeText: async (text) => { copied.push(String(text)) } } }, AbortController },
+    overrides: {
+      Panel: { tab: 'overview', overview, loading: false },
+      PluginFoot: { 0: true },
+    },
+  })
+  const root = mounted.tree
+  assert.equal(root.props['data-fm-tab'], 'overview', '根节点标记当前标签，便于按页调整吸顶行为')
+  assert.equal(root.props['data-fm-tab'] === 'settings', false)
+  const anchors = mounted.hooks.find(root, (node) => node.props?.className === 'fm-tabs-anchor')
+  assert.equal(anchors.length, 1, '标签栏前保留非吸顶锚点，切换标签时按文档位置重置视图')
+  const tabs = mounted.hooks.find(root, (node) => node.props?.className === 'fm-tabs')
+  assert.equal(tabs.length, 1)
+  assert.ok(tabs[0].children.some((child) => child?.props?.className === 'fm-tab-progress'), '标签栏带阅读进度线')
+  assert.ok(source.includes('.fm-tabs{position:sticky;top:0') && source.includes('.fm-tabs[data-pinned="true"]'), '标签栏滚动时吸顶并在固定后增强阴影')
+  assert.ok(source.includes('.fm-root[data-fm-tab="settings"] .fm-tabs{position:relative;top:auto}'), '项目设置页保留自己的分区导航，不叠加吸顶标签栏')
+  const pathButtons = mounted.hooks.find(root, (node) => node.type === 'button' && node.props?.className === 'fm-path-chip')
+  assert.equal(pathButtons.length, 1, '项目路径改为可点击复制的按钮')
+  assert.ok(pathButtons[0].props['aria-label'].includes('panel.copyPath') && pathButtons[0].props['aria-label'].includes('E:/demo/ui'), '路径按钮标签同时说明操作与完整路径')
+  assert.ok(String(pathButtons[0].props.title).includes('E:/demo/ui'), '长路径被截断时可通过悬停提示查看完整路径')
+  await pathButtons[0].props.onClick()
+  assert.deepEqual(copied, ['E:/demo/ui'], '点击路径复制的仍是完整项目路径')
+  const afterCopy = mounted.render()
+  const copiedPath = mounted.hooks.find(afterCopy, (node) => node.type === 'button' && node.props?.className === 'fm-path-chip')[0]
+  assert.equal(copiedPath.props['data-copied'], 'true', '复制成功后路径按钮切换到已复制状态')
+  assert.ok(JSON.stringify(copiedPath).includes('fm-icon-check'), '已复制状态用对勾图标反馈')
+  const footButtons = mounted.hooks.find(root, (node) => node.type === 'button' && node.props?.className === 'fm-foot-top')
+  assert.equal(footButtons.length, 1, '页脚在可滚动时提供回到顶部按钮')
+  assert.equal(footButtons[0].props['aria-label'], 'action.backToTop')
+  assert.ok(typeof footButtons[0].props.onClick === 'function', '回到顶部按钮绑定滚动处理')
+  assert.ok(source.includes('function scrollToRootTop') && source.includes('function findScrollContainer'), '滚动容器按真实宿主结构动态识别')
+})
+
+test('交互打磨：总控台统计卡点击筛选并按当前状态高亮', () => {
+  const status = { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' }
+  const catalog = {
+    ok: true,
+    scope: 'hub',
+    status,
+    rules: {},
+    projects: [
+      { workspace: 'E:/work/ready', state: 'ready', exists: true, entries: 1, chars: 10, totalLines: 1, updatedAt: 100, issues: [], projectSettings: { enabled: true, scene: 'dev' } },
+      { workspace: 'E:/work/todo', state: 'ready', exists: true, entries: 2, chars: 20, totalLines: 2, updatedAt: 200, issues: ['handoff_too_long'], projectSettings: { enabled: true, scene: 'general' } },
+    ],
+  }
+  const mounted = mountClientView({
+    overrides: { HubPanel: { catalog, loading: false, viewPrefs: { query: '', filter: 'all', sort: 'default' } } },
+  })
+  const findStat = (tree, tone) => mounted.hooks.find(tree, (node) => node.type === 'button' && node.props?.className === 'fm-stat' && node.props?.['data-tone'] === tone)[0]
+  const initialJson = JSON.stringify(mounted.tree)
+  assert.ok(initialJson.includes('E:/work/ready') && initialJson.includes('E:/work/todo'))
+  const allStat = findStat(mounted.tree, 'accent')
+  assert.equal(allStat.props['data-active'], 'true', '未筛选时项目总数卡片高亮')
+  assert.equal(allStat.props['aria-pressed'], 'true')
+  const readyStat = findStat(mounted.tree, 'ready')
+  const readyValue = mounted.hooks.find(readyStat, (node) => node.props?.className === 'n')[0]
+  assert.equal(mounted.hooks.text(readyValue), '1', '正常统计只计入 state=ready 的项目，与筛选结果一致')
+  assert.ok(readyStat.props.title.includes('hub.statFilter'))
+  readyStat.props.onClick()
+  const readyFiltered = mounted.render()
+  const readyFilteredJson = JSON.stringify(readyFiltered)
+  assert.ok(readyFilteredJson.includes('E:/work/ready'))
+  assert.equal(readyFilteredJson.includes('E:/work/todo'), false, '点击正常统计卡只留下可正常使用的项目')
+  assert.equal(findStat(readyFiltered, 'ready').props['data-active'], 'true')
+  findStat(readyFiltered, 'ready').props.onClick()
+  const readyRestored = mounted.render()
+  assert.ok(JSON.stringify(readyRestored).includes('E:/work/todo'), '再次点击正常统计卡恢复全部项目')
+  const attentionStat = findStat(readyRestored, 'attention')
+  assert.equal(attentionStat.props['aria-pressed'], 'false')
+  assert.ok(attentionStat.props.title.includes('hub.statFilter'), '待整理统计卡提示点击筛选')
+  attentionStat.props.onClick()
+  const filtered = mounted.render()
+  const filteredJson = JSON.stringify(filtered)
+  assert.ok(filteredJson.includes('E:/work/todo'))
+  assert.equal(filteredJson.includes('E:/work/ready'), false, '点击待整理统计卡直接筛选出需要处理的项目')
+  assert.equal(findStat(filtered, 'attention').props['data-active'], 'true', '当前筛选对应的统计卡高亮')
+  assert.equal(findStat(filtered, 'accent').props['data-active'], 'false')
+  findStat(filtered, 'attention').props.onClick()
+  const restored = mounted.render()
+  const restoredJson = JSON.stringify(restored)
+  assert.ok(restoredJson.includes('E:/work/ready') && restoredJson.includes('E:/work/todo'), '再次点击同一统计卡取消筛选')
+  assert.equal(findStat(restored, 'accent').props['data-active'], 'true')
+  assert.ok(source.includes('.fm-stat[data-active="true"]') && source.includes('.fm-stat[data-interactive="true"]{cursor:pointer'), '可筛选统计卡具备指针与选中样式')
+})
+
+test('项目设置：关闭记忆新鲜度与衰退后隐藏维护提醒间隔选项', () => {
+  const makeOverview = (decayEnabled) => ({
+    ok: true, revision: 'rev-decay', workspace: 'E:/demo/decay', file: 'PROJECT_MEMORY.md', state: 'ready',
+    handoff: '', tree: { exists: true, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+    habits: { exists: false, chars: 0, updatedAt: 0 }, rules: {},
+    projectSettings: {
+      version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard',
+      extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0,
+      historyRetentionDays: 0, decayEnabled, tidyReminderDays: 10, exists: true,
+    },
+  })
+  const mount = (decayEnabled) => mountClientView({
+    slot: 'conversation.view',
+    props: { sessionId: 'sess-decay', workspace: 'E:/demo/decay' },
+    overrides: { Panel: { tab: 'settings', overview: makeOverview(decayEnabled), loading: false } },
+  }).tree
+  const onJson = JSON.stringify(mount(true))
+  const offJson = JSON.stringify(mount(false))
+  assert.ok(onJson.includes('settings.decayEnabled') && onJson.includes('settings.tidyReminderDays'), '开启时显示新鲜度开关与提醒间隔')
+  assert.ok(offJson.includes('settings.decayEnabled'), '关闭后仍可看到新鲜度开关')
+  assert.equal(offJson.includes('settings.tidyReminderDays'), false, '关闭后不显示无效的维护提醒间隔选项')
 })

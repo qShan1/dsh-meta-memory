@@ -165,6 +165,19 @@ function activeWorkspaces(ctx) {
   return dedupeWorkspaces(activeAgents(ctx).map((agent) => workspaceOfSession(ctx, agent?.session)))
 }
 
+/** 一个持久工作区的目录：DSH 0.3 直接带 path；DSH 0.4 起目录归属 Environment，经主目录接口读取。 */
+function registryWorkspacePath(registry, entry) {
+  const direct = clean(entry?.path ?? entry?.directory)
+  if (direct !== '') return direct
+  const environmentId = clean(entry?.defaultEnvironmentId)
+  if (environmentId === '') return ''
+  try {
+    return clean(registry?.environments?.mainDirectory?.(environmentId))
+  } catch {
+    return ''
+  }
+}
+
 /** DSH 持久工作区登记表（侧栏项目）：重启后仍然保留，用来展示所有已知项目。 */
 function registryWorkspaces(ctx) {
   try {
@@ -173,7 +186,7 @@ function registryWorkspaces(ctx) {
     const entries = registry.list()
     if (!Array.isArray(entries)) return []
     return dedupeWorkspaces(entries
-      .map((entry) => clean(entry?.path ?? entry?.directory ?? ''))
+      .map((entry) => registryWorkspacePath(registry, entry))
       .filter((path) => path !== '' && !isDshProfileDir(path)))
   } catch {
     return []
