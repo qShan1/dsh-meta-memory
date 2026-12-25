@@ -154,27 +154,6 @@
       const setBotPrefs = (patch) => {
         updateGlobalUi({ bot: { ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
       }
-      const botShapeOptions = [
-        ['classic', 'settings.botShapeClassic'],
-        ['round', 'settings.botShapeRound'],
-        ['wide', 'settings.botShapeWide'],
-        ['outline', 'settings.botShapeOutline'],
-        ['pill', 'settings.botShapePill'],
-        ['squircle', 'settings.botShapeSquircle'],
-        ['tall', 'settings.botShapeTall'],
-        ['hexagon', 'settings.botShapeHexagon'],
-        ['drop', 'settings.botShapeDrop'],
-        ['cloud', 'settings.botShapeCloud'],
-      ]
-      const botEyeOptions = [
-        ['capsule', 'settings.botEyesCapsule'],
-        ['round', 'settings.botEyesRound'],
-        ['wide', 'settings.botEyesWide'],
-        ['dot', 'settings.botEyesDot'],
-        ['tall', 'settings.botEyesTall'],
-        ['oval', 'settings.botEyesOval'],
-        ['slanted', 'settings.botEyesSlanted'],
-      ]
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
         ['blue', 'settings.botColorBlue'],
@@ -190,11 +169,6 @@
         ['lime', 'settings.botColorLime'],
         ['plum', 'settings.botColorPlum'],
       ]
-      const botTempoOptions = [
-        ['calm', 'settings.botTempoCalm'],
-        ['standard', 'settings.botTempoStandard'],
-        ['lively', 'settings.botTempoLively'],
-      ]
       const botBehaviorOptions = [
         ['follow', 'settings.botFollow', 'settings.botFollowHint'],
         ['react', 'settings.botReact', 'settings.botReactHint'],
@@ -208,22 +182,6 @@
         ['inEmpty', 'settings.botInEmpty'],
         ['drift', 'settings.botDrift'],
       ]
-      const botPreviewOption = (group, value, labelKey, override) => h('button', {
-        key: `${group}-${value}`,
-        type: 'button',
-        role: 'radio',
-        className: 'fm-bot-option',
-        'aria-checked': botPrefs[group] === value ? 'true' : 'false',
-        'aria-label': t(labelKey),
-        onClick: () => { if (botPrefs[group] !== value) setBotPrefs({ [group]: value }) },
-      },
-      override
-        ? h('span', { className: 'fm-bot-option-face', 'aria-hidden': 'true' },
-          h(BotFace, { state: 'idle', size: 24, variant: 'inline', appearance: { ...(override ?? {}), animate: false, liquid: false }, follow: false }),
-        )
-        : null,
-      h('span', null, t(labelKey)),
-      )
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
           h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
@@ -900,7 +858,7 @@
                       size: 22,
                       variant: 'header-bar',
                       follow: false,
-                      appearance: { liquid: false, animate: false, color: globalBotColor },
+                      appearance: { animate: false, color: globalBotColor },
                     }),
                   )
                   : null,
@@ -960,20 +918,6 @@
                     h('div', { className: 'fm-bot-stage-name' }, t('settings.botStageName')),
                     h('div', { className: 'fm-bot-stage-cap' }, t('settings.botStageHint')),
                   ),
-                  h('div', { className: 'fm-bot-stage-liquid' },
-                    h('div', { className: 'fm-bot-stage-liquid-info' },
-                      h('span', { className: 'fm-bot-stage-liquid-label' }, t('settings.botLiquid')),
-                      h('span', { className: 'fm-bot-stage-liquid-hint' }, t('settings.botLiquidHint')),
-                    ),
-                    h('button', {
-                      type: 'button',
-                      role: 'switch',
-                      className: 'fm-switch',
-                      'aria-checked': botPrefs.liquid === true ? 'true' : 'false',
-                      'aria-label': t('settings.botLiquid'),
-                      onClick: () => setBotPrefs({ liquid: botPrefs.liquid !== true }),
-                    }),
-                  ),
                   h('div', { className: 'fm-bot-stage-states' },
                     ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('button', {
                       key: `stage-${state}`,
@@ -983,21 +927,11 @@
                       'aria-label': t('settings.botStagePreviewState', { state: t(labelKey) }),
                       title: t(labelKey),
                       onClick: () => previewStageState(state),
-                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { liquid: false, animate: false } }))),
+                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { animate: false } }))),
                   ),
                 ),
               ),
               h('div', { className: 'fm-bot-controls' },
-                botField('settings.botShape', 'settings.botShapeHint',
-                  h('div', { className: 'fm-bot-options', role: 'radiogroup', 'aria-label': t('settings.botShape') },
-                    ...botShapeOptions.map(([value, labelKey]) => botPreviewOption('shape', value, labelKey, { shape: value })),
-                  ),
-                ),
-                botField('settings.botEyes', 'settings.botEyesHint',
-                  h('div', { className: 'fm-bot-options', role: 'radiogroup', 'aria-label': t('settings.botEyes') },
-                    ...botEyeOptions.map(([value, labelKey]) => botPreviewOption('eyes', value, labelKey, { eyes: value })),
-                  ),
-                ),
                 botField('settings.botColor', 'settings.botColorHint',
                   h('div', { className: 'fm-bot-colors', role: 'radiogroup', 'aria-label': t('settings.botColor') },
                     ...botColorOptions.map(([value, labelKey]) => h('button', {
@@ -1029,25 +963,6 @@
                     h('span', null, t('settings.botColorCustom')),
                     ),
                   ),
-                ),
-                botField('settings.botFinish', 'settings.botFinishHint',
-                  h(SettingSegmented, {
-                    label: t('settings.botFinish'),
-                    value: botPrefs.finish === 'flat' ? 'flat' : 'soft',
-                    options: [
-                      { value: 'soft', label: t('settings.botFinishSoft') },
-                      { value: 'flat', label: t('settings.botFinishFlat') },
-                    ],
-                    onChange: (value) => { if ((botPrefs.finish === 'flat' ? 'flat' : 'soft') !== value) setBotPrefs({ finish: value }) },
-                  }),
-                ),
-                botField('settings.botTempo', 'settings.botTempoHint',
-                  h(SettingSegmented, {
-                    label: t('settings.botTempo'),
-                    value: botPrefs.tempo,
-                    options: botTempoOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
-                    onChange: (value) => { if (botPrefs.tempo !== value) setBotPrefs({ tempo: value }) },
-                  }),
                 ),
                 botField('settings.botBehavior', 'settings.botBehaviorHint',
                   h('div', { className: 'fm-bot-behavior-grid' },

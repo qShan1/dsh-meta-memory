@@ -793,7 +793,7 @@
 .fm-hbtn[data-display="status"] .fm-hbtn-face-slot{display:inline-flex;align-items:center;justify-content:center;width:0;height:28px;opacity:0;transform:translateY(4px) scale(.72);pointer-events:none;overflow:visible;transition:width .34s var(--fm-spring),opacity .18s ease,transform .34s var(--fm-spring)}
 .fm-hbtn[data-display="status"] .fm-hbtn-face-slot[data-on="true"]{width:58px;opacity:1;transform:none}
 .fm-hbtn[data-display="status"] .fm-hbtn-face{width:56px;min-width:56px;max-width:56px;height:28px;flex:none}
-.fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{width:56px;height:28px}
+.fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{width:24px;height:24px}
 .fm-hbtn-chevron{transition:transform .24s var(--fm-spring),opacity .18s ease}
 .fm-hbtn[aria-expanded="true"] .fm-hbtn-chevron{transform:rotate(180deg)}
 .fm-hmenu{width:286px;padding:7px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#fff) 88%,transparent);
@@ -950,8 +950,10 @@
   .fm-seg{width:100%}
   .fm-seg button{flex:1}
 }
-/* === 动态小脸（01-bot-face.js）：扁平身体 + 两只眼睛，无嘴无手 === */
+/* === 动态小脸（02-bot-face.js）：内置小脸模块统一渲染全部位置 === */
 .fm-bot-face{display:block;flex:none;overflow:visible;color:var(--fm-face-color,var(--fm-accent))}
+.fm-bot-face.fm-face-host{line-height:0}
+.fm-face-host .bwface{display:block;width:100%;height:100%;overflow:visible}
 .fm-bot-face .fm-bot-body-shape{fill:currentColor}
 .fm-bot-face .fm-bot-gloss{fill:rgba(255,255,255,.16)}
 .fm-bot-face[data-botcolor="blue"]{--fm-face-color:#5574f2}

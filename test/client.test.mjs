@@ -1434,7 +1434,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.ok(json.includes('settings.statusLegendWriting'))
   assert.ok(json.includes('settings.statusLegendMissing'), '状态圆点图例包含未启用（无文件）状态')
   assert.ok(json.includes('settings.statusLegendEmpty') && json.includes('settings.statusLegendDisabled'))
-  assert.ok(source.includes('const BOT_FACE_PRESETS = {') && source.includes('function BotFace(') && !source.includes('◕') && !source.includes('‿'), '内置动态小脸使用单色身体与两只眼睛，不依赖特殊符号')
+  assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('function BotFace(') && source.includes('BbotFaceLib.createFace') && !source.includes('◕') && !source.includes('‿'), '内置动态小脸统一由内置小脸模块渲染，不依赖特殊符号')
   assert.ok(zh['settings.statusDisplayDescKaomoji'].includes('没有嘴') && !zh['settings.statusDisplayDescKaomoji'].includes('QvQ'), '外观说明使用动态小脸描述')
   assert.ok(json.includes('fm-bot-face'), '状态按钮预览渲染内联 SVG 动态小脸')
   assert.ok(source.includes('.fm-hbtn[data-display="kaomoji"]{padding:0 8px;gap:6px}') && source.includes('.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{width:68px;min-width:68px;max-width:68px;flex:none;'), '颜文字状态按钮使用固定标签宽度，既收紧左右留空又保持切换时尺寸不变')
@@ -1472,11 +1472,11 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'dark', glow: false, bot: defaultBot }, '背景光晕保存到全局偏好')
   assert.ok(source.includes("const GLOBAL_UI_KEY = 'dsh-meta-memory:ui-global'"))
   assert.ok(source.includes('function normalizeStatusDisplay'))
-  assert.ok(source.includes('const BOT_FACE_PRESETS = {') && source.includes('function BotFace(') && source.includes('const BOT_FACE_IDLE_GAZE = ['))
+  assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('function BotFace(') && source.includes('BbotFaceLib.createFace'))
   assert.ok(source.includes("statusDisplay === 'kaomoji'") && source.includes("statusDisplay === 'status'"))
 })
 
-test('小脸定制：造型、眼型、配色、节奏、位置与行为可保存', () => {
+test('小脸定制：配色、位置与行为可保存，内置小脸统一渲染', () => {
   const makeStorage = (seed = {}) => {
     const store = new Map(Object.entries(seed))
     const localStorage = {
@@ -1516,19 +1516,19 @@ test('小脸定制：造型、眼型、配色、节奏、位置与行为可保�
   assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-studio'), '包含小脸定制工作台')
   const stageFace = nodes.find((n) => n.props?.className?.includes('fm-bot-face') && n.props?.['data-variant'] === 'preview')
   assert.ok(stageFace, '定制工作台提供实时预览小脸')
-  assert.equal(stageFace.props['data-shape'], 'classic')
-  assert.equal(stageFace.props['data-eyes'], 'capsule')
+  assert.equal(stageFace.props['data-bot-face'], '1')
   assert.equal(stageFace.props['data-botcolor'], 'auto')
-  assert.equal(stageFace.props['data-tempo'], 'standard')
-  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-option').length === 17, '造型与眼型共 17 个可视化选项（10 造型 + 7 眼型）')
+  assert.equal(stageFace.props['data-state'], 'idle')
+  assert.ok(stageFace.props.className.includes('fm-face-host'), '小脸宿主交由内置小脸模块挂载 SVG')
+  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-option').length === 0, '不再保留造型与眼型选项')
   assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-color').length === 13, '配色提供跟随强调色与 12 个固定色（含曜黑）')
   assert.ok(nodes.some((n) => typeof n.props?.className === 'string' && n.props.className.includes('fm-bot-color-picker')), '配色提供自定义取色器')
   assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-placement').length === 4, '出现位置提供总览/项目页、目录水印、空状态与背景飘浮四处开关')
-  assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-stage-liquid' && JSON.stringify(n).includes('settings.botLiquid')), '预览台提供液态融化开关')
+  assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-stage-liquid') === false, '不再显示已移除的液态融化开关')
   const stageStates = nodes.filter((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-stage-state'))
   assert.equal(stageStates.length, 3, '预览台提供空闲/写入/成功三个可点击的状态缩略预览')
   assert.ok(stageStates.every((n) => n.props?.type === 'button' && typeof n.props?.onClick === 'function'), '三个状态小脸是可点击按钮，支持临时切换表情')
-  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 5, '行为区提供跟随、靠近互动、待机动画、点击互动、闲时打盹五项开关')
+  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 5, '行为区提供跟随、状态反应、待机动画、点击互动、闲时打盹五项开关')
   for (const label of ['settings.botFollow', 'settings.botReact', 'settings.botAnimate', 'settings.botPoke', 'settings.botNap']) {
     assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === label), `行为开关 ${label} 存在`)
   }
@@ -1536,26 +1536,20 @@ test('小脸定制：造型、眼型、配色、节奏、位置与行为可保�
   const stageButton = nodes.find((n) => n.props?.className === 'fm-bot-stage-face')
   assert.equal(stageButton.props.type, 'button', '预览台小脸是可聚焦按钮，支持回车/空格戳一戳')
   assert.equal(stageButton.props['aria-label'], 'settings.botStagePoke')
-  const outlinePreview = nodes.find((n) => n.props?.className === 'fm-bot-option' && n.props?.['aria-label'] === 'settings.botShapeOutline')
-  assert.ok(JSON.stringify(outlinePreview).includes('fm-bot-body-outline') && JSON.stringify(outlinePreview).includes('fm-bot-eye-solid'), '线稿造型选项预览使用描边身体与实心眼睛')
+  assert.ok(source.includes('stageTimerRef') && source.includes("setStageState('idle')"), '三个状态小脸支持临时预览并自动回到常态')
   const findAttr = (className, attr, value) => nodes.find((n) => n.props?.className === className && n.props?.[attr] === value)
   const clickAttr = (className, attr, value) => {
     const node = findAttr(className, attr, value)
     assert.ok(node, `${className}[${attr}=${value}] 存在`)
     node.props.onClick()
   }
-  clickAttr('fm-bot-option', 'aria-label', 'settings.botShapeRound')
-  clickAttr('fm-bot-option', 'aria-label', 'settings.botEyesRound')
   clickAttr('fm-bot-color', 'aria-label', 'settings.botColorViolet')
-  const tempoLively = nodes.find((n) => n.props?.role === 'radio' && JSON.stringify(n.children).includes('settings.botTempoLively'))
-  assert.ok(tempoLively, '节奏提供活泼档')
-  tempoLively.props.onClick()
   clickAttr('fm-switch', 'aria-label', 'settings.botFollow')
   clickAttr('fm-switch', 'aria-label', 'settings.botNap')
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
     statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true,
-    bot: { shape: 'round', eyes: 'round', color: 'violet', tempo: 'lively', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, drift: true, react: true, finish: 'soft' },
+    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, drift: true, react: true, finish: 'soft' },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
   assert.ok(resetButton, '小脸定制提供恢复默认按钮')
@@ -1581,7 +1575,7 @@ test('小脸定制：造型、眼型、配色、节奏、位置与行为可保�
   assert.equal(stillFace.props['data-bot-anim'], 'off', '关闭后所有小脸渲染为静态并标记 data-bot-anim=off')
   const stillStageButton = stillNodes.find((n) => n.props?.className === 'fm-bot-stage-face')
   assert.equal(stillStageButton.props.disabled, true, '关闭待机动画后预览台按钮不可戳')
-  assert.ok(source.includes('botFaceBindActivity') && source.includes('BOT_FACE_NAP_AFTER_MS') && source.includes('napAmount') && source.includes('applyStaticPose'), '小脸实现闲时打盹、活动唤醒与关闭动画后的静态位姿复位')
+  assert.ok(source.includes('botFaceBindActivity') && source.includes('BOT_FACE_NAP_AFTER_MS') && source.includes("applyExpression('sleep')") && source.includes('BbotFaceLib.createFace'), '小脸实现闲时打盹、活动唤醒与统一渲染')
 
   // 3) 空状态小脸与回退图标
   const emptyStore = makeStorage()
@@ -1609,7 +1603,7 @@ test('小脸定制：造型、眼型、配色、节奏、位置与行为可保�
   assert.equal(hiddenTree.props['data-bot-watermark'], 'on', '未关闭的其他位置保持开启')
   assert.equal(JSON.stringify(hiddenTree).includes('fm-hero-bot'), false, '关闭总览与项目页小脸后不渲染 hero 小脸')
   assert.ok(source.includes('.fm-root[data-bot-empty="off"] .fm-empty-bot{display:none}') && source.includes('.fm-root[data-bot-empty="off"] .fm-empty-icon-fallback{display:grid}'), '关闭后隐藏小脸并显示回退图标')
-  assert.ok(source.includes('.fm-bot-option:hover') && source.includes('.fm-bot-option[aria-checked="true"]'), '造型与眼型选项具备悬停与选中反馈')
+  assert.ok(source.includes('.fm-bot-color:hover') && source.includes('.fm-bot-color[aria-checked="true"]'), '配色选项具备悬停与选中反馈')
   assert.equal(source.includes("variant: 'hero', follow: true"), false, 'hero 小脸跟随开关读取全局偏好而不是硬编码')
   assert.equal(source.includes("variant: 'header', follow: true"), false, 'header 小脸跟随开关读取全局偏好而不是硬编码')
   assert.equal(source.includes("variant: 'preview', follow: true"), false, '设置页预览台小脸跟随开关读取全局偏好而不是硬编码')
@@ -1777,19 +1771,18 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.equal(find(menu, (node) => node.props?.className === 'fm-hmenu-status-dot')[0].props['data-state'], 'ready')
   assert.ok(source.includes('tidyPrompt(tr, activeWorkspace, reviewLabels, status.memoryStyle)'), '复制整理提示词时使用当前语言、可读原因与记忆风格')
 
-  // 动态小脸：SVG 眼睛随状态变化，切换时按钮宽度不变
+  // 动态小脸：由内置小脸模块渲染，随状态切换表情与反应
   storage.set('dsh-meta-memory:ui-global', JSON.stringify({ statusDisplay: 'kaomoji' }))
   for (const fn of winListeners['dsh-meta-memory:ui-global-change'] ?? []) fn()
   render()
   const kaomojiButton = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
   assert.equal(kaomojiButton.props['data-display'], 'kaomoji')
   assert.equal(kaomojiButton.props['data-phase'], 'open', '菜单打开时状态小脸回应一次')
-  assert.equal(kaomojiButton.props['data-label'], 'open', '菜单打开时小脸进入单眼轻眨状态')
+  assert.equal(kaomojiButton.props['data-label'], 'open', '菜单打开时小脸进入回应状态')
   const openFace = find(kaomojiButton, (node) => node.props?.className?.includes('fm-bot-face'))[0]
-  assert.ok(openFace, '头部按钮渲染内联 SVG 动态小脸')
+  assert.ok(openFace, '头部按钮渲染内置小脸宿主')
+  assert.ok(openFace.props.className.includes('fm-face-host'), '头部小脸同样使用内置小脸宿主')
   assert.equal(openFace.props['data-state'], 'open')
-  assert.equal(find(openFace, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-bot-eye-solid')).length, 2, '小脸由两只实心眼睛构成，没有嘴和左右挂件')
-  assert.equal(find(openFace, (node) => node.props?.className === 'fm-bot-body-shape').length, 1, '小脸只有一个扁平身体形状')
   kaomojiButton.props.onClick()
   await new Promise((resolve) => setTimeout(resolve, 160))
   render()
@@ -1800,13 +1793,13 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.ok(idleFace, '空闲状态继续渲染动态小脸')
   assert.equal(idleFace.props['data-state'], 'idle')
   assert.equal(find(idleKaomojiButton, (node) => node.props?.className === 'fm-hbtn-label-in').length, 0, '小脸模式不再整块上滑')
-  assert.ok(source.includes('const BOT_FACE_PRESETS = {') && source.includes('const BOT_FACE_IDLE_GAZE = [') && source.includes('requestAnimationFrame(botFaceTick)') && source.includes('cancelAnimationFrame'), '小脸使用共享单帧回调驱动视线、眨眼与状态动作')
-  assert.ok(source.includes("open: { sy: 1, sx: 1, rotL: 0, rotR: 0, tilt: -2.6") && !/open: \{[^}]*winkR/.test(source), '打开菜单时不再长期压右眼，避免与点击单眼眨眼冲突')
-  assert.ok(source.includes('data-liquid-pool') && source.includes('fm-bot-liquid-wrap') && source.includes('BOT_FACE_LIQUID_BACK') && source.includes('BOT_FACE_LIQUID_FRONT'), '液态小脸使用静态波浪路径与 CSS 过渡，不再逐帧拼 path')
+  assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('BbotFaceLib.createFace') && source.includes('expression: infoRef.current.expression'), '小脸统一复用内置小脸模块的表情、反应与眼动')
+  assert.ok(source.includes("writing: { expression: 'focus' }") && source.includes("success: { expression: 'joy', reaction: 'bounce' }") && source.includes("open: { expression: 'curious', reaction: 'pop' }"), '记忆状态映射到内置小脸的表情与一次性反应')
+  assert.ok(source.includes('pupils: false') && source.includes('blink: animate') && source.includes('idle: animate') && source.includes('track: follow'), '小脸表情细节与开关由内置小脸模块参数驱动')
   assert.ok(source.includes("className: 'fm-onboard-close'") && source.includes('onPointerDown: (event) => { event?.stopPropagation?.(); dismiss() }'), '引导气泡提供可点击的关闭按钮并阻止外部 pointerdown 拦截')
   assert.ok(source.includes("'data-face-on': hasBotFace ? 'true' : 'false'") && source.includes('className: \'fm-hbtn-face-slot\''), '状态联动按钮常态显示文字，小脸出现时才展开槽位')
   assert.ok(source.includes('.fm-set-row.fm-set-row-col.fm-set-field-row>.fm-input{display:block;width:100%'), '检索增强等长输入项纵向排布，输入框独占整行')
-  assert.equal(source.match(/mouth\s*:/g), null, '动态小脸不再绘制嘴部')
+  assert.ok(source.includes('fm-face-host') && source.includes('BbotFaceLib.createFace') && source.includes("'data-variant': variant"), '小脸宿主由统一模块挂载')
   assert.ok(source.includes('.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{width:68px;min-width:68px;max-width:68px;flex:none;'), '小脸标签使用固定宽度，切换状态不改变按钮大小')
   assert.ok(source.includes('.fm-hbtn-dot[data-state="writing"]{width:7px;height:7px;border-width:1.5px}'), '写入中的圆点也保持 7px，不把按钮撑宽')
   assert.ok(source.includes('.fm-bot-face[data-state="failed"],.fm-bot-face[data-state="error"]'), '失败与错误状态使用错误色小脸')
@@ -1858,7 +1851,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   const defaultButton = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
   assert.equal(defaultButton.props['data-display'], 'text')
   assert.equal(defaultButton.props['data-label'], 'tab.memory')
-  assert.ok(source.includes('requestAnimationFrame(botFaceTick)') && source.includes('cancelAnimationFrame'), '动态小脸用共享单帧回调驱动，不用定时器轮换表情')
+  assert.ok(source.includes('BbotFaceLib.createFace') && source.includes('faceRef.current = face') && source.includes('face.destroy()'), '动态小脸由内置小脸模块统一驱动，并在卸载时销毁')
 
   sse.onerror()
   assert.equal(sse.closed, true, 'SSE 出错后关闭且不重连')
