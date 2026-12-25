@@ -623,6 +623,8 @@
         ),
         )
         : null
+      const headerCustomColor = statusDisplay === 'status' && /^#[0-9a-f]{6}$/i.test(headerBotColor) ? headerBotColor : ''
+      const headerColorStyle = headerCustomColor ? { '--fm-face-color': headerCustomColor, '--fm-hbtn-accent': headerCustomColor } : undefined
       return h('span', { className: 'fm-hbtn-wrap', ref: anchorRef },
         h('button', {
           type: 'button',
@@ -638,6 +640,7 @@
           'data-link-exit': linkExiting ? linkSide : 'none',
           'data-liquid-fill': statusDisplay === 'status' && hasBotFace && headerLiquid ? 'true' : 'false',
           'data-botcolor': statusDisplay === 'status' ? headerBotColor : undefined,
+          style: headerColorStyle,
           onClick: toggleMenu,
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),

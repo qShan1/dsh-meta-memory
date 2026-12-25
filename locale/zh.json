@@ -799,5 +799,19 @@
   "settings.rerankApiKey": "重排 API Key",
   "settings.keySaved": "已设置（留空保持当前 Key）",
   "settings.modelAutoPlaceholder": "自动选择本机嵌入模型",
-  "settings.keyOptionalPlaceholder": "本地接口可留空"
+  "settings.keyOptionalPlaceholder": "本地接口可留空",
+  "settings.botShapeHexagon": "六边",
+  "settings.botShapeDrop": "水滴",
+  "settings.botShapeCloud": "云朵",
+  "settings.botEyesSlanted": "斜眼",
+  "settings.botColorCustom": "自定义",
+  "settings.botFinish": "质感",
+  "settings.botFinishHint": "柔和保留一点高光；纯平去掉反光，更接近哑光色块。",
+  "settings.botFinishSoft": "柔和",
+  "settings.botFinishFlat": "纯平",
+  "settings.botReact": "靠近互动",
+  "settings.botReactHint": "靠近会探头看过来；贴得太近会缩一下，贴近哪只眼就只闭哪只。",
+  "overview.injectShowAll": "展开全部",
+  "overview.injectShowLess": "收起",
+  "overview.injectPartChars": "{chars} 字符"
 }

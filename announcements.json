@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.23",
+      "date": "2026-12-25",
+      "version": "1.2.23",
+      "title": {
+        "zh": "元记忆 1.2.23 已发布",
+        "en": "Meta Memory 1.2.23 released"
+      },
+      "body": {
+        "zh": "注入预算与小脸体验升级：注入预览改为分段进度条与图例，能看清各段占用与截断情况，长正文默认折叠可展开，规则说明适当收紧并把「记忆是数据、当前要求优先」前置，接手区不再只剩几个字；小脸新增六边、水滴、云朵造型与斜眼眼型、柔和/纯平质感、自定义取色器，实心白眼与弹簧回弹让状态切换更自然，靠近时单眼闭合、点击左右眼分别眨眼；小脸离屏暂停、常态降帧并去掉吸顶栏模糊，页面更跟手；背景小机器人可点击互动；状态联动默认仍是紧凑文字，小脸偶尔跳出时胶囊才短暂拉长再跳走。",
+        "en": "Injection budget and bot-face upgrade: the injection preview now uses a segmented meter with a legend so you can see each section's usage and truncation, long previews collapse with an expand toggle, and the rules section is trimmed with the memory-is-data boundary placed first so the handoff area no longer gets squeezed to a few characters. The face adds hexagon, drop, and cloud shapes plus slanted eyes, a soft/flat finish option, and a custom color picker; solid white eyes and springy transitions make state changes feel more natural, with single-eye closing at close range and separate left/right click winks. Faces pause off-screen, run at a lower frame rate by default, and sticky-bar blur is removed for smoother pages; floating background bots can be poked; status-linked mode stays a compact text button that only stretches briefly when a face hops in and leaves."
+      }
+    },
+    {
       "id": "1.2.22",
       "date": "2026-12-25",
       "version": "1.2.22",

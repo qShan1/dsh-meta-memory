@@ -72,13 +72,14 @@ function clipHandoff(text, room, language) {
 }
 
 function guidanceFor(options) {
+  // 边界说明放在最前，避免被场景/写法说明的长文本挤掉；其余偏好按场景、语言、写法、写入时机排列。
   const parts = [
+    memoryBoundaryInstruction(),
     sceneGuidance(options.scene, options.customGuidance),
     cleanExtraGuidance(options.extraGuidance),
     memoryLanguageInstruction(options.memoryLanguage),
     memoryStyleInstruction(options.memoryStyle),
     captureModeInstruction(options.captureMode),
-    memoryBoundaryInstruction(),
   ].filter((part) => typeof part === 'string' && part.trim() !== '')
   return parts.join('；')
 }
@@ -165,9 +166,9 @@ export function buildBlockDetailed(workspace, options = {}) {
     if (readOnly) {
       add('rules', '规则以 AGENTS.md 为准。子智能体记忆只读：可看接手区与下方条目标题，细节用 meta_memory_search / meta_memory_read 查询；不要写入或修改记忆，需要更新时把结论交回主智能体。')
     } else {
-      // 短预算下给规则说明设上限，避免 300+ 字引导把接手区挤没；600 及以上仍完整保留。
-      const rulesText = `规则以 AGENTS.md 为准。先看接手区；细节用 meta_memory_search / meta_memory_read 查；有长期结论或用户要求时用 meta_memory_update 更新；${guidance}；接手区保持简短，整理保留有效结论。`
-      add('rules', clip(rulesText, Math.max(160, Math.floor(budget * 0.55))))
+      // 规则说明约占预算 47%（上限 500 字），比旧版 55% 略紧，但保留核心边界与场景说明，也给接手区留出空间。
+      const rulesText = `规则以 AGENTS.md 为准；细节查 meta_memory_search / meta_memory_read，有结论或用户要求时用 meta_memory_update 更新；${guidance}；接手区保持简短，整理保留有效结论。`
+      add('rules', clip(rulesText, Math.min(500, Math.max(160, Math.floor(budget * 0.47)))))
     }
   } else if (!readOnly) {
     add('rules', '项目还没有 PROJECT_MEMORY.md；有长期结论或用户要求记录时用 meta_memory_update 建立。')

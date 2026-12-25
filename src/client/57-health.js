@@ -234,6 +234,7 @@
       const [dataState, setData] = useState(null)
       const [errorState, setError] = useState('')
       const [copiedState, setCopied] = useState(false)
+      const [preOpen, setPreOpen] = useState(false)
       const open = openState === true
       const loading = loadingState === true
       const data = dataState !== null && typeof dataState === 'object' ? dataState : null
@@ -250,6 +251,7 @@
         const mine = ++seq.current
         setLoading(true)
         setError('')
+        setPreOpen(false)
         try {
           const next = await request(`${API}/injection-preview${buildParams()}`)
           if (mine === seq.current) setData(next)
@@ -270,6 +272,16 @@
         const remaining = budget > 0 ? Math.max(0, budget - chars) : 0
         return { chars, budget, entries, percent, meterWarn, remaining }
       })()
+      const partColors = { header: '#8b98ad', rules: '#5574f2', handoff: '#19a394', titles: '#d3932b', hygiene: '#dd5f88' }
+      const rawParts = data !== null && Array.isArray(data.parts)
+        ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
+        : []
+      const meterParts = rawParts.map((part) => {
+        const visibleChars = Number.isFinite(part.visibleChars) ? part.visibleChars : part.chars
+        return { ...part, visibleChars, cut: Math.max(0, part.chars - visibleChars) }
+      })
+      const cutParts = meterParts.filter((part) => part.truncated === true)
+      const meterBase = Math.max(1, budgetSummary !== null && budgetSummary.budget > 0 ? budgetSummary.budget : (budgetSummary?.chars ?? 1))
       const keepToggleVisible = useCallback(() => {
         // 展开/收起或异步内容撑高卡片后，宿主滚动容器可能改变视口位置；把按钮拉回视野，避免它看起来凭空消失。
         const node = toggleRef.current
@@ -321,11 +333,7 @@
           const chars = Number.isFinite(data.chars) ? data.chars : text.length
           const budget = Number.isFinite(data.budget) ? data.budget : 0
           const entries = Number.isFinite(data.entries) ? data.entries : 0
-          const parts = Array.isArray(data.parts)
-            ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
-            : []
-          const cutParts = parts.filter((part) => part.truncated === true)
-          const remaining = budget > 0 ? Math.max(0, budget - chars) : 0
+          const parts = rawParts
           const warnings = []
           if (data.injectEnabled === false) warnings.push(t('overview.injectOffInject'))
           if (data.projectEnabled === false) warnings.push(t('overview.injectOffProject'))
@@ -366,41 +374,25 @@
             }
           }
           body = h('div', { className: 'fm-inject-body' },
-            h('div', { className: 'fm-inject-meta' },
-              h('span', null, t('overview.injectEntries', { count: entries })),
-              data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
-              maintenanceLine !== '' ? h('span', { className: maintenanceWarn ? 'fm-inject-warn' : '' }, maintenanceLine) : null,
-            ),
-            parts.length > 0
-              ? h('div', { className: 'fm-inject-breakdown' },
-                h('div', { className: 'fm-inject-breakdown-head' },
-                  h('span', null, t('overview.injectBreakdown')),
-                  budget > 0 ? h('span', { className: 'fm-inject-remaining' }, t('overview.injectRemaining', { chars: remaining })) : null,
-                ),
-                h('div', { className: 'fm-inject-part-list' }, ...parts.map((part) => {
-                  const label = t(`overview.injectPart.${part.id}`)
-                  const visibleChars = Number.isFinite(part.visibleChars) ? part.visibleChars : part.chars
-                  const cut = Math.max(0, part.chars - visibleChars)
-                  return h('span', {
-                    key: part.id,
-                    className: `fm-inject-part${part.truncated === true ? ' is-cut' : ''}`,
-                    title: part.truncated === true ? t('overview.injectPart.truncated', { chars: cut }) : label,
-                  },
-                  h('span', { className: 'fm-inject-part-name' }, label),
-                  h('span', { className: 'fm-inject-part-num' }, `${visibleChars}/${part.chars}`),
-                  )
-                })),
-                cutParts.length > 0
-                  ? h('div', { className: 'fm-inject-cut-note' }, t('overview.injectDropped', {
-                    parts: cutParts.map((part) => t(`overview.injectPart.${part.id}`)).join(t('common.listSep')),
-                  }))
-                  : null,
+            maintenanceLine !== '' || parts.length > 0
+              ? h('div', { className: 'fm-inject-meta' },
+                h('span', null, t('overview.injectEntries', { count: entries })),
+                maintenanceLine !== '' ? h('span', { className: maintenanceWarn ? 'fm-inject-warn' : '' }, maintenanceLine) : null,
               )
               : null,
-            ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
             text.trim() !== ''
-              ? h('pre', { className: 'fm-inject-pre' }, text)
+              ? h('div', { className: `fm-inject-pre-wrap${preOpen ? '' : ' is-clipped'}`, 'data-open': preOpen ? 'true' : 'false' },
+                h('pre', { className: 'fm-inject-pre' }, text),
+                h('button', {
+                  type: 'button',
+                  className: 'fm-inject-expand',
+                  'data-open': preOpen ? 'true' : 'false',
+                  'aria-expanded': preOpen ? 'true' : 'false',
+                  onClick: () => setPreOpen(!preOpen),
+                }, h(Icon, { name: 'down', size: 11 }), t(preOpen ? 'overview.injectShowLess' : 'overview.injectShowAll')),
+              )
               : h('div', { className: 'fm-inject-empty' }, t('overview.injectEmpty')),
+            ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
           )
         }
       }
@@ -416,28 +408,47 @@
               : t('overview.injectEntries', { count: budgetSummary.entries }))
             : null,
           budgetSummary !== null && budgetSummary.budget > 0
-            ? h('span', { className: 'fm-inject-badge' }, `${budgetSummary.percent}%`)
+            ? h('span', { className: 'fm-inject-badge', 'data-warn': budgetSummary.meterWarn ? 'true' : 'false' }, `${budgetSummary.percent}%`)
             : null,
         ),
         budgetSummary !== null && budgetSummary.budget > 0
           ? h('div', {
-            className: `fm-inject-meter${budgetSummary.meterWarn ? ' is-warn' : ''}`,
+            className: 'fm-inject-meter',
             role: 'progressbar',
             'aria-label': t('overview.injectBudget'),
             'aria-valuemin': 0,
             'aria-valuemax': budgetSummary.budget,
             'aria-valuenow': Math.min(budgetSummary.chars, budgetSummary.budget),
             title: t('overview.injectPercent', { percent: budgetSummary.percent }),
-          }, h('span', { className: 'fm-inject-meter-fill', style: { width: `${budgetSummary.percent}%` } }))
-          : null,
-        budgetSummary !== null
-          ? h('div', { className: 'fm-inject-budget-foot' },
-            budgetSummary.budget > 0
-              ? h('span', { className: 'fm-inject-budget-left' }, t('overview.injectRemaining', { chars: budgetSummary.remaining }))
-              : null,
-            h('span', null, t('overview.injectEntries', { count: budgetSummary.entries })),
-            data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
+          },
+          ...(meterParts.length > 0
+            ? meterParts.map((part) => h('span', {
+              key: part.id,
+              className: 'fm-inject-meter-seg',
+              'data-part': part.id,
+              style: { flexGrow: Math.max(0.01, part.visibleChars / meterBase), background: partColors[part.id] || undefined },
+            }))
+            : [h('span', { key: 'all', className: 'fm-inject-meter-seg', 'data-part': 'all', style: { flexGrow: Math.max(0.01, budgetSummary.chars / meterBase) } })]),
           )
+          : null,
+        budgetSummary !== null && meterParts.length > 0
+          ? h('div', { className: 'fm-inject-legend' }, ...meterParts.map((part) => {
+            const label = t(`overview.injectPart.${part.id}`)
+            return h('span', {
+              key: part.id,
+              className: `fm-inject-legend-item${part.truncated === true ? ' is-cut' : ''}`,
+              title: part.truncated === true ? t('overview.injectPart.truncated', { chars: part.cut }) : label,
+            },
+            h('span', { className: 'fm-inject-legend-dot', 'aria-hidden': 'true', style: { background: partColors[part.id] || 'var(--fm-accent)' } }),
+            label,
+            h('span', null, part.truncated === true ? `${part.visibleChars}/${part.chars}` : t('overview.injectPartChars', { chars: part.visibleChars })),
+            )
+          }))
+          : null,
+        budgetSummary !== null && cutParts.length > 0
+          ? h('div', { className: 'fm-inject-cut-note' }, t('overview.injectDropped', {
+            parts: cutParts.map((part) => t(`overview.injectPart.${part.id}`)).join(t('common.listSep')),
+          }))
           : null,
         loading && budgetSummary === null
           ? h('div', { className: 'fm-inject-budget-state', role: 'status' }, t('overview.injectLoading'))

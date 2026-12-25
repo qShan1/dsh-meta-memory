@@ -1425,7 +1425,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
     },
   })
   const json = JSON.stringify(tree)
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, drift: true }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, drift: true, react: true, finish: 'soft' }
   assert.ok(json.includes('fm-status-card'), '全局设置包含外观与动效卡片')
   assert.ok(json.includes('fm-status-preview-pill'), '提供状态按钮预览')
   assert.ok(json.includes('settings.statusDisplayText'))
@@ -1506,7 +1506,7 @@ test('小脸定制：造型、眼型、配色、节奏、位置与行为可保�
       },
     },
   })
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, drift: true }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, drift: true, react: true, finish: 'soft' }
 
   // 1) 定制控件、实时预览与保存
   const { store, localStorage } = makeStorage()
@@ -1520,15 +1520,16 @@ test('小脸定制：造型、眼型、配色、节奏、位置与行为可保�
   assert.equal(stageFace.props['data-eyes'], 'capsule')
   assert.equal(stageFace.props['data-botcolor'], 'auto')
   assert.equal(stageFace.props['data-tempo'], 'standard')
-  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-option').length === 13, '造型与眼型共 13 个可视化选项（7 造型 + 6 眼型）')
+  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-option').length === 17, '造型与眼型共 17 个可视化选项（10 造型 + 7 眼型）')
   assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-color').length === 13, '配色提供跟随强调色与 12 个固定色（含曜黑）')
+  assert.ok(nodes.some((n) => typeof n.props?.className === 'string' && n.props.className.includes('fm-bot-color-picker')), '配色提供自定义取色器')
   assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-placement').length === 4, '出现位置提供总览/项目页、目录水印、空状态与背景飘浮四处开关')
   assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-stage-liquid' && JSON.stringify(n).includes('settings.botLiquid')), '预览台提供液态融化开关')
   const stageStates = nodes.filter((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-stage-state'))
   assert.equal(stageStates.length, 3, '预览台提供空闲/写入/成功三个可点击的状态缩略预览')
   assert.ok(stageStates.every((n) => n.props?.type === 'button' && typeof n.props?.onClick === 'function'), '三个状态小脸是可点击按钮，支持临时切换表情')
-  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 4, '行为区提供跟随、待机动画、点击互动、闲时打盹四项开关')
-  for (const label of ['settings.botFollow', 'settings.botAnimate', 'settings.botPoke', 'settings.botNap']) {
+  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 5, '行为区提供跟随、靠近互动、待机动画、点击互动、闲时打盹五项开关')
+  for (const label of ['settings.botFollow', 'settings.botReact', 'settings.botAnimate', 'settings.botPoke', 'settings.botNap']) {
     assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === label), `行为开关 ${label} 存在`)
   }
   assert.equal(stageFace.props['data-bot-anim'], 'on', '默认开启待机动画')
@@ -1554,7 +1555,7 @@ test('小脸定制：造型、眼型、配色、节奏、位置与行为可保�
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
     statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true,
-    bot: { shape: 'round', eyes: 'round', color: 'violet', tempo: 'lively', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, drift: true },
+    bot: { shape: 'round', eyes: 'round', color: 'violet', tempo: 'lively', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, drift: true, react: true, finish: 'soft' },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
   assert.ok(resetButton, '小脸定制提供恢复默认按钮')
@@ -1787,7 +1788,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   const openFace = find(kaomojiButton, (node) => node.props?.className?.includes('fm-bot-face'))[0]
   assert.ok(openFace, '头部按钮渲染内联 SVG 动态小脸')
   assert.equal(openFace.props['data-state'], 'open')
-  assert.equal(find(openFace, (node) => node.props?.className === 'fm-bot-eye').length, 2, '小脸由两只眼睛构成，没有嘴和左右挂件')
+  assert.equal(find(openFace, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-bot-eye-solid')).length, 2, '小脸由两只实心眼睛构成，没有嘴和左右挂件')
   assert.equal(find(openFace, (node) => node.props?.className === 'fm-bot-body-shape').length, 1, '小脸只有一个扁平身体形状')
   kaomojiButton.props.onClick()
   await new Promise((resolve) => setTimeout(resolve, 160))
@@ -2488,7 +2489,7 @@ test('全插件前端交互升级：注入预览、搜索高亮、项目设置�
     },
   }).tree
   const injectJson = JSON.stringify(injectTree)
-  assert.ok(injectJson.includes('fm-inject-meter-fill') && injectJson.includes('"role":"progressbar"'), '注入预览展示预算进度条')
+  assert.ok(injectJson.includes('fm-inject-meter-seg') && injectJson.includes('"role":"progressbar"'), '注入预览展示预算分段进度条')
   assert.ok(injectJson.includes('fm-inject-copy') && injectJson.includes('fm-inject-refresh'), '注入预览提供复制与刷新按钮')
 
   const settingsTree = mountClientView({
@@ -2642,7 +2643,7 @@ test('冲突面板、健康风险与注入预算去向', async () => {
   await keepA[0].props.onClick()
   assert.ok(calls.some((call) => call.url.includes('/conflict-resolve')), '点击保留 A 调用冲突处理接口')
   assert.ok(calls.some((call) => call.url.includes('/overview')), '冲突处理后刷新概览')
-  assert.ok(treeJson.includes('fm-inject-breakdown') && treeJson.includes('fm-inject-part is-cut') && treeJson.includes('overview.injectPart.rules'), '注入预览展示预算分段与截断标记')
+  assert.ok(treeJson.includes('fm-inject-legend-item is-cut') && treeJson.includes('fm-inject-legend-dot') && treeJson.includes('overview.injectPart.rules'), '注入预览展示预算分段图例与截断标记')
 })
 
 test('交互打磨：项目页吸顶导航、路径一键复制与页脚回到顶部', async () => {

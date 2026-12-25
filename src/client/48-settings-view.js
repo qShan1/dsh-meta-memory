@@ -162,6 +162,9 @@
         ['pill', 'settings.botShapePill'],
         ['squircle', 'settings.botShapeSquircle'],
         ['tall', 'settings.botShapeTall'],
+        ['hexagon', 'settings.botShapeHexagon'],
+        ['drop', 'settings.botShapeDrop'],
+        ['cloud', 'settings.botShapeCloud'],
       ]
       const botEyeOptions = [
         ['capsule', 'settings.botEyesCapsule'],
@@ -170,6 +173,7 @@
         ['dot', 'settings.botEyesDot'],
         ['tall', 'settings.botEyesTall'],
         ['oval', 'settings.botEyesOval'],
+        ['slanted', 'settings.botEyesSlanted'],
       ]
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
@@ -193,6 +197,7 @@
       ]
       const botBehaviorOptions = [
         ['follow', 'settings.botFollow', 'settings.botFollowHint'],
+        ['react', 'settings.botReact', 'settings.botReactHint'],
         ['animate', 'settings.botAnimate', 'settings.botAnimateHint'],
         ['poke', 'settings.botPoke', 'settings.botPokeHint'],
         ['nap', 'settings.botNap', 'settings.botNapHint'],
@@ -835,20 +840,10 @@
       const statusDescKey = globalStatusDisplay === 'kaomoji'
         ? 'settings.statusDisplayDescKaomoji'
         : (globalStatusDisplay === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')
+      // 「状态联动」默认只显示文字，与右上角按钮一致；小脸是演示循环里偶尔跳出、再跳走。
       const statusPreviewLabel = globalStatusDisplay === 'kaomoji'
         ? h(BotFace, { state: 'idle', size: 24, variant: 'inline' })
-        : (globalStatusDisplay === 'status'
-          ? h('span', { className: 'fm-status-linked-demo', 'aria-hidden': 'true' },
-            h('span', { className: 'fm-status-demo-text' }, t('tab.memory')),
-            h('span', { className: 'fm-status-demo-face' }, h(BotFace, {
-              state: 'idle',
-              size: 22,
-              variant: 'header-bar',
-              follow: false,
-              appearance: { liquid: false, animate: false, color: globalBotColor },
-            })),
-            )
-          : t('tab.memory'))
+        : t('tab.memory')
       const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
         mode,
         text: t(mode === 'kaomoji'
@@ -898,6 +893,17 @@
                 'data-botcolor': globalStatusDisplay === 'status' ? globalBotColor : undefined,
               },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
+                globalStatusDisplay === 'status'
+                  ? h('span', { className: 'fm-status-demo-face', 'aria-hidden': 'true' },
+                    h(BotFace, {
+                      state: 'idle',
+                      size: 22,
+                      variant: 'header-bar',
+                      follow: false,
+                      appearance: { liquid: false, animate: false, color: globalBotColor },
+                    }),
+                  )
+                  : null,
                 h('span', { className: 'fm-status-preview-label' },
                   h('span', {
                     key: `${globalStatusDisplay}:preview`,
@@ -1006,7 +1012,34 @@
                     h('span', { className: 'fm-bot-color-dot', 'data-botcolor': value, 'aria-hidden': 'true' }),
                     h('span', null, t(labelKey)),
                     )),
+                    h('label', {
+                      className: `fm-bot-color fm-bot-color-picker${globalBotColor.startsWith('#') ? ' is-active' : ''}`,
+                      title: t('settings.botColorCustom'),
+                    },
+                    h('input', {
+                      type: 'color',
+                      value: globalBotColor.startsWith('#') ? globalBotColor : '#5574f2',
+                      'aria-label': t('settings.botColorCustom'),
+                      onChange: (event) => {
+                        const value = String(event?.target?.value || '')
+                        if (/^#[0-9a-f]{6}$/i.test(value) && botPrefs.color !== value) setBotPrefs({ color: value })
+                      },
+                    }),
+                    h('span', { className: 'fm-bot-color-dot fm-bot-color-dot-custom', 'aria-hidden': 'true', style: { background: globalBotColor.startsWith('#') ? globalBotColor : 'conic-gradient(#ff4d6d,#ffb703,#4cd964,#4d9bff,#b26bff,#ff4d6d)' } }),
+                    h('span', null, t('settings.botColorCustom')),
+                    ),
                   ),
+                ),
+                botField('settings.botFinish', 'settings.botFinishHint',
+                  h(SettingSegmented, {
+                    label: t('settings.botFinish'),
+                    value: botPrefs.finish === 'flat' ? 'flat' : 'soft',
+                    options: [
+                      { value: 'soft', label: t('settings.botFinishSoft') },
+                      { value: 'flat', label: t('settings.botFinishFlat') },
+                    ],
+                    onChange: (value) => { if ((botPrefs.finish === 'flat' ? 'flat' : 'soft') !== value) setBotPrefs({ finish: value }) },
+                  }),
                 ),
                 botField('settings.botTempo', 'settings.botTempoHint',
                   h(SettingSegmented, {

@@ -80,8 +80,8 @@
       }
     }
     const BOT_FACE_BASE = { leftX: 36, rightX: 64, eyeY: 47, eyeW: 11.5, eyeH: 24 }
-    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall']
-    const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval']
+    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall', 'hexagon', 'drop', 'cloud']
+    const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval', 'slanted']
     const BOT_FACE_TEMPO_IDS = ['calm', 'standard', 'lively']
     const BOT_FACE_SHAPE_SPECS = {
       classic: {
@@ -119,6 +119,25 @@
         leftX: 38, rightX: 62, eyeY: 47,
         gloss: { cx: 35, cy: 20, rx: 11, ry: 5, rot: -18 },
       },
+      // 参考 Grok Bot 的扁平几何轮廓：六边形、水滴与云朵用 path 绘制，造型不同但眼睛仍是同一套。
+      hexagon: {
+        x: 12, y: 9, w: 76, h: 82, rx: 20,
+        path: 'M50 7 L86 28 L86 72 L50 93 L14 72 L14 28 Z',
+        leftX: 37, rightX: 63, eyeY: 48,
+        gloss: { cx: 32, cy: 24, rx: 12, ry: 4.4, rot: -16 },
+      },
+      drop: {
+        x: 10, y: 7, w: 80, h: 84, rx: 38,
+        path: 'M50 5 C63 22 88 42 88 62 C88 81 72 94 50 94 C28 94 12 81 12 62 C12 42 37 22 50 5 Z',
+        leftX: 37, rightX: 63, eyeY: 56,
+        gloss: { cx: 33, cy: 42, rx: 11, ry: 4.2, rot: -22 },
+      },
+      cloud: {
+        x: 6, y: 18, w: 88, h: 68, rx: 30,
+        path: 'M26 84 C12 84 4 72 5 59 C6 46 16 37 30 36 C34 21 46 12 60 14 C73 16 82 26 84 41 C93 45 97 55 95 66 C93 77 83 84 71 84 Z',
+        leftX: 38, rightX: 64, eyeY: 55,
+        gloss: { cx: 36, cy: 30, rx: 13, ry: 4.4, rot: -14 },
+      },
     }
     // 状态按钮里的横向圆角条矩形（200×100 画布，中间是两只常规比例的眼睛）。
     const BOT_FACE_HEADER_BAR = {
@@ -133,6 +152,7 @@
       dot: { w: 8.5, h: 8.5 },
       tall: { w: 8.5, h: 27 },
       oval: { w: 15, h: 11 },
+      slanted: { w: 10.5, h: 25, slant: 11 },
     }
     const BOT_FACE_TEMPO_SPECS = {
       calm: { speed: 0.72, amp: 0.68, blink: 1.35, gazeHold: 1.35, follow: 0.78 },
@@ -153,6 +173,8 @@
       poke: true,
       liquid: false,
       drift: true,
+      react: true,
+      finish: 'soft',
     }
     function botFaceDefaultPrefs() {
       return { ...BOT_FACE_DEFAULT }
@@ -195,6 +217,8 @@
         poke: value.poke !== false,
         liquid: value.liquid === true,
         drift: value.drift !== false,
+        react: value.react !== false,
+        finish: value.finish === 'flat' ? 'flat' : 'soft',
       }
     }
 
@@ -245,12 +269,33 @@
       const rightH = Math.max(1.2, eye.h * eyeScale * preset.sy * (preset.winkR ?? 1))
       const cy = shape.eyeY + (preset.eyeDrop || 0)
       const centerX = headerBar ? 100 : 50
+      const slant = eye.slant || 0
       return {
-        left: botFaceEyeAttrs(shape.leftX, cy, width, leftH, preset.rotL || 0),
-        right: botFaceEyeAttrs(shape.rightX, cy, width, rightH, preset.rotR || 0),
+        left: botFaceEyeAttrs(shape.leftX, cy, width, leftH, (preset.rotL || 0) + slant),
+        right: botFaceEyeAttrs(shape.rightX, cy, width, rightH, (preset.rotR || 0) - slant),
         bodyTransform: `translate(${centerX} ${+(50 + (preset.bodyY || 0)).toFixed(2)}) rotate(${+(preset.tilt || 0).toFixed(2)}) translate(-${centerX} -50)`,
         opacity: preset.dim ?? 1,
       }
+    }
+
+    // 欠阻尼弹簧：状态切换时让眼睛与身体在目标姿态附近轻轻回弹，而不是瞬间跳变。
+    function botFaceSpring(cur, vel, target, stiffness, damping, dt) {
+      const steps = Math.max(1, Math.min(4, Math.ceil(dt / 0.016)))
+      const h = dt / steps
+      let c = cur
+      let v = vel
+      for (let i = 0; i < steps; i += 1) {
+        const a = (target - c) * stiffness - v * damping
+        v += a * h
+        c += v * h
+      }
+      return [c, v]
+    }
+    function botFaceHexToRgba(hex, alpha) {
+      const m = /^#([0-9a-f]{6})$/i.exec(hex)
+      if (!m) return ''
+      const n = parseInt(m[1], 16)
+      return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
     }
 
     function botFaceSetEye(node, cx, cy, width, height, rotation) {
@@ -278,6 +323,8 @@ function BotFace(props) {
       const follow = props?.follow !== false && appearance.follow !== false
       const animate = appearance.animate !== false
       const poke = appearance.poke !== false
+      const react = appearance.react !== false
+      const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
       const isHeaderBar = variant === 'header-bar'
       const canvasW = isHeaderBar ? 200 : 100
       const className = `fm-bot-face${typeof props?.className === 'string' && props.className !== '' ? ` ${props.className}` : ''}`
@@ -286,8 +333,7 @@ function BotFace(props) {
         botFaceUid += 1
         uidRef.current = `fm-bot-${botFaceUid}`
       }
-      const maskId = `${uidRef.current}-mask`
-      const clipId = `${uidRef.current}-clip`
+            const clipId = `${uidRef.current}-clip`
       const rootRef = useRef(null)
       const bodyRef = useRef(null)
       const eyeLRef = useRef(null)
@@ -299,6 +345,8 @@ function BotFace(props) {
       // 帧循环读取最新跟随开关；切换时循环会重建，让目光回到小脸自己的节奏。
       const followActiveRef = useRef(follow)
       followActiveRef.current = follow
+      const reactActiveRef = useRef(react)
+      reactActiveRef.current = react
       // 液态：头部条常驻液态；普通小脸除了写入/成功/打开菜单外，由低频定时器偶尔“融化成水”。
       const forcedPool = appearance.liquid === true && !isHeaderBar && (state === 'writing' || state === 'success' || state === 'open')
       const [poolPhase, setPoolPhase] = useState(false)
@@ -377,6 +425,22 @@ function BotFace(props) {
         }
         botFaceBindActivity()
 
+        // 小尺寸与常驻装饰性小脸限制到约 30fps；舞台预览与总览主脸保持 60fps，明显降低常驻 DOM 写入。
+        const ambient = variant !== 'preview' && variant !== 'hero'
+        const minFrameMs = ambient ? (variant === 'watermark' ? 50 : 34) : 0
+        let lastDrawAt = 0
+        let offscreen = false
+        let io = null
+        if (typeof window !== 'undefined' && typeof window.IntersectionObserver === 'function') {
+          try {
+            io = new window.IntersectionObserver((entries) => {
+              const entry = entries && entries[0]
+              offscreen = entry ? entry.isIntersecting === false : false
+            }, { rootMargin: '80px' })
+            io.observe(rootEl)
+          } catch { io = null }
+        }
+
         let stopped = false
         let last = botFaceNow()
         const startedAt = last
@@ -407,6 +471,26 @@ function BotFace(props) {
         let reactWinkR = 1
         let reactSide = 1
         let pokeFlip = 1
+        const initialPreset = BOT_FACE_PRESETS[stateRef.current] || BOT_FACE_PRESETS.idle
+        const sp = {
+          sy: initialPreset.sy, vsy: 0,
+          sx: initialPreset.sx, vsx: 0,
+          tilt: initialPreset.tilt || 0, vtilt: 0,
+          drop: initialPreset.eyeDrop || 0, vdrop: 0,
+          winkR: initialPreset.winkR ?? 1, vwinkR: 0,
+        }
+        let guardL = 0
+        let guardR = 0
+        let guardHeldL = false
+        let guardHeldR = false
+        let recoilAmt = 0
+        let reactDirX = 0
+        let reactDirY = 0
+        let reactAttention = 0
+        let lastEyeL = null
+        let lastEyeR = null
+        let lastOpacity = null
+        const canReactProximity = variant !== 'header-bar' && variant !== 'watermark' && variant !== 'drift'
 
         const canPoke = variant !== 'watermark' && poke
         const onPoke = (event) => {
@@ -434,6 +518,9 @@ function BotFace(props) {
         const frame = (stamp) => {
           if (stopped) return
           const now = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : botFaceNow()
+          if (offscreen) return
+          if (minFrameMs > 0 && lastDrawAt > 0 && now - lastDrawAt < minFrameMs - 2) return
+          lastDrawAt = now
           if (typeof document !== 'undefined' && document.hidden === true) {
             last = now
             return
@@ -468,6 +555,17 @@ function BotFace(props) {
           }
           const speed = tempo.speed
           const amp = tempo.amp
+          // 姿态用欠阻尼弹簧追目标：写完/成功/失败切换时眼睛与身体会自然挤压回弹。
+          ;[sp.sy, sp.vsy] = botFaceSpring(sp.sy, sp.vsy, preset.sy, 230, 18, dt)
+          ;[sp.sx, sp.vsx] = botFaceSpring(sp.sx, sp.vsx, preset.sx, 230, 18, dt)
+          ;[sp.tilt, sp.vtilt] = botFaceSpring(sp.tilt, sp.vtilt, preset.tilt || 0, 200, 17, dt)
+          ;[sp.drop, sp.vdrop] = botFaceSpring(sp.drop, sp.vdrop, preset.eyeDrop || 0, 230, 19, dt)
+          ;[sp.winkR, sp.vwinkR] = botFaceSpring(sp.winkR, sp.vwinkR, preset.winkR ?? 1, 240, 20, dt)
+          const poseSy = Math.max(0.08, sp.sy)
+          const poseSx = Math.max(0.72, sp.sx)
+          const reacting = now < reactUntil
+          let reactHop = 0
+          let reactTilt = 0
           if (currentState !== prevState) {
             prevState = currentState
             stateSince = now
@@ -522,7 +620,8 @@ function BotFace(props) {
 
           let desiredX = targetX
           let desiredY = targetY
-          if (followActiveRef.current && botFacePointerSeen) {
+          const wantsPointer = botFacePointerSeen && (followActiveRef.current || (canReactProximity && reactActiveRef.current))
+          if (wantsPointer) {
             if (now - rectAt > 240) {
               rectCache = typeof rootEl.getBoundingClientRect === 'function' ? rootEl.getBoundingClientRect() : null
               rectAt = now
@@ -533,7 +632,7 @@ function BotFace(props) {
               const dx = botFacePointerX - cx
               const dy = botFacePointerY - cy
               const dist = Math.sqrt(dx * dx + dy * dy)
-              if (dist < 360) {
+              if (followActiveRef.current && dist < 360) {
                 const strength = Math.min(1, dist / 72)
                 const falloff = 1 - Math.min(1, dist / 360)
                 const nx = dist > 0.5 ? (dx / dist) * strength : 0
@@ -542,7 +641,57 @@ function BotFace(props) {
                 desiredX = desiredX * (1 - weight) + nx * weight
                 desiredY = desiredY * (1 - weight) + ny * weight
               }
+              // 参考 Grok Bot 的近距离互动：靠近会看过来并微微后仰，贴近某只眼睛时只闭那一只。
+              if (canReactProximity && reactActiveRef.current) {
+                const side = Math.max(28, Math.min(rectCache.width, rectCache.height))
+                const farR = Math.max(118, side * 2.6)
+                const nearR = Math.max(34, side * 0.94)
+                const guardR = Math.max(15, side * 0.34)
+                const nx = dist > 0.5 ? dx / dist : 0
+                const ny = dist > 0.5 ? dy / dist : 0
+                const attention = dist < farR ? Math.min(1, (farR - dist) / (farR * 0.42)) : 0
+                const wantRecoil = dist < nearR ? Math.min(1, (nearR - dist) / (nearR * 0.58)) : 0
+                if (!reacting && currentState !== 'writing' && currentState !== 'success') {
+                  if (!followActiveRef.current && attention > 0.02) {
+                    const w = attention * 0.4
+                    desiredX = desiredX * (1 - w) + nx * w
+                    desiredY = desiredY * (1 - w) + ny * w
+                  }
+                  const eyeYpx = rectCache.top + ((shapeCfg.eyeY + sp.drop) / 100) * rectCache.height
+                  const gazeShift = gazeX * 4.4
+                  const eyeLx = rectCache.left + ((shapeCfg.leftX + gazeShift) / canvasW) * rectCache.width
+                  const eyeRx = rectCache.left + ((shapeCfg.rightX + gazeShift) / canvasW) * rectCache.width
+                  const dL = Math.hypot(botFacePointerX - eyeLx, botFacePointerY - eyeYpx)
+                  const dR = Math.hypot(botFacePointerX - eyeRx, botFacePointerY - eyeYpx)
+                  guardHeldL = guardHeldL ? dL < guardR * 1.45 && dL <= dR * 1.2 : dL < guardR && dL <= dR * 1.1
+                  guardHeldR = guardHeldR ? dR < guardR * 1.45 && dR < dL * 1.2 : dR < guardR && dR < dL * 1.1
+                  guardL += ((guardHeldL ? 1 : 0) - guardL) * Math.min(1, dt * 16)
+                  guardR += ((guardHeldR ? 1 : 0) - guardR) * Math.min(1, dt * 16)
+                  recoilAmt += (wantRecoil - recoilAmt) * Math.min(1, dt * 10)
+                  reactDirX = nx
+                  reactDirY = ny
+                  reactAttention = attention
+                } else {
+                  guardHeldL = false
+                  guardHeldR = false
+                  guardL += (0 - guardL) * Math.min(1, dt * 16)
+                  guardR += (0 - guardR) * Math.min(1, dt * 16)
+                  recoilAmt += (0 - recoilAmt) * Math.min(1, dt * 10)
+                  reactDirX = 0
+                  reactDirY = 0
+                  reactAttention = 0
+                }
+              }
             }
+          } else {
+            guardHeldL = false
+            guardHeldR = false
+            guardL += (0 - guardL) * Math.min(1, dt * 12)
+            guardR += (0 - guardR) * Math.min(1, dt * 12)
+            recoilAmt += (0 - recoilAmt) * Math.min(1, dt * 10)
+            reactDirX = 0
+            reactDirY = 0
+            reactAttention = 0
           }
           if (napAmount > 0.001) {
             desiredX *= 1 - napAmount
@@ -553,8 +702,10 @@ function BotFace(props) {
           gazeY += (desiredY - gazeY) * gazeK
 
           let blink = 1
-          const reacting = now < reactUntil
-          const allowBlink = !reacting && currentState !== 'success' && currentState !== 'disabled' && currentState !== 'open'
+          // 鼠标贴近某只眼睛时只闭那一只，且暂停自动眨眼（两只不同时眨）。
+          const guarded = guardL > 0.08 || guardR > 0.08
+          if (guarded) blinkStart = -1
+          const allowBlink = !reacting && !guarded && currentState !== 'success' && currentState !== 'disabled' && currentState !== 'open'
           if (allowBlink) {
             if (blinkStart < 0 && now >= nextBlinkAt) {
               blinkStart = now
@@ -573,8 +724,6 @@ function BotFace(props) {
             }
           }
 
-          let reactTilt = 0
-          let reactHop = 0
           if (reacting) {
             const progress = 1 - Math.max(0, reactUntil - now) / 640
             const wave = Math.sin(Math.min(1, progress) * Math.PI)
@@ -591,6 +740,10 @@ function BotFace(props) {
             reactWinkL = 1
             reactWinkR = 1
           }
+          // 靠近时把身体往反方向缩一点，像被戳到后下意识后仰。
+          const reactTiltExtra = (-reactDirX * recoilAmt * 4.2) + (reactDirX * reactAttention * 1.6)
+          const avoidX = -reactDirX * recoilAmt * 2.6
+          const avoidY = -reactDirY * recoilAmt * 1.8
 
           // 液态只在出现/消失时切换 CSS 过渡，眼睛在水里缓慢游动的位移在这里轻量计算。
           const poolNow = poolActiveRef.current === true
@@ -599,11 +752,14 @@ function BotFace(props) {
           const swimOn = swimAmount
 
           const winkL = reactWinkL
-          const winkR = (preset.winkR ?? 1) * reactWinkR
+          const winkR = Math.max(0.04, sp.winkR) * reactWinkR
           const napLid = 1 - 0.8 * napAmount
           const eyeScale = isHeaderBar ? 1.65 : 1
-          const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkL * blink * napLid))
-          const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkR * blink * napLid))
+          const guardLScale = 1 - 0.84 * guardL
+          const guardRScale = 1 - 0.84 * guardR
+          const recoilBoost = 1 + recoilAmt * 0.14
+          const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkL * blink * napLid) * guardLScale * recoilBoost)
+          const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkR * blink * napLid) * guardRScale * recoilBoost)
           const swimAmp = isHeaderBar ? 8.5 : 4.6
           const swimGlide = Math.sin(time * 0.86 * speed) * swimAmp * swimOn
           const swimL = Math.sin(time * 1.04 * speed + 0.9) * swimAmp * 0.36 * swimOn
@@ -611,11 +767,22 @@ function BotFace(props) {
           const swimY = isHeaderBar
             ? Math.sin(time * 1.8 * speed) * 3.2 * swimOn
             : (swimOn * 5.2 + Math.sin(time * 1.5 * speed + 0.4) * 2.1 * swimOn)
-          const eyeWidth = eyeCfg.w * eyeScale * preset.sx
-          const eyeCenterY = shapeCfg.eyeY + (preset.eyeDrop || 0) + gazeY * 3.4 + swimY
+          const eyeWidth = eyeCfg.w * eyeScale * poseSx * (1 - recoilAmt * 0.04)
+          const eyeCenterY = shapeCfg.eyeY + sp.drop + gazeY * 3.4 + swimY
           const lookX = gazeX * 4.4
-          botFaceSetEye(eyeL, shapeCfg.leftX + lookX + swimGlide + swimL, eyeCenterY, eyeWidth, leftH, preset.rotL || 0)
-          botFaceSetEye(eyeR, shapeCfg.rightX + lookX + swimGlide + swimR, eyeCenterY, eyeWidth, rightH, preset.rotR || 0)
+          const rotL = (preset.rotL || 0) + (eyeCfg.slant || 0)
+          const rotR = (preset.rotR || 0) - (eyeCfg.slant || 0)
+          const leftX = shapeCfg.leftX + lookX + swimGlide + swimL
+          const rightX = shapeCfg.rightX + lookX + swimGlide + swimR
+          // 只在眼睛几何真的变化时写 SVG 属性：静止的待机帧几乎零 DOM 写入。
+          if (!lastEyeL || Math.abs(lastEyeL.cx - leftX) > 0.02 || Math.abs(lastEyeL.cy - eyeCenterY) > 0.02 || Math.abs(lastEyeL.w - eyeWidth) > 0.02 || Math.abs(lastEyeL.h - leftH) > 0.02 || Math.abs(lastEyeL.rot - rotL) > 0.05) {
+            botFaceSetEye(eyeL, leftX, eyeCenterY, eyeWidth, leftH, rotL)
+            lastEyeL = { cx: leftX, cy: eyeCenterY, w: eyeWidth, h: leftH, rot: rotL }
+          }
+          if (!lastEyeR || Math.abs(lastEyeR.cx - rightX) > 0.02 || Math.abs(lastEyeR.cy - eyeCenterY) > 0.02 || Math.abs(lastEyeR.w - eyeWidth) > 0.02 || Math.abs(lastEyeR.h - rightH) > 0.02 || Math.abs(lastEyeR.rot - rotR) > 0.05) {
+            botFaceSetEye(eyeR, rightX, eyeCenterY, eyeWidth, rightH, rotR)
+            lastEyeR = { cx: rightX, cy: eyeCenterY, w: eyeWidth, h: rightH, rot: rotR }
+          }
 
           const breathSpeed = (currentState === 'writing' ? 3.6 : (currentState === 'loading' ? 2.2 : (currentState === 'failed' || currentState === 'error' ? 1.0 : (currentState === 'disabled' ? 0.55 : 1.55)))) * speed * (1 - 0.45 * napAmount)
           const breathAmp = (currentState === 'writing' ? 0.015 : (currentState === 'disabled' ? 0.005 : 0.009)) * amp * (1 - 0.35 * napAmount)
@@ -630,34 +797,48 @@ function BotFace(props) {
           else if (currentState === 'open' && since < 0.5) hop = -Math.sin(Math.min(1, since / 0.5) * Math.PI) * 1.5
           hop += reactHop
 
-          const tilt = (preset.tilt || 0) + sway + wobble + reactTilt + napAmount * 1.8
+          const tilt = sp.tilt + sway + wobble + reactTilt + reactTiltExtra + napAmount * 1.8
           const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5
-          const scaleX = 1 + breathe
-          const scaleY = 1 - breathe * 0.55
+          const squashY = 1 - (1 - Math.min(1.12, poseSy)) * 0.15
+          const squashX = 1 + (poseSx - 1) * 0.2
+          const scaleX = (1 + breathe) * squashX
+          const scaleY = (1 - breathe * 0.55) * squashY
           const centerX = isHeaderBar ? 100 : 50
-          bodyEl.setAttribute('transform', `translate(${centerX} ${(50 + bodyY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
-          bodyEl.setAttribute('opacity', String(preset.dim ?? 1))
+          bodyEl.setAttribute('transform', `translate(${(centerX + avoidX).toFixed(2)} ${(50 + bodyY + avoidY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
+          const opacityNow = preset.dim ?? 1
+          if (lastOpacity === null || Math.abs(lastOpacity - opacityNow) > 0.01) {
+            bodyEl.setAttribute('opacity', String(opacityNow))
+            lastOpacity = opacityNow
+          }
         }
 
         const unsubscribe = botFaceSubscribe(frame)
         return () => {
           stopped = true
           unsubscribe()
+          if (io && typeof io.disconnect === 'function') io.disconnect()
           if (canPoke && typeof rootEl.removeEventListener === 'function') rootEl.removeEventListener('pointerdown', onPoke)
         }
-      }, [follow, variant, animate, poke])
+      }, [follow, react, variant, animate, poke])
 
-      const showSolidEyes = isOutline || isHeaderLiquid
-      const showMask = !isOutline && !isHeaderLiquid
+      // Grok Bot 式扁平色块 + 实心白眼睛：普通小脸不再每帧走 SVG mask，仅液态层需要 mask/clip。
       const needsLiquidLayers = !isHeaderBar && appearance.liquid === true
-      const hasEyeMask = showMask || needsLiquidLayers
-      const bodyNode = h('rect', {
-        className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
-        ...bodyAttrs,
-        ...(isOutline
-          ? { fill: 'none', stroke: 'currentColor', strokeWidth: shape.stroke ?? 5.2, strokeLinejoin: 'round' }
-          : (showMask ? { mask: `url(#${maskId})` } : {})),
-      })
+      const hasEyeMask = needsLiquidLayers
+      const bodyNode = shape.path
+        ? h('path', {
+          className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
+          d: shape.path,
+          ...(isOutline
+            ? { fill: 'none', stroke: 'currentColor', strokeWidth: shape.stroke ?? 5.2, strokeLinejoin: 'round' }
+            : {}),
+        })
+        : h('rect', {
+          className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
+          ...bodyAttrs,
+          ...(isOutline
+            ? { fill: 'none', stroke: 'currentColor', strokeWidth: shape.stroke ?? 5.2, strokeLinejoin: 'round' }
+            : {}),
+        })
       const glossNode = !isOutline && shape.gloss
         ? h('ellipse', {
           className: 'fm-bot-gloss',
@@ -668,7 +849,6 @@ function BotFace(props) {
       const liquidWrapNode = needsLiquidLayers
         ? h('g', {
           className: 'fm-bot-liquid-wrap',
-          mask: `url(#${maskId})`,
           clipPath: `url(#${clipId})`,
         },
         h('g', { className: 'fm-bot-liquid-flow fm-bot-liquid-flow-back' },
@@ -679,12 +859,11 @@ function BotFace(props) {
         ),
         )
         : null
-      const solidEyeNodes = showSolidEyes
-        ? [
-          h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.left }),
-          h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.right }),
-        ]
-        : []
+      // 扁平实心色块配实心眼睛（线稿保留描边 + 同色实心眼），不再用镂空眼睛。
+      const solidEyeNodes = [
+        h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', ...pose.left }),
+        h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', ...pose.right }),
+      ]
 
       return h('svg', {
         ref: rootRef,
@@ -706,19 +885,17 @@ function BotFace(props) {
         'data-liquid': appearance.liquid ? 'on' : 'off',
         'data-liquid-pool': poolOn ? 'on' : 'off',
         'data-drift': appearance.drift ? 'on' : 'off',
+        'data-react': react ? 'on' : 'off',
+        'data-finish': appearance.finish === 'flat' ? 'flat' : 'soft',
+        style: customColor ? { '--fm-face-color': customColor } : undefined,
       },
       hasEyeMask
         ? h('defs', null,
-          h('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: canvasW, height: 100 },
-            h('rect', { x: 0, y: 0, width: canvasW, height: 100, fill: '#fff' }),
-            h('rect', { ref: eyeLRef, className: 'fm-bot-eye', fill: '#000', ...pose.left }),
-            h('rect', { ref: eyeRRef, className: 'fm-bot-eye', fill: '#000', ...pose.right }),
+          h('clipPath', { id: clipId },
+            shape.path
+              ? h('path', { d: shape.path })
+              : h('rect', { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }),
           ),
-          needsLiquidLayers
-            ? h('clipPath', { id: clipId },
-              h('rect', { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }),
-            )
-            : null,
         )
         : null,
       h('g', { ref: bodyRef, className: 'fm-bot-body', transform: pose.bodyTransform, opacity: pose.opacity },
@@ -733,18 +910,26 @@ function BotFace(props) {
     /** 背景飘浮小机器人：远景贴后景、近景偶尔游到界面前方，纯装饰且不拦截卡片点击；静态脸减少后台帧开销。 */
     function BotDriftLayer() {
       const [globalUi] = useGlobalUiPrefs()
+      const [poked, setPoked] = useState('')
+      const pokeTimer = useRef(null)
+      useEffect(() => () => { if (pokeTimer.current !== null) clearTimeout(pokeTimer.current) }, [])
       if (globalUi?.bot?.drift === false) return null
+      const pokeBot = (key) => {
+        setPoked(key)
+        if (pokeTimer.current !== null) clearTimeout(pokeTimer.current)
+        pokeTimer.current = setTimeout(() => { pokeTimer.current = null; setPoked('') }, 780)
+      }
       return [
         h('div', { key: 'drift-back', className: 'fm-drift-layer fm-drift-back', 'aria-hidden': 'true' },
-          h('span', { className: 'fm-drift-bot fm-drift-bot-a' },
+          h('span', { className: `fm-drift-bot fm-drift-bot-a${poked === 'a' ? ' is-poked' : ''}`, onClick: () => pokeBot('a') },
             h(BotFace, { state: 'idle', size: 16, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
-          h('span', { className: 'fm-drift-bot fm-drift-bot-b' },
+          h('span', { className: `fm-drift-bot fm-drift-bot-b${poked === 'b' ? ' is-poked' : ''}`, onClick: () => pokeBot('b') },
             h(BotFace, { state: 'missing', size: 21, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
         ),
         h('div', { key: 'drift-front', className: 'fm-drift-layer fm-drift-front', 'aria-hidden': 'true' },
-          h('span', { className: 'fm-drift-bot fm-drift-bot-c' },
+          h('span', { className: `fm-drift-bot fm-drift-bot-c${poked === 'c' ? ' is-poked' : ''}`, onClick: () => pokeBot('c') },
             h(BotFace, { state: 'idle', size: 20, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
         ),

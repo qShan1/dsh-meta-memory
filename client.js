@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.22'
+    const PLUGIN_VERSION = '1.2.23'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -174,8 +174,8 @@ window.__ModuleLoader__.load({
       }
     }
     const BOT_FACE_BASE = { leftX: 36, rightX: 64, eyeY: 47, eyeW: 11.5, eyeH: 24 }
-    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall']
-    const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval']
+    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall', 'hexagon', 'drop', 'cloud']
+    const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval', 'slanted']
     const BOT_FACE_TEMPO_IDS = ['calm', 'standard', 'lively']
     const BOT_FACE_SHAPE_SPECS = {
       classic: {
@@ -213,6 +213,25 @@ window.__ModuleLoader__.load({
         leftX: 38, rightX: 62, eyeY: 47,
         gloss: { cx: 35, cy: 20, rx: 11, ry: 5, rot: -18 },
       },
+      // 参考 Grok Bot 的扁平几何轮廓：六边形、水滴与云朵用 path 绘制，造型不同但眼睛仍是同一套。
+      hexagon: {
+        x: 12, y: 9, w: 76, h: 82, rx: 20,
+        path: 'M50 7 L86 28 L86 72 L50 93 L14 72 L14 28 Z',
+        leftX: 37, rightX: 63, eyeY: 48,
+        gloss: { cx: 32, cy: 24, rx: 12, ry: 4.4, rot: -16 },
+      },
+      drop: {
+        x: 10, y: 7, w: 80, h: 84, rx: 38,
+        path: 'M50 5 C63 22 88 42 88 62 C88 81 72 94 50 94 C28 94 12 81 12 62 C12 42 37 22 50 5 Z',
+        leftX: 37, rightX: 63, eyeY: 56,
+        gloss: { cx: 33, cy: 42, rx: 11, ry: 4.2, rot: -22 },
+      },
+      cloud: {
+        x: 6, y: 18, w: 88, h: 68, rx: 30,
+        path: 'M26 84 C12 84 4 72 5 59 C6 46 16 37 30 36 C34 21 46 12 60 14 C73 16 82 26 84 41 C93 45 97 55 95 66 C93 77 83 84 71 84 Z',
+        leftX: 38, rightX: 64, eyeY: 55,
+        gloss: { cx: 36, cy: 30, rx: 13, ry: 4.4, rot: -14 },
+      },
     }
     // 状态按钮里的横向圆角条矩形（200×100 画布，中间是两只常规比例的眼睛）。
     const BOT_FACE_HEADER_BAR = {
@@ -227,6 +246,7 @@ window.__ModuleLoader__.load({
       dot: { w: 8.5, h: 8.5 },
       tall: { w: 8.5, h: 27 },
       oval: { w: 15, h: 11 },
+      slanted: { w: 10.5, h: 25, slant: 11 },
     }
     const BOT_FACE_TEMPO_SPECS = {
       calm: { speed: 0.72, amp: 0.68, blink: 1.35, gazeHold: 1.35, follow: 0.78 },
@@ -247,6 +267,8 @@ window.__ModuleLoader__.load({
       poke: true,
       liquid: false,
       drift: true,
+      react: true,
+      finish: 'soft',
     }
     function botFaceDefaultPrefs() {
       return { ...BOT_FACE_DEFAULT }
@@ -289,6 +311,8 @@ window.__ModuleLoader__.load({
         poke: value.poke !== false,
         liquid: value.liquid === true,
         drift: value.drift !== false,
+        react: value.react !== false,
+        finish: value.finish === 'flat' ? 'flat' : 'soft',
       }
     }
 
@@ -339,12 +363,33 @@ window.__ModuleLoader__.load({
       const rightH = Math.max(1.2, eye.h * eyeScale * preset.sy * (preset.winkR ?? 1))
       const cy = shape.eyeY + (preset.eyeDrop || 0)
       const centerX = headerBar ? 100 : 50
+      const slant = eye.slant || 0
       return {
-        left: botFaceEyeAttrs(shape.leftX, cy, width, leftH, preset.rotL || 0),
-        right: botFaceEyeAttrs(shape.rightX, cy, width, rightH, preset.rotR || 0),
+        left: botFaceEyeAttrs(shape.leftX, cy, width, leftH, (preset.rotL || 0) + slant),
+        right: botFaceEyeAttrs(shape.rightX, cy, width, rightH, (preset.rotR || 0) - slant),
         bodyTransform: `translate(${centerX} ${+(50 + (preset.bodyY || 0)).toFixed(2)}) rotate(${+(preset.tilt || 0).toFixed(2)}) translate(-${centerX} -50)`,
         opacity: preset.dim ?? 1,
       }
+    }
+
+    // 欠阻尼弹簧：状态切换时让眼睛与身体在目标姿态附近轻轻回弹，而不是瞬间跳变。
+    function botFaceSpring(cur, vel, target, stiffness, damping, dt) {
+      const steps = Math.max(1, Math.min(4, Math.ceil(dt / 0.016)))
+      const h = dt / steps
+      let c = cur
+      let v = vel
+      for (let i = 0; i < steps; i += 1) {
+        const a = (target - c) * stiffness - v * damping
+        v += a * h
+        c += v * h
+      }
+      return [c, v]
+    }
+    function botFaceHexToRgba(hex, alpha) {
+      const m = /^#([0-9a-f]{6})$/i.exec(hex)
+      if (!m) return ''
+      const n = parseInt(m[1], 16)
+      return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
     }
 
     function botFaceSetEye(node, cx, cy, width, height, rotation) {
@@ -372,6 +417,8 @@ function BotFace(props) {
       const follow = props?.follow !== false && appearance.follow !== false
       const animate = appearance.animate !== false
       const poke = appearance.poke !== false
+      const react = appearance.react !== false
+      const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
       const isHeaderBar = variant === 'header-bar'
       const canvasW = isHeaderBar ? 200 : 100
       const className = `fm-bot-face${typeof props?.className === 'string' && props.className !== '' ? ` ${props.className}` : ''}`
@@ -380,8 +427,7 @@ function BotFace(props) {
         botFaceUid += 1
         uidRef.current = `fm-bot-${botFaceUid}`
       }
-      const maskId = `${uidRef.current}-mask`
-      const clipId = `${uidRef.current}-clip`
+            const clipId = `${uidRef.current}-clip`
       const rootRef = useRef(null)
       const bodyRef = useRef(null)
       const eyeLRef = useRef(null)
@@ -393,6 +439,8 @@ function BotFace(props) {
       // 帧循环读取最新跟随开关；切换时循环会重建，让目光回到小脸自己的节奏。
       const followActiveRef = useRef(follow)
       followActiveRef.current = follow
+      const reactActiveRef = useRef(react)
+      reactActiveRef.current = react
       // 液态：头部条常驻液态；普通小脸除了写入/成功/打开菜单外，由低频定时器偶尔“融化成水”。
       const forcedPool = appearance.liquid === true && !isHeaderBar && (state === 'writing' || state === 'success' || state === 'open')
       const [poolPhase, setPoolPhase] = useState(false)
@@ -471,6 +519,22 @@ function BotFace(props) {
         }
         botFaceBindActivity()
 
+        // 小尺寸与常驻装饰性小脸限制到约 30fps；舞台预览与总览主脸保持 60fps，明显降低常驻 DOM 写入。
+        const ambient = variant !== 'preview' && variant !== 'hero'
+        const minFrameMs = ambient ? (variant === 'watermark' ? 50 : 34) : 0
+        let lastDrawAt = 0
+        let offscreen = false
+        let io = null
+        if (typeof window !== 'undefined' && typeof window.IntersectionObserver === 'function') {
+          try {
+            io = new window.IntersectionObserver((entries) => {
+              const entry = entries && entries[0]
+              offscreen = entry ? entry.isIntersecting === false : false
+            }, { rootMargin: '80px' })
+            io.observe(rootEl)
+          } catch { io = null }
+        }
+
         let stopped = false
         let last = botFaceNow()
         const startedAt = last
@@ -501,6 +565,26 @@ function BotFace(props) {
         let reactWinkR = 1
         let reactSide = 1
         let pokeFlip = 1
+        const initialPreset = BOT_FACE_PRESETS[stateRef.current] || BOT_FACE_PRESETS.idle
+        const sp = {
+          sy: initialPreset.sy, vsy: 0,
+          sx: initialPreset.sx, vsx: 0,
+          tilt: initialPreset.tilt || 0, vtilt: 0,
+          drop: initialPreset.eyeDrop || 0, vdrop: 0,
+          winkR: initialPreset.winkR ?? 1, vwinkR: 0,
+        }
+        let guardL = 0
+        let guardR = 0
+        let guardHeldL = false
+        let guardHeldR = false
+        let recoilAmt = 0
+        let reactDirX = 0
+        let reactDirY = 0
+        let reactAttention = 0
+        let lastEyeL = null
+        let lastEyeR = null
+        let lastOpacity = null
+        const canReactProximity = variant !== 'header-bar' && variant !== 'watermark' && variant !== 'drift'
 
         const canPoke = variant !== 'watermark' && poke
         const onPoke = (event) => {
@@ -528,6 +612,9 @@ function BotFace(props) {
         const frame = (stamp) => {
           if (stopped) return
           const now = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : botFaceNow()
+          if (offscreen) return
+          if (minFrameMs > 0 && lastDrawAt > 0 && now - lastDrawAt < minFrameMs - 2) return
+          lastDrawAt = now
           if (typeof document !== 'undefined' && document.hidden === true) {
             last = now
             return
@@ -562,6 +649,17 @@ function BotFace(props) {
           }
           const speed = tempo.speed
           const amp = tempo.amp
+          // 姿态用欠阻尼弹簧追目标：写完/成功/失败切换时眼睛与身体会自然挤压回弹。
+          ;[sp.sy, sp.vsy] = botFaceSpring(sp.sy, sp.vsy, preset.sy, 230, 18, dt)
+          ;[sp.sx, sp.vsx] = botFaceSpring(sp.sx, sp.vsx, preset.sx, 230, 18, dt)
+          ;[sp.tilt, sp.vtilt] = botFaceSpring(sp.tilt, sp.vtilt, preset.tilt || 0, 200, 17, dt)
+          ;[sp.drop, sp.vdrop] = botFaceSpring(sp.drop, sp.vdrop, preset.eyeDrop || 0, 230, 19, dt)
+          ;[sp.winkR, sp.vwinkR] = botFaceSpring(sp.winkR, sp.vwinkR, preset.winkR ?? 1, 240, 20, dt)
+          const poseSy = Math.max(0.08, sp.sy)
+          const poseSx = Math.max(0.72, sp.sx)
+          const reacting = now < reactUntil
+          let reactHop = 0
+          let reactTilt = 0
           if (currentState !== prevState) {
             prevState = currentState
             stateSince = now
@@ -616,7 +714,8 @@ function BotFace(props) {
 
           let desiredX = targetX
           let desiredY = targetY
-          if (followActiveRef.current && botFacePointerSeen) {
+          const wantsPointer = botFacePointerSeen && (followActiveRef.current || (canReactProximity && reactActiveRef.current))
+          if (wantsPointer) {
             if (now - rectAt > 240) {
               rectCache = typeof rootEl.getBoundingClientRect === 'function' ? rootEl.getBoundingClientRect() : null
               rectAt = now
@@ -627,7 +726,7 @@ function BotFace(props) {
               const dx = botFacePointerX - cx
               const dy = botFacePointerY - cy
               const dist = Math.sqrt(dx * dx + dy * dy)
-              if (dist < 360) {
+              if (followActiveRef.current && dist < 360) {
                 const strength = Math.min(1, dist / 72)
                 const falloff = 1 - Math.min(1, dist / 360)
                 const nx = dist > 0.5 ? (dx / dist) * strength : 0
@@ -636,7 +735,57 @@ function BotFace(props) {
                 desiredX = desiredX * (1 - weight) + nx * weight
                 desiredY = desiredY * (1 - weight) + ny * weight
               }
+              // 参考 Grok Bot 的近距离互动：靠近会看过来并微微后仰，贴近某只眼睛时只闭那一只。
+              if (canReactProximity && reactActiveRef.current) {
+                const side = Math.max(28, Math.min(rectCache.width, rectCache.height))
+                const farR = Math.max(118, side * 2.6)
+                const nearR = Math.max(34, side * 0.94)
+                const guardR = Math.max(15, side * 0.34)
+                const nx = dist > 0.5 ? dx / dist : 0
+                const ny = dist > 0.5 ? dy / dist : 0
+                const attention = dist < farR ? Math.min(1, (farR - dist) / (farR * 0.42)) : 0
+                const wantRecoil = dist < nearR ? Math.min(1, (nearR - dist) / (nearR * 0.58)) : 0
+                if (!reacting && currentState !== 'writing' && currentState !== 'success') {
+                  if (!followActiveRef.current && attention > 0.02) {
+                    const w = attention * 0.4
+                    desiredX = desiredX * (1 - w) + nx * w
+                    desiredY = desiredY * (1 - w) + ny * w
+                  }
+                  const eyeYpx = rectCache.top + ((shapeCfg.eyeY + sp.drop) / 100) * rectCache.height
+                  const gazeShift = gazeX * 4.4
+                  const eyeLx = rectCache.left + ((shapeCfg.leftX + gazeShift) / canvasW) * rectCache.width
+                  const eyeRx = rectCache.left + ((shapeCfg.rightX + gazeShift) / canvasW) * rectCache.width
+                  const dL = Math.hypot(botFacePointerX - eyeLx, botFacePointerY - eyeYpx)
+                  const dR = Math.hypot(botFacePointerX - eyeRx, botFacePointerY - eyeYpx)
+                  guardHeldL = guardHeldL ? dL < guardR * 1.45 && dL <= dR * 1.2 : dL < guardR && dL <= dR * 1.1
+                  guardHeldR = guardHeldR ? dR < guardR * 1.45 && dR < dL * 1.2 : dR < guardR && dR < dL * 1.1
+                  guardL += ((guardHeldL ? 1 : 0) - guardL) * Math.min(1, dt * 16)
+                  guardR += ((guardHeldR ? 1 : 0) - guardR) * Math.min(1, dt * 16)
+                  recoilAmt += (wantRecoil - recoilAmt) * Math.min(1, dt * 10)
+                  reactDirX = nx
+                  reactDirY = ny
+                  reactAttention = attention
+                } else {
+                  guardHeldL = false
+                  guardHeldR = false
+                  guardL += (0 - guardL) * Math.min(1, dt * 16)
+                  guardR += (0 - guardR) * Math.min(1, dt * 16)
+                  recoilAmt += (0 - recoilAmt) * Math.min(1, dt * 10)
+                  reactDirX = 0
+                  reactDirY = 0
+                  reactAttention = 0
+                }
+              }
             }
+          } else {
+            guardHeldL = false
+            guardHeldR = false
+            guardL += (0 - guardL) * Math.min(1, dt * 12)
+            guardR += (0 - guardR) * Math.min(1, dt * 12)
+            recoilAmt += (0 - recoilAmt) * Math.min(1, dt * 10)
+            reactDirX = 0
+            reactDirY = 0
+            reactAttention = 0
           }
           if (napAmount > 0.001) {
             desiredX *= 1 - napAmount
@@ -647,8 +796,10 @@ function BotFace(props) {
           gazeY += (desiredY - gazeY) * gazeK
 
           let blink = 1
-          const reacting = now < reactUntil
-          const allowBlink = !reacting && currentState !== 'success' && currentState !== 'disabled' && currentState !== 'open'
+          // 鼠标贴近某只眼睛时只闭那一只，且暂停自动眨眼（两只不同时眨）。
+          const guarded = guardL > 0.08 || guardR > 0.08
+          if (guarded) blinkStart = -1
+          const allowBlink = !reacting && !guarded && currentState !== 'success' && currentState !== 'disabled' && currentState !== 'open'
           if (allowBlink) {
             if (blinkStart < 0 && now >= nextBlinkAt) {
               blinkStart = now
@@ -667,8 +818,6 @@ function BotFace(props) {
             }
           }
 
-          let reactTilt = 0
-          let reactHop = 0
           if (reacting) {
             const progress = 1 - Math.max(0, reactUntil - now) / 640
             const wave = Math.sin(Math.min(1, progress) * Math.PI)
@@ -685,6 +834,10 @@ function BotFace(props) {
             reactWinkL = 1
             reactWinkR = 1
           }
+          // 靠近时把身体往反方向缩一点，像被戳到后下意识后仰。
+          const reactTiltExtra = (-reactDirX * recoilAmt * 4.2) + (reactDirX * reactAttention * 1.6)
+          const avoidX = -reactDirX * recoilAmt * 2.6
+          const avoidY = -reactDirY * recoilAmt * 1.8
 
           // 液态只在出现/消失时切换 CSS 过渡，眼睛在水里缓慢游动的位移在这里轻量计算。
           const poolNow = poolActiveRef.current === true
@@ -693,11 +846,14 @@ function BotFace(props) {
           const swimOn = swimAmount
 
           const winkL = reactWinkL
-          const winkR = (preset.winkR ?? 1) * reactWinkR
+          const winkR = Math.max(0.04, sp.winkR) * reactWinkR
           const napLid = 1 - 0.8 * napAmount
           const eyeScale = isHeaderBar ? 1.65 : 1
-          const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkL * blink * napLid))
-          const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkR * blink * napLid))
+          const guardLScale = 1 - 0.84 * guardL
+          const guardRScale = 1 - 0.84 * guardR
+          const recoilBoost = 1 + recoilAmt * 0.14
+          const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkL * blink * napLid) * guardLScale * recoilBoost)
+          const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkR * blink * napLid) * guardRScale * recoilBoost)
           const swimAmp = isHeaderBar ? 8.5 : 4.6
           const swimGlide = Math.sin(time * 0.86 * speed) * swimAmp * swimOn
           const swimL = Math.sin(time * 1.04 * speed + 0.9) * swimAmp * 0.36 * swimOn
@@ -705,11 +861,22 @@ function BotFace(props) {
           const swimY = isHeaderBar
             ? Math.sin(time * 1.8 * speed) * 3.2 * swimOn
             : (swimOn * 5.2 + Math.sin(time * 1.5 * speed + 0.4) * 2.1 * swimOn)
-          const eyeWidth = eyeCfg.w * eyeScale * preset.sx
-          const eyeCenterY = shapeCfg.eyeY + (preset.eyeDrop || 0) + gazeY * 3.4 + swimY
+          const eyeWidth = eyeCfg.w * eyeScale * poseSx * (1 - recoilAmt * 0.04)
+          const eyeCenterY = shapeCfg.eyeY + sp.drop + gazeY * 3.4 + swimY
           const lookX = gazeX * 4.4
-          botFaceSetEye(eyeL, shapeCfg.leftX + lookX + swimGlide + swimL, eyeCenterY, eyeWidth, leftH, preset.rotL || 0)
-          botFaceSetEye(eyeR, shapeCfg.rightX + lookX + swimGlide + swimR, eyeCenterY, eyeWidth, rightH, preset.rotR || 0)
+          const rotL = (preset.rotL || 0) + (eyeCfg.slant || 0)
+          const rotR = (preset.rotR || 0) - (eyeCfg.slant || 0)
+          const leftX = shapeCfg.leftX + lookX + swimGlide + swimL
+          const rightX = shapeCfg.rightX + lookX + swimGlide + swimR
+          // 只在眼睛几何真的变化时写 SVG 属性：静止的待机帧几乎零 DOM 写入。
+          if (!lastEyeL || Math.abs(lastEyeL.cx - leftX) > 0.02 || Math.abs(lastEyeL.cy - eyeCenterY) > 0.02 || Math.abs(lastEyeL.w - eyeWidth) > 0.02 || Math.abs(lastEyeL.h - leftH) > 0.02 || Math.abs(lastEyeL.rot - rotL) > 0.05) {
+            botFaceSetEye(eyeL, leftX, eyeCenterY, eyeWidth, leftH, rotL)
+            lastEyeL = { cx: leftX, cy: eyeCenterY, w: eyeWidth, h: leftH, rot: rotL }
+          }
+          if (!lastEyeR || Math.abs(lastEyeR.cx - rightX) > 0.02 || Math.abs(lastEyeR.cy - eyeCenterY) > 0.02 || Math.abs(lastEyeR.w - eyeWidth) > 0.02 || Math.abs(lastEyeR.h - rightH) > 0.02 || Math.abs(lastEyeR.rot - rotR) > 0.05) {
+            botFaceSetEye(eyeR, rightX, eyeCenterY, eyeWidth, rightH, rotR)
+            lastEyeR = { cx: rightX, cy: eyeCenterY, w: eyeWidth, h: rightH, rot: rotR }
+          }
 
           const breathSpeed = (currentState === 'writing' ? 3.6 : (currentState === 'loading' ? 2.2 : (currentState === 'failed' || currentState === 'error' ? 1.0 : (currentState === 'disabled' ? 0.55 : 1.55)))) * speed * (1 - 0.45 * napAmount)
           const breathAmp = (currentState === 'writing' ? 0.015 : (currentState === 'disabled' ? 0.005 : 0.009)) * amp * (1 - 0.35 * napAmount)
@@ -724,34 +891,48 @@ function BotFace(props) {
           else if (currentState === 'open' && since < 0.5) hop = -Math.sin(Math.min(1, since / 0.5) * Math.PI) * 1.5
           hop += reactHop
 
-          const tilt = (preset.tilt || 0) + sway + wobble + reactTilt + napAmount * 1.8
+          const tilt = sp.tilt + sway + wobble + reactTilt + reactTiltExtra + napAmount * 1.8
           const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5
-          const scaleX = 1 + breathe
-          const scaleY = 1 - breathe * 0.55
+          const squashY = 1 - (1 - Math.min(1.12, poseSy)) * 0.15
+          const squashX = 1 + (poseSx - 1) * 0.2
+          const scaleX = (1 + breathe) * squashX
+          const scaleY = (1 - breathe * 0.55) * squashY
           const centerX = isHeaderBar ? 100 : 50
-          bodyEl.setAttribute('transform', `translate(${centerX} ${(50 + bodyY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
-          bodyEl.setAttribute('opacity', String(preset.dim ?? 1))
+          bodyEl.setAttribute('transform', `translate(${(centerX + avoidX).toFixed(2)} ${(50 + bodyY + avoidY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
+          const opacityNow = preset.dim ?? 1
+          if (lastOpacity === null || Math.abs(lastOpacity - opacityNow) > 0.01) {
+            bodyEl.setAttribute('opacity', String(opacityNow))
+            lastOpacity = opacityNow
+          }
         }
 
         const unsubscribe = botFaceSubscribe(frame)
         return () => {
           stopped = true
           unsubscribe()
+          if (io && typeof io.disconnect === 'function') io.disconnect()
           if (canPoke && typeof rootEl.removeEventListener === 'function') rootEl.removeEventListener('pointerdown', onPoke)
         }
-      }, [follow, variant, animate, poke])
+      }, [follow, react, variant, animate, poke])
 
-      const showSolidEyes = isOutline || isHeaderLiquid
-      const showMask = !isOutline && !isHeaderLiquid
+      // Grok Bot 式扁平色块 + 实心白眼睛：普通小脸不再每帧走 SVG mask，仅液态层需要 mask/clip。
       const needsLiquidLayers = !isHeaderBar && appearance.liquid === true
-      const hasEyeMask = showMask || needsLiquidLayers
-      const bodyNode = h('rect', {
-        className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
-        ...bodyAttrs,
-        ...(isOutline
-          ? { fill: 'none', stroke: 'currentColor', strokeWidth: shape.stroke ?? 5.2, strokeLinejoin: 'round' }
-          : (showMask ? { mask: `url(#${maskId})` } : {})),
-      })
+      const hasEyeMask = needsLiquidLayers
+      const bodyNode = shape.path
+        ? h('path', {
+          className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
+          d: shape.path,
+          ...(isOutline
+            ? { fill: 'none', stroke: 'currentColor', strokeWidth: shape.stroke ?? 5.2, strokeLinejoin: 'round' }
+            : {}),
+        })
+        : h('rect', {
+          className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
+          ...bodyAttrs,
+          ...(isOutline
+            ? { fill: 'none', stroke: 'currentColor', strokeWidth: shape.stroke ?? 5.2, strokeLinejoin: 'round' }
+            : {}),
+        })
       const glossNode = !isOutline && shape.gloss
         ? h('ellipse', {
           className: 'fm-bot-gloss',
@@ -762,7 +943,6 @@ function BotFace(props) {
       const liquidWrapNode = needsLiquidLayers
         ? h('g', {
           className: 'fm-bot-liquid-wrap',
-          mask: `url(#${maskId})`,
           clipPath: `url(#${clipId})`,
         },
         h('g', { className: 'fm-bot-liquid-flow fm-bot-liquid-flow-back' },
@@ -773,12 +953,11 @@ function BotFace(props) {
         ),
         )
         : null
-      const solidEyeNodes = showSolidEyes
-        ? [
-          h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.left }),
-          h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.right }),
-        ]
-        : []
+      // 扁平实心色块配实心眼睛（线稿保留描边 + 同色实心眼），不再用镂空眼睛。
+      const solidEyeNodes = [
+        h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', ...pose.left }),
+        h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', ...pose.right }),
+      ]
 
       return h('svg', {
         ref: rootRef,
@@ -800,19 +979,17 @@ function BotFace(props) {
         'data-liquid': appearance.liquid ? 'on' : 'off',
         'data-liquid-pool': poolOn ? 'on' : 'off',
         'data-drift': appearance.drift ? 'on' : 'off',
+        'data-react': react ? 'on' : 'off',
+        'data-finish': appearance.finish === 'flat' ? 'flat' : 'soft',
+        style: customColor ? { '--fm-face-color': customColor } : undefined,
       },
       hasEyeMask
         ? h('defs', null,
-          h('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: canvasW, height: 100 },
-            h('rect', { x: 0, y: 0, width: canvasW, height: 100, fill: '#fff' }),
-            h('rect', { ref: eyeLRef, className: 'fm-bot-eye', fill: '#000', ...pose.left }),
-            h('rect', { ref: eyeRRef, className: 'fm-bot-eye', fill: '#000', ...pose.right }),
+          h('clipPath', { id: clipId },
+            shape.path
+              ? h('path', { d: shape.path })
+              : h('rect', { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }),
           ),
-          needsLiquidLayers
-            ? h('clipPath', { id: clipId },
-              h('rect', { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }),
-            )
-            : null,
         )
         : null,
       h('g', { ref: bodyRef, className: 'fm-bot-body', transform: pose.bodyTransform, opacity: pose.opacity },
@@ -827,18 +1004,26 @@ function BotFace(props) {
     /** 背景飘浮小机器人：远景贴后景、近景偶尔游到界面前方，纯装饰且不拦截卡片点击；静态脸减少后台帧开销。 */
     function BotDriftLayer() {
       const [globalUi] = useGlobalUiPrefs()
+      const [poked, setPoked] = useState('')
+      const pokeTimer = useRef(null)
+      useEffect(() => () => { if (pokeTimer.current !== null) clearTimeout(pokeTimer.current) }, [])
       if (globalUi?.bot?.drift === false) return null
+      const pokeBot = (key) => {
+        setPoked(key)
+        if (pokeTimer.current !== null) clearTimeout(pokeTimer.current)
+        pokeTimer.current = setTimeout(() => { pokeTimer.current = null; setPoked('') }, 780)
+      }
       return [
         h('div', { key: 'drift-back', className: 'fm-drift-layer fm-drift-back', 'aria-hidden': 'true' },
-          h('span', { className: 'fm-drift-bot fm-drift-bot-a' },
+          h('span', { className: `fm-drift-bot fm-drift-bot-a${poked === 'a' ? ' is-poked' : ''}`, onClick: () => pokeBot('a') },
             h(BotFace, { state: 'idle', size: 16, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
-          h('span', { className: 'fm-drift-bot fm-drift-bot-b' },
+          h('span', { className: `fm-drift-bot fm-drift-bot-b${poked === 'b' ? ' is-poked' : ''}`, onClick: () => pokeBot('b') },
             h(BotFace, { state: 'missing', size: 21, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
         ),
         h('div', { key: 'drift-front', className: 'fm-drift-layer fm-drift-front', 'aria-hidden': 'true' },
-          h('span', { className: 'fm-drift-bot fm-drift-bot-c' },
+          h('span', { className: `fm-drift-bot fm-drift-bot-c${poked === 'c' ? ' is-poked' : ''}`, onClick: () => pokeBot('c') },
             h(BotFace, { state: 'idle', size: 20, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
         ),
@@ -1305,6 +1490,9 @@ function BotFace(props) {
       'settings.botShapePill': '胶囊',
       'settings.botShapeSquircle': '方圆',
       'settings.botShapeTall': '瘦长',
+      'settings.botShapeHexagon': '六边',
+      'settings.botShapeDrop': '水滴',
+      'settings.botShapeCloud': '云朵',
       'settings.botEyes': '眼型',
       'settings.botEyesHint': '眼神仍会随状态变化，眼型只决定它的底子。',
       'settings.botEyesCapsule': '胶囊',
@@ -1313,6 +1501,7 @@ function BotFace(props) {
       'settings.botEyesDot': '豆豆眼',
       'settings.botEyesTall': '竖瞳',
       'settings.botEyesOval': '鹅卵',
+      'settings.botEyesSlanted': '斜眼',
       'settings.botColor': '配色',
       'settings.botColorHint': '默认跟随当前项目的强调色，也可以固定一种小脸专属颜色。',
       'settings.botColorAuto': '跟随强调色',
@@ -1328,6 +1517,11 @@ function BotFace(props) {
       'settings.botColorCrimson': '绯红',
       'settings.botColorLime': '青柠',
       'settings.botColorPlum': '梅紫',
+      'settings.botColorCustom': '自定义',
+      'settings.botFinish': '质感',
+      'settings.botFinishHint': '柔和保留一点高光；纯平去掉反光，更接近哑光色块。',
+      'settings.botFinishSoft': '柔和',
+      'settings.botFinishFlat': '纯平',
       'settings.botTempo': '节奏',
       'settings.botTempoHint': '控制呼吸、张望和眨眼的快慢；安静模式更稳，活泼模式更爱动。',
       'settings.botTempoCalm': '安静',
@@ -1335,6 +1529,8 @@ function BotFace(props) {
       'settings.botTempoLively': '活泼',
       'settings.botFollow': '目光跟随鼠标',
       'settings.botFollowHint': '鼠标靠近时，小脸会看过去；关闭后只保留自己的张望节奏。',
+      'settings.botReact': '靠近互动',
+      'settings.botReactHint': '靠近会探头看过来；贴得太近会缩一下，贴近哪只眼就只闭哪只。',
       'settings.botBehavior': '行为',
       'settings.botBehaviorHint': '控制它在页面上的存在感；关闭待机动画后，其余行为开关会进入休眠。',
       'settings.botAnimate': '待机动画',
@@ -1600,6 +1796,9 @@ function BotFace(props) {
       'overview.injectBreakdown': '预算去向',
       'overview.injectRemaining': '剩余 {chars} 字符',
       'overview.injectDropped': '被截断：{parts}',
+      'overview.injectShowAll': '展开全部',
+      'overview.injectShowLess': '收起',
+      'overview.injectPartChars': '{chars} 字符',
       'common.listSep': '、',
       'overview.injectPart.header': '标题',
       'overview.injectPart.rules': '规则与用法',
@@ -2105,6 +2304,9 @@ function BotFace(props) {
       'settings.botShapePill': 'Pill',
       'settings.botShapeSquircle': 'Squircle',
       'settings.botShapeTall': 'Tall',
+      'settings.botShapeHexagon': 'Hexagon',
+      'settings.botShapeDrop': 'Drop',
+      'settings.botShapeCloud': 'Cloud',
       'settings.botEyes': 'Eyes',
       'settings.botEyesHint': 'Expressions still follow memory states; eye style sets the base look.',
       'settings.botEyesCapsule': 'Capsule',
@@ -2113,6 +2315,7 @@ function BotFace(props) {
       'settings.botEyesDot': 'Dot',
       'settings.botEyesTall': 'Tall',
       'settings.botEyesOval': 'Oval',
+      'settings.botEyesSlanted': 'Slanted',
       'settings.botColor': 'Color',
       'settings.botColorHint': 'Follow the current project accent by default, or pin a dedicated face color.',
       'settings.botColorAuto': 'Follow accent',
@@ -2128,6 +2331,11 @@ function BotFace(props) {
       'settings.botColorCrimson': 'Crimson',
       'settings.botColorLime': 'Lime',
       'settings.botColorPlum': 'Plum',
+      'settings.botColorCustom': 'Custom',
+      'settings.botFinish': 'Finish',
+      'settings.botFinishHint': 'Soft keeps a small highlight; Flat removes the gloss for a matte color block.',
+      'settings.botFinishSoft': 'Soft',
+      'settings.botFinishFlat': 'Flat',
       'settings.botTempo': 'Tempo',
       'settings.botTempoHint': 'Controls how fast it breathes, looks around and blinks. Calm is steadier; Lively is busier.',
       'settings.botTempoCalm': 'Calm',
@@ -2135,6 +2343,8 @@ function BotFace(props) {
       'settings.botTempoLively': 'Lively',
       'settings.botFollow': 'Gaze follows pointer',
       'settings.botFollowHint': 'The bot looks toward your pointer when nearby; turn off to keep its own idle gaze.',
+      'settings.botReact': 'Proximity reaction',
+      'settings.botReactHint': 'It leans in as you approach, pulls back up close, and closes only the eye you hover over.',
       'settings.botBehavior': 'Behavior',
       'settings.botBehaviorHint': 'Controls how present it feels; turning idle animation off puts the other behavior switches to sleep.',
       'settings.botAnimate': 'Idle animation',
@@ -2410,6 +2620,9 @@ function BotFace(props) {
       'overview.injectPart.handoff': 'Handoff',
       'overview.injectPart.titles': 'Title index',
       'overview.injectPart.truncated': '{chars} chars cut',
+      'overview.injectShowAll': 'Show all',
+      'overview.injectShowLess': 'Show less',
+      'overview.injectPartChars': '{chars} chars',
       'overview.injectMaintenanceDue': 'Memory maintenance: will prompt (debt {score}: {reasons})',
       'overview.injectMaintenanceCooling': 'Memory maintenance: cooling down (can prompt again in about {hours}h; debt {score})',
       'overview.injectMaintenanceWaiting': 'Memory maintenance: waiting (debt {score}; triggers after {writes}/{writeTarget} new writes or {chars}/{charTarget} chars)',
@@ -5070,6 +5283,82 @@ function translateWith(dict, key, params) {
 }
 .fm-root[data-motion-buttons="off"] .fm-bot-stage-state,.fm-root[data-motion-buttons="off"] .fm-announce-more{transition:none!important}
 .fm-root[data-motion-cards="off"] .fm-hf-emblem-halo,.fm-root[data-motion-cards="off"] .fm-hist-entry .fm-hist-detail-wrap[data-open="true"]{animation:none!important}
+
+/* === 1.2.23 小脸质感、定制与性能 === */
+/* 状态联动常态更紧凑：默认只是文字按钮，小脸出现时才拉长 */
+.fm-hbtn[data-display="status"][data-face-on="false"]{padding:0 8px;gap:6px}
+/* Grok Bot 式扁平实心身体 + 实心白眼睛；线稿仍保持描边 + 同色眼睛 */
+.fm-bot-face .fm-bot-eye-solid{fill:#fff}
+.fm-bot-face[data-shape="outline"] .fm-bot-eye-solid{fill:currentColor}
+.fm-bot-face[data-finish="flat"] .fm-bot-gloss{display:none}
+.fm-bot-face[data-finish="soft"] .fm-bot-gloss{fill:rgba(255,255,255,.13)}
+/* 动画小脸上的 filter 会在每帧重新栅格化，改为纯色块 + 界面自身阴影 */
+.fm-bot-face[data-botcolor="obsidian"],.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="obsidian"]{filter:none}
+.fm-bot-stage-face .fm-bot-face{filter:none}
+.fm-bot-stage-face{box-shadow:0 16px 32px -24px var(--fm-accent-line),inset 0 1px 0 rgba(255,255,255,.45),0 8px 14px -12px color-mix(in srgb,var(--fm-accent) 45%,transparent)}
+/* 自定义取色器 */
+.fm-bot-color-picker{position:relative;overflow:hidden}
+.fm-bot-color-picker input[type="color"]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.fm-bot-color-picker.is-active{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-color-dot-custom{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 0 0 1px rgba(0,0,0,.08)}
+/* 行为卡片若为奇数个，最后一张铺满一行，避免孤零零半行 */
+.fm-bot-behavior-item:last-child:nth-child(odd){grid-column:1/-1}
+/* 状态联动演示：默认只是「文字 + 圆点 + 箭头」的紧凑胶囊；每 8.6 秒小脸跳出来把胶囊撑长，再跳走文字渐显 */
+.fm-status-showcase[data-mode="status"] .fm-status-preview-pill{min-width:0;gap:6px;padding:0 9px 0 10px}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-label{min-width:0}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:inline-flex;align-items:center;justify-content:center;width:0;margin-right:0;opacity:0;overflow:hidden;flex:none;transform:translateY(6px) scale(.4);animation:fm-status-demo-pop 8.6s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) infinite}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face .fm-bot-face{width:40px;height:20px}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:fm-status-demo-label 8.6s ease-in-out infinite}
+@keyframes fm-status-demo-pop{
+  0%,54%{width:0;margin-right:0;opacity:0;transform:translateY(6px) scale(.4)}
+  58%{width:40px;margin-right:4px;opacity:1;transform:translateY(-1px) scale(1.1)}
+  62%{width:40px;margin-right:4px;opacity:1;transform:translateY(0) scale(1)}
+  79%{width:40px;margin-right:4px;opacity:1;transform:translateY(0) scale(1)}
+  85%{width:0;margin-right:0;opacity:0;transform:translate(18px,-7px) scale(.66) rotate(9deg)}
+  100%{width:0;margin-right:0;opacity:0;transform:translateY(6px) scale(.4)}
+}
+@keyframes fm-status-demo-label{
+  0%,54%{opacity:1;transform:translateX(0);filter:none}
+  58%,80%{opacity:0;transform:translateX(-5px);filter:blur(1.5px)}
+  88%,100%{opacity:1;transform:translateX(0);filter:none}
+}
+.fm-root[data-motion="reduced"] .fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:none!important}
+.fm-root[data-motion="reduced"] .fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:none!important}
+@media (prefers-reduced-motion:reduce){.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:none!important}.fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:none!important}}
+/* 性能：吸顶栏去掉 backdrop-filter（滚动时每帧重算背景模糊），改用接近不透明的实体底色 */
+.fm-tabs,.fm-set-nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:color-mix(in srgb,var(--dsw-alias-bg-layer-0,#fff) 96%,transparent)!important}
+/* 背景飘浮：运动元素不用 filter（模糊/投影会让每帧重绘），只靠透明度与缩放做远近 */
+.fm-drift-bot-a .fm-bot-face,.fm-drift-bot-b .fm-bot-face,.fm-drift-bot-c .fm-bot-face{filter:none!important}
+.fm-drift-bot-a .fm-bot-face{opacity:.42}
+.fm-drift-bot-b .fm-bot-face{opacity:.68}
+.fm-drift-bot-c .fm-bot-face{opacity:.94}
+.fm-drift-bot{pointer-events:none}
+.fm-drift-bot .fm-bot-face{pointer-events:auto}
+.fm-drift-bot:hover .fm-bot-face{filter:brightness(1.06)}
+.fm-root[data-theme="dark"] .fm-drift-bot-a .fm-bot-face{opacity:.34}
+.fm-root[data-theme="dark"] .fm-drift-bot-b .fm-bot-face{opacity:.56}
+/* 注入预算条：分段进度 + 去重 */
+.fm-inject-meter{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--dsw-alias-bg-layer-2,#eef1f5);margin:8px 0 6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.03)}
+.fm-inject-meter-seg{height:100%;min-width:2px;transition:flex-grow .36s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),background-color .2s ease}
+.fm-inject-meter-seg[data-part="header"]{background:#8b98ad}
+.fm-inject-meter-seg[data-part="rules"]{background:#5574f2}
+.fm-inject-meter-seg[data-part="handoff"]{background:#19a394}
+.fm-inject-meter-seg[data-part="titles"]{background:#d3932b}
+.fm-inject-meter-seg[data-part="hygiene"]{background:#dd5f88}
+.fm-inject-meter-seg[data-part="all"]{background:var(--fm-accent,#5574f2)}
+.fm-inject-meter-seg.is-empty{background:transparent}
+.fm-inject-legend{display:flex;flex-wrap:wrap;gap:5px 10px;font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-inject-legend-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.fm-inject-legend-dot{width:7px;height:7px;border-radius:2px;flex:none}
+.fm-inject-legend-item.is-cut{color:var(--dsw-alias-state-warning-primary,#b26a00);font-weight:600}
+.fm-inject-pre-wrap{position:relative}
+.fm-inject-pre-wrap.is-clipped:not([data-open="true"])::after{content:'';position:absolute;left:0;right:0;bottom:0;height:46px;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--dsw-alias-bg-layer-1,#fff))}
+.fm-inject-pre-wrap[data-open="false"] .fm-inject-pre{max-height:172px;overflow:hidden}
+.fm-inject-pre-wrap[data-open="true"] .fm-inject-pre{max-height:none;overflow:visible}
+.fm-inject-expand{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:28px;margin-top:-2px;border:0;border-radius:8px;background:transparent;color:var(--fm-accent);font:inherit;font-size:11px;font-weight:650;cursor:pointer;transition:background-color .18s ease}
+.fm-inject-expand:hover{background:var(--fm-accent-soft)}
+.fm-inject-expand svg{transition:transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-inject-expand[data-open="true"] svg{transform:rotate(180deg)}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -7314,6 +7603,9 @@ function translateWith(dict, key, params) {
         ['pill', 'settings.botShapePill'],
         ['squircle', 'settings.botShapeSquircle'],
         ['tall', 'settings.botShapeTall'],
+        ['hexagon', 'settings.botShapeHexagon'],
+        ['drop', 'settings.botShapeDrop'],
+        ['cloud', 'settings.botShapeCloud'],
       ]
       const botEyeOptions = [
         ['capsule', 'settings.botEyesCapsule'],
@@ -7322,6 +7614,7 @@ function translateWith(dict, key, params) {
         ['dot', 'settings.botEyesDot'],
         ['tall', 'settings.botEyesTall'],
         ['oval', 'settings.botEyesOval'],
+        ['slanted', 'settings.botEyesSlanted'],
       ]
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
@@ -7345,6 +7638,7 @@ function translateWith(dict, key, params) {
       ]
       const botBehaviorOptions = [
         ['follow', 'settings.botFollow', 'settings.botFollowHint'],
+        ['react', 'settings.botReact', 'settings.botReactHint'],
         ['animate', 'settings.botAnimate', 'settings.botAnimateHint'],
         ['poke', 'settings.botPoke', 'settings.botPokeHint'],
         ['nap', 'settings.botNap', 'settings.botNapHint'],
@@ -7987,20 +8281,10 @@ function translateWith(dict, key, params) {
       const statusDescKey = globalStatusDisplay === 'kaomoji'
         ? 'settings.statusDisplayDescKaomoji'
         : (globalStatusDisplay === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')
+      // 「状态联动」默认只显示文字，与右上角按钮一致；小脸是演示循环里偶尔跳出、再跳走。
       const statusPreviewLabel = globalStatusDisplay === 'kaomoji'
         ? h(BotFace, { state: 'idle', size: 24, variant: 'inline' })
-        : (globalStatusDisplay === 'status'
-          ? h('span', { className: 'fm-status-linked-demo', 'aria-hidden': 'true' },
-            h('span', { className: 'fm-status-demo-text' }, t('tab.memory')),
-            h('span', { className: 'fm-status-demo-face' }, h(BotFace, {
-              state: 'idle',
-              size: 22,
-              variant: 'header-bar',
-              follow: false,
-              appearance: { liquid: false, animate: false, color: globalBotColor },
-            })),
-            )
-          : t('tab.memory'))
+        : t('tab.memory')
       const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
         mode,
         text: t(mode === 'kaomoji'
@@ -8050,6 +8334,17 @@ function translateWith(dict, key, params) {
                 'data-botcolor': globalStatusDisplay === 'status' ? globalBotColor : undefined,
               },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
+                globalStatusDisplay === 'status'
+                  ? h('span', { className: 'fm-status-demo-face', 'aria-hidden': 'true' },
+                    h(BotFace, {
+                      state: 'idle',
+                      size: 22,
+                      variant: 'header-bar',
+                      follow: false,
+                      appearance: { liquid: false, animate: false, color: globalBotColor },
+                    }),
+                  )
+                  : null,
                 h('span', { className: 'fm-status-preview-label' },
                   h('span', {
                     key: `${globalStatusDisplay}:preview`,
@@ -8158,7 +8453,34 @@ function translateWith(dict, key, params) {
                     h('span', { className: 'fm-bot-color-dot', 'data-botcolor': value, 'aria-hidden': 'true' }),
                     h('span', null, t(labelKey)),
                     )),
+                    h('label', {
+                      className: `fm-bot-color fm-bot-color-picker${globalBotColor.startsWith('#') ? ' is-active' : ''}`,
+                      title: t('settings.botColorCustom'),
+                    },
+                    h('input', {
+                      type: 'color',
+                      value: globalBotColor.startsWith('#') ? globalBotColor : '#5574f2',
+                      'aria-label': t('settings.botColorCustom'),
+                      onChange: (event) => {
+                        const value = String(event?.target?.value || '')
+                        if (/^#[0-9a-f]{6}$/i.test(value) && botPrefs.color !== value) setBotPrefs({ color: value })
+                      },
+                    }),
+                    h('span', { className: 'fm-bot-color-dot fm-bot-color-dot-custom', 'aria-hidden': 'true', style: { background: globalBotColor.startsWith('#') ? globalBotColor : 'conic-gradient(#ff4d6d,#ffb703,#4cd964,#4d9bff,#b26bff,#ff4d6d)' } }),
+                    h('span', null, t('settings.botColorCustom')),
+                    ),
                   ),
+                ),
+                botField('settings.botFinish', 'settings.botFinishHint',
+                  h(SettingSegmented, {
+                    label: t('settings.botFinish'),
+                    value: botPrefs.finish === 'flat' ? 'flat' : 'soft',
+                    options: [
+                      { value: 'soft', label: t('settings.botFinishSoft') },
+                      { value: 'flat', label: t('settings.botFinishFlat') },
+                    ],
+                    onChange: (value) => { if ((botPrefs.finish === 'flat' ? 'flat' : 'soft') !== value) setBotPrefs({ finish: value }) },
+                  }),
                 ),
                 botField('settings.botTempo', 'settings.botTempoHint',
                   h(SettingSegmented, {
@@ -9490,6 +9812,7 @@ function translateWith(dict, key, params) {
       const [dataState, setData] = useState(null)
       const [errorState, setError] = useState('')
       const [copiedState, setCopied] = useState(false)
+      const [preOpen, setPreOpen] = useState(false)
       const open = openState === true
       const loading = loadingState === true
       const data = dataState !== null && typeof dataState === 'object' ? dataState : null
@@ -9506,6 +9829,7 @@ function translateWith(dict, key, params) {
         const mine = ++seq.current
         setLoading(true)
         setError('')
+        setPreOpen(false)
         try {
           const next = await request(`${API}/injection-preview${buildParams()}`)
           if (mine === seq.current) setData(next)
@@ -9526,6 +9850,16 @@ function translateWith(dict, key, params) {
         const remaining = budget > 0 ? Math.max(0, budget - chars) : 0
         return { chars, budget, entries, percent, meterWarn, remaining }
       })()
+      const partColors = { header: '#8b98ad', rules: '#5574f2', handoff: '#19a394', titles: '#d3932b', hygiene: '#dd5f88' }
+      const rawParts = data !== null && Array.isArray(data.parts)
+        ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
+        : []
+      const meterParts = rawParts.map((part) => {
+        const visibleChars = Number.isFinite(part.visibleChars) ? part.visibleChars : part.chars
+        return { ...part, visibleChars, cut: Math.max(0, part.chars - visibleChars) }
+      })
+      const cutParts = meterParts.filter((part) => part.truncated === true)
+      const meterBase = Math.max(1, budgetSummary !== null && budgetSummary.budget > 0 ? budgetSummary.budget : (budgetSummary?.chars ?? 1))
       const keepToggleVisible = useCallback(() => {
         // 展开/收起或异步内容撑高卡片后，宿主滚动容器可能改变视口位置；把按钮拉回视野，避免它看起来凭空消失。
         const node = toggleRef.current
@@ -9577,11 +9911,7 @@ function translateWith(dict, key, params) {
           const chars = Number.isFinite(data.chars) ? data.chars : text.length
           const budget = Number.isFinite(data.budget) ? data.budget : 0
           const entries = Number.isFinite(data.entries) ? data.entries : 0
-          const parts = Array.isArray(data.parts)
-            ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
-            : []
-          const cutParts = parts.filter((part) => part.truncated === true)
-          const remaining = budget > 0 ? Math.max(0, budget - chars) : 0
+          const parts = rawParts
           const warnings = []
           if (data.injectEnabled === false) warnings.push(t('overview.injectOffInject'))
           if (data.projectEnabled === false) warnings.push(t('overview.injectOffProject'))
@@ -9622,41 +9952,25 @@ function translateWith(dict, key, params) {
             }
           }
           body = h('div', { className: 'fm-inject-body' },
-            h('div', { className: 'fm-inject-meta' },
-              h('span', null, t('overview.injectEntries', { count: entries })),
-              data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
-              maintenanceLine !== '' ? h('span', { className: maintenanceWarn ? 'fm-inject-warn' : '' }, maintenanceLine) : null,
-            ),
-            parts.length > 0
-              ? h('div', { className: 'fm-inject-breakdown' },
-                h('div', { className: 'fm-inject-breakdown-head' },
-                  h('span', null, t('overview.injectBreakdown')),
-                  budget > 0 ? h('span', { className: 'fm-inject-remaining' }, t('overview.injectRemaining', { chars: remaining })) : null,
-                ),
-                h('div', { className: 'fm-inject-part-list' }, ...parts.map((part) => {
-                  const label = t(`overview.injectPart.${part.id}`)
-                  const visibleChars = Number.isFinite(part.visibleChars) ? part.visibleChars : part.chars
-                  const cut = Math.max(0, part.chars - visibleChars)
-                  return h('span', {
-                    key: part.id,
-                    className: `fm-inject-part${part.truncated === true ? ' is-cut' : ''}`,
-                    title: part.truncated === true ? t('overview.injectPart.truncated', { chars: cut }) : label,
-                  },
-                  h('span', { className: 'fm-inject-part-name' }, label),
-                  h('span', { className: 'fm-inject-part-num' }, `${visibleChars}/${part.chars}`),
-                  )
-                })),
-                cutParts.length > 0
-                  ? h('div', { className: 'fm-inject-cut-note' }, t('overview.injectDropped', {
-                    parts: cutParts.map((part) => t(`overview.injectPart.${part.id}`)).join(t('common.listSep')),
-                  }))
-                  : null,
+            maintenanceLine !== '' || parts.length > 0
+              ? h('div', { className: 'fm-inject-meta' },
+                h('span', null, t('overview.injectEntries', { count: entries })),
+                maintenanceLine !== '' ? h('span', { className: maintenanceWarn ? 'fm-inject-warn' : '' }, maintenanceLine) : null,
               )
               : null,
-            ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
             text.trim() !== ''
-              ? h('pre', { className: 'fm-inject-pre' }, text)
+              ? h('div', { className: `fm-inject-pre-wrap${preOpen ? '' : ' is-clipped'}`, 'data-open': preOpen ? 'true' : 'false' },
+                h('pre', { className: 'fm-inject-pre' }, text),
+                h('button', {
+                  type: 'button',
+                  className: 'fm-inject-expand',
+                  'data-open': preOpen ? 'true' : 'false',
+                  'aria-expanded': preOpen ? 'true' : 'false',
+                  onClick: () => setPreOpen(!preOpen),
+                }, h(Icon, { name: 'down', size: 11 }), t(preOpen ? 'overview.injectShowLess' : 'overview.injectShowAll')),
+              )
               : h('div', { className: 'fm-inject-empty' }, t('overview.injectEmpty')),
+            ...warnings.map((textLine, index) => h('div', { className: 'fm-note fm-inject-warn', key: index }, h(Icon, { name: 'alert', size: 13 }), textLine)),
           )
         }
       }
@@ -9672,28 +9986,47 @@ function translateWith(dict, key, params) {
               : t('overview.injectEntries', { count: budgetSummary.entries }))
             : null,
           budgetSummary !== null && budgetSummary.budget > 0
-            ? h('span', { className: 'fm-inject-badge' }, `${budgetSummary.percent}%`)
+            ? h('span', { className: 'fm-inject-badge', 'data-warn': budgetSummary.meterWarn ? 'true' : 'false' }, `${budgetSummary.percent}%`)
             : null,
         ),
         budgetSummary !== null && budgetSummary.budget > 0
           ? h('div', {
-            className: `fm-inject-meter${budgetSummary.meterWarn ? ' is-warn' : ''}`,
+            className: 'fm-inject-meter',
             role: 'progressbar',
             'aria-label': t('overview.injectBudget'),
             'aria-valuemin': 0,
             'aria-valuemax': budgetSummary.budget,
             'aria-valuenow': Math.min(budgetSummary.chars, budgetSummary.budget),
             title: t('overview.injectPercent', { percent: budgetSummary.percent }),
-          }, h('span', { className: 'fm-inject-meter-fill', style: { width: `${budgetSummary.percent}%` } }))
-          : null,
-        budgetSummary !== null
-          ? h('div', { className: 'fm-inject-budget-foot' },
-            budgetSummary.budget > 0
-              ? h('span', { className: 'fm-inject-budget-left' }, t('overview.injectRemaining', { chars: budgetSummary.remaining }))
-              : null,
-            h('span', null, t('overview.injectEntries', { count: budgetSummary.entries })),
-            data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
+          },
+          ...(meterParts.length > 0
+            ? meterParts.map((part) => h('span', {
+              key: part.id,
+              className: 'fm-inject-meter-seg',
+              'data-part': part.id,
+              style: { flexGrow: Math.max(0.01, part.visibleChars / meterBase), background: partColors[part.id] || undefined },
+            }))
+            : [h('span', { key: 'all', className: 'fm-inject-meter-seg', 'data-part': 'all', style: { flexGrow: Math.max(0.01, budgetSummary.chars / meterBase) } })]),
           )
+          : null,
+        budgetSummary !== null && meterParts.length > 0
+          ? h('div', { className: 'fm-inject-legend' }, ...meterParts.map((part) => {
+            const label = t(`overview.injectPart.${part.id}`)
+            return h('span', {
+              key: part.id,
+              className: `fm-inject-legend-item${part.truncated === true ? ' is-cut' : ''}`,
+              title: part.truncated === true ? t('overview.injectPart.truncated', { chars: part.cut }) : label,
+            },
+            h('span', { className: 'fm-inject-legend-dot', 'aria-hidden': 'true', style: { background: partColors[part.id] || 'var(--fm-accent)' } }),
+            label,
+            h('span', null, part.truncated === true ? `${part.visibleChars}/${part.chars}` : t('overview.injectPartChars', { chars: part.visibleChars })),
+            )
+          }))
+          : null,
+        budgetSummary !== null && cutParts.length > 0
+          ? h('div', { className: 'fm-inject-cut-note' }, t('overview.injectDropped', {
+            parts: cutParts.map((part) => t(`overview.injectPart.${part.id}`)).join(t('common.listSep')),
+          }))
           : null,
         loading && budgetSummary === null
           ? h('div', { className: 'fm-inject-budget-state', role: 'status' }, t('overview.injectLoading'))
@@ -12748,6 +13081,8 @@ function translateWith(dict, key, params) {
         ),
         )
         : null
+      const headerCustomColor = statusDisplay === 'status' && /^#[0-9a-f]{6}$/i.test(headerBotColor) ? headerBotColor : ''
+      const headerColorStyle = headerCustomColor ? { '--fm-face-color': headerCustomColor, '--fm-hbtn-accent': headerCustomColor } : undefined
       return h('span', { className: 'fm-hbtn-wrap', ref: anchorRef },
         h('button', {
           type: 'button',
@@ -12763,6 +13098,7 @@ function translateWith(dict, key, params) {
           'data-link-exit': linkExiting ? linkSide : 'none',
           'data-liquid-fill': statusDisplay === 'status' && hasBotFace && headerLiquid ? 'true' : 'false',
           'data-botcolor': statusDisplay === 'status' ? headerBotColor : undefined,
+          style: headerColorStyle,
           onClick: toggleMenu,
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),

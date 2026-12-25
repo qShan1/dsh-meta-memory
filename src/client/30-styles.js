@@ -2209,6 +2209,82 @@
 }
 .fm-root[data-motion-buttons="off"] .fm-bot-stage-state,.fm-root[data-motion-buttons="off"] .fm-announce-more{transition:none!important}
 .fm-root[data-motion-cards="off"] .fm-hf-emblem-halo,.fm-root[data-motion-cards="off"] .fm-hist-entry .fm-hist-detail-wrap[data-open="true"]{animation:none!important}
+
+/* === 1.2.23 小脸质感、定制与性能 === */
+/* 状态联动常态更紧凑：默认只是文字按钮，小脸出现时才拉长 */
+.fm-hbtn[data-display="status"][data-face-on="false"]{padding:0 8px;gap:6px}
+/* Grok Bot 式扁平实心身体 + 实心白眼睛；线稿仍保持描边 + 同色眼睛 */
+.fm-bot-face .fm-bot-eye-solid{fill:#fff}
+.fm-bot-face[data-shape="outline"] .fm-bot-eye-solid{fill:currentColor}
+.fm-bot-face[data-finish="flat"] .fm-bot-gloss{display:none}
+.fm-bot-face[data-finish="soft"] .fm-bot-gloss{fill:rgba(255,255,255,.13)}
+/* 动画小脸上的 filter 会在每帧重新栅格化，改为纯色块 + 界面自身阴影 */
+.fm-bot-face[data-botcolor="obsidian"],.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="obsidian"]{filter:none}
+.fm-bot-stage-face .fm-bot-face{filter:none}
+.fm-bot-stage-face{box-shadow:0 16px 32px -24px var(--fm-accent-line),inset 0 1px 0 rgba(255,255,255,.45),0 8px 14px -12px color-mix(in srgb,var(--fm-accent) 45%,transparent)}
+/* 自定义取色器 */
+.fm-bot-color-picker{position:relative;overflow:hidden}
+.fm-bot-color-picker input[type="color"]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.fm-bot-color-picker.is-active{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-color-dot-custom{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 0 0 1px rgba(0,0,0,.08)}
+/* 行为卡片若为奇数个，最后一张铺满一行，避免孤零零半行 */
+.fm-bot-behavior-item:last-child:nth-child(odd){grid-column:1/-1}
+/* 状态联动演示：默认只是「文字 + 圆点 + 箭头」的紧凑胶囊；每 8.6 秒小脸跳出来把胶囊撑长，再跳走文字渐显 */
+.fm-status-showcase[data-mode="status"] .fm-status-preview-pill{min-width:0;gap:6px;padding:0 9px 0 10px}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-label{min-width:0}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:inline-flex;align-items:center;justify-content:center;width:0;margin-right:0;opacity:0;overflow:hidden;flex:none;transform:translateY(6px) scale(.4);animation:fm-status-demo-pop 8.6s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) infinite}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face .fm-bot-face{width:40px;height:20px}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:fm-status-demo-label 8.6s ease-in-out infinite}
+@keyframes fm-status-demo-pop{
+  0%,54%{width:0;margin-right:0;opacity:0;transform:translateY(6px) scale(.4)}
+  58%{width:40px;margin-right:4px;opacity:1;transform:translateY(-1px) scale(1.1)}
+  62%{width:40px;margin-right:4px;opacity:1;transform:translateY(0) scale(1)}
+  79%{width:40px;margin-right:4px;opacity:1;transform:translateY(0) scale(1)}
+  85%{width:0;margin-right:0;opacity:0;transform:translate(18px,-7px) scale(.66) rotate(9deg)}
+  100%{width:0;margin-right:0;opacity:0;transform:translateY(6px) scale(.4)}
+}
+@keyframes fm-status-demo-label{
+  0%,54%{opacity:1;transform:translateX(0);filter:none}
+  58%,80%{opacity:0;transform:translateX(-5px);filter:blur(1.5px)}
+  88%,100%{opacity:1;transform:translateX(0);filter:none}
+}
+.fm-root[data-motion="reduced"] .fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:none!important}
+.fm-root[data-motion="reduced"] .fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:none!important}
+@media (prefers-reduced-motion:reduce){.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:none!important}.fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:none!important}}
+/* 性能：吸顶栏去掉 backdrop-filter（滚动时每帧重算背景模糊），改用接近不透明的实体底色 */
+.fm-tabs,.fm-set-nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:color-mix(in srgb,var(--dsw-alias-bg-layer-0,#fff) 96%,transparent)!important}
+/* 背景飘浮：运动元素不用 filter（模糊/投影会让每帧重绘），只靠透明度与缩放做远近 */
+.fm-drift-bot-a .fm-bot-face,.fm-drift-bot-b .fm-bot-face,.fm-drift-bot-c .fm-bot-face{filter:none!important}
+.fm-drift-bot-a .fm-bot-face{opacity:.42}
+.fm-drift-bot-b .fm-bot-face{opacity:.68}
+.fm-drift-bot-c .fm-bot-face{opacity:.94}
+.fm-drift-bot{pointer-events:none}
+.fm-drift-bot .fm-bot-face{pointer-events:auto}
+.fm-drift-bot:hover .fm-bot-face{filter:brightness(1.06)}
+.fm-root[data-theme="dark"] .fm-drift-bot-a .fm-bot-face{opacity:.34}
+.fm-root[data-theme="dark"] .fm-drift-bot-b .fm-bot-face{opacity:.56}
+/* 注入预算条：分段进度 + 去重 */
+.fm-inject-meter{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--dsw-alias-bg-layer-2,#eef1f5);margin:8px 0 6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.03)}
+.fm-inject-meter-seg{height:100%;min-width:2px;transition:flex-grow .36s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),background-color .2s ease}
+.fm-inject-meter-seg[data-part="header"]{background:#8b98ad}
+.fm-inject-meter-seg[data-part="rules"]{background:#5574f2}
+.fm-inject-meter-seg[data-part="handoff"]{background:#19a394}
+.fm-inject-meter-seg[data-part="titles"]{background:#d3932b}
+.fm-inject-meter-seg[data-part="hygiene"]{background:#dd5f88}
+.fm-inject-meter-seg[data-part="all"]{background:var(--fm-accent,#5574f2)}
+.fm-inject-meter-seg.is-empty{background:transparent}
+.fm-inject-legend{display:flex;flex-wrap:wrap;gap:5px 10px;font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-inject-legend-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.fm-inject-legend-dot{width:7px;height:7px;border-radius:2px;flex:none}
+.fm-inject-legend-item.is-cut{color:var(--dsw-alias-state-warning-primary,#b26a00);font-weight:600}
+.fm-inject-pre-wrap{position:relative}
+.fm-inject-pre-wrap.is-clipped:not([data-open="true"])::after{content:'';position:absolute;left:0;right:0;bottom:0;height:46px;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--dsw-alias-bg-layer-1,#fff))}
+.fm-inject-pre-wrap[data-open="false"] .fm-inject-pre{max-height:172px;overflow:hidden}
+.fm-inject-pre-wrap[data-open="true"] .fm-inject-pre{max-height:none;overflow:visible}
+.fm-inject-expand{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:28px;margin-top:-2px;border:0;border-radius:8px;background:transparent;color:var(--fm-accent);font:inherit;font-size:11px;font-weight:650;cursor:pointer;transition:background-color .18s ease}
+.fm-inject-expand:hover{background:var(--fm-accent-soft)}
+.fm-inject-expand svg{transition:transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-inject-expand[data-open="true"] svg{transform:rotate(180deg)}
 `
 
     async function request(url, timeout = 15000, init = {}) {

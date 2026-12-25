@@ -799,5 +799,19 @@
   "settings.rerankApiKey": "Rerank API key",
   "settings.keySaved": "Set (leave blank to keep current key)",
   "settings.modelAutoPlaceholder": "Auto-pick local embedding model",
-  "settings.keyOptionalPlaceholder": "Optional for local endpoint"
+  "settings.keyOptionalPlaceholder": "Optional for local endpoint",
+  "settings.botShapeHexagon": "Hexagon",
+  "settings.botShapeDrop": "Drop",
+  "settings.botShapeCloud": "Cloud",
+  "settings.botEyesSlanted": "Slanted",
+  "settings.botColorCustom": "Custom",
+  "settings.botFinish": "Finish",
+  "settings.botFinishHint": "Soft keeps a small highlight; Flat removes the gloss for a matte color block.",
+  "settings.botFinishSoft": "Soft",
+  "settings.botFinishFlat": "Flat",
+  "settings.botReact": "Proximity reaction",
+  "settings.botReactHint": "It leans in as you approach, pulls back up close, and closes only the eye you hover over.",
+  "overview.injectShowAll": "Show all",
+  "overview.injectShowLess": "Show less",
+  "overview.injectPartChars": "{chars} chars"
 }
