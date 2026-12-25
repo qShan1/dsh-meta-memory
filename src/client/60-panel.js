@@ -42,6 +42,7 @@
       const [initializeBusy, setInitializeBusy] = useState(false)
       const [globalUi] = useGlobalUiPrefs()
       const [scrollMode, setScrollMode] = useState('self')
+      const [botFlash, setBotFlash] = useState('')
       const lastTabRef = useRef(readPrefs(workspace).defaultTab)
       useEffect(() => {
         const nonce = props?.navigationNonce
@@ -63,10 +64,12 @@
       const rootRef = useRef(null)
       const tabsRef = useRef(null)
       const tabsAnchorRef = useRef(null)
+      const botFlashTimer = useRef(null)
 
       useEffect(() => () => {
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
         if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+        if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
       }, [])
 
       // 滚动责任按真实宿主结构决定：有会话滚动容器则交给宿主，否则（总览/设置进入项目）由根节点自己滚动。
@@ -110,6 +113,13 @@
           toastTimer.current = null
           setToast(null)
         }, 2200)
+        if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
+        setBotFlash(bad ? 'failed' : 'success')
+        botFlashTimer.current = setTimeout(() => {
+          botFlashTimer.current = null
+          setBotFlash('')
+        }, 1400)
+        if (botFlashTimer.current !== null && typeof botFlashTimer.current === 'object' && typeof botFlashTimer.current.unref === 'function') botFlashTimer.current.unref()
       }, [])
 
       const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
@@ -443,12 +453,18 @@
         ? t('state.attentionCount', { count: healthCodes.length })
         : t(STATES[state] ?? 'state.missing')
       const fileState = overview === null ? 'missing' : state
-      const heroBotState = overview === null && loading
-        ? 'loading'
-        : (state === 'error' ? 'error'
-          : (state === 'disabled' ? 'disabled'
-            : (state === 'missing' ? 'missing'
-              : (state === 'empty' ? 'empty' : (busy ? 'writing' : 'idle')))))
+      let heroBotState = 'idle'
+      if (overview === null && loading) heroBotState = 'loading'
+      else if (state === 'error') heroBotState = 'error'
+      else if (state === 'disabled') heroBotState = 'disabled'
+      else if (state === 'missing') heroBotState = 'missing'
+      else if (state === 'empty') heroBotState = 'empty'
+      else if (settingsBusy || projectSettingsBusy || initializeBusy) heroBotState = 'saving'
+      else if (refreshing) heroBotState = 'refreshing'
+      else if (loading || detailLoading !== null) heroBotState = 'loading'
+      else if (tab === 'tree' && hasDirFilter) heroBotState = matchedCount === 0 ? 'noResults' : 'searching'
+      else if (botFlash !== '') heroBotState = botFlash
+      else if (detail !== null) heroBotState = 'reading'
       const noteText = refreshMeta(t, refreshNote)
       const title = projectName(workspace || overview?.workspace || '') || t('panel.title')
       const displayPath = resolvedWorkspace || workspace || overview?.workspace || ''

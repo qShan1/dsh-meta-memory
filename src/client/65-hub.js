@@ -23,14 +23,17 @@
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [toast, setToast] = useState(null)
       const [globalUi] = useGlobalUiPrefs()
+      const [botFlash, setBotFlash] = useState('')
       const seq = useRef(0)
       const toastTimer = useRef(null)
       const copyTimer = useRef(null)
       const rootRef = useRef(null)
+      const botFlashTimer = useRef(null)
 
       useEffect(() => () => {
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
         if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+        if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
       }, [])
 
       const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
@@ -42,6 +45,13 @@
           toastTimer.current = null
           setToast(null)
         }, 2200)
+        if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
+        setBotFlash(bad ? 'failed' : 'success')
+        botFlashTimer.current = setTimeout(() => {
+          botFlashTimer.current = null
+          setBotFlash('')
+        }, 1400)
+        if (botFlashTimer.current !== null && typeof botFlashTimer.current === 'object' && typeof botFlashTimer.current.unref === 'function') botFlashTimer.current.unref()
       }, [])
 
       const handleCopy = useCallback(async (text, key = '', messageKey = 'toast.copied') => {
@@ -353,6 +363,14 @@
         : null
       const toggleStatFilter = (value) => updateViewPrefs({ filter: prefsView.filter === value ? 'all' : value })
       const allStatActive = prefsView.filter === 'all' && String(prefsView.query ?? '').trim() === ''
+      let hubHeroState = 'idle'
+      if (error !== '') hubHeroState = 'error'
+      else if (loading) hubHeroState = catalog === null ? 'loading' : 'refreshing'
+      else if (refreshing) hubHeroState = 'refreshing'
+      else if (settingsBusy) hubHeroState = 'saving'
+      else if (hasActiveFilter) hubHeroState = sortedProjects.length === 0 ? 'noResults' : 'searching'
+      else if (botFlash !== '') hubHeroState = botFlash
+      else if (attentionCount > 0 && hubView === 'projects') hubHeroState = 'attention'
 
       return h('div', {
         ref: rootRef,
@@ -377,7 +395,7 @@
       h('div', { className: 'fm-wrap' },
         h('div', { className: 'fm-hero' },
           globalUi.bot?.inHero !== false
-            ? h('div', { className: 'fm-hero-icon fm-hero-bot' }, h(BotFace, { state: error !== '' ? 'error' : (loading ? 'loading' : (busy ? 'writing' : 'idle')), size: 60, variant: 'hero' }))
+            ? h('div', { className: 'fm-hero-icon fm-hero-bot' }, h(BotFace, { state: hubHeroState, size: 60, variant: 'hero' }))
             : null,
           h('div', { className: 'fm-grow' },
             h('h2', { className: 'fm-title' }, t('hub.title')),

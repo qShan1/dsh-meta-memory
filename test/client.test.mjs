@@ -1610,6 +1610,103 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.equal(source.includes("variant: 'preview', follow: true"), false, '设置页预览台小脸跟随开关读取全局偏好而不是硬编码')
 })
 
+test('小脸拟人：新增忙碌/检索/阅读状态绑定，并带待机、打字注视与连续点击晕眩', () => {
+  const now = Date.now()
+  const status = { enabled: true, inject: true, tools: true, maxInjectChars: 600 }
+  const overview = {
+    ok: true,
+    revision: 'abc123',
+    workspace: 'E:/demo/project',
+    file: 'PROJECT_MEMORY.md',
+    handoff: '- 目标　跑通导出',
+    handoffTitle: '接手',
+    hasProjectFiles: false,
+    review: { count: 0, issues: [] },
+    projectSettings: { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false },
+    tree: {
+      exists: true,
+      unreadable: false,
+      entries: 2,
+      chars: 120,
+      totalLines: 7,
+      updatedAt: now,
+      sections: [
+        { title: '接手', lines: 2, chars: 40, preview: '目标 跑通导出' },
+        { title: '决定', lines: 1, chars: 20, preview: '用 SQLite' },
+      ],
+    },
+    status,
+  }
+  const collect = (node, out = []) => {
+    if (Array.isArray(node)) { node.forEach((item) => collect(item, out)); return out }
+    if (!node || typeof node !== 'object') return out
+    out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((item) => collect(item, out))
+    return out
+  }
+  const heroFaceOf = (tree) => collect(tree).find((node) => typeof node.props?.className === 'string'
+    && node.props.className.split(' ').includes('fm-bot-face')
+    && node.props['data-variant'] === 'hero')
+  const mountPanel = (panel) => mountClientView({
+    slot: 'main',
+    props: { sessionId: 'sess-1' },
+    t: (key) => key,
+    overrides: { Panel: { tab: 'overview', overview, loading: false, ...panel } },
+  }).tree
+  assert.equal(heroFaceOf(mountPanel({})).props['data-state'], 'idle', '普通打开时小脸空闲')
+  assert.equal(heroFaceOf(mountPanel({ refreshing: true })).props['data-state'], 'refreshing', '手动刷新时小脸进入刷新思考态')
+  assert.equal(heroFaceOf(mountPanel({ settingsBusy: true })).props['data-state'], 'saving', '保存设置时小脸进入专注保存态')
+  assert.equal(heroFaceOf(mountPanel({ initializeBusy: true })).props['data-state'], 'saving')
+  assert.equal(heroFaceOf(mountPanel({ detailLoading: '决定' })).props['data-state'], 'loading', '读取详情时小脸进入思考态')
+  assert.equal(heroFaceOf(mountPanel({ detail: { title: '决定', content: '- 用 SQLite', lines: 1, chars: 12 } })).props['data-state'], 'reading', '打开详情阅读时小脸进入安心阅读态')
+  assert.equal(heroFaceOf(mountPanel({ tab: 'tree', dirQuery: '目标', catFilter: 'all' })).props['data-state'], 'searching', '目录检索有结果时小脸进入搜索思考态')
+  assert.equal(heroFaceOf(mountPanel({ tab: 'tree', dirQuery: '不存在的词', catFilter: 'all' })).props['data-state'], 'noResults', '目录检索无结果时小脸困惑')
+  assert.equal(heroFaceOf(mountPanel({ tab: 'tree', catFilter: 'progress', dirQuery: '' })).props['data-state'], 'searching', '目录分类筛选也触发搜索态')
+  assert.equal(heroFaceOf(mountPanel({ botFlash: 'success' })).props['data-state'], 'success', '复制或保存成功时小脸短暂开心')
+  assert.equal(heroFaceOf(mountPanel({ botFlash: 'failed' })).props['data-state'], 'failed', '操作失败时小脸短暂失落')
+  assert.equal(heroFaceOf(mountPanel({})).props['data-bot-smart'], 'on', '主视觉小脸默认开启拟人小动作')
+
+  const attentionProject = { workspace: 'E:/work/todo', state: 'ready', exists: true, entries: 2, chars: 30, totalLines: 2, updatedAt: 2, issues: ['handoff_too_long'], review: { count: 1, issues: [{ code: 'handoff_too_long', label: '接手区偏长' }] } }
+  const readyProject = { workspace: 'E:/work/demo', state: 'ready', exists: true, entries: 1, chars: 20, totalLines: 1, updatedAt: 3, issues: [] }
+  const catalog = { ok: true, scope: 'hub', status, projects: [attentionProject, readyProject] }
+  const mountHub = (hub) => mountClientView({
+    t: (key) => key,
+    overrides: { HubPanel: { catalog, loading: false, ...hub } },
+  }).tree
+  assert.equal(heroFaceOf(mountHub({})).props['data-state'], 'attention', '有项目待整理时总控小脸进入思考提醒态')
+  assert.equal(heroFaceOf(mountHub({ viewPrefs: { query: 'demo', filter: 'all', sort: 'default' } })).props['data-state'], 'searching', '项目筛选命中时小脸进入搜索态')
+  assert.equal(heroFaceOf(mountHub({ viewPrefs: { query: 'zzz-no-match', filter: 'all', sort: 'default' } })).props['data-state'], 'noResults', '项目筛选无结果时小脸困惑')
+  assert.equal(heroFaceOf(mountHub({ settingsBusy: true })).props['data-state'], 'saving', '总控保存设置时小脸专注')
+  assert.equal(heroFaceOf(mountHub({ refreshing: true })).props['data-state'], 'refreshing', '总控刷新时小脸思考')
+  assert.equal(heroFaceOf(mountHub({ botFlash: 'success' })).props['data-state'], 'success')
+  assert.equal(heroFaceOf(mountClientView({ t: (key) => key, overrides: { HubPanel: { catalog: { ...catalog, projects: [readyProject] }, loading: false } } }).tree).props['data-state'], 'idle', '全部健康且无筛选时回到空闲')
+
+  for (const snippet of [
+    "refreshing: { expression: 'thinking', reaction: 'nod' }",
+    "searching: { expression: 'thinking' }",
+    "noResults: { expression: 'confused' }",
+    "saving: { expression: 'focus' }",
+    "reading: { expression: 'content' }",
+    "attention: { expression: 'thinking' }",
+    'BOT_FACE_BUSY_STATES',
+    'BOT_FACE_IDLE_STATES',
+    'BOT_FACE_GAZES',
+    'BOT_FACE_THOUGHTS',
+    'botFaceTypingWatchers',
+    'botFaceCanAnimate',
+    "face.talk(",
+    "setExpression('dizzy')",
+    "face.react('boing')",
+    'botFacePointer',
+    "'data-bot-smart'",
+    'ambientTick',
+  ]) {
+    assert.ok(source.includes(snippet), `小脸拟人层包含 ${snippet}`)
+  }
+  assert.ok(source.includes("if (!smart || state === 'success')") === false && source.includes('BOT_FACE_SMART_VARIANTS.has(variant)'), '拟人层只对主视觉/状态联动/预览台/空状态启用，水印保持静态')
+  assert.ok(source.includes("prefers-reduced-motion: reduce") && source.includes("getAttribute('data-motion') === 'reduced'"), '拟人小动作尊重系统减少动态效果与界面动效关开关')
+})
+
 test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主动沉淀与待整理提示词入口', async () => {
   let mod = null
   const storage = new Map()
