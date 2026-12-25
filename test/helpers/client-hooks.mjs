@@ -16,7 +16,7 @@ export const STATE_SLOTS = {
   },
   SettingsView: { customDraft: 0, extraDraft: 1, tidyCopied: 2 },
   RulesCard: { previewOpen: 0, editing: 1, draft: 2, busy: 3, note: 4 },
-  UpdatesCard: { annState: 0, updating: 1, result: 2, annOpen: 3, commandCopied: 4, autoCheck: 5 },
+  UpdatesCard: { annState: 0, updating: 1, result: 2, annOpen: 3, commandCopied: 4, autoCheck: 5, annShowAll: 6 },
   SelectMenu: { open: 0, activeIndex: 1 },
   HabitsManager: {
     open: 0, loading: 1, loaded: 2, body: 3, savedBody: 4, revision: 5,
@@ -26,7 +26,7 @@ export const STATE_SLOTS = {
     entries: 0, loading: 1, error: 2, selectedId: 3, detail: 4, detailLoading: 5,
     detailError: 6, confirmId: 7, busy: 8, note: 9, refreshTick: 10,
     retention: 11, retentionBusy: 12, clearConfirm: 13, clearing: 14,
-    query: 15, onlyChanges: 16,
+    query: 15, onlyChanges: 16, visibleCount: 17,
   },
   DeleteMemoryRow: { confirm: 0, busy: 1 },
   DecayBar: { open: 0 },

@@ -1,3 +1,5 @@
+    const HISTORY_PAGE_SIZE = 6
+
     function formatHistoryTime(time, uiLocale) {
       const value = Number(time)
       if (!Number.isFinite(value) || value <= 0) return ''
@@ -35,6 +37,7 @@
       const [clearing, setClearing] = useState(false)
       const [query, setQuery] = useState('')
       const [onlyChanges, setOnlyChanges] = useState(true)
+      const [visibleCount, setVisibleCount] = useState(HISTORY_PAGE_SIZE)
       const list = Array.isArray(entries) ? entries : null
       const selectedRef = useRef('')
       selectedRef.current = selectedId
@@ -48,6 +51,10 @@
       const noteText = typeof note === 'string' ? note : ''
       const confirmTarget = typeof confirmId === 'string' ? confirmId : ''
       const searchText = typeof query === 'string' ? query.trim().toLowerCase() : ''
+      const pageLimit = Number.isFinite(Number(visibleCount)) && Number(visibleCount) >= HISTORY_PAGE_SIZE
+        ? Math.floor(Number(visibleCount))
+        : HISTORY_PAGE_SIZE
+      useEffect(() => { setVisibleCount(HISTORY_PAGE_SIZE) }, [searchText])
       const reasonKeyOf = (value) => `history.reason.${['write', 'import', 'restore'].includes(value) ? value : 'write'}`
       const filteredList = list === null
         ? null
@@ -72,6 +79,7 @@
           const data = await request(`${API}/history${buildParams()}`)
           const next = Array.isArray(data?.entries) ? data.entries : []
           setEntries(next)
+          setVisibleCount(HISTORY_PAGE_SIZE)
           setClearConfirm(false)
           if (selectedRef.current !== '' && !next.some((entry) => entry.id === selectedRef.current)) {
             detailSeq.current += 1
@@ -115,15 +123,17 @@
       }, [])
 
       const openDetail = useCallback(async (id) => {
+        const safeId = typeof id === 'string' ? id : String(id ?? '')
+        if (safeId === '') return
         const mine = ++detailSeq.current
-        setSelectedId(id)
+        setSelectedId(safeId)
         setDetail(null)
         setDetailError('')
         setConfirmId('')
         setNote('')
         setDetailLoading(true)
         try {
-          const data = await request(`${API}/history${buildParams({ id })}`)
+          const data = await request(`${API}/history${buildParams({ id: safeId })}`)
           if (mine !== detailSeq.current) return
           setDetail(data ?? null)
         } catch (failure) {
@@ -134,8 +144,10 @@
       }, [buildParams, t])
 
       const toggleDetail = useCallback((id) => {
-        if (selectedRef.current === id) closeDetail()
-        else openDetail(id)
+        const safeId = typeof id === 'string' ? id : String(id ?? '')
+        if (safeId === '') return
+        if (selectedRef.current === safeId) closeDetail()
+        else openDetail(safeId)
       }, [closeDetail, openDetail])
 
       const changeRetention = useCallback(async (next) => {
@@ -224,29 +236,29 @@
 
       const renderList = () => {
         if (loadingFlag && list === null) {
-          return h('div', { className: 'fm-history-skeleton' },
+          return [h('div', { key: 'hist-loading', className: 'fm-history-skeleton' },
             h('span', { className: 'fm-skeleton', style: { width: '54%' } }),
             h('span', { className: 'fm-skeleton', style: { width: '82%' } }),
             h('span', { className: 'fm-skeleton', style: { width: '68%' } }),
-          )
+          )]
         }
         if (errorText !== '') {
-          return h('div', { className: 'fm-empty' },
+          return [h('div', { key: 'hist-error', className: 'fm-empty' },
             ...panelEmptyVisual('alert', 'error'),
             h('div', { className: 'fm-empty-title' }, t('history.errorTitle')),
             h('div', { className: 'fm-empty-hint' }, errorText),
             h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => setRefreshTick((value) => value + 1) }, t('action.retry')),
-          )
+          )]
         }
         if (list === null || list.length === 0) {
-          return h('div', { className: 'fm-empty' },
+          return [h('div', { key: 'hist-empty', className: 'fm-empty' },
             ...panelEmptyVisual('clock', 'empty'),
             h('div', { className: 'fm-empty-title' }, t('history.empty')),
             h('div', { className: 'fm-empty-hint' }, t('history.emptyHint')),
-          )
+          )]
         }
         if (filteredList === null || filteredList.length === 0) {
-          return h('div', { className: 'fm-empty' },
+          return [h('div', { key: 'hist-nomatch', className: 'fm-empty' },
             ...panelEmptyVisual('search', 'missing'),
             h('div', { className: 'fm-empty-title' }, t('history.noMatch')),
             h('div', { className: 'fm-empty-hint' }, t('history.noMatchHint')),
@@ -255,34 +267,70 @@
               className: 'fm-btn ghost',
               onClick: () => setQuery(''),
             }, t('history.clearSearch')),
-          )
+          )]
         }
-        return h('div', { className: 'fm-hist-list' },
-          ...filteredList.map((entry) => {
-            const isOpen = selected === entry.id
-            const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
-              ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
-              : []
-            return h('div', {
-              key: entry.id,
-              className: `fm-hist-row${isOpen ? ' on' : ''}`,
-            },
-            h('div', { className: 'fm-hist-row-main' },
-              h('span', { className: 'fm-hist-reason' }, t(reasonKeyOf(entry.reason))),
-              h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
-              entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, highlightText(entry.detail, query)) : null,
-              ...titleHits.map((title) => h('span', { key: title, className: 'fm-hist-title-hit' }, highlightText(title, query))),
-              h('span', { className: 'fm-hist-meta' }, t('history.meta', { entries: entry.entries, chars: entry.chars })),
-            ),
-            h('button', {
-              type: 'button',
-              className: `fm-btn ghost${isOpen ? ' on' : ''}`,
-              'aria-expanded': isOpen ? 'true' : 'false',
-              onClick: () => toggleDetail(entry.id),
-            }, h(Icon, { name: isOpen ? 'close' : 'clock', size: 12 }), h('span', { className: 'fm-btn-label' }, isOpen ? t('history.hideDiff') : t('history.viewDiff'))),
+        const visibleList = filteredList.slice(0, pageLimit)
+        const remainingCount = Math.max(0, filteredList.length - visibleList.length)
+        return [
+          h('div', { className: 'fm-hist-list', key: 'hist-list' },
+            ...visibleList.map((entry, index) => {
+              const entryId = typeof entry.id === 'string' ? entry.id : String(entry.id ?? '')
+              const isOpen = entryId !== '' && selected === entryId
+              const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
+                ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
+                : []
+              return h('div', {
+                key: entryId || `hist-${index}`,
+                className: `fm-hist-entry${isOpen ? ' on' : ''}`,
+              },
+              h('div', { className: `fm-hist-row${isOpen ? ' on' : ''}` },
+                h('div', { className: 'fm-hist-row-main' },
+                  h('span', { className: 'fm-hist-reason' }, t(reasonKeyOf(entry.reason))),
+                  h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
+                  entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, highlightText(entry.detail, query)) : null,
+                  ...titleHits.map((title) => h('span', { key: title, className: 'fm-hist-title-hit' }, highlightText(title, query))),
+                  h('span', { className: 'fm-hist-meta' }, t('history.meta', { entries: entry.entries, chars: entry.chars })),
+                ),
+                h('button', {
+                  type: 'button',
+                  className: `fm-btn ghost${isOpen ? ' on' : ''}`,
+                  'aria-expanded': isOpen ? 'true' : 'false',
+                  disabled: entryId === '',
+                  onClick: () => toggleDetail(entryId),
+                }, h(Icon, { name: isOpen ? 'close' : 'clock', size: 12 }), h('span', { className: 'fm-btn-label' }, isOpen ? t('history.hideDiff') : t('history.viewDiff'))),
+              ),
+              isOpen
+                ? h('div', {
+                  className: 'fm-hist-detail-wrap',
+                  'data-open': 'true',
+                  'aria-hidden': 'false',
+                }, h('div', { className: 'fm-hist-detail-inner' }, renderDetail()))
+                : null,
+              )
+            }),
+          ),
+          filteredList.length > HISTORY_PAGE_SIZE
+            ? h('div', { className: 'fm-hist-pager', key: 'hist-pager' },
+              remainingCount > 0
+                ? h('button', {
+                  type: 'button',
+                  className: 'fm-btn ghost fm-hist-more',
+                  onClick: () => setVisibleCount((value) => Math.max(HISTORY_PAGE_SIZE, pageLimit) + HISTORY_PAGE_SIZE),
+                }, h(Icon, { name: 'down', size: 12 }), h('span', null, t('history.loadMore', { count: remainingCount })))
+                : h('span', { className: 'fm-hist-pager-note' }, t('history.allShown', { count: filteredList.length })),
+              pageLimit > HISTORY_PAGE_SIZE
+                ? h('button', {
+                  type: 'button',
+                  className: 'fm-btn ghost fm-hist-less',
+                  onClick: () => {
+                    setVisibleCount(HISTORY_PAGE_SIZE)
+                    if (selected !== '') closeDetail()
+                  },
+                }, h(Icon, { name: 'up', size: 12 }), h('span', null, t('history.showLess')))
+                : null,
             )
-          }),
-        )
+            : null,
+        ]
       }
 
       const renderDetail = () => {
@@ -470,13 +518,8 @@
             ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, detailErrorText))
             : null,
           searchBar,
-          renderList(),
+          ...renderList(),
         ),
-        h('div', {
-          className: 'fm-hist-detail-wrap',
-          'data-open': selected !== '' ? 'true' : 'false',
-          'aria-hidden': selected === '' ? 'true' : 'false',
-        }, h('div', { className: 'fm-hist-detail-inner' }, renderDetail())),
       )
     }
 

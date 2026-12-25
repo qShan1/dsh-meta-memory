@@ -86,6 +86,8 @@
       animate: true,
       nap: true,
       poke: true,
+      liquid: false,
+      drift: true,
     }
     function botFaceDefaultPrefs() {
       return { ...BOT_FACE_DEFAULT }
@@ -126,7 +128,22 @@
         animate: value.animate !== false,
         nap: value.nap !== false,
         poke: value.poke !== false,
+        liquid: value.liquid === true,
+        drift: value.drift !== false,
       }
+    }
+
+    // 液态模式下身体是一个会呼吸、会周期涨满画框的软团；静态/减少动效时使用稳定的液态轮廓。
+    function botFaceBodyAttrs(shape, appearance, swell = 0) {
+      if (!appearance || appearance.liquid !== true) {
+        return { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }
+      }
+      const x = 6 + (1.4 - 6) * swell
+      const y = 6 + (1.4 - 6) * swell
+      const w = 88 + (97.2 - 88) * swell
+      const h = 88 + (97.2 - 88) * swell
+      const rx = 42 + (48.6 - 42) * swell
+      return { x: +x.toFixed(2), y: +y.toFixed(2), width: +w.toFixed(2), height: +h.toFixed(2), rx: +rx.toFixed(2) }
     }
 
     function botFaceEyeAttrs(cx, cy, width, height, rotation) {
@@ -194,6 +211,7 @@
       const bodyRef = useRef(null)
       const eyeLRef = useRef(null)
       const eyeRRef = useRef(null)
+      const bodyShapeRef = useRef(null)
       const stateRef = useRef(state)
       stateRef.current = state
       const appearanceRef = useRef(appearance)
@@ -204,6 +222,9 @@
       const pose = botFaceStaticPose(state, appearance)
       const isOutline = appearance.shape === 'outline'
       const shape = BOT_FACE_SHAPE_SPECS[appearance.shape] || BOT_FACE_SHAPE_SPECS.classic
+      const bodyAttrs = botFaceBodyAttrs(shape, appearance, 0)
+      const baseBodyRef = useRef(null)
+      baseBodyRef.current = { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }
 
       useEffect(() => {
         const rootEl = rootRef.current
@@ -257,11 +278,29 @@
         let rectAt = 0
         let napAmount = 0
         let wasNap = false
+        let liquidSwell = 0
+        let liquidUntil = 0
+        let nextLiquidAt = last + 2600 + rand() * 2200
+        let wasLiquid = false
+        let reactWinkL = 1
+        let reactWinkR = 1
+        let reactSide = 1
+        let pokeFlip = 1
 
         const canPoke = variant !== 'watermark' && poke
-        const onPoke = () => {
+        const onPoke = (event) => {
           botFaceTouchActivity()
-          reactUntil = botFaceNow() + 640
+          const nowPoke = botFaceNow()
+          let side = pokeFlip
+          pokeFlip *= -1
+          if (event && Number.isFinite(Number(event.clientX)) && typeof rootEl.getBoundingClientRect === 'function') {
+            const rect = rootEl.getBoundingClientRect()
+            side = Number(event.clientX) < rect.left + rect.width / 2 ? -1 : 1
+          }
+          reactSide = side
+          reactWinkL = 1
+          reactWinkR = 1
+          reactUntil = nowPoke + 640
         }
         if (canPoke && typeof rootEl.addEventListener === 'function') rootEl.addEventListener('pointerdown', onPoke)
 
@@ -405,20 +444,29 @@
             }
           }
 
-          let reactWink = 1
           let reactTilt = 0
           let reactHop = 0
           if (now < reactUntil) {
             const progress = 1 - Math.max(0, reactUntil - now) / 640
             const wave = Math.sin(Math.min(1, progress) * Math.PI)
             reactHop = -wave * 4.4
-            reactWink = 1 - 0.62 * wave
-            reactTilt = Math.sin(Math.min(1, progress) * Math.PI * 2) * 2.2
+            if (reactSide < 0) {
+              reactWinkL = 1 - 0.68 * wave
+              reactWinkR = 1
+            } else {
+              reactWinkL = 1
+              reactWinkR = 1 - 0.68 * wave
+            }
+            reactTilt = Math.sin(Math.min(1, progress) * Math.PI * 2) * 2.2 * reactSide
+          } else {
+            reactWinkL = 1
+            reactWinkR = 1
           }
 
-          const winkR = (preset.winkR ?? 1) * reactWink
+          const winkL = reactWinkL
+          const winkR = (preset.winkR ?? 1) * reactWinkR
           const napLid = 1 - 0.8 * napAmount
-          const leftH = Math.max(1.2, eyeCfg.h * Math.max(0.055, preset.sy * blink * napLid))
+          const leftH = Math.max(1.2, eyeCfg.h * Math.max(0.055, preset.sy * winkL * blink * napLid))
           const rightH = Math.max(1.2, eyeCfg.h * Math.max(0.055, preset.sy * winkR * blink * napLid))
           const eyeWidth = eyeCfg.w * preset.sx
           const eyeCenterY = shapeCfg.eyeY + (preset.eyeDrop || 0) + gazeY * 3.4
@@ -438,10 +486,51 @@
           if (currentState === 'success' && since < 0.56) hop = -Math.sin(Math.min(1, since / 0.56) * Math.PI) * 3.2
           else if (currentState === 'open' && since < 0.5) hop = -Math.sin(Math.min(1, since / 0.5) * Math.PI) * 1.5
           hop += reactHop
+
+          const liquidOn = currentAppearance.liquid === true
+          const bodyShapeEl = bodyShapeRef.current
+          if (!liquidOn) {
+            if (wasLiquid && bodyShapeEl && baseBodyRef.current) {
+              // 关闭液态时把 rAF 改过的矩形几何还原，避免残留膨胀形状。
+              for (const key of ['x', 'y', 'width', 'height', 'rx']) bodyShapeEl.setAttribute(key, String(baseBodyRef.current[key]))
+            }
+            wasLiquid = false
+            liquidSwell = 0
+            liquidUntil = 0
+          } else {
+            if (!wasLiquid) {
+              wasLiquid = true
+              nextLiquidAt = now + 2000 + rand() * 2200
+            }
+            if (now >= nextLiquidAt) {
+              liquidUntil = now + 1450
+              nextLiquidAt = now + 6200 + rand() * 3200
+            }
+            const swellTarget = (now < liquidUntil || currentState === 'writing' || currentState === 'success' || currentState === 'open') ? 1 : 0
+            liquidSwell += (swellTarget - liquidSwell) * Math.min(1, dt * 4.4)
+            if (bodyShapeEl) {
+              const wob = Math.sin(time * 1.85 * speed) * 1.35 * amp
+              const wob2 = Math.cos(time * 1.32 * speed + 0.7) * 1.1 * amp
+              const base = { x: 6, y: 6, w: 88, h: 88, rx: 42 }
+              const full = { x: 1.2, y: 1.2, w: 97.6, h: 97.6, rx: 48.8 }
+              const x = base.x + (full.x - base.x) * liquidSwell + wob * (0.42 + liquidSwell * 0.25)
+              const y = base.y + (full.y - base.y) * liquidSwell + wob2 * (0.42 + liquidSwell * 0.25)
+              const w = base.w + (full.w - base.w) * liquidSwell + wob * 0.55
+              const h = base.h + (full.h - base.h) * liquidSwell - wob2 * 0.55
+              const rx = Math.min(w, h) * (0.475 - 0.02 * liquidSwell + Math.sin(time * 1.1 * speed) * 0.01)
+              bodyShapeEl.setAttribute('x', Math.max(0.4, x).toFixed(2))
+              bodyShapeEl.setAttribute('y', Math.max(0.4, y).toFixed(2))
+              bodyShapeEl.setAttribute('width', Math.min(99.2, w).toFixed(2))
+              bodyShapeEl.setAttribute('height', Math.min(99.2, h).toFixed(2))
+              bodyShapeEl.setAttribute('rx', Math.max(2, rx).toFixed(2))
+            }
+          }
+
           const tilt = (preset.tilt || 0) + sway + wobble + reactTilt + napAmount * 1.8
           const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5
-          const scaleX = 1 + breathe
-          const scaleY = 1 - breathe * 0.55
+          const liquidBoost = 1 + liquidSwell * (liquidOn ? 0.025 : 0)
+          const scaleX = (1 + breathe) * liquidBoost
+          const scaleY = (1 - breathe * 0.55) * liquidBoost
           bodyEl.setAttribute('transform', `translate(50 ${(50 + bodyY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-50 -50)`)
           bodyEl.setAttribute('opacity', String(preset.dim ?? 1))
         }
@@ -468,8 +557,9 @@
       }, [follow, variant, animate, poke])
 
       const bodyNode = h('rect', {
-        className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}`,
-        x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx,
+        ref: bodyShapeRef,
+        className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
+        ...bodyAttrs,
         ...(isOutline
           ? { fill: 'none', stroke: 'currentColor', strokeWidth: shape.stroke ?? 5.2, strokeLinejoin: 'round' }
           : { mask: `url(#${maskId})` }),
@@ -499,6 +589,8 @@
         'data-tempo': appearance.tempo,
         'data-botcolor': appearance.color,
         'data-bot-anim': animate ? 'on' : 'off',
+        'data-liquid': appearance.liquid ? 'on' : 'off',
+        'data-drift': appearance.drift ? 'on' : 'off',
       },
       isOutline
         ? null
@@ -516,7 +608,24 @@
             h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.left }),
             h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.right }),
           ]
-          : glossNode,
+          : [
+            glossNode,
+            appearance.liquid ? h('circle', { key: 'liquid-drop', className: 'fm-bot-drop', cx: 74, cy: 76, r: 2.8 }) : null,
+          ],
       ),
+      )
+    }
+
+    /** 背景飘浮小机器人：低频横穿内容区，纯装饰、不可点击，遵守减少动效与位置开关。 */
+    function BotDriftLayer() {
+      const [globalUi] = useGlobalUiPrefs()
+      if (globalUi?.bot?.drift === false) return null
+      return h('div', { className: 'fm-drift-layer', 'aria-hidden': 'true' },
+        h('span', { className: 'fm-drift-bot fm-drift-bot-a' },
+          h(BotFace, { state: 'idle', size: 28, variant: 'drift', follow: false }),
+        ),
+        h('span', { className: 'fm-drift-bot fm-drift-bot-b' },
+          h(BotFace, { state: 'idle', size: 18, variant: 'drift', follow: false, poke: false }),
+        ),
       )
     }

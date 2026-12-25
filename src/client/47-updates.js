@@ -9,6 +9,7 @@
     const MARKET_UPDATE_SCHEMA = 'dsh-market/update-api/v1'
     const MARKET_UPDATE_TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'rolled-back'])
     const MARKET_UPDATE_POLL_MS = 650
+    const ANNOUNCEMENT_PREVIEW_COUNT = 3
 
     function wait(ms) {
       return new Promise((resolve) => setTimeout(resolve, ms))
@@ -199,6 +200,7 @@
         : { phase: 'idle', message: '', version: '' }
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
       const [annOpen, setAnnOpen] = useState(false)
+      const [annShowAll, setAnnShowAll] = useState(false)
       const [commandCopied, setCommandCopied] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
       const annExpanded = annOpen === true
@@ -276,7 +278,8 @@
         setCommandCopied(false)
         const market = await detectMarketUpdateApi()
         if (market !== null) {
-          const marketResult = await runMarketUpdate(market, force === true, reportProgress)
+          // 用户已经点击安装：始终跳过市场接口的发布冷却/目录刷新检查，直接交给宿主插件管理器安装。
+          const marketResult = await runMarketUpdate(market, true, reportProgress)
           if (!marketResult.fallback) {
             if (marketResult.ok) {
               const installed = typeof marketResult.installedVersion === 'string' && marketResult.installedVersion !== '' ? marketResult.installedVersion : version
@@ -403,7 +406,10 @@
       else if (annFailed) announceContent = h('div', { className: 'fm-announce-empty bad' }, t('settings.announcementsFailed'))
       else if (items.length === 0) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsEmpty'))
       else {
-        announceContent = items.map((item, index) => {
+        const visibleItems = annShowAll ? items : items.slice(0, ANNOUNCEMENT_PREVIEW_COUNT)
+        const remainingItems = Math.max(0, items.length - visibleItems.length)
+        announceContent = [
+          ...visibleItems.map((item, index) => {
           const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
           const title = pickAnnouncementText(item?.title, english)
           const body = pickAnnouncementText(item?.body, english)
@@ -423,7 +429,21 @@
             ),
             body !== '' ? h(AnnouncementBody, { text: body }) : null,
           )
-        })
+          }),
+          items.length > ANNOUNCEMENT_PREVIEW_COUNT
+            ? h('button', {
+              type: 'button',
+              className: 'fm-announce-more',
+              'aria-expanded': annShowAll ? 'true' : 'false',
+              onClick: () => setAnnShowAll((value) => !value),
+            },
+            h(Icon, { name: annShowAll ? 'up' : 'down', size: 12 }),
+            h('span', null, annShowAll
+              ? t('settings.announcementsLess')
+              : t('settings.announcementsMore', { count: remainingItems })),
+            )
+            : null,
+        ]
       }
       return h('div', { className: 'fm-card fm-anim fm-updates', 'data-open': annExpanded ? 'true' : 'false' },
         h('div', { className: 'fm-card-head' },
@@ -440,7 +460,11 @@
               'aria-controls': 'fm-announce-list',
               'aria-label': t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow'),
               title: t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow'),
-              onClick: () => setAnnOpen(!annExpanded),
+              onClick: () => {
+                const next = !annExpanded
+                setAnnOpen(next)
+                if (!next) setAnnShowAll(false)
+              },
             },
               h('span', { className: 'fm-announce-toggle-text' }, t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow')),
               items.length > 0 ? h('span', { className: 'fm-announce-count', 'aria-hidden': 'true' }, String(items.length)) : null,

@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.18'
+    const PLUGIN_VERSION = '1.2.19'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -180,6 +180,8 @@ window.__ModuleLoader__.load({
       animate: true,
       nap: true,
       poke: true,
+      liquid: false,
+      drift: true,
     }
     function botFaceDefaultPrefs() {
       return { ...BOT_FACE_DEFAULT }
@@ -220,7 +222,22 @@ window.__ModuleLoader__.load({
         animate: value.animate !== false,
         nap: value.nap !== false,
         poke: value.poke !== false,
+        liquid: value.liquid === true,
+        drift: value.drift !== false,
       }
+    }
+
+    // 液态模式下身体是一个会呼吸、会周期涨满画框的软团；静态/减少动效时使用稳定的液态轮廓。
+    function botFaceBodyAttrs(shape, appearance, swell = 0) {
+      if (!appearance || appearance.liquid !== true) {
+        return { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }
+      }
+      const x = 6 + (1.4 - 6) * swell
+      const y = 6 + (1.4 - 6) * swell
+      const w = 88 + (97.2 - 88) * swell
+      const h = 88 + (97.2 - 88) * swell
+      const rx = 42 + (48.6 - 42) * swell
+      return { x: +x.toFixed(2), y: +y.toFixed(2), width: +w.toFixed(2), height: +h.toFixed(2), rx: +rx.toFixed(2) }
     }
 
     function botFaceEyeAttrs(cx, cy, width, height, rotation) {
@@ -288,6 +305,7 @@ window.__ModuleLoader__.load({
       const bodyRef = useRef(null)
       const eyeLRef = useRef(null)
       const eyeRRef = useRef(null)
+      const bodyShapeRef = useRef(null)
       const stateRef = useRef(state)
       stateRef.current = state
       const appearanceRef = useRef(appearance)
@@ -298,6 +316,9 @@ window.__ModuleLoader__.load({
       const pose = botFaceStaticPose(state, appearance)
       const isOutline = appearance.shape === 'outline'
       const shape = BOT_FACE_SHAPE_SPECS[appearance.shape] || BOT_FACE_SHAPE_SPECS.classic
+      const bodyAttrs = botFaceBodyAttrs(shape, appearance, 0)
+      const baseBodyRef = useRef(null)
+      baseBodyRef.current = { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }
 
       useEffect(() => {
         const rootEl = rootRef.current
@@ -351,11 +372,29 @@ window.__ModuleLoader__.load({
         let rectAt = 0
         let napAmount = 0
         let wasNap = false
+        let liquidSwell = 0
+        let liquidUntil = 0
+        let nextLiquidAt = last + 2600 + rand() * 2200
+        let wasLiquid = false
+        let reactWinkL = 1
+        let reactWinkR = 1
+        let reactSide = 1
+        let pokeFlip = 1
 
         const canPoke = variant !== 'watermark' && poke
-        const onPoke = () => {
+        const onPoke = (event) => {
           botFaceTouchActivity()
-          reactUntil = botFaceNow() + 640
+          const nowPoke = botFaceNow()
+          let side = pokeFlip
+          pokeFlip *= -1
+          if (event && Number.isFinite(Number(event.clientX)) && typeof rootEl.getBoundingClientRect === 'function') {
+            const rect = rootEl.getBoundingClientRect()
+            side = Number(event.clientX) < rect.left + rect.width / 2 ? -1 : 1
+          }
+          reactSide = side
+          reactWinkL = 1
+          reactWinkR = 1
+          reactUntil = nowPoke + 640
         }
         if (canPoke && typeof rootEl.addEventListener === 'function') rootEl.addEventListener('pointerdown', onPoke)
 
@@ -499,20 +538,29 @@ window.__ModuleLoader__.load({
             }
           }
 
-          let reactWink = 1
           let reactTilt = 0
           let reactHop = 0
           if (now < reactUntil) {
             const progress = 1 - Math.max(0, reactUntil - now) / 640
             const wave = Math.sin(Math.min(1, progress) * Math.PI)
             reactHop = -wave * 4.4
-            reactWink = 1 - 0.62 * wave
-            reactTilt = Math.sin(Math.min(1, progress) * Math.PI * 2) * 2.2
+            if (reactSide < 0) {
+              reactWinkL = 1 - 0.68 * wave
+              reactWinkR = 1
+            } else {
+              reactWinkL = 1
+              reactWinkR = 1 - 0.68 * wave
+            }
+            reactTilt = Math.sin(Math.min(1, progress) * Math.PI * 2) * 2.2 * reactSide
+          } else {
+            reactWinkL = 1
+            reactWinkR = 1
           }
 
-          const winkR = (preset.winkR ?? 1) * reactWink
+          const winkL = reactWinkL
+          const winkR = (preset.winkR ?? 1) * reactWinkR
           const napLid = 1 - 0.8 * napAmount
-          const leftH = Math.max(1.2, eyeCfg.h * Math.max(0.055, preset.sy * blink * napLid))
+          const leftH = Math.max(1.2, eyeCfg.h * Math.max(0.055, preset.sy * winkL * blink * napLid))
           const rightH = Math.max(1.2, eyeCfg.h * Math.max(0.055, preset.sy * winkR * blink * napLid))
           const eyeWidth = eyeCfg.w * preset.sx
           const eyeCenterY = shapeCfg.eyeY + (preset.eyeDrop || 0) + gazeY * 3.4
@@ -532,10 +580,51 @@ window.__ModuleLoader__.load({
           if (currentState === 'success' && since < 0.56) hop = -Math.sin(Math.min(1, since / 0.56) * Math.PI) * 3.2
           else if (currentState === 'open' && since < 0.5) hop = -Math.sin(Math.min(1, since / 0.5) * Math.PI) * 1.5
           hop += reactHop
+
+          const liquidOn = currentAppearance.liquid === true
+          const bodyShapeEl = bodyShapeRef.current
+          if (!liquidOn) {
+            if (wasLiquid && bodyShapeEl && baseBodyRef.current) {
+              // 关闭液态时把 rAF 改过的矩形几何还原，避免残留膨胀形状。
+              for (const key of ['x', 'y', 'width', 'height', 'rx']) bodyShapeEl.setAttribute(key, String(baseBodyRef.current[key]))
+            }
+            wasLiquid = false
+            liquidSwell = 0
+            liquidUntil = 0
+          } else {
+            if (!wasLiquid) {
+              wasLiquid = true
+              nextLiquidAt = now + 2000 + rand() * 2200
+            }
+            if (now >= nextLiquidAt) {
+              liquidUntil = now + 1450
+              nextLiquidAt = now + 6200 + rand() * 3200
+            }
+            const swellTarget = (now < liquidUntil || currentState === 'writing' || currentState === 'success' || currentState === 'open') ? 1 : 0
+            liquidSwell += (swellTarget - liquidSwell) * Math.min(1, dt * 4.4)
+            if (bodyShapeEl) {
+              const wob = Math.sin(time * 1.85 * speed) * 1.35 * amp
+              const wob2 = Math.cos(time * 1.32 * speed + 0.7) * 1.1 * amp
+              const base = { x: 6, y: 6, w: 88, h: 88, rx: 42 }
+              const full = { x: 1.2, y: 1.2, w: 97.6, h: 97.6, rx: 48.8 }
+              const x = base.x + (full.x - base.x) * liquidSwell + wob * (0.42 + liquidSwell * 0.25)
+              const y = base.y + (full.y - base.y) * liquidSwell + wob2 * (0.42 + liquidSwell * 0.25)
+              const w = base.w + (full.w - base.w) * liquidSwell + wob * 0.55
+              const h = base.h + (full.h - base.h) * liquidSwell - wob2 * 0.55
+              const rx = Math.min(w, h) * (0.475 - 0.02 * liquidSwell + Math.sin(time * 1.1 * speed) * 0.01)
+              bodyShapeEl.setAttribute('x', Math.max(0.4, x).toFixed(2))
+              bodyShapeEl.setAttribute('y', Math.max(0.4, y).toFixed(2))
+              bodyShapeEl.setAttribute('width', Math.min(99.2, w).toFixed(2))
+              bodyShapeEl.setAttribute('height', Math.min(99.2, h).toFixed(2))
+              bodyShapeEl.setAttribute('rx', Math.max(2, rx).toFixed(2))
+            }
+          }
+
           const tilt = (preset.tilt || 0) + sway + wobble + reactTilt + napAmount * 1.8
           const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5
-          const scaleX = 1 + breathe
-          const scaleY = 1 - breathe * 0.55
+          const liquidBoost = 1 + liquidSwell * (liquidOn ? 0.025 : 0)
+          const scaleX = (1 + breathe) * liquidBoost
+          const scaleY = (1 - breathe * 0.55) * liquidBoost
           bodyEl.setAttribute('transform', `translate(50 ${(50 + bodyY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-50 -50)`)
           bodyEl.setAttribute('opacity', String(preset.dim ?? 1))
         }
@@ -562,8 +651,9 @@ window.__ModuleLoader__.load({
       }, [follow, variant, animate, poke])
 
       const bodyNode = h('rect', {
-        className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}`,
-        x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx,
+        ref: bodyShapeRef,
+        className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
+        ...bodyAttrs,
         ...(isOutline
           ? { fill: 'none', stroke: 'currentColor', strokeWidth: shape.stroke ?? 5.2, strokeLinejoin: 'round' }
           : { mask: `url(#${maskId})` }),
@@ -593,6 +683,8 @@ window.__ModuleLoader__.load({
         'data-tempo': appearance.tempo,
         'data-botcolor': appearance.color,
         'data-bot-anim': animate ? 'on' : 'off',
+        'data-liquid': appearance.liquid ? 'on' : 'off',
+        'data-drift': appearance.drift ? 'on' : 'off',
       },
       isOutline
         ? null
@@ -610,8 +702,25 @@ window.__ModuleLoader__.load({
             h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.left }),
             h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.right }),
           ]
-          : glossNode,
+          : [
+            glossNode,
+            appearance.liquid ? h('circle', { key: 'liquid-drop', className: 'fm-bot-drop', cx: 74, cy: 76, r: 2.8 }) : null,
+          ],
       ),
+      )
+    }
+
+    /** 背景飘浮小机器人：低频横穿内容区，纯装饰、不可点击，遵守减少动效与位置开关。 */
+    function BotDriftLayer() {
+      const [globalUi] = useGlobalUiPrefs()
+      if (globalUi?.bot?.drift === false) return null
+      return h('div', { className: 'fm-drift-layer', 'aria-hidden': 'true' },
+        h('span', { className: 'fm-drift-bot fm-drift-bot-a' },
+          h(BotFace, { state: 'idle', size: 28, variant: 'drift', follow: false }),
+        ),
+        h('span', { className: 'fm-drift-bot fm-drift-bot-b' },
+          h(BotFace, { state: 'idle', size: 18, variant: 'drift', follow: false, poke: false }),
+        ),
       )
     }        const DICT_ZH = {
       'tab.memory': '元记忆',
@@ -706,7 +815,7 @@ window.__ModuleLoader__.load({
       'overview.healthIssues': '有 {count} 处可整理',
       'overview.healthHealthyHint': '没有发现明显的重复、冲突或过长条目。',
       'overview.healthSummarySub': '结构清晰，处理下面的提示后更利于接手。',
-      'overview.healthDisclaimer': '分数根据自动检查粗略估算，仅供参考。',
+      'overview.healthDisclaimer': '按自动检查发现的问题粗略判断，仅供参考。',
       'overview.healthGoTidy': '前往记忆维护',
       'overview.freshnessCount': '{count} 条参与评估',
       'overview.freshnessUnit': '条目评估',
@@ -985,6 +1094,29 @@ window.__ModuleLoader__.load({
       'settings.tidyPresetHandoff': '重写接手区',
       'settings.tidyPresetHandoffHint': '把接手区收敛为目标、关键约定、入口/命令和下一步，便于新会话快速接手。',
       'settings.tidyCopy': '复制维护提示词',
+      'settings.announcementsMore': '继续展开（剩余 {count} 条）',
+      'settings.announcementsLess': '收起公告',
+      'history.loadMore': '加载更多（剩余 {count} 条）',
+      'history.allShown': '已全部显示（共 {count} 条）',
+      'history.showLess': '收起列表',
+      'settings.botLiquid': '液态膨胀',
+      'settings.botLiquidHint': '偶尔充满整个框并轻微摆动',
+      'settings.botDrift': '背景飘浮',
+      'settings.tidyStateOn': '已开启',
+      'settings.tidyStateOff': '已关闭',
+      'settings.tidySwitchGlobal': '全局记忆维护',
+      'settings.tidySwitchHintGlobal': '控制全局默认是否启用自动整理与写入净化提示',
+      'settings.tidySwitchProject': '本项目记忆维护',
+      'settings.tidySwitchHintProject': '控制当前项目是否启用自动整理与写入净化提示',
+      'settings.projectEvolveMovedHint': '记忆维护开关已移到上方「记忆维护」卡片中。',
+      'settings.globalProjectsHint': '查看所有已记录的项目记忆，点击卡片进入对应项目设置。',
+      'settings.globalProjectsCount': '{count} 个项目',
+      'settings.globalProjectsEmpty': '还没有项目记忆',
+      'settings.globalProjectMeta': '{entries} 条 · {chars} 字符',
+      'settings.globalProjectMissing': '尚未创建记忆文件',
+      'health.stateGood': '健康',
+      'health.stateWarn': '留意',
+      'health.stateBad': '建议整理',
       'settings.globalAppearance': '外观与动效',
       'settings.globalAppearanceHint': '以下外观设置只影响元记忆面板与右上角「元记忆」按钮，不改变 DSH 其他界面；外观模式与背景光晕全局生效，项目内的密度、强调色与动效在具体项目的「项目设置」里调整。',
       'settings.statusDisplay': '状态按钮显示',
@@ -994,7 +1126,7 @@ window.__ModuleLoader__.load({
       'settings.statusDisplayStatus': '状态联动',
       'settings.statusDisplayDescText': '固定显示「元记忆」，安静、清晰，和原生工具栏最接近。',
       'settings.statusDisplayDescKaomoji': '用一只没有嘴的圆角小脸，靠眼神、眨眼和轻微晃动回应当前状态；切换时按钮尺寸不变，适合喜欢轻量个性的人。',
-      'settings.statusDisplayDescStatus': '平时显示「元记忆」，写入中、写入成功或失败时短暂切换对应小脸，再自动恢复。',
+      'settings.statusDisplayDescStatus': '平时显示「元记忆」文字，空闲时每隔几秒跳出一张小脸再向左右跳走、文字渐显回来；写入中、成功或失败时也会短暂切换对应小脸再回收。',
       'settings.statusPreview': '按钮预览',
       'settings.statusDotLegend': '状态圆点',
       'settings.statusLegendReady': '已启用',
@@ -1436,7 +1568,7 @@ window.__ModuleLoader__.load({
       'overview.healthIssues': '{count} item(s) to tidy',
       'overview.healthHealthyHint': 'No obvious duplicates, conflicts, or overly long entries.',
       'overview.healthSummarySub': 'Clear structure; handling the hints below makes handoff easier.',
-      'overview.healthDisclaimer': 'A rough estimate from automated checks, for reference only.',
+      'overview.healthDisclaimer': 'Based on issues found by automated checks, for reference only.',
       'overview.healthGoTidy': 'Go to memory maintenance',
       'overview.freshnessCount': '{count} entries assessed',
       'overview.freshnessUnit': 'entries',
@@ -1715,6 +1847,29 @@ window.__ModuleLoader__.load({
       'settings.tidyPresetHandoff': 'Rewrite handoff',
       'settings.tidyPresetHandoffHint': 'Trim the handoff to goal, key conventions, entry points/commands and next steps for quick takeover.',
       'settings.tidyCopy': 'Copy maintenance prompt',
+      'settings.announcementsMore': 'Show more ({count} left)',
+      'settings.announcementsLess': 'Collapse announcements',
+      'history.loadMore': 'Load more ({count} left)',
+      'history.allShown': 'All {count} shown',
+      'history.showLess': 'Show fewer',
+      'settings.botLiquid': 'Liquid swell',
+      'settings.botLiquidHint': 'Occasionally fills the whole frame with a soft wobble',
+      'settings.botDrift': 'Floating background',
+      'settings.tidyStateOn': 'On',
+      'settings.tidyStateOff': 'Off',
+      'settings.tidySwitchGlobal': 'Global memory maintenance',
+      'settings.tidySwitchHintGlobal': 'Whether automatic tidy-up and write hygiene hints are enabled globally by default',
+      'settings.tidySwitchProject': 'Project memory maintenance',
+      'settings.tidySwitchHintProject': 'Whether automatic tidy-up and write hygiene hints are enabled for this project',
+      'settings.projectEvolveMovedHint': 'The maintenance switch now lives in the Memory maintenance card above.',
+      'settings.globalProjectsHint': 'Browse remembered projects and click a card to open its settings.',
+      'settings.globalProjectsCount': '{count} projects',
+      'settings.globalProjectsEmpty': 'No project memory yet',
+      'settings.globalProjectMeta': '{entries} entries · {chars} chars',
+      'settings.globalProjectMissing': 'Memory file not created yet',
+      'health.stateGood': 'Healthy',
+      'health.stateWarn': 'Attention',
+      'health.stateBad': 'Needs tidy',
       'settings.globalAppearance': 'Appearance & motion',
       'settings.globalAppearanceHint': 'These appearance options affect only the Meta Memory panel and header button, not the rest of DSH. Appearance mode and background glow apply globally; per-project density, accent and motion are adjusted in that project\'s Project settings.',
       'settings.statusDisplay': 'Header button display',
@@ -1724,7 +1879,7 @@ window.__ModuleLoader__.load({
       'settings.statusDisplayStatus': 'State-linked',
       'settings.statusDisplayDescText': 'Always shows “Meta Memory”: calm, clear and closest to the native toolbar.',
       'settings.statusDisplayDescKaomoji': 'A small mouthless face replies through eye gaze, blinking and tiny bounces; the button size stays fixed while states change.',
-      'settings.statusDisplayDescStatus': 'Shows “Meta Memory” normally and briefly switches to a matching bot face while writing, on success or on failure, then restores itself.',
+      'settings.statusDisplayDescStatus': 'Shows “Meta Memory” as text; while idle a bot face occasionally hops out, jumps away to one side and the text fades back in. It also briefly switches to the matching face while writing, on success or on failure.',
       'settings.statusPreview': 'Button preview',
       'settings.statusDotLegend': 'Status dots',
       'settings.statusLegendReady': 'Enabled',
@@ -2682,8 +2837,11 @@ function translateWith(dict, key, params) {
 .fm-group-head:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.04));color:var(--dsw-alias-label-primary,#1f2328)}
 .fm-group-head .fm-icon:first-child{color:var(--fm-accent)}
 .fm-group-name{flex:1;min-width:0}
-.fm-group-chevron{display:inline-flex;transition:transform .2s var(--fm-ease)}
+.fm-group-chevron{display:inline-flex;transition:transform .28s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
 .fm-group.collapsed .fm-group-chevron{transform:rotate(-90deg)}
+.fm-group-body{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .34s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),opacity .22s ease}
+.fm-group-body[data-open="false"]{grid-template-rows:0fr;opacity:0;pointer-events:none}
+.fm-group-body-inner{min-height:0;overflow:hidden}
 .fm-group-items{display:flex;flex-direction:column;gap:3px;padding-top:2px}
 .fm-cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
 .fm-cat{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border-radius:12px;box-sizing:border-box;text-align:left;
@@ -3477,7 +3635,7 @@ function translateWith(dict, key, params) {
 .fm-bot-stage-face:not(:disabled):hover{transform:translateY(-2px) rotate(-1.2deg);box-shadow:0 20px 36px -22px var(--fm-accent-line),inset 0 1px 0 rgba(255,255,255,.5)}
 .fm-bot-stage-face:disabled{cursor:default}
 .fm-bot-stage-face:focus-visible{outline:2px solid var(--fm-accent);outline-offset:3px}
-.fm-bot-stage-face .fm-bot-face{width:84px;height:84px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.08))}
+.fm-bot-stage-face .fm-bot-face{width:96px;height:96px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.08))}
 .fm-bot-stage-info{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
 .fm-bot-stage-copy{position:relative;text-align:center;min-width:0}
 .fm-bot-stage-name{font-size:12.5px;font-weight:700;color:var(--dsw-alias-label-primary,#1f2328)}
@@ -3487,7 +3645,8 @@ function translateWith(dict, key, params) {
 .fm-bot-stage-state .fm-bot-face{width:22px;height:22px}
 .fm-root[data-theme="dark"] .fm-bot-stage-face{background:linear-gradient(145deg,rgba(255,255,255,.08),transparent 70%),var(--fm-accent-soft);box-shadow:0 16px 32px -24px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08)}
 .fm-root[data-theme="dark"] .fm-bot-stage-state{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09)}
-.fm-bot-controls{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fm-bot-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;min-width:0;align-content:start}
+.fm-bot-field.is-wide{grid-column:1/-1}
 .fm-bot-field{display:flex;flex-direction:column;gap:7px;min-width:0}
 .fm-bot-field-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
 .fm-bot-field-label{font-size:12px;font-weight:650;color:var(--dsw-alias-label-primary,#1f2328);flex:none}
@@ -4331,9 +4490,9 @@ function translateWith(dict, key, params) {
 
 /* Recent changes + rules file merged card */
 .fm-cr-card{overflow:hidden}
-.fm-cr-split{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:14px;align-items:stretch}
+.fm-cr-split{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:14px;align-items:start}
 .fm-recent-pane{min-width:0;display:flex;flex-direction:column}
-.fm-recent-list{display:flex;flex-direction:column;gap:6px}
+.fm-recent-list{display:flex;flex-direction:column;gap:6px;max-height:286px;overflow:auto;padding-right:2px;scrollbar-width:thin}
 .fm-recent-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid transparent;border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-primary,#1f2328);font:inherit;text-align:left;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,transform .18s var(--fm-ease)}
 .fm-recent-item:hover{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);transform:translateX(3px)}
 .fm-recent-item:active{transform:translateX(1px) scale(.995)}
@@ -4396,6 +4555,176 @@ function translateWith(dict, key, params) {
   .fm-hf-ring-val,.fm-fresh-bar i,.fm-inject-budget .fm-inject-meter-fill{transition:none}
   .fm-stat:hover,.fm-cat-node:hover,.fm-recent-item:hover,.fm-health-issue:hover{transform:none}
 }
+
+/* === 1.2.19 交互与视觉修补 === */
+/* 健康度：去掉分数环，改为状态徽记 */
+.fm-hf-emblem{position:relative;width:88px;height:88px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:26px;
+  background:linear-gradient(150deg,var(--fm-fresh-soft),color-mix(in srgb,var(--fm-fresh-soft) 58%,var(--dsw-alias-bg-layer-1,#fff)));
+  color:#237a58;box-shadow:inset 0 0 0 1px rgba(47,157,120,.24),0 12px 24px -20px rgba(47,157,120,.55)}
+.fm-hf-emblem.is-warn{background:linear-gradient(150deg,var(--fm-fresh-warn-soft),color-mix(in srgb,var(--fm-fresh-warn-soft) 58%,var(--dsw-alias-bg-layer-1,#fff)));color:#8a5a10;box-shadow:inset 0 0 0 1px rgba(217,154,43,.3),0 12px 24px -20px rgba(217,154,43,.5)}
+.fm-hf-emblem.is-bad{background:linear-gradient(150deg,rgba(207,34,46,.13),color-mix(in srgb,rgba(207,34,46,.06) 60%,var(--dsw-alias-bg-layer-1,#fff)));color:#b4232f;box-shadow:inset 0 0 0 1px rgba(207,34,46,.26),0 12px 24px -20px rgba(207,34,46,.45)}
+.fm-hf-emblem-halo{position:absolute;inset:8px;border-radius:20px;background:currentColor;opacity:.08;animation:fm-emblem-breathe 4.6s ease-in-out infinite;pointer-events:none}
+.fm-hf-emblem-icon{position:relative;z-index:1;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 66%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.fm-hf-emblem-cap{position:relative;z-index:1;font-size:10.5px;font-weight:750;letter-spacing:.04em;line-height:1.2}
+.fm-root[data-theme="dark"] .fm-hf-emblem{color:#74d6b2}
+.fm-root[data-theme="dark"] .fm-hf-emblem.is-warn{color:#f0c77a}
+.fm-root[data-theme="dark"] .fm-hf-emblem.is-bad{color:#ff9aa4}
+@keyframes fm-emblem-breathe{0%,100%{opacity:.05;transform:scale(.94)}50%{opacity:.16;transform:scale(1.04)}}
+
+/* 规则与最近变化：右侧规则卡不再被左侧条数拉高 */
+.fm-rules-embed{align-self:start}
+.fm-recent-list::-webkit-scrollbar{width:6px}
+.fm-recent-list::-webkit-scrollbar-thumb{border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-border-l2,rgba(0,0,0,.16)) 70%,transparent)}
+
+/* 接手区 / 目录路径框 */
+.fm-handoff-path{margin-top:10px}
+.fm-tree-path{margin:2px 0 10px}
+.fm-path-copy{flex:none;min-height:26px;height:26px;padding:0 8px;font-size:11px}
+.fm-handoff-card .fm-pre{margin-bottom:0}
+
+/* 目录分组折叠过渡 */
+.fm-root[data-motion="reduced"] .fm-group-body,.fm-root[data-motion-cards="off"] .fm-group-body{transition:none}
+.fm-root[data-motion="reduced"] .fm-group-chevron,.fm-root[data-motion-buttons="off"] .fm-group-chevron{transition:none}
+
+/* 公告栏“继续展开” */
+.fm-announce-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:32px;margin-top:8px;border-radius:10px;
+  border:1px dashed var(--dsw-alias-border-l2,rgba(0,0,0,.16));background:transparent;color:var(--dsw-alias-label-secondary,#57606a);
+  font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-announce-more:hover{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent);transform:translateY(-1px)}
+.fm-announce-more:active{transform:scale(.985)}
+
+/* 历史：分页 + 行内差异展开 */
+.fm-hist-entry{display:flex;flex-direction:column;min-width:0}
+.fm-hist-entry.on .fm-hist-row{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);border-bottom-left-radius:0;border-bottom-right-radius:0}
+.fm-hist-entry .fm-hist-detail-wrap{padding:8px 2px 2px}
+.fm-hist-entry .fm-hist-detail-wrap[data-open="true"]{animation:fm-hist-in .3s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
+.fm-hist-entry .fm-hist-detail{margin-top:0;padding:12px 13px;box-shadow:0 14px 30px -26px rgba(0,0,0,.45)}
+.fm-hist-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:12px}
+.fm-hist-pager .fm-btn{min-height:30px;padding:0 12px;font-size:11.5px}
+.fm-hist-pager-note{font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e)}
+@keyframes fm-hist-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+
+/* 状态按钮：文字↔小脸共用固定宽度，避免切换时按钮宽度跳动 */
+.fm-hbtn-face{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;overflow:visible;will-change:transform,opacity}
+.fm-hbtn[data-display="status"] .fm-hbtn-face{width:56px;min-width:56px;max-width:56px;height:20px}
+.fm-hbtn[data-display="status"] .fm-hbtn-label{width:56px;min-width:56px;max-width:56px;flex:none}
+.fm-hbtn-face.is-in{animation:fm-face-in .28s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
+.fm-hbtn-face.is-exit{animation:fm-face-exit-right .38s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
+.fm-hbtn-face.is-exit-left{animation-name:fm-face-exit-left}
+@keyframes fm-face-in{0%{opacity:0;transform:translateY(5px) scale(.55) rotate(-8deg)}70%{opacity:1;transform:translateY(-1px) scale(1.08) rotate(2deg)}100%{opacity:1;transform:none}}
+@keyframes fm-face-exit-right{0%{opacity:1;transform:none}35%{opacity:1;transform:translate(5px,-4px) scale(1.06) rotate(8deg)}100%{opacity:0;transform:translate(24px,-2px) scale(.55) rotate(24deg)}}
+@keyframes fm-face-exit-left{0%{opacity:1;transform:none}35%{opacity:1;transform:translate(-5px,-4px) scale(1.06) rotate(-8deg)}100%{opacity:0;transform:translate(-24px,-2px) scale(.55) rotate(-24deg)}}
+
+/* 状态联动预览：文字常显 → 小脸跳出停留 → 向左右跳走 → 文字渐显 */
+.fm-status-linked-demo{position:relative;display:inline-flex;align-items:center;justify-content:center;width:60px;height:22px}
+.fm-status-demo-text{position:absolute;inset:0;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;animation:fm-demo-text 7.6s ease-in-out infinite}
+.fm-status-demo-face{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;display:inline-flex;align-items:center;justify-content:center;opacity:0;animation:fm-demo-face 7.6s cubic-bezier(.2,1.16,.3,1) infinite}
+.fm-status-demo-face .fm-bot-face{width:22px;height:22px}
+@keyframes fm-demo-text{
+  0%,26%{opacity:1;transform:translateX(0);filter:blur(0)}
+  31%{opacity:0;transform:translateX(-5px) scale(.94);filter:blur(1px)}
+  33%,82%{opacity:0;transform:translateX(5px) scale(.96);filter:blur(1px)}
+  88%{opacity:1;transform:translateX(0) scale(1);filter:blur(0)}
+  100%{opacity:1;transform:translateX(0);filter:blur(0)}
+}
+@keyframes fm-demo-face{
+  0%,27%{opacity:0;transform:translateY(7px) scale(.4) rotate(-10deg)}
+  33%{opacity:1;transform:translateY(0) scale(1.08) rotate(3deg)}
+  37%,47%{opacity:1;transform:translateY(-1px) scale(1) rotate(0)}
+  52%{opacity:0;transform:translate(24px,-5px) scale(.52) rotate(26deg)}
+  54%,64%{opacity:0;transform:translate(-7px,7px) scale(.4) rotate(10deg)}
+  70%{opacity:1;transform:translateY(0) scale(1.08) rotate(-3deg)}
+  74%,82%{opacity:1;transform:translateY(-1px) scale(1) rotate(0)}
+  87%{opacity:0;transform:translate(-24px,-5px) scale(.52) rotate(-26deg)}
+  90%,100%{opacity:0;transform:translateY(7px) scale(.4)}
+}
+
+/* 小脸液态：膨胀本体由 rAF 更新，液滴与光晕走 CSS */
+.fm-bot-body-liquid{filter:drop-shadow(0 3px 5px color-mix(in srgb,currentColor 22%,transparent))}
+.fm-bot-drop{fill:currentColor;opacity:.82;transform-box:fill-box;transform-origin:center;animation:fm-bot-drop 2.9s ease-in-out infinite}
+@keyframes fm-bot-drop{0%,100%{opacity:.55;transform:translate(0,0) scale(.85)}50%{opacity:.9;transform:translate(1.5px,-2.4px) scale(1.15)}}
+
+/* 背景飘浮小机器人：两枚低频横穿，隐藏 overscroll、不拦截点击 */
+.fm-wrap{position:relative;isolation:isolate}
+.fm-wrap>*:not(.fm-drift-layer){position:relative;z-index:1}
+.fm-drift-layer{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:18px}
+.fm-drift-bot{position:absolute;display:inline-flex;opacity:0;will-change:transform,opacity;filter:saturate(.92)}
+.fm-drift-bot .fm-bot-face{pointer-events:none}
+.fm-drift-bot-a{left:-48px;top:16%;animation:fm-drift-left-to-right 27s linear -6s infinite}
+.fm-drift-bot-b{left:-36px;top:64%;opacity:0;animation:fm-drift-left-to-right 36s linear -19s infinite}
+.fm-drift-bot-b .fm-bot-face{opacity:.75}
+@keyframes fm-drift-left-to-right{
+  0%{transform:translate3d(0,0,0) rotate(-8deg);opacity:0}
+  8%{opacity:.52}
+  28%{transform:translate3d(calc(28vw),-14px,0) rotate(6deg)}
+  48%{transform:translate3d(calc(48vw),10px,0) rotate(-4deg);opacity:.52}
+  72%{transform:translate3d(calc(72vw),-12px,0) rotate(7deg)}
+  92%{opacity:.46}
+  100%{transform:translate3d(calc(100vw + 96px),0,0) rotate(-6deg);opacity:0}
+}
+.fm-root[data-motion="reduced"] .fm-drift-layer{display:none}
+@media (prefers-reduced-motion:reduce){.fm-drift-layer{display:none}}
+
+/* 状态联动演示在减少动效时保留静态文字 */
+.fm-root[data-motion="reduced"] .fm-status-demo-text{animation:none;opacity:1;transform:none;filter:none}
+.fm-root[data-motion="reduced"] .fm-status-demo-face{display:none}
+.fm-root[data-motion="reduced"] .fm-hbtn-face.is-in,.fm-root[data-motion="reduced"] .fm-hbtn-face.is-exit{animation:none!important}
+.fm-root[data-motion="reduced"] .fm-bot-drop{animation:none}
+
+/* 设置页：小脸定制独占整栏，内部控件双列铺开 */
+.fm-bot-studio-card{margin-bottom:12px}
+.fm-bot-studio{grid-template-columns:minmax(200px,228px) minmax(0,1fr);gap:18px}
+.fm-bot-stage{gap:12px;min-height:268px;padding:20px 16px 18px}
+.fm-bot-stage-info{gap:11px}
+.fm-bot-stage-liquid{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:260px;padding:8px 10px;border-radius:12px;
+  border:1px solid var(--fm-accent-line);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 72%,var(--fm-accent-soft))}
+.fm-bot-stage-liquid-info{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left}
+.fm-bot-stage-liquid-label{font-size:11.5px;font-weight:700;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-stage-liquid-hint{font-size:10.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-bot-stage-liquid .fm-switch{flex:none}
+
+/* 全局设置：项目记忆大卡片 */
+.fm-global-projects{margin-bottom:12px}
+.fm-global-project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:10px;margin-top:4px}
+.fm-global-project-card{display:grid;grid-template-columns:38px minmax(0,1fr) auto;grid-template-areas:"icon main arrow" "icon meta arrow";align-items:center;column-gap:11px;row-gap:2px;
+  padding:12px 12px 11px;border-radius:14px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));
+  background:linear-gradient(155deg,var(--dsw-alias-bg-layer-1,#fff),color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 62%,var(--dsw-alias-bg-layer-1,#fff)));
+  color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0;
+  transition:transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),border-color .18s ease,box-shadow .22s ease,background-color .18s ease}
+.fm-global-project-card:hover{transform:translateY(-2px);border-color:var(--fm-accent-line);box-shadow:0 12px 26px -20px rgba(0,0,0,.48);background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-global-project-card:active{transform:translateY(0) scale(.992)}
+.fm-global-project-card:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-gpc-icon{grid-area:icon;width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:var(--fm-accent-soft);color:var(--fm-accent);box-shadow:inset 0 0 0 1px var(--fm-accent-line)}
+.fm-gpc-icon[data-state="missing"],.fm-gpc-icon[data-state="empty"]{background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2,rgba(0,0,0,.16))}
+.fm-gpc-icon[data-state="disabled"]{background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1,rgba(0,0,0,.1));opacity:.75}
+.fm-gpc-icon[data-state="error"]{background:rgba(207,34,46,.1);color:#b4232f;box-shadow:inset 0 0 0 1px rgba(207,34,46,.24)}
+.fm-gpc-main{grid-area:main;display:flex;flex-direction:column;gap:2px;min-width:0}
+.fm-gpc-name{font-size:13px;font-weight:700;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-gpc-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-gpc-meta{grid-area:meta;font-size:10.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-gpc-arrow{grid-area:arrow;display:inline-flex;color:var(--dsw-alias-label-tertiary,#8b949e);transition:transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),color .18s ease}
+.fm-global-project-card:hover .fm-gpc-arrow{transform:translateX(3px);color:var(--fm-accent)}
+.fm-global-projects-empty{display:flex;align-items:center;gap:12px;padding:14px 15px;border-radius:13px;border:1px dashed var(--dsw-alias-border-l2,rgba(0,0,0,.16));background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-gpc-empty-icon{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:12px;background:var(--fm-accent-soft);color:var(--fm-accent)}
+
+/* 记忆维护卡片的状态徽章与迁移提示 */
+.fm-tidy-badge[data-on="true"]{background:var(--fm-fresh-soft);color:#237a58;border-color:rgba(47,157,120,.28)}
+.fm-tidy-badge[data-on="false"]{background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-tertiary,#8b949e);border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-root[data-theme="dark"] .fm-tidy-badge[data-on="true"]{color:#74d6b2;border-color:rgba(75,191,152,.34)}
+.fm-project-evolve-note{margin-top:6px;padding:8px 10px;border-radius:10px;border:1px dashed var(--dsw-alias-border-l2,rgba(0,0,0,.14));background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+
+@media (max-width:980px){
+  .fm-bot-studio{grid-template-columns:1fr}
+  .fm-bot-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px){
+  .fm-bot-controls{grid-template-columns:1fr}
+  .fm-global-project-grid{grid-template-columns:1fr}
+  .fm-hf-emblem{width:74px;height:74px;border-radius:22px}
+  .fm-hf-emblem-icon{width:30px;height:30px;border-radius:10px}
+}
+.fm-root[data-motion-buttons="off"] .fm-global-project-card,.fm-root[data-motion-buttons="off"] .fm-announce-more{transition:none!important}
+.fm-root[data-motion-cards="off"] .fm-hf-emblem-halo,.fm-root[data-motion-cards="off"] .fm-hist-entry .fm-hist-detail-wrap[data-open="true"]{animation:none!important}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -5679,6 +6008,7 @@ function translateWith(dict, key, params) {
     const MARKET_UPDATE_SCHEMA = 'dsh-market/update-api/v1'
     const MARKET_UPDATE_TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'rolled-back'])
     const MARKET_UPDATE_POLL_MS = 650
+    const ANNOUNCEMENT_PREVIEW_COUNT = 3
 
     function wait(ms) {
       return new Promise((resolve) => setTimeout(resolve, ms))
@@ -5869,6 +6199,7 @@ function translateWith(dict, key, params) {
         : { phase: 'idle', message: '', version: '' }
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
       const [annOpen, setAnnOpen] = useState(false)
+      const [annShowAll, setAnnShowAll] = useState(false)
       const [commandCopied, setCommandCopied] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
       const annExpanded = annOpen === true
@@ -5946,7 +6277,8 @@ function translateWith(dict, key, params) {
         setCommandCopied(false)
         const market = await detectMarketUpdateApi()
         if (market !== null) {
-          const marketResult = await runMarketUpdate(market, force === true, reportProgress)
+          // 用户已经点击安装：始终跳过市场接口的发布冷却/目录刷新检查，直接交给宿主插件管理器安装。
+          const marketResult = await runMarketUpdate(market, true, reportProgress)
           if (!marketResult.fallback) {
             if (marketResult.ok) {
               const installed = typeof marketResult.installedVersion === 'string' && marketResult.installedVersion !== '' ? marketResult.installedVersion : version
@@ -6073,7 +6405,10 @@ function translateWith(dict, key, params) {
       else if (annFailed) announceContent = h('div', { className: 'fm-announce-empty bad' }, t('settings.announcementsFailed'))
       else if (items.length === 0) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsEmpty'))
       else {
-        announceContent = items.map((item, index) => {
+        const visibleItems = annShowAll ? items : items.slice(0, ANNOUNCEMENT_PREVIEW_COUNT)
+        const remainingItems = Math.max(0, items.length - visibleItems.length)
+        announceContent = [
+          ...visibleItems.map((item, index) => {
           const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
           const title = pickAnnouncementText(item?.title, english)
           const body = pickAnnouncementText(item?.body, english)
@@ -6093,7 +6428,21 @@ function translateWith(dict, key, params) {
             ),
             body !== '' ? h(AnnouncementBody, { text: body }) : null,
           )
-        })
+          }),
+          items.length > ANNOUNCEMENT_PREVIEW_COUNT
+            ? h('button', {
+              type: 'button',
+              className: 'fm-announce-more',
+              'aria-expanded': annShowAll ? 'true' : 'false',
+              onClick: () => setAnnShowAll((value) => !value),
+            },
+            h(Icon, { name: annShowAll ? 'up' : 'down', size: 12 }),
+            h('span', null, annShowAll
+              ? t('settings.announcementsLess')
+              : t('settings.announcementsMore', { count: remainingItems })),
+            )
+            : null,
+        ]
       }
       return h('div', { className: 'fm-card fm-anim fm-updates', 'data-open': annExpanded ? 'true' : 'false' },
         h('div', { className: 'fm-card-head' },
@@ -6110,7 +6459,11 @@ function translateWith(dict, key, params) {
               'aria-controls': 'fm-announce-list',
               'aria-label': t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow'),
               title: t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow'),
-              onClick: () => setAnnOpen(!annExpanded),
+              onClick: () => {
+                const next = !annExpanded
+                setAnnOpen(next)
+                if (!next) setAnnShowAll(false)
+              },
             },
               h('span', { className: 'fm-announce-toggle-text' }, t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow')),
               items.length > 0 ? h('span', { className: 'fm-announce-count', 'aria-hidden': 'true' }, String(items.length)) : null,
@@ -6482,10 +6835,10 @@ function translateWith(dict, key, params) {
         return () => clearTimeout(timer)
       }, [tidyCopied])
       const flashTimerRef = useRef(null)
-      const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-appearance' : 'fm-set-project')
+      const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       useEffect(() => {
-        setActiveSection(globalMode ? 'fm-set-appearance' : 'fm-set-project')
+        setActiveSection(globalMode ? 'fm-set-bot' : 'fm-set-project')
       }, [globalMode, props.workspace])
       useEffect(() => () => {
         if (flashTimerRef.current !== null) {
@@ -6605,6 +6958,7 @@ function translateWith(dict, key, params) {
         ['inHero', 'settings.botInHero'],
         ['inWatermark', 'settings.botInWatermark'],
         ['inEmpty', 'settings.botInEmpty'],
+        ['drift', 'settings.botDrift'],
       ]
       const botPreviewOption = (group, value, labelKey, override) => h('button', {
         key: `${group}-${value}`,
@@ -6622,7 +6976,7 @@ function translateWith(dict, key, params) {
         : null,
       h('span', null, t(labelKey)),
       )
-      const botField = (labelKey, hintKey, control) => h('div', { className: 'fm-bot-field' },
+      const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
           h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
           hintKey ? h('span', { className: 'fm-bot-field-hint' }, t(hintKey)) : null,
@@ -6936,12 +7290,28 @@ function translateWith(dict, key, params) {
         ['verify', 'settings.tidyFlowVerify'],
         ['report', 'settings.tidyFlowReport'],
       ]
+      const tidyEnabled = globalMode ? status.autoEvolve === true : projectAutoEvolve
+      const tidySwitchDisabled = globalMode ? false : (!hasWorkspace || projectBusy)
       const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt')),
             h('p', { className: 'fm-card-sub' }, t('settings.tidyPromptHint')),
           ),
+          h('span', {
+            className: 'fm-badge fm-tidy-badge',
+            'data-on': tidyEnabled ? 'true' : 'false',
+          }, tidyEnabled ? t('settings.tidyStateOn') : t('settings.tidyStateOff')),
+        ),
+        toggleRow('tidyAutoEvolve',
+          globalMode ? t('settings.tidySwitchGlobal') : t('settings.tidySwitchProject'),
+          globalMode ? t('settings.tidySwitchHintGlobal') : t('settings.tidySwitchHintProject'),
+          tidyEnabled,
+          (value) => {
+            if (globalMode) saveSettings({ autoEvolve: value })
+            else if (hasWorkspace) saveProjectSettings({ autoEvolve: value })
+          },
+          tidySwitchDisabled,
         ),
         h('div', { className: 'fm-tidy-flow', 'aria-hidden': 'true' },
           ...tidyFlowSteps.map(([id, key], index) => [
@@ -7060,11 +7430,7 @@ function translateWith(dict, key, params) {
               (value) => saveProjectSettings({ autoHabits: value }),
               projectBusy,
             ),
-            toggleRow('projectAutoEvolve', t('settings.projectAutoEvolve'), t('settings.projectAutoEvolveHint'),
-              projectAutoEvolve,
-              (value) => saveProjectSettings({ autoEvolve: value }),
-              projectBusy,
-            ),
+            h('div', { className: 'fm-set-hint fm-project-evolve-note' }, t('settings.projectEvolveMovedHint')),
             h('div', { className: 'fm-set-row', key: 'projectMemoryLimit' },
               h('div', { className: 'fm-set-info' },
                 h('div', { className: 'fm-set-label' }, t('settings.projectMemoryLimit')),
@@ -7228,7 +7594,12 @@ function translateWith(dict, key, params) {
         : (globalStatusDisplay === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')
       const statusPreviewLabel = globalStatusDisplay === 'kaomoji'
         ? h(BotFace, { state: 'idle', size: 24, variant: 'inline' })
-        : t('tab.memory')
+        : (globalStatusDisplay === 'status'
+          ? h('span', { className: 'fm-status-linked-demo', 'aria-hidden': 'true' },
+            h('span', { className: 'fm-status-demo-text' }, t('tab.memory')),
+            h('span', { className: 'fm-status-demo-face' }, h(BotFace, { state: 'idle', size: 22, variant: 'inline', follow: false })),
+            )
+          : t('tab.memory'))
       const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
         mode,
         text: t(mode === 'kaomoji'
@@ -7276,7 +7647,7 @@ function translateWith(dict, key, params) {
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
                   h('span', {
-                    key: `${globalStatusDisplay}:${globalStatusDisplay === 'kaomoji' ? 'bot' : 'text'}`,
+                    key: `${globalStatusDisplay}:preview`,
                     className: 'fm-status-preview-label-in',
                   }, statusPreviewLabel),
                 ),
@@ -7327,12 +7698,26 @@ function translateWith(dict, key, params) {
                     if (face) face.dispatchEvent(new Event('pointerdown', { bubbles: true }))
                   },
                 },
-                  h(BotFace, { state: 'idle', size: 84, variant: 'preview' }),
+                  h(BotFace, { state: 'idle', size: 96, variant: 'preview' }),
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
                     h('div', { className: 'fm-bot-stage-name' }, t('settings.botStageName')),
                     h('div', { className: 'fm-bot-stage-cap' }, t('settings.botStageHint')),
+                  ),
+                  h('div', { className: 'fm-bot-stage-liquid' },
+                    h('div', { className: 'fm-bot-stage-liquid-info' },
+                      h('span', { className: 'fm-bot-stage-liquid-label' }, t('settings.botLiquid')),
+                      h('span', { className: 'fm-bot-stage-liquid-hint' }, t('settings.botLiquidHint')),
+                    ),
+                    h('button', {
+                      type: 'button',
+                      role: 'switch',
+                      className: 'fm-switch',
+                      'aria-checked': botPrefs.liquid === true ? 'true' : 'false',
+                      'aria-label': t('settings.botLiquid'),
+                      onClick: () => setBotPrefs({ liquid: botPrefs.liquid !== true }),
+                    }),
                   ),
                   h('div', { className: 'fm-bot-stage-states', 'aria-hidden': 'true' },
                     ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('span', {
@@ -7404,6 +7789,7 @@ function translateWith(dict, key, params) {
                       )
                     }),
                   ),
+                  true,
                 ),
                 botField('settings.botPlacements', 'settings.botPlacementsHint',
                   h('div', { className: 'fm-bot-placement-grid' },
@@ -7423,6 +7809,7 @@ function translateWith(dict, key, params) {
                       )
                     }),
                   ),
+                  true,
                 ),
               ),
             ),
@@ -7474,6 +7861,61 @@ function translateWith(dict, key, params) {
               h(Icon, { name: 'star', size: 12 }),
               h('span', null, t('settings.starAction')),
             ),
+          )
+        : null
+      const globalProjectList = Array.isArray(props.projects) ? props.projects.filter((item) => item && typeof item.workspace === 'string' && item.workspace !== '') : []
+      const globalProjectsCard = globalMode
+        ? h('div', { className: 'fm-card fm-anim fm-global-projects', id: 'fm-set-project', key: 'globalProjects' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
+                h('p', { className: 'fm-card-sub' }, t('settings.globalProjectsHint')),
+              ),
+              h('span', { className: 'fm-badge' }, t('settings.globalProjectsCount', { count: globalProjectList.length })),
+            ),
+            globalProjectList.length > 0
+              ? h('div', { className: 'fm-global-project-grid' },
+                ...globalProjectList.map((project) => {
+                  const path = project.workspace
+                  const name = typeof project.name === 'string' && project.name !== ''
+                    ? project.name
+                    : (path.split(/[\\/]/).filter(Boolean).pop() || path)
+                  const exists = project.exists === true
+                  const entries = Number.isFinite(Number(project.entries))
+                    ? Number(project.entries)
+                    : (Number.isFinite(Number(project.tree?.entries)) ? Number(project.tree.entries) : 0)
+                  const chars = Number.isFinite(Number(project.chars))
+                    ? Number(project.chars)
+                    : (Number.isFinite(Number(project.tree?.chars)) ? Number(project.tree.chars) : 0)
+                  const state = project.projectSettings?.enabled === false ? 'disabled' : (project.state ?? (exists ? 'ready' : 'missing'))
+                  return h('button', {
+                    key: path,
+                    type: 'button',
+                    className: 'fm-global-project-card',
+                    title: path,
+                    onClick: () => { if (typeof props.onOpenProject === 'function') props.onOpenProject(path) },
+                  },
+                  h('span', { className: 'fm-gpc-icon', 'data-state': state, 'aria-hidden': 'true' }, h(Icon, { name: 'book', size: 16 })),
+                  h('span', { className: 'fm-gpc-main' },
+                    h('span', { className: 'fm-gpc-name' }, name),
+                    h('span', { className: 'fm-gpc-path' }, path),
+                  ),
+                  h('span', { className: 'fm-gpc-meta' },
+                    exists
+                      ? t('settings.globalProjectMeta', { entries: entries > 0 ? entries : 0, chars })
+                      : t('settings.globalProjectMissing'),
+                  ),
+                  h('span', { className: 'fm-gpc-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
+                  )
+                }),
+              )
+              : h('div', { className: 'fm-global-projects-empty' },
+                h('span', { className: 'fm-gpc-empty-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'book', size: 20 })),
+                h('div', null,
+                  h('div', { className: 'fm-empty-title' }, t('settings.globalProjectsEmpty')),
+                  h('div', { className: 'fm-empty-hint' }, t('settings.projectSettingsNoProject')),
+                ),
+              ),
           )
         : null
       // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
@@ -7540,8 +7982,8 @@ function translateWith(dict, key, params) {
       const globalSectionNav = globalMode
         ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
           ...([
-            ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
             ['fm-set-bot', 'face', 'settings.botStudio'],
+            ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
             ['fm-set-language', 'globe', 'settings.language'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
             ['fm-set-habits', 'flow', 'settings.habits'],
@@ -7579,10 +8021,10 @@ function translateWith(dict, key, params) {
           )
           : null)
       const settingsMain = globalMode
-        ? [globalAppearanceCard, botStudioCard, languageCard, tidyCopyCard]
+        ? [globalAppearanceCard, languageCard]
         : [projectSettingsCard, projectHabitsCard, pluginCard]
       const settingsSide = globalMode
-        ? [pluginCard, starCard, projectSettingsCard]
+        ? [pluginCard]
         : [languageCard, appearanceCard, tidyCopyCard, projectCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
@@ -7602,15 +8044,23 @@ function translateWith(dict, key, params) {
         updatesCard,
         settingsNav,
         globalMode
-          ? h('div', { className: 'fm-settings-grid' },
-            h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
-            h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
-          )
+          ? [
+            botStudioCard,
+            h('div', { className: 'fm-settings-grid', key: 'settingsGrid' },
+              h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
+              h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
+            ),
+            globalProjectsCard,
+            tidyCopyCard,
+          ]
           : h('div', { className: 'fm-settings-masonry' }, ...settingsMain, ...settingsSide),
         settingsActions,
+        starCard,
         supportCard,
       )
     }
+
+    const HISTORY_PAGE_SIZE = 6
 
     function formatHistoryTime(time, uiLocale) {
       const value = Number(time)
@@ -7649,6 +8099,7 @@ function translateWith(dict, key, params) {
       const [clearing, setClearing] = useState(false)
       const [query, setQuery] = useState('')
       const [onlyChanges, setOnlyChanges] = useState(true)
+      const [visibleCount, setVisibleCount] = useState(HISTORY_PAGE_SIZE)
       const list = Array.isArray(entries) ? entries : null
       const selectedRef = useRef('')
       selectedRef.current = selectedId
@@ -7662,6 +8113,10 @@ function translateWith(dict, key, params) {
       const noteText = typeof note === 'string' ? note : ''
       const confirmTarget = typeof confirmId === 'string' ? confirmId : ''
       const searchText = typeof query === 'string' ? query.trim().toLowerCase() : ''
+      const pageLimit = Number.isFinite(Number(visibleCount)) && Number(visibleCount) >= HISTORY_PAGE_SIZE
+        ? Math.floor(Number(visibleCount))
+        : HISTORY_PAGE_SIZE
+      useEffect(() => { setVisibleCount(HISTORY_PAGE_SIZE) }, [searchText])
       const reasonKeyOf = (value) => `history.reason.${['write', 'import', 'restore'].includes(value) ? value : 'write'}`
       const filteredList = list === null
         ? null
@@ -7686,6 +8141,7 @@ function translateWith(dict, key, params) {
           const data = await request(`${API}/history${buildParams()}`)
           const next = Array.isArray(data?.entries) ? data.entries : []
           setEntries(next)
+          setVisibleCount(HISTORY_PAGE_SIZE)
           setClearConfirm(false)
           if (selectedRef.current !== '' && !next.some((entry) => entry.id === selectedRef.current)) {
             detailSeq.current += 1
@@ -7729,15 +8185,17 @@ function translateWith(dict, key, params) {
       }, [])
 
       const openDetail = useCallback(async (id) => {
+        const safeId = typeof id === 'string' ? id : String(id ?? '')
+        if (safeId === '') return
         const mine = ++detailSeq.current
-        setSelectedId(id)
+        setSelectedId(safeId)
         setDetail(null)
         setDetailError('')
         setConfirmId('')
         setNote('')
         setDetailLoading(true)
         try {
-          const data = await request(`${API}/history${buildParams({ id })}`)
+          const data = await request(`${API}/history${buildParams({ id: safeId })}`)
           if (mine !== detailSeq.current) return
           setDetail(data ?? null)
         } catch (failure) {
@@ -7748,8 +8206,10 @@ function translateWith(dict, key, params) {
       }, [buildParams, t])
 
       const toggleDetail = useCallback((id) => {
-        if (selectedRef.current === id) closeDetail()
-        else openDetail(id)
+        const safeId = typeof id === 'string' ? id : String(id ?? '')
+        if (safeId === '') return
+        if (selectedRef.current === safeId) closeDetail()
+        else openDetail(safeId)
       }, [closeDetail, openDetail])
 
       const changeRetention = useCallback(async (next) => {
@@ -7838,29 +8298,29 @@ function translateWith(dict, key, params) {
 
       const renderList = () => {
         if (loadingFlag && list === null) {
-          return h('div', { className: 'fm-history-skeleton' },
+          return [h('div', { key: 'hist-loading', className: 'fm-history-skeleton' },
             h('span', { className: 'fm-skeleton', style: { width: '54%' } }),
             h('span', { className: 'fm-skeleton', style: { width: '82%' } }),
             h('span', { className: 'fm-skeleton', style: { width: '68%' } }),
-          )
+          )]
         }
         if (errorText !== '') {
-          return h('div', { className: 'fm-empty' },
+          return [h('div', { key: 'hist-error', className: 'fm-empty' },
             ...panelEmptyVisual('alert', 'error'),
             h('div', { className: 'fm-empty-title' }, t('history.errorTitle')),
             h('div', { className: 'fm-empty-hint' }, errorText),
             h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => setRefreshTick((value) => value + 1) }, t('action.retry')),
-          )
+          )]
         }
         if (list === null || list.length === 0) {
-          return h('div', { className: 'fm-empty' },
+          return [h('div', { key: 'hist-empty', className: 'fm-empty' },
             ...panelEmptyVisual('clock', 'empty'),
             h('div', { className: 'fm-empty-title' }, t('history.empty')),
             h('div', { className: 'fm-empty-hint' }, t('history.emptyHint')),
-          )
+          )]
         }
         if (filteredList === null || filteredList.length === 0) {
-          return h('div', { className: 'fm-empty' },
+          return [h('div', { key: 'hist-nomatch', className: 'fm-empty' },
             ...panelEmptyVisual('search', 'missing'),
             h('div', { className: 'fm-empty-title' }, t('history.noMatch')),
             h('div', { className: 'fm-empty-hint' }, t('history.noMatchHint')),
@@ -7869,34 +8329,70 @@ function translateWith(dict, key, params) {
               className: 'fm-btn ghost',
               onClick: () => setQuery(''),
             }, t('history.clearSearch')),
-          )
+          )]
         }
-        return h('div', { className: 'fm-hist-list' },
-          ...filteredList.map((entry) => {
-            const isOpen = selected === entry.id
-            const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
-              ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
-              : []
-            return h('div', {
-              key: entry.id,
-              className: `fm-hist-row${isOpen ? ' on' : ''}`,
-            },
-            h('div', { className: 'fm-hist-row-main' },
-              h('span', { className: 'fm-hist-reason' }, t(reasonKeyOf(entry.reason))),
-              h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
-              entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, highlightText(entry.detail, query)) : null,
-              ...titleHits.map((title) => h('span', { key: title, className: 'fm-hist-title-hit' }, highlightText(title, query))),
-              h('span', { className: 'fm-hist-meta' }, t('history.meta', { entries: entry.entries, chars: entry.chars })),
-            ),
-            h('button', {
-              type: 'button',
-              className: `fm-btn ghost${isOpen ? ' on' : ''}`,
-              'aria-expanded': isOpen ? 'true' : 'false',
-              onClick: () => toggleDetail(entry.id),
-            }, h(Icon, { name: isOpen ? 'close' : 'clock', size: 12 }), h('span', { className: 'fm-btn-label' }, isOpen ? t('history.hideDiff') : t('history.viewDiff'))),
+        const visibleList = filteredList.slice(0, pageLimit)
+        const remainingCount = Math.max(0, filteredList.length - visibleList.length)
+        return [
+          h('div', { className: 'fm-hist-list', key: 'hist-list' },
+            ...visibleList.map((entry, index) => {
+              const entryId = typeof entry.id === 'string' ? entry.id : String(entry.id ?? '')
+              const isOpen = entryId !== '' && selected === entryId
+              const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
+                ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
+                : []
+              return h('div', {
+                key: entryId || `hist-${index}`,
+                className: `fm-hist-entry${isOpen ? ' on' : ''}`,
+              },
+              h('div', { className: `fm-hist-row${isOpen ? ' on' : ''}` },
+                h('div', { className: 'fm-hist-row-main' },
+                  h('span', { className: 'fm-hist-reason' }, t(reasonKeyOf(entry.reason))),
+                  h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
+                  entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, highlightText(entry.detail, query)) : null,
+                  ...titleHits.map((title) => h('span', { key: title, className: 'fm-hist-title-hit' }, highlightText(title, query))),
+                  h('span', { className: 'fm-hist-meta' }, t('history.meta', { entries: entry.entries, chars: entry.chars })),
+                ),
+                h('button', {
+                  type: 'button',
+                  className: `fm-btn ghost${isOpen ? ' on' : ''}`,
+                  'aria-expanded': isOpen ? 'true' : 'false',
+                  disabled: entryId === '',
+                  onClick: () => toggleDetail(entryId),
+                }, h(Icon, { name: isOpen ? 'close' : 'clock', size: 12 }), h('span', { className: 'fm-btn-label' }, isOpen ? t('history.hideDiff') : t('history.viewDiff'))),
+              ),
+              isOpen
+                ? h('div', {
+                  className: 'fm-hist-detail-wrap',
+                  'data-open': 'true',
+                  'aria-hidden': 'false',
+                }, h('div', { className: 'fm-hist-detail-inner' }, renderDetail()))
+                : null,
+              )
+            }),
+          ),
+          filteredList.length > HISTORY_PAGE_SIZE
+            ? h('div', { className: 'fm-hist-pager', key: 'hist-pager' },
+              remainingCount > 0
+                ? h('button', {
+                  type: 'button',
+                  className: 'fm-btn ghost fm-hist-more',
+                  onClick: () => setVisibleCount((value) => Math.max(HISTORY_PAGE_SIZE, pageLimit) + HISTORY_PAGE_SIZE),
+                }, h(Icon, { name: 'down', size: 12 }), h('span', null, t('history.loadMore', { count: remainingCount })))
+                : h('span', { className: 'fm-hist-pager-note' }, t('history.allShown', { count: filteredList.length })),
+              pageLimit > HISTORY_PAGE_SIZE
+                ? h('button', {
+                  type: 'button',
+                  className: 'fm-btn ghost fm-hist-less',
+                  onClick: () => {
+                    setVisibleCount(HISTORY_PAGE_SIZE)
+                    if (selected !== '') closeDetail()
+                  },
+                }, h(Icon, { name: 'up', size: 12 }), h('span', null, t('history.showLess')))
+                : null,
             )
-          }),
-        )
+            : null,
+        ]
       }
 
       const renderDetail = () => {
@@ -8084,13 +8580,8 @@ function translateWith(dict, key, params) {
             ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, detailErrorText))
             : null,
           searchBar,
-          renderList(),
+          ...renderList(),
         ),
-        h('div', {
-          className: 'fm-hist-detail-wrap',
-          'data-open': selected !== '' ? 'true' : 'false',
-          'aria-hidden': selected === '' ? 'true' : 'false',
-        }, h('div', { className: 'fm-hist-detail-inner' }, renderDetail())),
       )
     }
 
@@ -9688,6 +10179,7 @@ function translateWith(dict, key, params) {
         content,
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
+        h(BotDriftLayer, { key: 'drift' }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
@@ -9839,12 +10331,9 @@ function translateWith(dict, key, params) {
         return healthLabel(t, code, item?.label ?? '')
       })
       const issueTotal = labels.length + risks.length + conflicts.length
-      const penalty = Math.min(70, labels.length * 12 + risks.length * 8 + conflicts.length * 8)
-      const score = Math.max(30, 100 - penalty)
-      const tone = score >= 85 ? 'good' : (score >= 65 ? 'warn' : 'bad')
-      const radius = 27
-      const circumference = 2 * Math.PI * radius
-      const dashOffset = circumference * (1 - score / 100)
+      // 不展示主观分数，只用问题项数量映射状态色和一句人话摘要。
+      const tone = issueTotal === 0 ? 'good' : (issueTotal <= 2 ? 'warn' : 'bad')
+      const stateLabel = tone === 'good' ? t('health.stateGood') : (tone === 'warn' ? t('health.stateWarn') : t('health.stateBad'))
       const freshness = extras.freshness ?? null
       const goMaintenance = () => {
         if (typeof selectTab !== 'function') return
@@ -9870,24 +10359,15 @@ function translateWith(dict, key, params) {
           h('div', { className: 'fm-hf-health' },
             h('div', { className: 'fm-hf-overview' },
               h('div', {
-                className: `fm-hf-ring is-${tone}`,
+                className: `fm-hf-emblem is-${tone}`,
                 role: 'img',
-                'aria-label': `${t('overview.healthTitle')} ${score}${t('overview.healthScoreUnit')}`,
+                'aria-label': `${t('overview.healthTitle')} · ${stateLabel}`,
               },
-              h('svg', { viewBox: '0 0 72 72', 'aria-hidden': 'true' },
-                h('circle', { className: 'fm-hf-ring-bg', cx: 36, cy: 36, r: radius, fill: 'none', strokeWidth: 6 }),
-                h('circle', {
-                  className: 'fm-hf-ring-val',
-                  cx: 36,
-                  cy: 36,
-                  r: radius,
-                  fill: 'none',
-                  strokeWidth: 6,
-                  strokeDasharray: `${circumference.toFixed(1)} ${circumference.toFixed(1)}`,
-                  strokeDashoffset: dashOffset.toFixed(1),
-                }),
+              h('span', { className: 'fm-hf-emblem-halo', 'aria-hidden': 'true' }),
+              h('span', { className: 'fm-hf-emblem-icon', 'aria-hidden': 'true' },
+                h(Icon, { name: tone === 'good' ? 'check' : 'alert', size: 24 }),
               ),
-              h('span', { className: 'fm-hf-ring-num' }, String(score), h('small', null, t('overview.healthScoreUnit'))),
+              h('span', { className: 'fm-hf-emblem-cap' }, stateLabel),
               ),
               h('div', { className: 'fm-hf-summary' },
                 h('div', { className: 'fm-hf-summary-title' }, summaryTitle),
@@ -10117,7 +10597,7 @@ function translateWith(dict, key, params) {
     }
 
     function panelHandoffTab(c) {
-      const { overview, tree, t, status, copiedKey, handleCopy } = c
+      const { overview, tree, t, status, workspace, copiedKey, handleCopy } = c
       const emptyState = panelEmptyState
       const missingGuide = () => panelMissingGuide(c)
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
@@ -10132,14 +10612,22 @@ function translateWith(dict, key, params) {
       const note = status.maxInjectChars !== undefined
         ? h('div', { className: 'fm-note' }, h(Icon, { name: 'send', size: 13 }), t('handoff.injectNote', { count: status.maxInjectChars }))
         : null
+      const handoffPath = typeof overview.workspace === 'string' && overview.workspace !== '' ? overview.workspace : (workspace || '')
       return h('div', { className: 'fm-main fm-anim' },
         note,
-        h('div', { className: 'fm-card' },
+        h('div', { className: 'fm-card fm-handoff-card' },
           h('div', { className: 'fm-card-head' },
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), (overview.file ?? 'PROJECT_MEMORY.md') + ' · ' + t('tab.handoff')),
             copyButton('handoff', t('detail.copy'), '', () => handleCopy(handoff, 'handoff', 'toast.detailCopied'), 'ghost'),
           ),
           h('pre', { className: 'fm-pre' }, handoff),
+          handoffPath !== ''
+            ? h('div', { className: 'fm-path-box fm-handoff-path' },
+              h(Icon, { name: 'file', size: 12 }),
+              h('span', { className: 'fm-path-text', title: handoffPath }, handoffPath),
+              copyButton('handoffPath', copiedKey === 'handoffPath' ? t('action.copied') : t('action.copy'), '', () => handleCopy(handoffPath, 'handoffPath', 'toast.pathCopied'), 'ghost fm-path-copy'),
+            )
+            : null,
         ),
       )
     }
@@ -10167,9 +10655,11 @@ function translateWith(dict, key, params) {
     }
 
     function panelOutlineTab(c) {
-      const { tree, sections, groups, t, activeCat, dirQuery, setDirQuery, setCatFilter, filteredGroups, detail, openSection, overview, collapsedMap, setCollapsed, hasDirFilter, matchedCount } = c
+      const { tree, sections, groups, t, activeCat, dirQuery, setDirQuery, setCatFilter, filteredGroups, detail, openSection, overview, workspace, copiedKey, handleCopy, collapsedMap, setCollapsed, hasDirFilter, matchedCount } = c
       const emptyState = panelEmptyState
       const missingGuide = () => panelMissingGuide(c)
+      const treePath = overview?.workspace || workspace || ''
+      const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
       if (tree.unreadable) return h('div', { className: 'fm-card fm-anim' }, emptyState('alert', t('state.error'), t('error.unreadable')))
       if (sections.length === 0) return missingGuide()
       const chips = [
@@ -10250,9 +10740,13 @@ function translateWith(dict, key, params) {
               h('span', { className: 'fm-badge' }, t('dir.groupCount', { count: group.sections.length })),
               h('span', { className: 'fm-group-chevron' }, h(Icon, { name: 'down', size: 12 })),
               ),
-              isCollapsed
-                ? null
-                : h('div', { className: 'fm-group-items' },
+              h('div', {
+                key: 'group-body',
+                className: 'fm-group-body',
+                'data-open': isCollapsed ? 'false' : 'true',
+                'aria-hidden': isCollapsed ? 'true' : 'false',
+              }, h('div', { className: 'fm-group-body-inner' },
+                h('div', { className: 'fm-group-items' },
                   ...group.sections.map((section) => {
                     const index = counter
                     counter += 1
@@ -10266,6 +10760,7 @@ function translateWith(dict, key, params) {
                       type: 'button',
                       className: `fm-item${detail?.title === section.title ? ' on' : ''}`,
                       style: { '--fm-i': Math.min(index, 12) },
+                      tabIndex: isCollapsed ? -1 : 0,
                       onClick: () => openSection(section.title),
                     },
                     h('span', { className: 'fm-item-row' },
@@ -10283,6 +10778,7 @@ function translateWith(dict, key, params) {
                     )
                   }),
                 ),
+              )),
             )
           }),
         )
@@ -10317,6 +10813,13 @@ function translateWith(dict, key, params) {
               : t('outline.count', { count: sections.length })),
           ),
         ),
+        treePath !== ''
+          ? h('div', { className: 'fm-path-box fm-tree-path' },
+            h(Icon, { name: 'file', size: 12 }),
+            h('span', { className: 'fm-path-text', title: treePath }, treePath),
+            copyButton('treePath', copiedKey === 'treePath' ? t('action.copied') : t('action.copy'), '', () => handleCopy(treePath, 'treePath', 'toast.pathCopied'), 'ghost fm-path-copy'),
+          )
+          : null,
         filterBar,
         body,
       )
@@ -10802,6 +11305,12 @@ function translateWith(dict, key, params) {
               globalNeuralFlow,
               onChangeGlobalNeuralFlow: updateGlobalNeuralFlow,
               habits: catalog?.habits ?? {},
+              projects: sortedProjects,
+              onOpenProject: (path) => {
+                if (typeof path !== 'string' || path === '') return
+                setOpenIntent({ workspace: path, tab: 'settings', category: '', nonce: `global-project-${Date.now()}-${Math.random()}` })
+                setSelected(path)
+              },
               settingsBusy,
               globalMode: true,
               onSaveSettings: saveSettings,
@@ -10865,6 +11374,7 @@ function translateWith(dict, key, params) {
           ),
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
+        h(BotDriftLayer, { key: 'drift' }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
@@ -11195,6 +11705,9 @@ function translateWith(dict, key, params) {
       const [rememberText, setRememberText] = useState('')
       const [rememberError, setRememberError] = useState('')
       const [copiedHint, setCopiedHint] = useState('')
+      const [linkFace, setLinkFace] = useState(null)
+      const linkSeqRef = useRef(0)
+      const prevWritePhaseRef = useRef('')
 
       const placeMenu = useCallback(() => {
         try {
@@ -11430,22 +11943,109 @@ function translateWith(dict, key, params) {
               : status.entries === 0 ? 'empty'
                 : ''
       const menuActive = menuPhase === 'open' || menuPhase === 'opening'
-      const hasBotFace = statusDisplay === 'kaomoji' || (statusDisplay === 'status' && writePhase !== '')
+
+      // 「状态联动」：默认显示文字；写入或空闲时小脸跳出，离开时向左侧/右侧跳走，文字再渐显回来。
+      useEffect(() => {
+        if (statusDisplay !== 'status') {
+          prevWritePhaseRef.current = writePhase
+          setLinkFace((prev) => prev === null ? prev : null)
+          return undefined
+        }
+        if (writePhase !== '') {
+          prevWritePhaseRef.current = writePhase
+          linkSeqRef.current += 1
+          setLinkFace({ state: writePhase, side: 1, exiting: false, id: linkSeqRef.current })
+          return undefined
+        }
+        if (prevWritePhaseRef.current !== '') {
+          prevWritePhaseRef.current = ''
+          setLinkFace((prev) => (prev === null ? prev : { ...prev, exiting: true }))
+          const timer = setTimeout(() => setLinkFace(null), 380)
+          return () => clearTimeout(timer)
+        }
+        return undefined
+      }, [statusDisplay, writePhase])
+
+      useEffect(() => {
+        if (statusDisplay !== 'status' || writePhase !== '' || menuActive) {
+          if (statusDisplay === 'status' && menuActive && writePhase === '') {
+            setLinkFace((prev) => (prev === null ? prev : null))
+          }
+          return undefined
+        }
+        // 只在真实浏览器里排定时器；SSR/测试渲染不启动周期调度，避免留下悬空定时器。
+        if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+        let cancelled = false
+        let scheduleTimer = null
+        let showTimer = null
+        let exitTimer = null
+        let side = 1
+        // 测试或非浏览器宿主里即使没触发 effect 清理，也不让空闲定时器拖住进程退出。
+        const armTimer = (fn, ms) => {
+          const timer = setTimeout(fn, ms)
+          if (timer !== null && typeof timer === 'object' && typeof timer.unref === 'function') timer.unref()
+          return timer
+        }
+        const schedule = (delay) => {
+          scheduleTimer = armTimer(tick, delay)
+        }
+        const tick = () => {
+          if (cancelled) return
+          if (typeof document !== 'undefined' && document.hidden) {
+            schedule(1600)
+            return
+          }
+          linkSeqRef.current += 1
+          const id = linkSeqRef.current
+          setLinkFace({ state: statusMood || 'idle', side, exiting: false, id })
+          side *= -1
+          showTimer = armTimer(() => {
+            if (cancelled) return
+            setLinkFace((prev) => (prev !== null && prev.id === id ? { ...prev, exiting: true } : prev))
+            exitTimer = armTimer(() => {
+              if (cancelled) return
+              setLinkFace((prev) => (prev !== null && prev.id === id ? null : prev))
+              schedule(4200 + Math.random() * 2800)
+            }, 380)
+          }, 1500)
+        }
+        schedule(2600 + Math.random() * 1600)
+        return () => {
+          cancelled = true
+          clearTimeout(scheduleTimer)
+          clearTimeout(showTimer)
+          clearTimeout(exitTimer)
+        }
+      }, [statusDisplay, writePhase, menuActive, statusMood])
+
+      // 写入开始当帧就渲染对应小脸，不等 effect 回写，避免按钮先闪回文字。
+      const writeFace = statusDisplay === 'status' && writePhase !== ''
+        ? { state: writePhase, side: 1, exiting: false, id: `write-${writePhase}` }
+        : null
+      const activeLinkFace = writeFace !== null ? writeFace : linkFace
+      const linkActive = statusDisplay === 'status' && activeLinkFace !== null
+      const linkExiting = linkActive && activeLinkFace.exiting === true
+      const linkSide = activeLinkFace?.side === -1 ? 'left' : 'right'
+      const hasBotFace = statusDisplay === 'kaomoji' || linkActive
       let botState = 'idle'
       if (statusDisplay === 'kaomoji') {
         if (writePhase !== '') botState = writePhase
         else if (menuActive) botState = 'open'
         else if (statusMood !== '') botState = statusMood
         else botState = 'idle'
-      } else if (statusDisplay === 'status' && writePhase !== '') {
-        botState = writePhase
+      } else if (linkActive) {
+        botState = activeLinkFace.state
       }
       const buttonPhase = hasBotFace ? botState : 'text'
       const buttonLabel = hasBotFace ? botState : tr('tab.memory')
       const buttonFace = hasBotFace
-        ? h(BotFace, { state: botState, size: 24, variant: 'header' })
+        ? h('span', {
+          key: statusDisplay === 'kaomoji' ? 'kaomoji-face' : `link-face-${activeLinkFace.id}`,
+          className: `fm-hbtn-face${linkActive ? (linkExiting ? ` is-exit is-exit-${linkSide}` : ' is-in') : ''}`,
+          'data-state': botState,
+        }, h(BotFace, { state: botState, size: 24, variant: 'header' }))
         : null
-      const buttonLabelKey = `${statusDisplay}:${buttonLabel}`
+      const buttonLabelKey = linkActive ? `face:${activeLinkFace.id}` : `${statusDisplay}:text`
 
       const dismiss = () => {
         setDismissed(true)
@@ -11661,6 +12261,7 @@ function translateWith(dict, key, params) {
           'data-display': statusDisplay,
           'data-phase': buttonPhase,
           'data-label': buttonLabel,
+          'data-link-exit': linkExiting ? linkSide : 'none',
           onClick: toggleMenu,
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),

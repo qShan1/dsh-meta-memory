@@ -44,10 +44,10 @@
         return () => clearTimeout(timer)
       }, [tidyCopied])
       const flashTimerRef = useRef(null)
-      const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-appearance' : 'fm-set-project')
+      const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       useEffect(() => {
-        setActiveSection(globalMode ? 'fm-set-appearance' : 'fm-set-project')
+        setActiveSection(globalMode ? 'fm-set-bot' : 'fm-set-project')
       }, [globalMode, props.workspace])
       useEffect(() => () => {
         if (flashTimerRef.current !== null) {
@@ -167,6 +167,7 @@
         ['inHero', 'settings.botInHero'],
         ['inWatermark', 'settings.botInWatermark'],
         ['inEmpty', 'settings.botInEmpty'],
+        ['drift', 'settings.botDrift'],
       ]
       const botPreviewOption = (group, value, labelKey, override) => h('button', {
         key: `${group}-${value}`,
@@ -184,7 +185,7 @@
         : null,
       h('span', null, t(labelKey)),
       )
-      const botField = (labelKey, hintKey, control) => h('div', { className: 'fm-bot-field' },
+      const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
           h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
           hintKey ? h('span', { className: 'fm-bot-field-hint' }, t(hintKey)) : null,
@@ -498,12 +499,28 @@
         ['verify', 'settings.tidyFlowVerify'],
         ['report', 'settings.tidyFlowReport'],
       ]
+      const tidyEnabled = globalMode ? status.autoEvolve === true : projectAutoEvolve
+      const tidySwitchDisabled = globalMode ? false : (!hasWorkspace || projectBusy)
       const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt')),
             h('p', { className: 'fm-card-sub' }, t('settings.tidyPromptHint')),
           ),
+          h('span', {
+            className: 'fm-badge fm-tidy-badge',
+            'data-on': tidyEnabled ? 'true' : 'false',
+          }, tidyEnabled ? t('settings.tidyStateOn') : t('settings.tidyStateOff')),
+        ),
+        toggleRow('tidyAutoEvolve',
+          globalMode ? t('settings.tidySwitchGlobal') : t('settings.tidySwitchProject'),
+          globalMode ? t('settings.tidySwitchHintGlobal') : t('settings.tidySwitchHintProject'),
+          tidyEnabled,
+          (value) => {
+            if (globalMode) saveSettings({ autoEvolve: value })
+            else if (hasWorkspace) saveProjectSettings({ autoEvolve: value })
+          },
+          tidySwitchDisabled,
         ),
         h('div', { className: 'fm-tidy-flow', 'aria-hidden': 'true' },
           ...tidyFlowSteps.map(([id, key], index) => [
@@ -622,11 +639,7 @@
               (value) => saveProjectSettings({ autoHabits: value }),
               projectBusy,
             ),
-            toggleRow('projectAutoEvolve', t('settings.projectAutoEvolve'), t('settings.projectAutoEvolveHint'),
-              projectAutoEvolve,
-              (value) => saveProjectSettings({ autoEvolve: value }),
-              projectBusy,
-            ),
+            h('div', { className: 'fm-set-hint fm-project-evolve-note' }, t('settings.projectEvolveMovedHint')),
             h('div', { className: 'fm-set-row', key: 'projectMemoryLimit' },
               h('div', { className: 'fm-set-info' },
                 h('div', { className: 'fm-set-label' }, t('settings.projectMemoryLimit')),
@@ -790,7 +803,12 @@
         : (globalStatusDisplay === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')
       const statusPreviewLabel = globalStatusDisplay === 'kaomoji'
         ? h(BotFace, { state: 'idle', size: 24, variant: 'inline' })
-        : t('tab.memory')
+        : (globalStatusDisplay === 'status'
+          ? h('span', { className: 'fm-status-linked-demo', 'aria-hidden': 'true' },
+            h('span', { className: 'fm-status-demo-text' }, t('tab.memory')),
+            h('span', { className: 'fm-status-demo-face' }, h(BotFace, { state: 'idle', size: 22, variant: 'inline', follow: false })),
+            )
+          : t('tab.memory'))
       const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
         mode,
         text: t(mode === 'kaomoji'
@@ -838,7 +856,7 @@
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
                   h('span', {
-                    key: `${globalStatusDisplay}:${globalStatusDisplay === 'kaomoji' ? 'bot' : 'text'}`,
+                    key: `${globalStatusDisplay}:preview`,
                     className: 'fm-status-preview-label-in',
                   }, statusPreviewLabel),
                 ),
@@ -889,12 +907,26 @@
                     if (face) face.dispatchEvent(new Event('pointerdown', { bubbles: true }))
                   },
                 },
-                  h(BotFace, { state: 'idle', size: 84, variant: 'preview' }),
+                  h(BotFace, { state: 'idle', size: 96, variant: 'preview' }),
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
                     h('div', { className: 'fm-bot-stage-name' }, t('settings.botStageName')),
                     h('div', { className: 'fm-bot-stage-cap' }, t('settings.botStageHint')),
+                  ),
+                  h('div', { className: 'fm-bot-stage-liquid' },
+                    h('div', { className: 'fm-bot-stage-liquid-info' },
+                      h('span', { className: 'fm-bot-stage-liquid-label' }, t('settings.botLiquid')),
+                      h('span', { className: 'fm-bot-stage-liquid-hint' }, t('settings.botLiquidHint')),
+                    ),
+                    h('button', {
+                      type: 'button',
+                      role: 'switch',
+                      className: 'fm-switch',
+                      'aria-checked': botPrefs.liquid === true ? 'true' : 'false',
+                      'aria-label': t('settings.botLiquid'),
+                      onClick: () => setBotPrefs({ liquid: botPrefs.liquid !== true }),
+                    }),
                   ),
                   h('div', { className: 'fm-bot-stage-states', 'aria-hidden': 'true' },
                     ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('span', {
@@ -966,6 +998,7 @@
                       )
                     }),
                   ),
+                  true,
                 ),
                 botField('settings.botPlacements', 'settings.botPlacementsHint',
                   h('div', { className: 'fm-bot-placement-grid' },
@@ -985,6 +1018,7 @@
                       )
                     }),
                   ),
+                  true,
                 ),
               ),
             ),
@@ -1036,6 +1070,61 @@
               h(Icon, { name: 'star', size: 12 }),
               h('span', null, t('settings.starAction')),
             ),
+          )
+        : null
+      const globalProjectList = Array.isArray(props.projects) ? props.projects.filter((item) => item && typeof item.workspace === 'string' && item.workspace !== '') : []
+      const globalProjectsCard = globalMode
+        ? h('div', { className: 'fm-card fm-anim fm-global-projects', id: 'fm-set-project', key: 'globalProjects' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
+                h('p', { className: 'fm-card-sub' }, t('settings.globalProjectsHint')),
+              ),
+              h('span', { className: 'fm-badge' }, t('settings.globalProjectsCount', { count: globalProjectList.length })),
+            ),
+            globalProjectList.length > 0
+              ? h('div', { className: 'fm-global-project-grid' },
+                ...globalProjectList.map((project) => {
+                  const path = project.workspace
+                  const name = typeof project.name === 'string' && project.name !== ''
+                    ? project.name
+                    : (path.split(/[\\/]/).filter(Boolean).pop() || path)
+                  const exists = project.exists === true
+                  const entries = Number.isFinite(Number(project.entries))
+                    ? Number(project.entries)
+                    : (Number.isFinite(Number(project.tree?.entries)) ? Number(project.tree.entries) : 0)
+                  const chars = Number.isFinite(Number(project.chars))
+                    ? Number(project.chars)
+                    : (Number.isFinite(Number(project.tree?.chars)) ? Number(project.tree.chars) : 0)
+                  const state = project.projectSettings?.enabled === false ? 'disabled' : (project.state ?? (exists ? 'ready' : 'missing'))
+                  return h('button', {
+                    key: path,
+                    type: 'button',
+                    className: 'fm-global-project-card',
+                    title: path,
+                    onClick: () => { if (typeof props.onOpenProject === 'function') props.onOpenProject(path) },
+                  },
+                  h('span', { className: 'fm-gpc-icon', 'data-state': state, 'aria-hidden': 'true' }, h(Icon, { name: 'book', size: 16 })),
+                  h('span', { className: 'fm-gpc-main' },
+                    h('span', { className: 'fm-gpc-name' }, name),
+                    h('span', { className: 'fm-gpc-path' }, path),
+                  ),
+                  h('span', { className: 'fm-gpc-meta' },
+                    exists
+                      ? t('settings.globalProjectMeta', { entries: entries > 0 ? entries : 0, chars })
+                      : t('settings.globalProjectMissing'),
+                  ),
+                  h('span', { className: 'fm-gpc-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
+                  )
+                }),
+              )
+              : h('div', { className: 'fm-global-projects-empty' },
+                h('span', { className: 'fm-gpc-empty-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'book', size: 20 })),
+                h('div', null,
+                  h('div', { className: 'fm-empty-title' }, t('settings.globalProjectsEmpty')),
+                  h('div', { className: 'fm-empty-hint' }, t('settings.projectSettingsNoProject')),
+                ),
+              ),
           )
         : null
       // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
@@ -1102,8 +1191,8 @@
       const globalSectionNav = globalMode
         ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
           ...([
-            ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
             ['fm-set-bot', 'face', 'settings.botStudio'],
+            ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
             ['fm-set-language', 'globe', 'settings.language'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
             ['fm-set-habits', 'flow', 'settings.habits'],
@@ -1141,10 +1230,10 @@
           )
           : null)
       const settingsMain = globalMode
-        ? [globalAppearanceCard, botStudioCard, languageCard, tidyCopyCard]
+        ? [globalAppearanceCard, languageCard]
         : [projectSettingsCard, projectHabitsCard, pluginCard]
       const settingsSide = globalMode
-        ? [pluginCard, starCard, projectSettingsCard]
+        ? [pluginCard]
         : [languageCard, appearanceCard, tidyCopyCard, projectCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
@@ -1164,12 +1253,18 @@
         updatesCard,
         settingsNav,
         globalMode
-          ? h('div', { className: 'fm-settings-grid' },
-            h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
-            h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
-          )
+          ? [
+            botStudioCard,
+            h('div', { className: 'fm-settings-grid', key: 'settingsGrid' },
+              h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
+              h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
+            ),
+            globalProjectsCard,
+            tidyCopyCard,
+          ]
           : h('div', { className: 'fm-settings-masonry' }, ...settingsMain, ...settingsSide),
         settingsActions,
+        starCard,
         supportCard,
       )
     }

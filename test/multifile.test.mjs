@@ -15,7 +15,7 @@ import {
 } from '../engine/store.js'
 import { searchMemory, rebuildIndex } from '../engine/search.js'
 import { reviewMemory, HANDOFF_WARN_CHARS } from '../engine/review.js'
-import { buildBlock } from '../plugins/inject.js'
+import { buildBlock, buildBlockDetailed } from '../plugins/inject.js'
 import { fakeHost, callRoute } from './harness.mjs'
 import * as plugin from '../index.js'
 import { API_PREFIX } from '../plugins/http.js'
@@ -594,6 +594,22 @@ test('注入：其余条目过多时只按完整标题截断并加省略号', as
     const body = line.slice('其余条目：'.length, -1)
     assert.equal((body.match(/「/g) ?? []).length, (body.match(/」/g) ?? []).length)
     assert.ok(body.includes('「很长的主题名称第1号」'))
+  } finally { s.cleanup() }
+})
+
+test('注入：短预算压缩规则说明，接手区不再被说明文字挤没', async () => {
+  const s = sandbox()
+  try {
+    await saveMemory(s.workspace, { title: '接手', body: '- 目标　验证短预算保留接手区。' })
+    for (let i = 1; i <= 12; i += 1) {
+      await saveMemory(s.workspace, { title: `很长的主题名称第${i}号`, body: `- 主题 ${i}` })
+    }
+    const detailed = buildBlockDetailed(s.workspace, { maxInjectChars: 400 })
+    assert.ok(detailed.text.length <= 400)
+    assert.ok(detailed.text.includes('验证短预算保留接手区'), '短预算优先保留完整接手区正文')
+    const rules = detailed.parts.find((part) => part.id === 'rules')
+    assert.ok(rules && rules.visibleChars <= 220, '短预算下规则说明让出预算')
+    assert.ok(detailed.text.split('\n').some((line) => line.startsWith('其余条目：')), '其余条目标题仍保留')
   } finally { s.cleanup() }
 })
 

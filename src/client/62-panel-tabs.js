@@ -51,12 +51,9 @@
         return healthLabel(t, code, item?.label ?? '')
       })
       const issueTotal = labels.length + risks.length + conflicts.length
-      const penalty = Math.min(70, labels.length * 12 + risks.length * 8 + conflicts.length * 8)
-      const score = Math.max(30, 100 - penalty)
-      const tone = score >= 85 ? 'good' : (score >= 65 ? 'warn' : 'bad')
-      const radius = 27
-      const circumference = 2 * Math.PI * radius
-      const dashOffset = circumference * (1 - score / 100)
+      // 不展示主观分数，只用问题项数量映射状态色和一句人话摘要。
+      const tone = issueTotal === 0 ? 'good' : (issueTotal <= 2 ? 'warn' : 'bad')
+      const stateLabel = tone === 'good' ? t('health.stateGood') : (tone === 'warn' ? t('health.stateWarn') : t('health.stateBad'))
       const freshness = extras.freshness ?? null
       const goMaintenance = () => {
         if (typeof selectTab !== 'function') return
@@ -82,24 +79,15 @@
           h('div', { className: 'fm-hf-health' },
             h('div', { className: 'fm-hf-overview' },
               h('div', {
-                className: `fm-hf-ring is-${tone}`,
+                className: `fm-hf-emblem is-${tone}`,
                 role: 'img',
-                'aria-label': `${t('overview.healthTitle')} ${score}${t('overview.healthScoreUnit')}`,
+                'aria-label': `${t('overview.healthTitle')} · ${stateLabel}`,
               },
-              h('svg', { viewBox: '0 0 72 72', 'aria-hidden': 'true' },
-                h('circle', { className: 'fm-hf-ring-bg', cx: 36, cy: 36, r: radius, fill: 'none', strokeWidth: 6 }),
-                h('circle', {
-                  className: 'fm-hf-ring-val',
-                  cx: 36,
-                  cy: 36,
-                  r: radius,
-                  fill: 'none',
-                  strokeWidth: 6,
-                  strokeDasharray: `${circumference.toFixed(1)} ${circumference.toFixed(1)}`,
-                  strokeDashoffset: dashOffset.toFixed(1),
-                }),
+              h('span', { className: 'fm-hf-emblem-halo', 'aria-hidden': 'true' }),
+              h('span', { className: 'fm-hf-emblem-icon', 'aria-hidden': 'true' },
+                h(Icon, { name: tone === 'good' ? 'check' : 'alert', size: 24 }),
               ),
-              h('span', { className: 'fm-hf-ring-num' }, String(score), h('small', null, t('overview.healthScoreUnit'))),
+              h('span', { className: 'fm-hf-emblem-cap' }, stateLabel),
               ),
               h('div', { className: 'fm-hf-summary' },
                 h('div', { className: 'fm-hf-summary-title' }, summaryTitle),
@@ -329,7 +317,7 @@
     }
 
     function panelHandoffTab(c) {
-      const { overview, tree, t, status, copiedKey, handleCopy } = c
+      const { overview, tree, t, status, workspace, copiedKey, handleCopy } = c
       const emptyState = panelEmptyState
       const missingGuide = () => panelMissingGuide(c)
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
@@ -344,14 +332,22 @@
       const note = status.maxInjectChars !== undefined
         ? h('div', { className: 'fm-note' }, h(Icon, { name: 'send', size: 13 }), t('handoff.injectNote', { count: status.maxInjectChars }))
         : null
+      const handoffPath = typeof overview.workspace === 'string' && overview.workspace !== '' ? overview.workspace : (workspace || '')
       return h('div', { className: 'fm-main fm-anim' },
         note,
-        h('div', { className: 'fm-card' },
+        h('div', { className: 'fm-card fm-handoff-card' },
           h('div', { className: 'fm-card-head' },
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), (overview.file ?? 'PROJECT_MEMORY.md') + ' · ' + t('tab.handoff')),
             copyButton('handoff', t('detail.copy'), '', () => handleCopy(handoff, 'handoff', 'toast.detailCopied'), 'ghost'),
           ),
           h('pre', { className: 'fm-pre' }, handoff),
+          handoffPath !== ''
+            ? h('div', { className: 'fm-path-box fm-handoff-path' },
+              h(Icon, { name: 'file', size: 12 }),
+              h('span', { className: 'fm-path-text', title: handoffPath }, handoffPath),
+              copyButton('handoffPath', copiedKey === 'handoffPath' ? t('action.copied') : t('action.copy'), '', () => handleCopy(handoffPath, 'handoffPath', 'toast.pathCopied'), 'ghost fm-path-copy'),
+            )
+            : null,
         ),
       )
     }
@@ -379,9 +375,11 @@
     }
 
     function panelOutlineTab(c) {
-      const { tree, sections, groups, t, activeCat, dirQuery, setDirQuery, setCatFilter, filteredGroups, detail, openSection, overview, collapsedMap, setCollapsed, hasDirFilter, matchedCount } = c
+      const { tree, sections, groups, t, activeCat, dirQuery, setDirQuery, setCatFilter, filteredGroups, detail, openSection, overview, workspace, copiedKey, handleCopy, collapsedMap, setCollapsed, hasDirFilter, matchedCount } = c
       const emptyState = panelEmptyState
       const missingGuide = () => panelMissingGuide(c)
+      const treePath = overview?.workspace || workspace || ''
+      const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
       if (tree.unreadable) return h('div', { className: 'fm-card fm-anim' }, emptyState('alert', t('state.error'), t('error.unreadable')))
       if (sections.length === 0) return missingGuide()
       const chips = [
@@ -462,9 +460,13 @@
               h('span', { className: 'fm-badge' }, t('dir.groupCount', { count: group.sections.length })),
               h('span', { className: 'fm-group-chevron' }, h(Icon, { name: 'down', size: 12 })),
               ),
-              isCollapsed
-                ? null
-                : h('div', { className: 'fm-group-items' },
+              h('div', {
+                key: 'group-body',
+                className: 'fm-group-body',
+                'data-open': isCollapsed ? 'false' : 'true',
+                'aria-hidden': isCollapsed ? 'true' : 'false',
+              }, h('div', { className: 'fm-group-body-inner' },
+                h('div', { className: 'fm-group-items' },
                   ...group.sections.map((section) => {
                     const index = counter
                     counter += 1
@@ -478,6 +480,7 @@
                       type: 'button',
                       className: `fm-item${detail?.title === section.title ? ' on' : ''}`,
                       style: { '--fm-i': Math.min(index, 12) },
+                      tabIndex: isCollapsed ? -1 : 0,
                       onClick: () => openSection(section.title),
                     },
                     h('span', { className: 'fm-item-row' },
@@ -495,6 +498,7 @@
                     )
                   }),
                 ),
+              )),
             )
           }),
         )
@@ -529,6 +533,13 @@
               : t('outline.count', { count: sections.length })),
           ),
         ),
+        treePath !== ''
+          ? h('div', { className: 'fm-path-box fm-tree-path' },
+            h(Icon, { name: 'file', size: 12 }),
+            h('span', { className: 'fm-path-text', title: treePath }, treePath),
+            copyButton('treePath', copiedKey === 'treePath' ? t('action.copied') : t('action.copy'), '', () => handleCopy(treePath, 'treePath', 'toast.pathCopied'), 'ghost fm-path-copy'),
+          )
+          : null,
         filterBar,
         body,
       )

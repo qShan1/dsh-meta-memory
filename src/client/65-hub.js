@@ -443,6 +443,12 @@
               globalNeuralFlow,
               onChangeGlobalNeuralFlow: updateGlobalNeuralFlow,
               habits: catalog?.habits ?? {},
+              projects: sortedProjects,
+              onOpenProject: (path) => {
+                if (typeof path !== 'string' || path === '') return
+                setOpenIntent({ workspace: path, tab: 'settings', category: '', nonce: `global-project-${Date.now()}-${Math.random()}` })
+                setSelected(path)
+              },
               settingsBusy,
               globalMode: true,
               onSaveSettings: saveSettings,
@@ -506,6 +512,7 @@
           ),
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
+        h(BotDriftLayer, { key: 'drift' }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)

@@ -32,6 +32,9 @@
       const [rememberText, setRememberText] = useState('')
       const [rememberError, setRememberError] = useState('')
       const [copiedHint, setCopiedHint] = useState('')
+      const [linkFace, setLinkFace] = useState(null)
+      const linkSeqRef = useRef(0)
+      const prevWritePhaseRef = useRef('')
 
       const placeMenu = useCallback(() => {
         try {
@@ -267,22 +270,109 @@
               : status.entries === 0 ? 'empty'
                 : ''
       const menuActive = menuPhase === 'open' || menuPhase === 'opening'
-      const hasBotFace = statusDisplay === 'kaomoji' || (statusDisplay === 'status' && writePhase !== '')
+
+      // 「状态联动」：默认显示文字；写入或空闲时小脸跳出，离开时向左侧/右侧跳走，文字再渐显回来。
+      useEffect(() => {
+        if (statusDisplay !== 'status') {
+          prevWritePhaseRef.current = writePhase
+          setLinkFace((prev) => prev === null ? prev : null)
+          return undefined
+        }
+        if (writePhase !== '') {
+          prevWritePhaseRef.current = writePhase
+          linkSeqRef.current += 1
+          setLinkFace({ state: writePhase, side: 1, exiting: false, id: linkSeqRef.current })
+          return undefined
+        }
+        if (prevWritePhaseRef.current !== '') {
+          prevWritePhaseRef.current = ''
+          setLinkFace((prev) => (prev === null ? prev : { ...prev, exiting: true }))
+          const timer = setTimeout(() => setLinkFace(null), 380)
+          return () => clearTimeout(timer)
+        }
+        return undefined
+      }, [statusDisplay, writePhase])
+
+      useEffect(() => {
+        if (statusDisplay !== 'status' || writePhase !== '' || menuActive) {
+          if (statusDisplay === 'status' && menuActive && writePhase === '') {
+            setLinkFace((prev) => (prev === null ? prev : null))
+          }
+          return undefined
+        }
+        // 只在真实浏览器里排定时器；SSR/测试渲染不启动周期调度，避免留下悬空定时器。
+        if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+        let cancelled = false
+        let scheduleTimer = null
+        let showTimer = null
+        let exitTimer = null
+        let side = 1
+        // 测试或非浏览器宿主里即使没触发 effect 清理，也不让空闲定时器拖住进程退出。
+        const armTimer = (fn, ms) => {
+          const timer = setTimeout(fn, ms)
+          if (timer !== null && typeof timer === 'object' && typeof timer.unref === 'function') timer.unref()
+          return timer
+        }
+        const schedule = (delay) => {
+          scheduleTimer = armTimer(tick, delay)
+        }
+        const tick = () => {
+          if (cancelled) return
+          if (typeof document !== 'undefined' && document.hidden) {
+            schedule(1600)
+            return
+          }
+          linkSeqRef.current += 1
+          const id = linkSeqRef.current
+          setLinkFace({ state: statusMood || 'idle', side, exiting: false, id })
+          side *= -1
+          showTimer = armTimer(() => {
+            if (cancelled) return
+            setLinkFace((prev) => (prev !== null && prev.id === id ? { ...prev, exiting: true } : prev))
+            exitTimer = armTimer(() => {
+              if (cancelled) return
+              setLinkFace((prev) => (prev !== null && prev.id === id ? null : prev))
+              schedule(4200 + Math.random() * 2800)
+            }, 380)
+          }, 1500)
+        }
+        schedule(2600 + Math.random() * 1600)
+        return () => {
+          cancelled = true
+          clearTimeout(scheduleTimer)
+          clearTimeout(showTimer)
+          clearTimeout(exitTimer)
+        }
+      }, [statusDisplay, writePhase, menuActive, statusMood])
+
+      // 写入开始当帧就渲染对应小脸，不等 effect 回写，避免按钮先闪回文字。
+      const writeFace = statusDisplay === 'status' && writePhase !== ''
+        ? { state: writePhase, side: 1, exiting: false, id: `write-${writePhase}` }
+        : null
+      const activeLinkFace = writeFace !== null ? writeFace : linkFace
+      const linkActive = statusDisplay === 'status' && activeLinkFace !== null
+      const linkExiting = linkActive && activeLinkFace.exiting === true
+      const linkSide = activeLinkFace?.side === -1 ? 'left' : 'right'
+      const hasBotFace = statusDisplay === 'kaomoji' || linkActive
       let botState = 'idle'
       if (statusDisplay === 'kaomoji') {
         if (writePhase !== '') botState = writePhase
         else if (menuActive) botState = 'open'
         else if (statusMood !== '') botState = statusMood
         else botState = 'idle'
-      } else if (statusDisplay === 'status' && writePhase !== '') {
-        botState = writePhase
+      } else if (linkActive) {
+        botState = activeLinkFace.state
       }
       const buttonPhase = hasBotFace ? botState : 'text'
       const buttonLabel = hasBotFace ? botState : tr('tab.memory')
       const buttonFace = hasBotFace
-        ? h(BotFace, { state: botState, size: 24, variant: 'header' })
+        ? h('span', {
+          key: statusDisplay === 'kaomoji' ? 'kaomoji-face' : `link-face-${activeLinkFace.id}`,
+          className: `fm-hbtn-face${linkActive ? (linkExiting ? ` is-exit is-exit-${linkSide}` : ' is-in') : ''}`,
+          'data-state': botState,
+        }, h(BotFace, { state: botState, size: 24, variant: 'header' }))
         : null
-      const buttonLabelKey = `${statusDisplay}:${buttonLabel}`
+      const buttonLabelKey = linkActive ? `face:${activeLinkFace.id}` : `${statusDisplay}:text`
 
       const dismiss = () => {
         setDismissed(true)
@@ -498,6 +588,7 @@
           'data-display': statusDisplay,
           'data-phase': buttonPhase,
           'data-label': buttonLabel,
+          'data-link-exit': linkExiting ? linkSide : 'none',
           onClick: toggleMenu,
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),

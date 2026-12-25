@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.19",
+      "date": "2026-12-25",
+      "version": "1.2.19",
+      "title": {
+        "zh": "元记忆 1.2.19 已发布",
+        "en": "Meta Memory 1.2.19 released"
+      },
+      "body": {
+        "zh": "体验修复与动效增强：点击安装更新后直接交给宿主插件管理器立即执行；公告栏默认只显示前 3 条，底部可「继续展开」或收起；状态联动按钮平时显示文字、空闲时跳出小脸再向左右跳走，并补充动态预览；小脸新增液态膨胀开关与背景飘浮，点击时按左右半区分别眨眼；小脸定制改为整栏布局。全局设置新增项目记忆大卡片和记忆维护开关，GitHub Star 固定在底部；记忆健康度改为状态徽记，不再显示分数；历史快照支持分页与内联查看差异，修复查看/收起失效；接手区与目录补充路径复制；注入预算优先保留接手区正文，短预算下压缩规则说明；规则文件不再被最近变化列表拉高；目录折叠补充过渡动画。",
+        "en": "Experience fixes and richer motion: installing an update now runs immediately through the host plugin manager; the announcements panel shows only the first 3 items with a Continue button; the status-linked button shows text while idle, periodically pops a face that hops away to the side, and now has a live preview; the face gains a liquid swell switch, background drifting, and left/right side-specific winks; the face studio takes a full row. Global settings adds a full-width project memory grid and a memory maintenance switch, with GitHub Star pinned near the bottom; memory health becomes a status emblem without a score; history snapshots load in pages and show inline diffs, fixing view/collapse; handoff and directory cards add copyable paths; injection budget keeps handoff content first and trims rule guidance on short budgets; the rules card no longer stretches with recent changes; directory groups animate smoothly."
+      }
+    },
+    {
       "id": "1.2.18",
       "date": "2026-12-25",
       "version": "1.2.18",

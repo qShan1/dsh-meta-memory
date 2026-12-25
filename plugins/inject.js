@@ -165,19 +165,50 @@ export function buildBlockDetailed(workspace, options = {}) {
     if (readOnly) {
       add('rules', '规则以 AGENTS.md 为准。子智能体记忆只读：可看接手区与下方条目标题，细节用 meta_memory_search / meta_memory_read 查询；不要写入或修改记忆，需要更新时把结论交回主智能体。')
     } else {
-      add('rules', `规则以 AGENTS.md 为准。先看接手区；细节用 meta_memory_search / meta_memory_read 查；有长期结论或用户要求时用 meta_memory_update 更新；${guidance}；接手区保持简短，整理保留有效结论。`)
+      // 短预算下给规则说明设上限，避免 300+ 字引导把接手区挤没；600 及以上仍完整保留。
+      const rulesText = `规则以 AGENTS.md 为准。先看接手区；细节用 meta_memory_search / meta_memory_read 查；有长期结论或用户要求时用 meta_memory_update 更新；${guidance}；接手区保持简短，整理保留有效结论。`
+      add('rules', clip(rulesText, Math.max(160, Math.floor(budget * 0.55))))
     }
   } else if (!readOnly) {
     add('rules', '项目还没有 PROJECT_MEMORY.md；有长期结论或用户要求记录时用 meta_memory_update 建立。')
   }
-  if (maintenanceCue !== '') add('maintenance', maintenanceCue)
-  if (autoEvolve) add('hygiene', hygieneText)
+  // 内容优先：接管区等真实记忆先分配预算，维护/写入/习惯提示作为可截断的尾部说明，避免把接管区挤成几个字。
+  const deferredRows = []
+  const defer = (id, text) => {
+    if (typeof text === 'string' && text !== '') deferredRows.push({ id, text })
+  }
+  if (autoEvolve) defer('hygiene', hygieneText)
   if (!readOnly && projectHabitsOn && globalHabitsOn) {
-    add('habits_instruction', `用户习惯已开（本项目与全局）：用户本人明确表达稳定的协作偏好、习惯或明确纠正时，可用 meta_memory_habit 记录（≤${USER_HABITS_LIMIT} 字符）；本项目偏好传 scope:"project"，跨项目偏好传 scope:"global"；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、项目细节、密钥或隐私一般不必写入。`)
+    defer('habits_instruction', `用户习惯已开（本项目与全局）：用户本人明确表达稳定的协作偏好、习惯或明确纠正时，可用 meta_memory_habit 记录（≤${USER_HABITS_LIMIT} 字符）；本项目偏好传 scope:"project"，跨项目偏好传 scope:"global"；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、项目细节、密钥或隐私一般不必写入。`)
   } else if (!readOnly && projectHabitsOn) {
-    add('habits_instruction', `本项目用户习惯已开：用户本人明确表达在本项目内稳定的协作偏好、习惯或明确纠正时，可用 meta_memory_habit（scope:"project"）记录（≤${USER_HABITS_LIMIT} 字符）；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、密钥或隐私一般不必写入。`)
+    defer('habits_instruction', `本项目用户习惯已开：用户本人明确表达在本项目内稳定的协作偏好、习惯或明确纠正时，可用 meta_memory_habit（scope:"project"）记录（≤${USER_HABITS_LIMIT} 字符）；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、密钥或隐私一般不必写入。`)
   } else if (!readOnly && globalHabitsOn) {
-    add('habits_instruction', `全局用户习惯已开：用户本人明确表达跨项目的稳定偏好、习惯或明确纠正时，可用 meta_memory_habit（scope:"global"）记录（≤${USER_HABITS_LIMIT} 字符）；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、项目细节、密钥或隐私一般不必写入。`)
+    defer('habits_instruction', `全局用户习惯已开：用户本人明确表达跨项目的稳定偏好、习惯或明确纠正时，可用 meta_memory_habit（scope:"global"）记录（≤${USER_HABITS_LIMIT} 字符）；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、项目细节、密钥或隐私一般不必写入。`)
+  }
+  defer('maintenance', maintenanceCue)
+  if (hasProject) {
+    const handoff = memory.sections.find((section) => isHandoffTitle(section.title))
+    const others = memory.sections.filter((section) => section !== handoff)
+    const baseUsed = usedChars()
+    const available = Math.max(0, budget - baseUsed)
+    const handoffReady = handoff !== undefined && handoff.body.trim() !== ''
+    const heading = handoffReady ? `### ${handoff.title || HANDOFF_TITLE}` : ''
+    const headingOverhead = handoffReady ? heading.length + 3 : 0
+    // 标题列表最多占预算的 18%，且必须给接手区留出空间；短预算下优先保留接手区正文，标题可让位。
+    const titleCap = Math.min(Math.max(24, Math.floor(budget * 0.18)), Math.max(0, available - headingOverhead - 12))
+    let titleLine = titleListing(others, titleCap)
+    const handoffCap = Math.max(80, Math.floor(budget * 0.52))
+    if (handoffReady) {
+      let reserved = titleLine === '' ? 0 : titleLine.length + 2
+      let room = Math.min(handoffCap, Math.max(0, available - headingOverhead - reserved))
+      if (room <= 20 && titleLine !== '') {
+        titleLine = ''
+        reserved = 0
+        room = Math.min(handoffCap, Math.max(0, available - headingOverhead))
+      }
+      if (room > 20) add('handoff', '', heading, clipHandoff(handoff.body.trim(), room, options.memoryLanguage))
+    }
+    if (titleLine !== '') add('titles', '', titleLine)
   }
   const habitBlocks = []
   if (!readOnly && projectHabitsOn && habitBody !== '') {
@@ -193,19 +224,7 @@ export function buildBlockDetailed(workspace, options = {}) {
       for (const block of habitBlocks) add('habits', '', block.heading, habitExcerpt(block.body, perLimit))
     }
   }
-  if (hasProject) {
-    const handoff = memory.sections.find((section) => isHandoffTitle(section.title))
-    const others = memory.sections.filter((section) => section !== handoff)
-    const remaining = Math.max(0, budget - usedChars() - 8)
-    const titleLine = titleListing(others, Math.min(remaining, Math.max(24, Math.floor(budget * 0.30))))
-    if (handoff !== undefined && handoff.body.trim() !== '') {
-      const heading = `### ${handoff.title || HANDOFF_TITLE}`
-      const reserved = titleLine === '' ? 0 : titleLine.length + 2
-      const room = budget - usedChars() - heading.length - 5 - reserved
-      if (room > 20) add('handoff', '', heading, clipHandoff(handoff.body.trim(), room, options.memoryLanguage))
-    }
-    if (titleLine !== '') add('titles', '', titleLine)
-  }
+  for (const row of deferredRows) add(row.id, row.text)
   const rawText = rows.map((row) => row.text).join('\n')
   const text = clip(rawText, budget)
   if (options.claimMaintenance === true && maintenanceCue !== '' && text.includes(maintenanceCue)) {
