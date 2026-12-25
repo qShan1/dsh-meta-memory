@@ -199,6 +199,13 @@
         case 'heart':
           body = [h('path', { key: 'a', d: 'M12 20.2s-7.2-4.4-7.2-9.6a4.1 4.1 0 0 1 7.2-2.7 4.1 4.1 0 0 1 7.2 2.7c0 5.2-7.2 9.6-7.2 9.6z' })]
           break
+        case 'face':
+          body = [
+            h('rect', { key: 'a', x: 4.2, y: 4.2, width: 15.6, height: 15.6, rx: 5.4 }),
+            h('rect', { key: 'b', x: 8.3, y: 8.7, width: 2.2, height: 5.8, rx: 1.1, fill: 'currentColor', stroke: 'none' }),
+            h('rect', { key: 'c', x: 13.5, y: 8.7, width: 2.2, height: 5.8, rx: 1.1, fill: 'currentColor', stroke: 'none' }),
+          ]
+          break
         case 'star':
           body = [h('path', { key: 'a', d: 'M12 3.8l2.55 5.17 5.71.83-4.13 4.03.98 5.69L12 16.84l-5.11 2.68.98-5.69L3.74 9.8l5.71-.83z' })]
           break
@@ -235,6 +242,22 @@
         current = current.parentElement ?? null
       }
       return null
+    }
+
+    // 只有宿主确实提供了有界滚动区域（会话视图的 .scrollBody）才把滚动交给宿主；
+    // 从总览/全局设置进入项目记忆时，宿主祖先常见 overflow:hidden，此时必须由根节点自己滚动。
+    function shouldHandPanelScrollToHost(root) {
+      if (!root || root.nodeType !== 1 || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') return false
+      let current = root.parentElement
+      while (current && current !== document.body && current !== document.documentElement) {
+        const view = window.getComputedStyle(current)
+        if (view && view.display !== 'contents' && /(auto|scroll|overlay)/.test(String(view.overflowY || '')) && current.clientHeight > 0) {
+          const bounded = String(view.maxHeight || 'none') !== 'none' || String(view.height || 'auto') !== 'auto'
+          if (bounded) return true
+        }
+        current = current.parentElement
+      }
+      return false
     }
 
     function prefersReducedMotion() {
@@ -291,7 +314,10 @@
         const bind = () => {
           const next = findScrollContainer(root)
           if (next !== scroller) {
-            if (scroller) scroller.removeEventListener('scroll', schedule)
+            if (scroller) {
+              scroller.removeEventListener('scroll', schedule)
+              if (resizeObserver) resizeObserver.unobserve(scroller)
+            }
             scroller = next
             if (scroller) {
               scroller.addEventListener('scroll', schedule, { passive: true })
@@ -342,6 +368,7 @@
         const bind = () => {
           const next = findScrollContainer(root)
           if (next !== scroller) {
+            if (scroller && resizeObserver) resizeObserver.unobserve(scroller)
             scroller = next
             if (scroller && resizeObserver) resizeObserver.observe(scroller)
           }
@@ -439,7 +466,7 @@
       const list = Array.isArray(labels) ? labels.filter(Boolean) : []
       const project = tidyProjectLabel(t, projectPath)
       if (list.length === 0) return withStyleNote(t, t('tidy.genericPrompt', { project }), style)
-      const issues = list.join('、')
+      const issues = list.join(t('common.listSep'))
       return withStyleNote(t, t('tidy.promptIssues', { project, count: list.length, issues }), style)
     }
 

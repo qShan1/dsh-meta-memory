@@ -61,7 +61,8 @@
       if (!operation || typeof operation !== 'object' || typeof operation.operationId !== 'string') return { fallback: true }
       if (typeof onProgress === 'function') onProgress(normalizeMarketProgress(operation))
       const deadline = Date.now() + 180000
-      while (true) {
+      const maxPolls = Math.ceil(180000 / MARKET_UPDATE_POLL_MS) + 1
+      for (let poll = 0; poll < maxPolls; poll += 1) {
         const state = typeof operation.state === 'string' ? operation.state : ''
         if (MARKET_UPDATE_TERMINAL.has(state)) {
           if (state === 'succeeded') {
@@ -95,6 +96,7 @@
           }
         }
       }
+      return { ok: false, code: 'UPDATE_TIMEOUT', message: '' }
     }
 
     const INSTALL_ERROR_KEYS = {

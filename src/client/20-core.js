@@ -113,6 +113,25 @@
       return normalizeStatusDisplay(value)
     }
 
+    /** 全局外观偏好：外观模式与背景光晕跨项目共享，保存在浏览器；存储不可用时退回默认值。 */
+    function useGlobalUiPrefs() {
+      const [prefs, setPrefs] = useState(() => readGlobalUiPrefs())
+      useEffect(() => {
+        const sync = () => setPrefs(readGlobalUiPrefs())
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        window.addEventListener(GLOBAL_UI_EVENT, sync)
+        window.addEventListener('storage', sync)
+        return () => {
+          window.removeEventListener?.(GLOBAL_UI_EVENT, sync)
+          window.removeEventListener?.('storage', sync)
+        }
+      }, [])
+      const updateGlobalUi = useCallback((patch) => {
+        setPrefs(writeGlobalUiPrefs({ ...readGlobalUiPrefs(), ...(patch ?? {}) }))
+      }, [])
+      return [normalizeGlobalUiPrefs(prefs), updateGlobalUi]
+    }
+
     const HEALTH_CODES = new Set([
       'duplicate_titles', 'duplicate_content', 'conflicting_values', 'no_handoff', 'handoff_too_long',
       'report_like', 'long_sections', 'long_memory', 'sensitive',
@@ -127,7 +146,7 @@
       const defaultTab = ['overview', 'handoff', 'tree'].includes(value.defaultTab) ? value.defaultTab : UI_DEFAULTS.defaultTab
       const density = value.density === 'compact' ? 'compact' : 'comfortable'
       const motion = value.motion === 'reduced' ? 'reduced' : 'full'
-      const accent = ['theme', 'violet', 'amber'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
+      const accent = ['theme', 'violet', 'amber', 'teal', 'rose'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
       const autoRefresh = value.autoRefresh !== false
       const motionCards = value.motionCards !== false
       const motionTabs = value.motionTabs !== false

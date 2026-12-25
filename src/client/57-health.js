@@ -15,41 +15,72 @@
         ? `${t('overview.decayOverdue', { days: latestAge })} · ${t('overview.decayHint')}`
         : (latestAge > 0 && latestAge < 14 ? `${t('overview.decayHealthy')} · ${t('overview.decayHint')}` : t('overview.decayHint'))
       const toggle = (id) => setOpen(open === id ? '' : id)
+      const total = buckets.reduce((sum, bucket) => sum + (Array.isArray(bucket.items) ? bucket.items.length : 0), 0)
+      const gap = total > 1 ? 3 : 0
+      let cursor = 0
+      const ringColors = {
+        fresh: 'var(--fm-fresh, #2f9d78)',
+        fading: 'var(--fm-fresh-fading, #d99a2b)',
+        dormant: 'var(--fm-fresh-dormant, #9aa3af)',
+      }
+      const ringParts = []
+      for (const bucket of buckets) {
+        const count = Array.isArray(bucket.items) ? bucket.items.length : 0
+        if (count <= 0) continue
+        const span = (count / total) * 360
+        const stop = Math.max(0, span - gap)
+        ringParts.push(`${bucket.ring || ringColors[bucket.id] || 'var(--fm-accent)'} ${cursor}deg ${cursor + stop}deg`)
+        ringParts.push(`transparent ${cursor + stop}deg ${cursor + span}deg`)
+        cursor += span
+      }
+      const ringBackground = ringParts.length > 0 ? `conic-gradient(from -90deg, ${ringParts.join(', ')})` : 'var(--dsw-alias-bg-layer-2, #eef1f5)'
+      const bucketName = { fresh: 'overview.decayFreshName', fading: 'overview.decayFadingName', dormant: 'overview.decayDormantName' }
       return h('div', { className: `fm-decay${overdue ? ' is-overdue' : ''}`, role: 'status' },
-        h('div', { className: 'fm-decay-head' },
-          h('div', { className: 'fm-decay-main' },
-            h('span', { className: 'fm-decay-icon' }, h(Icon, { name: overdue ? 'alert' : 'clock', size: 14 })),
-            h('div', { className: 'fm-decay-text' },
-              h('div', { className: 'fm-decay-title' }, t('overview.decayTitle')),
-              h('div', { className: 'fm-decay-sub' }, subText),
-            ),
-          ),
-          h('div', { className: 'fm-decay-side' },
-            h('div', { className: 'fm-decay-chips', role: 'group', 'aria-label': t('overview.decayTitle') },
-              ...buckets.map((bucket) => {
-                const count = Array.isArray(bucket.items) ? bucket.items.length : 0
-                const expanded = open === bucket.id
-                return h('button', {
-                  key: bucket.id,
-                  type: 'button',
-                  className: `fm-decay-chip${bucket.className ? ` ${bucket.className}` : ''}`,
-                  disabled: count === 0,
-                  'aria-expanded': expanded ? 'true' : 'false',
-                  title: t('overview.decayChipTitle'),
-                  onClick: () => toggle(bucket.id),
-                }, t(bucket.labelKey, { count }))
-              }),
-            ),
-            overdue
-              ? h('button', {
-                type: 'button',
-                className: `fm-btn primary fm-decay-btn${copied ? ' done' : ''}`,
-                onClick: onCopy,
-              }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }),
-              copied ? t('action.copied') : t('overview.decayCopy'))
-              : null,
+        h('div', { className: 'fm-decay-main' },
+          h('span', { className: 'fm-decay-icon' }, h(Icon, { name: overdue ? 'alert' : 'clock', size: 14 })),
+          h('div', { className: 'fm-decay-text' },
+            h('div', { className: 'fm-decay-title' }, t('overview.decayTitle')),
+            h('div', { className: 'fm-decay-sub' }, subText),
           ),
         ),
+        h('div', { className: 'fm-fresh-body' },
+          h('div', { className: 'fm-fresh-donut', style: { background: ringBackground }, role: 'img', 'aria-label': t('overview.freshnessCount', { count: total }) },
+            h('span', { className: 'fm-fresh-donut-in' },
+              h('strong', null, String(total)),
+              h('small', null, t('overview.freshnessUnit')),
+            ),
+          ),
+          h('div', { className: 'fm-fresh-rows', role: 'group', 'aria-label': t('overview.decayTitle') },
+            ...buckets.map((bucket) => {
+              const count = Array.isArray(bucket.items) ? bucket.items.length : 0
+              const expanded = open === bucket.id
+              const pct = total > 0 ? Math.round((count / total) * 100) : 0
+              return h('button', {
+                key: bucket.id,
+                type: 'button',
+                className: `fm-decay-chip fm-fresh-row${bucket.className ? ` ${bucket.className}` : ''}`,
+                disabled: count === 0,
+                'aria-expanded': expanded ? 'true' : 'false',
+                title: t('overview.decayChipTitle'),
+                onClick: () => toggle(bucket.id),
+              },
+              h('span', { className: 'fm-fresh-dot', 'data-bucket': bucket.id, 'aria-hidden': 'true' }),
+              h('span', { className: 'fm-fresh-name' }, bucketName[bucket.id] ? t(bucketName[bucket.id]) : t(bucket.labelKey, { count })),
+              h('span', { className: 'fm-fresh-bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${pct}%` } })),
+              h('span', { className: 'fm-fresh-count' }, String(count)),
+              h('span', { className: 'fm-fresh-pct' }, `${pct}%`),
+              )
+            }),
+          ),
+        ),
+        overdue
+          ? h('button', {
+            type: 'button',
+            className: `fm-btn primary fm-decay-btn${copied ? ' done' : ''}`,
+            onClick: onCopy,
+          }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }),
+          copied ? t('action.copied') : t('overview.decayCopy'))
+          : null,
         active
           ? h('div', { className: 'fm-decay-detail' },
             h('div', { className: 'fm-decay-detail-label' }, t('overview.decayDetail')),
@@ -228,6 +259,17 @@
           if (mine === seq.current) setLoading(false)
         }
       }, [buildParams, t])
+      useEffect(() => { load() }, [load])
+      const budgetSummary = data === null ? null : (() => {
+        const text = typeof data.text === 'string' ? data.text : ''
+        const chars = Number.isFinite(data.chars) ? data.chars : text.length
+        const budget = Number.isFinite(data.budget) ? data.budget : 0
+        const entries = Number.isFinite(data.entries) ? data.entries : 0
+        const percent = budget > 0 ? Math.min(100, Math.round((chars / budget) * 100)) : 0
+        const meterWarn = data.truncated === true || (budget > 0 && chars >= budget)
+        const remaining = budget > 0 ? Math.max(0, budget - chars) : 0
+        return { chars, budget, entries, percent, meterWarn, remaining }
+      })()
       const keepToggleVisible = useCallback(() => {
         // 展开/收起或异步内容撑高卡片后，宿主滚动容器可能改变视口位置；把按钮拉回视野，避免它看起来凭空消失。
         const node = toggleRef.current
@@ -279,8 +321,6 @@
           const chars = Number.isFinite(data.chars) ? data.chars : text.length
           const budget = Number.isFinite(data.budget) ? data.budget : 0
           const entries = Number.isFinite(data.entries) ? data.entries : 0
-          const percent = budget > 0 ? Math.min(100, Math.round((chars / budget) * 100)) : 0
-          const meterWarn = data.truncated === true || (budget > 0 && chars >= budget)
           const parts = Array.isArray(data.parts)
             ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
             : []
@@ -325,25 +365,12 @@
               maintenanceLine = t('overview.injectMaintenanceCooling', { hours, score })
             }
           }
-          body = h('div', null,
+          body = h('div', { className: 'fm-inject-body' },
             h('div', { className: 'fm-inject-meta' },
-              h('span', null, t('overview.injectChars', { chars, budget })),
-              h('span', null, t('overview.injectPercent', { percent })),
               h('span', null, t('overview.injectEntries', { count: entries })),
               data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
               maintenanceLine !== '' ? h('span', { className: maintenanceWarn ? 'fm-inject-warn' : '' }, maintenanceLine) : null,
             ),
-            budget > 0
-              ? h('div', {
-                className: `fm-inject-meter${meterWarn ? ' is-warn' : ''}`,
-                role: 'progressbar',
-                'aria-label': t('overview.injectBudget'),
-                'aria-valuemin': 0,
-                'aria-valuemax': budget,
-                'aria-valuenow': Math.min(chars, budget),
-                title: t('overview.injectPercent', { percent }),
-              }, h('span', { className: 'fm-inject-meter-fill', style: { width: `${percent}%` } }))
-              : null,
             parts.length > 0
               ? h('div', { className: 'fm-inject-breakdown' },
                 h('div', { className: 'fm-inject-breakdown-head' },
@@ -365,7 +392,7 @@
                 })),
                 cutParts.length > 0
                   ? h('div', { className: 'fm-inject-cut-note' }, t('overview.injectDropped', {
-                    parts: cutParts.map((part) => t(`overview.injectPart.${part.id}`)).join('、'),
+                    parts: cutParts.map((part) => t(`overview.injectPart.${part.id}`)).join(t('common.listSep')),
                   }))
                   : null,
               )
@@ -377,7 +404,49 @@
           )
         }
       }
-      return h('div', { className: 'fm-card fm-anim fm-inject-card' },
+      const budgetPanel = h('div', { className: `fm-inject-budget${budgetSummary?.meterWarn ? ' is-warn' : ''}` },
+        h('div', { className: 'fm-inject-budget-head' },
+          h('span', { className: 'fm-inject-budget-title' },
+            h(Icon, { name: 'send', size: 12 }),
+            t('overview.injectBudget'),
+          ),
+          budgetSummary !== null
+            ? h('span', { className: 'fm-inject-budget-num' }, budgetSummary.budget > 0
+              ? t('overview.injectChars', { chars: budgetSummary.chars, budget: budgetSummary.budget })
+              : t('overview.injectEntries', { count: budgetSummary.entries }))
+            : null,
+          budgetSummary !== null && budgetSummary.budget > 0
+            ? h('span', { className: 'fm-inject-badge' }, `${budgetSummary.percent}%`)
+            : null,
+        ),
+        budgetSummary !== null && budgetSummary.budget > 0
+          ? h('div', {
+            className: `fm-inject-meter${budgetSummary.meterWarn ? ' is-warn' : ''}`,
+            role: 'progressbar',
+            'aria-label': t('overview.injectBudget'),
+            'aria-valuemin': 0,
+            'aria-valuemax': budgetSummary.budget,
+            'aria-valuenow': Math.min(budgetSummary.chars, budgetSummary.budget),
+            title: t('overview.injectPercent', { percent: budgetSummary.percent }),
+          }, h('span', { className: 'fm-inject-meter-fill', style: { width: `${budgetSummary.percent}%` } }))
+          : null,
+        budgetSummary !== null
+          ? h('div', { className: 'fm-inject-budget-foot' },
+            budgetSummary.budget > 0
+              ? h('span', { className: 'fm-inject-budget-left' }, t('overview.injectRemaining', { chars: budgetSummary.remaining }))
+              : null,
+            h('span', null, t('overview.injectEntries', { count: budgetSummary.entries })),
+            data.truncated === true ? h('span', { className: 'fm-inject-warn' }, t('overview.injectTruncated')) : null,
+          )
+          : null,
+        loading && budgetSummary === null
+          ? h('div', { className: 'fm-inject-budget-state', role: 'status' }, t('overview.injectLoading'))
+          : null,
+        error !== '' && budgetSummary === null
+          ? h('div', { className: 'fm-note fm-set-warn fm-inject-budget-state', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error)
+          : null,
+      )
+      return h('div', { className: `fm-card fm-anim fm-inject-card${open ? ' is-open' : ''}` },
         h('div', { className: 'fm-card-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'send', size: 14 }), t('overview.injectPreview')),
@@ -412,6 +481,7 @@
             }, h(Icon, { name: open ? 'down' : 'chevron', size: 12 }), t(open ? 'overview.injectHide' : 'overview.injectToggle')),
           ),
         ),
+        budgetPanel,
         body,
       )
     }

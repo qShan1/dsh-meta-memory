@@ -7,6 +7,7 @@ export const STATE_SLOTS = {
     detail: 6, detailLoading: 7, toast: 8, copiedKey: 9, refreshNote: 10,
     prefs: 11, catFilter: 12, dirQuery: 13, collapsed: 14,
     settingsBusy: 15, projectSettingsBusy: 16, initializeBusy: 17,
+    globalUi: 18, scrollMode: 19,
   },
   HubPanel: {
     locale: 0, catalog: 1, loading: 2, refreshing: 3, error: 4, selected: 5,

@@ -1,5 +1,6 @@
     function SettingsView(props) {
       const t = props.t
+      const globalMode = props.globalMode === true
       const prefs = normalizePrefs(props.prefs)
       const update = typeof props.updatePrefs === 'function' ? props.updatePrefs : () => {}
       const globalStatusDisplay = normalizeStatusDisplay(
@@ -43,6 +44,11 @@
         return () => clearTimeout(timer)
       }, [tidyCopied])
       const flashTimerRef = useRef(null)
+      const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-appearance' : 'fm-set-project')
+      const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
+      useEffect(() => {
+        setActiveSection(globalMode ? 'fm-set-appearance' : 'fm-set-project')
+      }, [globalMode, props.workspace])
       useEffect(() => () => {
         if (flashTimerRef.current !== null) {
           clearTimeout(flashTimerRef.current)
@@ -99,10 +105,98 @@
           ),
         )
       }
+      function globalToggleRow(key, label, hint, checked, onChange) {
+        return row(key, label, hint, h('button', {
+          type: 'button',
+          role: 'switch',
+          className: 'fm-switch',
+          'aria-checked': checked ? 'true' : 'false',
+          'aria-label': label,
+          onClick: () => onChange(!checked),
+        }))
+      }
+      const themeRow = () => row('theme', t('settings.theme'), t('settings.themeHint'),
+        h(SettingSegmented, {
+          label: t('settings.theme'),
+          value: globalUi.theme,
+          options: [
+            { value: 'auto', label: t('settings.themeAuto') },
+            { value: 'light', label: t('settings.themeLight') },
+            { value: 'dark', label: t('settings.themeDark') },
+          ],
+          onChange: (value) => { if (globalUi.theme !== value) updateGlobalUi({ theme: value }) },
+        }),
+      )
+      const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
+      const botPrefs = globalUi.bot
+      const setBotPrefs = (patch) => {
+        updateGlobalUi({ bot: { ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
+      }
+      const botShapeOptions = [
+        ['classic', 'settings.botShapeClassic'],
+        ['round', 'settings.botShapeRound'],
+        ['wide', 'settings.botShapeWide'],
+        ['outline', 'settings.botShapeOutline'],
+      ]
+      const botEyeOptions = [
+        ['capsule', 'settings.botEyesCapsule'],
+        ['round', 'settings.botEyesRound'],
+        ['wide', 'settings.botEyesWide'],
+      ]
+      const botColorOptions = [
+        ['auto', 'settings.botColorAuto'],
+        ['blue', 'settings.botColorBlue'],
+        ['violet', 'settings.botColorViolet'],
+        ['teal', 'settings.botColorTeal'],
+        ['amber', 'settings.botColorAmber'],
+        ['rose', 'settings.botColorRose'],
+        ['ink', 'settings.botColorInk'],
+      ]
+      const botTempoOptions = [
+        ['calm', 'settings.botTempoCalm'],
+        ['standard', 'settings.botTempoStandard'],
+        ['lively', 'settings.botTempoLively'],
+      ]
+      const botBehaviorOptions = [
+        ['follow', 'settings.botFollow', 'settings.botFollowHint'],
+        ['animate', 'settings.botAnimate', 'settings.botAnimateHint'],
+        ['poke', 'settings.botPoke', 'settings.botPokeHint'],
+        ['nap', 'settings.botNap', 'settings.botNapHint'],
+      ]
+      const botPlacementOptions = [
+        ['inHero', 'settings.botInHero'],
+        ['inWatermark', 'settings.botInWatermark'],
+        ['inEmpty', 'settings.botInEmpty'],
+      ]
+      const botPreviewOption = (group, value, labelKey, override) => h('button', {
+        key: `${group}-${value}`,
+        type: 'button',
+        role: 'radio',
+        className: 'fm-bot-option',
+        'aria-checked': botPrefs[group] === value ? 'true' : 'false',
+        'aria-label': t(labelKey),
+        onClick: () => { if (botPrefs[group] !== value) setBotPrefs({ [group]: value }) },
+      },
+      override
+        ? h('span', { className: 'fm-bot-option-face', 'aria-hidden': 'true' },
+          h(BotFace, { state: 'idle', size: 24, variant: 'inline', appearance: override, follow: false }),
+        )
+        : null,
+      h('span', null, t(labelKey)),
+      )
+      const botField = (labelKey, hintKey, control) => h('div', { className: 'fm-bot-field' },
+        h('div', { className: 'fm-bot-field-head' },
+          h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
+          hintKey ? h('span', { className: 'fm-bot-field-hint' }, t(hintKey)) : null,
+        ),
+        control,
+      )
       const accentOptions = [
         ['theme', 'settings.accentTheme'],
         ['violet', 'settings.accentViolet'],
         ['amber', 'settings.accentAmber'],
+        ['teal', 'settings.accentTeal'],
+        ['rose', 'settings.accentRose'],
       ]
       const motionDetail = prefs.motion === 'full'
       const motionRows = [
@@ -591,6 +685,8 @@
                 h('div', { className: 'fm-prefs-scope', title: props.workspace }, t('settings.prefsScope'), h('span', { className: 'fm-prefs-path' }, props.workspace)),
               ),
             ),
+            themeRow(),
+            glowRow(),
             row('defaultTab', t('settings.defaultTab'), t('settings.defaultTabHint'),
               h(SettingSegmented, {
                 label: t('settings.defaultTab'),
@@ -693,7 +789,7 @@
         ? 'settings.statusDisplayDescKaomoji'
         : (globalStatusDisplay === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')
       const statusPreviewLabel = globalStatusDisplay === 'kaomoji'
-        ? kaomojiFaceNode(KAOMOJI_FACES[0])
+        ? h(BotFace, { state: 'idle', size: 24, variant: 'inline' })
         : t('tab.memory')
       const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
         mode,
@@ -719,6 +815,8 @@
               ),
               h('span', { className: 'fm-badge' }, t(statusDisplayKey)),
             ),
+            themeRow(),
+            glowRow(),
             h('div', { className: 'fm-set-row fm-set-row-col', key: 'statusDisplay' },
               h('div', { className: 'fm-set-info' },
                 h('div', { className: 'fm-set-label' }, t('settings.statusDisplay')),
@@ -740,7 +838,7 @@
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
                   h('span', {
-                    key: `${globalStatusDisplay}:${globalStatusDisplay === 'kaomoji' ? '-v-' : 'text'}`,
+                    key: `${globalStatusDisplay}:${globalStatusDisplay === 'kaomoji' ? 'bot' : 'text'}`,
                     className: 'fm-status-preview-label-in',
                   }, statusPreviewLabel),
                 ),
@@ -763,6 +861,132 @@
                 h('span', { className: 'fm-hbtn-dot', 'data-state': state, 'aria-hidden': 'true' }),
                 t(labelKey),
               )),
+            ),
+          )
+        : null
+      const botStudioCard = props.globalMode === true
+        ? h('div', { className: 'fm-card fm-anim fm-bot-studio-card', id: 'fm-set-bot', key: 'botStudio' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio')),
+                h('p', { className: 'fm-card-sub' }, t('settings.botStudioHint')),
+              ),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost fm-bot-reset',
+                onClick: () => updateGlobalUi({ bot: botFaceDefaultPrefs() }),
+              }, h(Icon, { name: 'refresh', size: 12 }), t('settings.botReset')),
+            ),
+            h('div', { className: 'fm-bot-studio' },
+              h('div', { className: 'fm-bot-stage' },
+                h('button', {
+                  type: 'button',
+                  className: 'fm-bot-stage-face',
+                  'aria-label': t('settings.botStagePoke'),
+                  disabled: botPrefs.animate === false || botPrefs.poke === false,
+                  onClick: (event) => {
+                    const face = event.currentTarget.querySelector('.fm-bot-face')
+                    if (face) face.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+                  },
+                },
+                  h(BotFace, { state: 'idle', size: 84, variant: 'preview' }),
+                ),
+                h('div', { className: 'fm-bot-stage-info' },
+                  h('div', { className: 'fm-bot-stage-copy' },
+                    h('div', { className: 'fm-bot-stage-name' }, t('settings.botStageName')),
+                    h('div', { className: 'fm-bot-stage-cap' }, t('settings.botStageHint')),
+                  ),
+                  h('div', { className: 'fm-bot-stage-states', 'aria-hidden': 'true' },
+                    ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('span', {
+                      key: `stage-${state}`,
+                      className: 'fm-bot-stage-state',
+                      title: t(labelKey),
+                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false }))),
+                  ),
+                ),
+              ),
+              h('div', { className: 'fm-bot-controls' },
+                botField('settings.botShape', 'settings.botShapeHint',
+                  h('div', { className: 'fm-bot-options', role: 'radiogroup', 'aria-label': t('settings.botShape') },
+                    ...botShapeOptions.map(([value, labelKey]) => botPreviewOption('shape', value, labelKey, { shape: value })),
+                  ),
+                ),
+                botField('settings.botEyes', 'settings.botEyesHint',
+                  h('div', { className: 'fm-bot-options', role: 'radiogroup', 'aria-label': t('settings.botEyes') },
+                    ...botEyeOptions.map(([value, labelKey]) => botPreviewOption('eyes', value, labelKey, { eyes: value })),
+                  ),
+                ),
+                botField('settings.botColor', 'settings.botColorHint',
+                  h('div', { className: 'fm-bot-colors', role: 'radiogroup', 'aria-label': t('settings.botColor') },
+                    ...botColorOptions.map(([value, labelKey]) => h('button', {
+                      key: `color-${value}`,
+                      type: 'button',
+                      role: 'radio',
+                      className: 'fm-bot-color',
+                      'aria-checked': botPrefs.color === value ? 'true' : 'false',
+                      'aria-label': t(labelKey),
+                      onClick: () => { if (botPrefs.color !== value) setBotPrefs({ color: value }) },
+                    },
+                    h('span', { className: 'fm-bot-color-dot', 'data-botcolor': value, 'aria-hidden': 'true' }),
+                    h('span', null, t(labelKey)),
+                    )),
+                  ),
+                ),
+                botField('settings.botTempo', 'settings.botTempoHint',
+                  h(SettingSegmented, {
+                    label: t('settings.botTempo'),
+                    value: botPrefs.tempo,
+                    options: botTempoOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
+                    onChange: (value) => { if (botPrefs.tempo !== value) setBotPrefs({ tempo: value }) },
+                  }),
+                ),
+                botField('settings.botBehavior', 'settings.botBehaviorHint',
+                  h('div', { className: 'fm-bot-behavior-grid' },
+                    ...botBehaviorOptions.map(([key, labelKey, hintKey]) => {
+                      const checked = botPrefs[key] !== false
+                      const disabled = key !== 'animate' && botPrefs.animate === false
+                      return h('div', {
+                        key: `behavior-${key}`,
+                        className: 'fm-bot-behavior-item',
+                        'data-disabled': disabled ? 'true' : 'false',
+                      },
+                      h('div', { className: 'fm-bot-field-head' },
+                        h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
+                        h('button', {
+                          type: 'button',
+                          role: 'switch',
+                          className: 'fm-switch',
+                          'aria-checked': checked ? 'true' : 'false',
+                          'aria-label': t(labelKey),
+                          disabled: disabled || undefined,
+                          onClick: () => { if (!disabled) setBotPrefs({ [key]: !checked }) },
+                        }),
+                      ),
+                      h('div', { className: 'fm-bot-field-hint' }, t(hintKey)),
+                      )
+                    }),
+                  ),
+                ),
+                botField('settings.botPlacements', 'settings.botPlacementsHint',
+                  h('div', { className: 'fm-bot-placement-grid' },
+                    ...botPlacementOptions.map(([key, labelKey]) => {
+                      const checked = botPrefs[key] !== false
+                      return h('button', {
+                        key: `placement-${key}`,
+                        type: 'button',
+                        role: 'switch',
+                        className: 'fm-bot-placement',
+                        'aria-checked': checked ? 'true' : 'false',
+                        'aria-label': t(labelKey),
+                        onClick: () => setBotPrefs({ [key]: !checked }),
+                      },
+                      h('span', null, t(labelKey)),
+                      h('span', { className: 'fm-bot-placement-mark', 'aria-hidden': 'true' }, h(Icon, { name: 'check', size: 11 })),
+                      )
+                    }),
+                  ),
+                ),
+              ),
             ),
           )
         : null
@@ -793,7 +1017,6 @@
           ))),
         ),
       )
-      const globalMode = props.globalMode === true
       const updatesCard = globalMode ? h(UpdatesCard, { t, uiLocale }) : null
       const starCard = globalMode
         ? h('div', { className: 'fm-card fm-anim fm-star-card', key: 'star' },
@@ -856,6 +1079,7 @@
       )
       const scrollToSettingsSection = (id, event) => {
         event?.preventDefault?.()
+        setActiveSection(id)
         const root = event?.currentTarget?.closest?.('.fm-root')
         const target = root && typeof root.querySelector === 'function' ? root.querySelector(`#${id}`) : null
         if (!target || typeof target.scrollIntoView !== 'function') return
@@ -879,6 +1103,7 @@
         ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
           ...([
             ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
+            ['fm-set-bot', 'face', 'settings.botStudio'],
             ['fm-set-language', 'globe', 'settings.language'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
             ['fm-set-habits', 'flow', 'settings.habits'],
@@ -888,6 +1113,8 @@
             key: id,
             type: 'button',
             className: 'fm-set-nav-link',
+            'data-active': activeSection === id ? 'true' : 'false',
+            'aria-current': activeSection === id ? 'true' : undefined,
             onClick: (event) => scrollToSettingsSection(id, event),
           }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
         )
@@ -907,12 +1134,14 @@
               key: id,
               type: 'button',
               className: 'fm-set-nav-link',
+              'data-active': activeSection === id ? 'true' : 'false',
+              'aria-current': activeSection === id ? 'true' : undefined,
               onClick: (event) => scrollToSettingsSection(id, event),
             }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
           )
           : null)
       const settingsMain = globalMode
-        ? [globalAppearanceCard, languageCard, tidyCopyCard]
+        ? [globalAppearanceCard, botStudioCard, languageCard, tidyCopyCard]
         : [projectSettingsCard, projectHabitsCard, pluginCard]
       const settingsSide = globalMode
         ? [pluginCard, starCard, projectSettingsCard]

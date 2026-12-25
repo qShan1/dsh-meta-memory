@@ -1,6 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="#1c1f26"/>
-  <path d="M18 16h20l10 10v22a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V18a2 2 0 0 1 2-2z" fill="none" stroke="#e8ecf4" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M38 16v10h10" fill="none" stroke="#e8ecf4" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M23 34h18M23 40h12" stroke="#6ea8ff" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="元记忆">
+  <defs>
+    <linearGradient id="mm-face" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7691ff"/>
+      <stop offset="1" stop-color="#4564e8"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="54" height="54" rx="19" fill="url(#mm-face)"/>
+  <ellipse cx="20.5" cy="14.6" rx="9.2" ry="3.4" fill="#fff" opacity=".16" transform="rotate(-18 20.5 14.6)"/>
+  <rect x="17.2" y="22.8" width="9" height="17.2" rx="4.5" fill="#f7f9ff"/>
+  <rect x="37.8" y="22.8" width="9" height="17.2" rx="4.5" fill="#f7f9ff"/>
 </svg>

@@ -120,6 +120,7 @@
           try { source?.close?.() } catch { /* 忽略 */ }
         }
         return () => {
+          clearWriteTimer()
           try { source?.close?.() } catch { /* 忽略 */ }
         }
       }, [sessionId, sessionCwd, refreshStatus])
@@ -258,33 +259,30 @@
       }, [guideOpen])
 
       const statusDisplay = useGlobalStatusDisplay()
-      const [kaoStep, setKaoStep] = useState(0)
       const writePhase = write !== null && typeof write.phase === 'string' ? write.phase : ''
-      const kaomojiPhaseActive = statusDisplay === 'kaomoji' && KAOMOJI_BY_PHASE[writePhase] !== undefined
-      useEffect(() => {
-        if (statusDisplay !== 'kaomoji' || kaomojiPhaseActive) return undefined
-        const reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        if (reduce) return undefined
-        let cancelled = false
-        let timer = null
-        let step = 0
-        setKaoStep(0)
-        const tick = () => {
-          const hold = KAOMOJI_HOLD_MS[step % KAOMOJI_HOLD_MS.length]
-          timer = setTimeout(() => {
-            if (cancelled) return
-            step = (step + 1) % KAOMOJI_FACES.length
-            setKaoStep(step)
-            tick()
-          }, hold)
-          if (timer && typeof timer.unref === 'function') timer.unref()
-        }
-        tick()
-        return () => {
-          cancelled = true
-          if (timer !== null) clearTimeout(timer)
-        }
-      }, [statusDisplay, kaomojiPhaseActive])
+      const statusMood = status.phase === 'loading' ? 'loading'
+        : status.phase === 'error' ? 'error'
+          : !status.enabled ? 'disabled'
+            : !status.exists ? 'missing'
+              : status.entries === 0 ? 'empty'
+                : ''
+      const menuActive = menuPhase === 'open' || menuPhase === 'opening'
+      const hasBotFace = statusDisplay === 'kaomoji' || (statusDisplay === 'status' && writePhase !== '')
+      let botState = 'idle'
+      if (statusDisplay === 'kaomoji') {
+        if (writePhase !== '') botState = writePhase
+        else if (menuActive) botState = 'open'
+        else if (statusMood !== '') botState = statusMood
+        else botState = 'idle'
+      } else if (statusDisplay === 'status' && writePhase !== '') {
+        botState = writePhase
+      }
+      const buttonPhase = hasBotFace ? botState : 'text'
+      const buttonLabel = hasBotFace ? botState : tr('tab.memory')
+      const buttonFace = hasBotFace
+        ? h(BotFace, { state: botState, size: 24, variant: 'header' })
+        : null
+      const buttonLabelKey = `${statusDisplay}:${buttonLabel}`
 
       const dismiss = () => {
         setDismissed(true)
@@ -308,31 +306,6 @@
       }
       if (write !== null && typeof write.phase === 'string') dotState = write.phase
       const canCreate = status.phase === 'ready' && status.enabled !== false && status.projectEnabled !== false && status.exists !== true
-
-      const safeKaoStep = Number.isFinite(Number(kaoStep)) ? Math.abs(Math.trunc(Number(kaoStep))) : 0
-      const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      let buttonLabel = tr('tab.memory')
-      let buttonFace = null
-      let buttonPhase = 'text'
-      if (statusDisplay === 'kaomoji') {
-        const phasePool = writePhase !== '' ? KAOMOJI_BY_PHASE[writePhase] : null
-        if (Array.isArray(phasePool) && phasePool.length > 0) {
-          buttonFace = phasePool[0]
-          buttonPhase = writePhase
-        } else {
-          buttonFace = KAOMOJI_FACES[reducedMotion ? 0 : safeKaoStep % KAOMOJI_FACES.length]
-          buttonPhase = 'cycle'
-        }
-        buttonLabel = formatKaomoji(buttonFace)
-      } else if (statusDisplay === 'status' && writePhase !== '') {
-        const phasePool = KAOMOJI_BY_PHASE[writePhase]
-        if (Array.isArray(phasePool) && phasePool.length > 0) {
-          buttonFace = phasePool[0]
-          buttonLabel = formatKaomoji(buttonFace)
-          buttonPhase = writePhase
-        }
-      }
-      const buttonLabelKey = `${statusDisplay}:${buttonLabel}`
 
       const reviewLabels = (status.reviewCodes ?? []).map((code) => healthLabel(tr, code)).filter(Boolean)
       let statusText = tr('menu.statusEmpty')
@@ -530,7 +503,7 @@
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),
         h('span', { className: 'fm-hbtn-label' },
           buttonFace !== null
-            ? kaomojiFaceNode(buttonFace)
+            ? buttonFace
             : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel),
         ),
         h('span', { className: 'fm-hbtn-chevron', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),

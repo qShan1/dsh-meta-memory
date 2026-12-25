@@ -22,6 +22,7 @@
       const [openIntent, setOpenIntent] = useState(null)
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [toast, setToast] = useState(null)
+      const [globalUi] = useGlobalUiPrefs()
       const seq = useRef(0)
       const toastTimer = useRef(null)
       const copyTimer = useRef(null)
@@ -367,11 +368,17 @@
         'data-motion-loading': prefs.motionLoading ? 'on' : 'off',
         'data-motion-toast': prefs.motionToast ? 'on' : 'off',
         'data-accent': prefs.accent,
+        'data-theme': globalUi.theme,
+        'data-glow': globalUi.glow === false ? 'off' : 'on',
         'data-status-display': globalStatusDisplay,
+        'data-bot-watermark': globalUi.bot?.inWatermark === false ? 'off' : 'on',
+        'data-bot-empty': globalUi.bot?.inEmpty === false ? 'off' : 'on',
       },
       h('div', { className: 'fm-wrap' },
         h('div', { className: 'fm-hero' },
-          h('div', { className: 'fm-hero-icon' }, h(Icon, { name: 'book', size: 20 })),
+          globalUi.bot?.inHero !== false
+            ? h('div', { className: 'fm-hero-icon fm-hero-bot' }, h(BotFace, { state: error !== '' ? 'error' : (loading ? 'loading' : (busy ? 'writing' : 'idle')), size: 60, variant: 'hero' }))
+            : null,
           h('div', { className: 'fm-grow' },
             h('h2', { className: 'fm-title' }, t('hub.title')),
             h('p', { className: 'fm-sub' }, t('hub.subtitle')),

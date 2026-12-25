@@ -20,7 +20,7 @@
       if (projects.length === 0) {
         return h('div', { className: 'fm-main fm-anim' },
           h('div', { className: 'fm-card' }, h('div', { className: 'fm-empty' },
-            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'flow', size: 18 })),
+            ...panelEmptyVisual('flow', 'empty'),
             h('div', { className: 'fm-empty-title' }, t('hub.empty')),
             h('div', { className: 'fm-empty-hint' }, t('hub.emptyHint')),
           )),

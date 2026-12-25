@@ -36,8 +36,8 @@
       )
     }
 
-    function panelHealthCard(c) {
-      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey, withParams, load } = c
+    function panelHealthCard(c, extras = {}) {
+      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey, withParams, load, selectTab } = c
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
       if (overview === null) return null
       const conflicts = Array.isArray(overview.review?.conflicts) ? overview.review.conflicts : []
@@ -46,46 +46,111 @@
       if (status.enabled === false || status.inject === false) risks.push(t('health.risk.injectOff'))
       if (status.tools === false) risks.push(t('health.risk.toolsOff'))
       if (overview.projectSettings?.enabled === false) risks.push(t('health.risk.projectOff'))
-      if (healthCodes.length === 0 && risks.length === 0 && conflicts.length === 0) return null
       const labels = [...new Set(healthCodes)].map((code) => {
         const item = reviewIssues.find((issue) => issue?.code === code)
         return healthLabel(t, code, item?.label ?? '')
       })
-      const totalCount = labels.length + risks.length
-      return h('div', { className: 'fm-health', 'data-tone': 'attention' },
-        h('span', { className: 'fm-health-icon' }, h(Icon, { name: 'alert', size: 15 })),
-        h('div', { className: 'fm-health-body' },
-          h('div', { className: 'fm-health-title' }, t('health.attention', { count: totalCount })),
-          labels.length > 0
-            ? h('ul', { className: 'fm-health-list' }, ...labels.map((label, index) => h('li', { key: `${label}-${index}` }, label)))
-            : null,
-          risks.length > 0
-            ? h('div', { className: 'fm-health-risks' },
-              h('div', { className: 'fm-health-subtitle' }, t('health.riskTitle')),
-              h('ul', { className: 'fm-health-list fm-risk-list' }, ...risks.map((risk, index) => h('li', { key: `${risk}-${index}` }, risk))),
-            )
-            : null,
-          conflicts.length > 0
-            ? h(ConflictPanel, {
-              key: 'conflicts',
-              t,
-              conflicts,
-              revision: overview.revision,
-              buildParams: typeof withParams === 'function' ? withParams : () => '',
-              onResolved: () => { if (typeof load === 'function') load(true, false) },
-            })
-            : null,
-          h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
-          h('div', { className: 'fm-recipient' },
-            h(Icon, { name: 'send', size: 13 }),
-            h('span', null, t('health.recipient')),
+      const issueTotal = labels.length + risks.length + conflicts.length
+      const penalty = Math.min(70, labels.length * 12 + risks.length * 8 + conflicts.length * 8)
+      const score = Math.max(30, 100 - penalty)
+      const tone = score >= 85 ? 'good' : (score >= 65 ? 'warn' : 'bad')
+      const radius = 27
+      const circumference = 2 * Math.PI * radius
+      const dashOffset = circumference * (1 - score / 100)
+      const freshness = extras.freshness ?? null
+      const goMaintenance = () => {
+        if (typeof selectTab !== 'function') return
+        selectTab('settings')
+        try {
+          setTimeout(() => {
+            const target = typeof document !== 'undefined' ? document.getElementById('fm-set-tidy') : null
+            if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }, 140)
+        } catch { /* 滚动失败不影响切页 */ }
+      }
+      const summaryTitle = issueTotal > 0 ? t('health.attention', { count: issueTotal }) : t('overview.healthGood')
+      const summarySub = issueTotal > 0 ? t('overview.healthSummarySub') : t('overview.healthHealthyHint')
+      return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
+        h('div', { className: 'fm-card-head fm-hf-head' },
+          h('div', null,
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('overview.healthTitle')),
+            h('p', { className: 'fm-card-sub' }, t('overview.healthSub')),
           ),
-          h('div', { className: 'fm-health-actions' },
-            copyButton('healthPrompt', t('health.copyPrompt'), '', () => handleCopy(
-              tidyPrompt(t, overview.workspace ?? workspace, labels, overview.projectSettings?.memoryStyle), 'healthPrompt', 'toast.promptCopied',
-            ), 'primary'),
+          h('span', { className: `fm-badge fm-hf-badge is-${tone}` }, summaryTitle),
+        ),
+        h('div', { className: `fm-hf-grid${freshness ? '' : ' is-solo'}` },
+          h('div', { className: 'fm-hf-health' },
+            h('div', { className: 'fm-hf-overview' },
+              h('div', {
+                className: `fm-hf-ring is-${tone}`,
+                role: 'img',
+                'aria-label': `${t('overview.healthTitle')} ${score}${t('overview.healthScoreUnit')}`,
+              },
+              h('svg', { viewBox: '0 0 72 72', 'aria-hidden': 'true' },
+                h('circle', { className: 'fm-hf-ring-bg', cx: 36, cy: 36, r: radius, fill: 'none', strokeWidth: 6 }),
+                h('circle', {
+                  className: 'fm-hf-ring-val',
+                  cx: 36,
+                  cy: 36,
+                  r: radius,
+                  fill: 'none',
+                  strokeWidth: 6,
+                  strokeDasharray: `${circumference.toFixed(1)} ${circumference.toFixed(1)}`,
+                  strokeDashoffset: dashOffset.toFixed(1),
+                }),
+              ),
+              h('span', { className: 'fm-hf-ring-num' }, String(score), h('small', null, t('overview.healthScoreUnit'))),
+              ),
+              h('div', { className: 'fm-hf-summary' },
+                h('div', { className: 'fm-hf-summary-title' }, summaryTitle),
+                h('div', { className: 'fm-hf-summary-sub' }, summarySub),
+                h('button', { type: 'button', className: 'fm-hf-link', onClick: goMaintenance }, t('overview.healthGoTidy'), h(Icon, { name: 'chevron', size: 11 })),
+                h('div', { className: 'fm-hf-disclaimer' }, t('overview.healthDisclaimer')),
+              ),
+            ),
+            labels.length > 0
+              ? h('div', { className: 'fm-health-issues' },
+                ...labels.map((label, index) => h('button', {
+                  key: `${label}-${index}`,
+                  type: 'button',
+                  className: 'fm-health-issue',
+                  onClick: goMaintenance,
+                }, h(Icon, { name: 'alert', size: 12 }), h('span', null, label), h(Icon, { name: 'chevron', size: 11 }))),
+              )
+              : null,
+            risks.length > 0
+              ? h('div', { className: 'fm-health-risks' },
+                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'alert', size: 12 }), t('health.riskTitle')),
+                h('ul', { className: 'fm-health-list fm-risk-list' }, ...risks.map((risk, index) => h('li', { key: `${risk}-${index}` }, risk))),
+              )
+              : null,
+            conflicts.length > 0
+              ? h(ConflictPanel, {
+                key: 'conflicts',
+                t,
+                conflicts,
+                revision: overview.revision,
+                buildParams: typeof withParams === 'function' ? withParams : () => '',
+                onResolved: () => { if (typeof load === 'function') load(true, false) },
+              })
+              : null,
+            h('div', { className: 'fm-health-actions' },
+              copyButton('healthPrompt', t('health.copyPrompt'), '', () => handleCopy(
+                tidyPrompt(t, overview.workspace ?? workspace, labels, overview.projectSettings?.memoryStyle), 'healthPrompt', 'toast.promptCopied',
+              ), 'primary'),
+            ),
+            h('div', { className: 'fm-hf-copy-meta' },
+              h('div', { className: 'fm-recipient' },
+                h(Icon, { name: 'send', size: 13 }),
+                h('span', null, t('health.recipient')),
+              ),
+              h('div', { className: 'fm-health-hint' }, t('health.copyHint')),
+              h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
+            ),
           ),
-          h('div', { className: 'fm-health-hint' }, t('health.copyHint')),
+          freshness
+            ? h('div', { className: 'fm-hf-fresh' }, freshness)
+            : null,
         ),
       )
     }
@@ -95,7 +160,6 @@
       const statCard = (opts) => panelStatCard(opts, firstLoad)
       const emptyState = panelEmptyState
       const missingGuide = () => panelMissingGuide(c)
-      const healthCard = () => panelHealthCard(c)
       if (overview === null) return null
       const flowAnimated = prefs.motion !== 'reduced'
       const wrapOverview = (...children) => h('div', { className: 'fm-main fm-anim' }, ...children)
@@ -113,32 +177,19 @@
           )
         : null
       const statsBar = h('div', { className: 'fm-stats' },
-        statCard({ index: 0, icon: 'layers', label: t('status.entries'), value: tree.entries }),
-        statCard({ index: 1, icon: 'text', label: t('status.chars'), value: tree.chars }),
-        statCard({ index: 2, icon: 'list', label: t('status.lines'), value: tree.totalLines }),
+        statCard({ index: 0, icon: 'layers', label: t('status.entries'), value: tree.entries, sub: t('overview.statEntriesSub', { count: groups.length }) }),
+        statCard({ index: 1, icon: 'text', label: t('status.chars'), value: tree.chars, sub: t('overview.statCharsSub') }),
+        statCard({ index: 2, icon: 'list', label: t('status.lines'), value: tree.totalLines, sub: t('overview.statLinesSub') }),
         statCard({
           index: 3,
           icon: 'clock',
           label: t('status.updatedAt'),
           value: tree.exists ? (formatTime(tree.updatedAt) || t('time.never')) : t('time.never'),
+          sub: t('overview.statUpdatedSub'),
           small: true,
           title: updatedTitle,
         }),
       )
-      if (!tree.exists && sections.length === 0) {
-        return wrapOverview(statsBar, disabledNotice, missingGuide())
-      }
-      const healthBlock = healthCard()
-      if (sections.length === 0) {
-        return wrapOverview(
-          statsBar,
-          disabledNotice,
-          healthBlock,
-          h(InjectionPreviewCard, { key: 'inject', t, buildParams: withParams }),
-          h('div', { className: 'fm-card fm-anim' }, emptyState('layers', t('overview.noSections'), t('outline.hint'))),
-          h(RulesCard, { key: 'rules', t, scope: 'project', rules: overview.rules ?? {}, buildParams: withParams, onSaved: () => load(true, false) }),
-        )
-      }
       const ps = overview.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
       const decayEnabled = ps.decayEnabled !== false
       const tidyRaw = Number(ps.tidyReminderDays)
@@ -182,6 +233,74 @@
           ),
         })
         : null
+      const healthBlock = panelHealthCard(c, { freshness: decayBar })
+      const openRecentItem = (title) => {
+        setCatFilter('all')
+        setDirQuery('')
+        selectTab('tree')
+        openSection(title)
+      }
+      const recentSections = sections
+        .filter((section) => Number(section?.updatedAt) > 0)
+        .slice()
+        .sort((a, b) => Number(b.updatedAt) - Number(a.updatedAt))
+        .slice(0, 5)
+      const recentCard = h('div', { key: 'recentRules', className: 'fm-card fm-anim fm-cr-card' },
+        h('div', { className: 'fm-card-head' },
+          h('div', null,
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('overview.recentTitle')),
+            h('p', { className: 'fm-card-sub' }, t('overview.recentSub')),
+          ),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost',
+            onClick: () => { setCatFilter('all'); setDirQuery(''); selectTab('tree') },
+          }, t('overview.recentAll'), h(Icon, { name: 'chevron', size: 12 })),
+        ),
+        h('div', { className: 'fm-cr-split' },
+          h('div', { className: 'fm-recent-pane' },
+            recentSections.length > 0
+              ? h('div', { className: 'fm-recent-list' },
+                ...recentSections.map((section, index) => {
+                  const base = Number(section.updatedAt) > 0 ? Number(section.updatedAt) : fallbackUpdated
+                  const age = base > 0 ? Math.max(0, Math.floor((Date.now() - base) / 86400000)) : 0
+                  const lines = Number.isFinite(section.lines) ? section.lines : null
+                  return h('button', {
+                    key: `${section.title}-${index}`,
+                    type: 'button',
+                    className: 'fm-recent-item',
+                    title: section.title,
+                    onClick: () => openRecentItem(section.title),
+                  },
+                  h('span', { className: `fm-recent-dot${index === 0 ? ' is-new' : ''}`, 'aria-hidden': 'true' }),
+                  h('span', { className: 'fm-recent-body' },
+                    h('span', { className: 'fm-recent-title' }, section.title),
+                    h('span', { className: 'fm-recent-meta' },
+                      lines !== null ? t('detail.lines', { count: lines }) : '',
+                    ),
+                  ),
+                  h('span', { className: 'fm-recent-age' }, age === 0 ? t('overview.itemToday') : t('overview.itemAge', { days: age })),
+                  )
+                }),
+              )
+              : h('div', { className: 'fm-recent-empty' }, t('overview.recentEmpty')),
+          ),
+          h(RulesCard, { key: 'rules', embedded: true, t, scope: 'project', rules: overview.rules ?? {}, buildParams: withParams, onSaved: refreshQuiet }),
+        ),
+      )
+      if (!tree.exists && sections.length === 0) {
+        return wrapOverview(statsBar, disabledNotice, missingGuide())
+      }
+      if (sections.length === 0) {
+        return wrapOverview(
+          statsBar,
+          disabledNotice,
+          healthBlock,
+          h(InjectionPreviewCard, { key: 'inject', t, buildParams: withParams }),
+          h('div', { className: 'fm-card fm-anim' }, emptyState('layers', t('overview.noSections'), t('outline.hint'))),
+          h(RulesCard, { key: 'rules', t, scope: 'project', rules: overview.rules ?? {}, buildParams: withParams, onSaved: () => load(true, false) }),
+        )
+      }
       const openCategory = (id) => {
         setCatFilter(id)
         setDirQuery('')
@@ -203,10 +322,9 @@
         statsBar,
         disabledNotice,
         healthBlock,
-        decayBar,
         h(InjectionPreviewCard, { key: 'inject', t, buildParams: withParams }),
         categoryFlow,
-        h(RulesCard, { key: 'rules', t, scope: 'project', rules: overview.rules ?? {}, buildParams: withParams, onSaved: refreshQuiet }),
+        recentCard,
       )
     }
 
@@ -315,7 +433,7 @@
       let body
       if (filteredGroups.length === 0) {
         body = h('div', { className: 'fm-empty' },
-          h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
+          ...panelEmptyVisual('search', 'missing'),
           h('div', { className: 'fm-empty-title' }, t('dir.noMatch')),
           h('div', { className: 'fm-empty-hint' }, t('dir.noMatchHint')),
           h('button', {
@@ -388,7 +506,13 @@
         for (const group of groups) next[group.id] = true
         return next
       })
-      return h('div', { className: 'fm-card fm-anim' },
+      const treeEmpty = filteredGroups.length === 0 && hasDirFilter
+      return h('div', { className: 'fm-card fm-anim fm-tree-card' },
+        treeEmpty
+          ? null
+          : h('div', { className: 'fm-tree-watermark', 'aria-hidden': 'true' },
+            h(BotFace, { state: 'idle', size: 240, variant: 'watermark', follow: false }),
+          ),
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('tab.tree')),
           h('div', { className: 'fm-outline-head-side' },

@@ -24,13 +24,28 @@
           firstLoad
             ? h('span', { className: 'fm-skel-lines', style: { marginTop: '6px' } }, h('span', { className: 'fm-skeleton', style: { width: '58%' } }))
             : h('span', { className: `n${opts.small ? ' small' : ''}` }, value),
+          !firstLoad && opts.sub ? h('span', { className: 'fm-stat-sub' }, opts.sub) : null,
         ),
       )
     }
 
-    function panelEmptyState(icon, title, hint) {
+    function panelEmptyVisual(icon, botState) {
+      const state = typeof botState === 'string' && botState !== ''
+        ? botState
+        : (icon === 'alert' ? 'error' : (icon === 'search' ? 'missing' : 'empty'))
+      return [
+        h('div', { key: 'empty-bot', className: 'fm-empty-bot', 'aria-hidden': 'true' },
+          h(BotFace, { state, size: 54, variant: 'empty', follow: false }),
+        ),
+        h('div', { key: 'empty-icon', className: 'fm-empty-icon fm-empty-icon-fallback' },
+          h(Icon, { name: icon, size: 18 }),
+        ),
+      ]
+    }
+
+    function panelEmptyState(icon, title, hint, botState) {
       return h('div', { className: 'fm-empty' },
-        h('div', { className: 'fm-empty-icon' }, h(Icon, { name: icon, size: 18 })),
+        ...panelEmptyVisual(icon, botState),
         h('div', { className: 'fm-empty-title' }, title),
         hint ? h('div', { className: 'fm-empty-hint' }, hint) : null,
       )

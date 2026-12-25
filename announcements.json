@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.18",
+      "date": "2026-12-25",
+      "version": "1.2.18",
+      "title": {
+        "zh": "元记忆 1.2.18 已发布",
+        "en": "Meta Memory 1.2.18 released"
+      },
+      "body": {
+        "zh": "界面与个性化更新：以旧版排版为骨架优化总览、项目记忆与设置页，新增「最新变化规则文件」卡片和本地注入预算展示，改善待整理、记忆健康与新鲜度面板，支持暗色模式和跟随 DSH 主题，并修复从总览进入项目记忆后无法滚动的问题。新增原创造型动态小脸，出现在右上角按钮、设置预览、总览与项目页、目录水印和空状态；可在个性化中定制造型、眼型、配色、节奏、出现位置，以及跟随鼠标、待机动画、点击互动和闲时打盹。插件图标同步更新，并优化多实例动画与长期运行时的资源占用。",
+        "en": "Interface and personalization update: the overview, project memory, and settings pages are refined on the familiar layout with new rule-change and injection-budget cards, improved tidy, health, and freshness panels, dark mode and a Follow DSH theme, and a fix for scrolling after entering project memory from the overview. A new original animated face now appears on the status button, settings preview, overview and project headers, directory watermark, and empty states; personalize its shape, eyes, color, tempo, placement, pointer following, idle animation, click interaction, and quiet-time nap. The plugin icon is refreshed, and animation and long-running resource usage are optimized."
+      }
+    },
+    {
       "id": "1.2.17",
       "date": "2026-12-24",
       "version": "1.2.17",

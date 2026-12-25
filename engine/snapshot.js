@@ -8,6 +8,7 @@ import { MEMORY_FILE, SHARD_DIR, isHandoffTitle, sha1, parseSections, parseShard
 
 // rootEntryPath → { rootMeta, dirMeta, memory, fileStats, hadDir, rootText, shards }。
 const memoryCache = new Map()
+const MEMORY_CACHE_LIMIT = 64
 const JOURNAL = '.journal.json'
 
 export function clearMemoryCache() {
@@ -19,6 +20,17 @@ export function invalidateMemory(root) {
   const value = String(root ?? '')
   if (value.endsWith(MEMORY_FILE)) memoryCache.delete(value)
   else memoryCache.delete(join(value, MEMORY_FILE))
+}
+
+// 进程内快照按最近使用顺序保留，超出上限时淘汰最旧项目，避免长期运行持续占用内存。
+function rememberSnapshot(rootPath, entry) {
+  memoryCache.delete(rootPath)
+  memoryCache.set(rootPath, entry)
+  if (memoryCache.size <= MEMORY_CACHE_LIMIT) return
+  for (const key of [...memoryCache.keys()]) {
+    if (memoryCache.size <= MEMORY_CACHE_LIMIT) break
+    if (key !== rootPath) memoryCache.delete(key)
+  }
 }
 
 const metaOf = (stat) => (stat === undefined ? null : { size: stat.size, mtimeMs: stat.mtimeMs, ctimeMs: stat.ctimeMs })
@@ -77,7 +89,7 @@ function assembleMemory(rootPath, rootText, shardFiles, skipFiles, rootStat, dir
   })
   const fileStats = dirExists ? new Map(included.map((file) => [file.name, metaOf(file.stat)])) : null
   const shards = new Map(shardFiles.map((file) => [file.name, { text: file.text, stat: file.stat }]))
-  memoryCache.set(rootPath, { rootMeta: metaOf(rootStat), dirMeta: metaOf(dirStat), memory, fileStats, hadDir: dirExists, rootText, shards })
+  rememberSnapshot(rootPath, { rootMeta: metaOf(rootStat), dirMeta: metaOf(dirStat), memory, fileStats, hadDir: dirExists, rootText, shards })
   return memory
 }
 
@@ -165,10 +177,13 @@ function currentSnapshot(rootPath, dirPath) {
   if (!sameMeta(rootStat, cached.rootMeta)) return null
   const dirStat = statOf(dirPath)
   if (!cached.hadDir) {
-    return dirStat === undefined ? cached.memory : null
+    if (dirStat !== undefined) return null
+    rememberSnapshot(rootPath, cached)
+    return cached.memory
   }
   if (!sameMeta(dirStat, cached.dirMeta)) return null
   if (cached.fileStats !== null && !verifyShardStats(dirPath, cached.fileStats)) return null
+  rememberSnapshot(rootPath, cached)
   return cached.memory
 }
 

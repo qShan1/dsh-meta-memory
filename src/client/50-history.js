@@ -232,7 +232,7 @@
         }
         if (errorText !== '') {
           return h('div', { className: 'fm-empty' },
-            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'alert', size: 18 })),
+            ...panelEmptyVisual('alert', 'error'),
             h('div', { className: 'fm-empty-title' }, t('history.errorTitle')),
             h('div', { className: 'fm-empty-hint' }, errorText),
             h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => setRefreshTick((value) => value + 1) }, t('action.retry')),
@@ -240,14 +240,14 @@
         }
         if (list === null || list.length === 0) {
           return h('div', { className: 'fm-empty' },
-            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'clock', size: 18 })),
+            ...panelEmptyVisual('clock', 'empty'),
             h('div', { className: 'fm-empty-title' }, t('history.empty')),
             h('div', { className: 'fm-empty-hint' }, t('history.emptyHint')),
           )
         }
         if (filteredList === null || filteredList.length === 0) {
           return h('div', { className: 'fm-empty' },
-            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
+            ...panelEmptyVisual('search', 'missing'),
             h('div', { className: 'fm-empty-title' }, t('history.noMatch')),
             h('div', { className: 'fm-empty-hint' }, t('history.noMatchHint')),
             h('button', {

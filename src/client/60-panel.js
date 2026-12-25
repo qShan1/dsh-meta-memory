@@ -40,6 +40,8 @@
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [projectSettingsBusy, setProjectSettingsBusy] = useState(false)
       const [initializeBusy, setInitializeBusy] = useState(false)
+      const [globalUi] = useGlobalUiPrefs()
+      const [scrollMode, setScrollMode] = useState('self')
       const lastTabRef = useRef(readPrefs(workspace).defaultTab)
       useEffect(() => {
         const nonce = props?.navigationNonce
@@ -65,6 +67,29 @@
       useEffect(() => () => {
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
         if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+      }, [])
+
+      // 滚动责任按真实宿主结构决定：有会话滚动容器则交给宿主，否则（总览/设置进入项目）由根节点自己滚动。
+      useEffect(() => {
+        const root = rootRef.current
+        if (!root) return undefined
+        const sync = () => {
+          const next = shouldHandPanelScrollToHost(root) ? 'host' : 'self'
+          setScrollMode((prev) => (prev === next ? prev : next))
+        }
+        sync()
+        if (typeof window === 'undefined') return undefined
+        let observer = null
+        if (typeof window.ResizeObserver === 'function') {
+          observer = new window.ResizeObserver(sync)
+          observer.observe(root)
+          if (root.parentElement) observer.observe(root.parentElement)
+        }
+        window.addEventListener('resize', sync)
+        return () => {
+          if (observer) observer.disconnect()
+          window.removeEventListener('resize', sync)
+        }
       }, [])
 
       const withParams = useCallback((extra = {}) => {
@@ -418,6 +443,12 @@
         ? t('state.attentionCount', { count: healthCodes.length })
         : t(STATES[state] ?? 'state.missing')
       const fileState = overview === null ? 'missing' : state
+      const heroBotState = overview === null && loading
+        ? 'loading'
+        : (state === 'error' ? 'error'
+          : (state === 'disabled' ? 'disabled'
+            : (state === 'missing' ? 'missing'
+              : (state === 'empty' ? 'empty' : (busy ? 'writing' : 'idle')))))
       const noteText = refreshMeta(t, refreshNote)
       const title = projectName(workspace || overview?.workspace || '') || t('panel.title')
       const displayPath = resolvedWorkspace || workspace || overview?.workspace || ''
@@ -506,7 +537,7 @@
         ref: rootRef,
         className: 'fm-root',
         'data-dsh-meta-memory': '1',
-        'data-fm-scroll': 'host',
+        'data-fm-scroll': scrollMode,
         'data-fm-tab': tab,
         'data-state': fileState,
         'data-density': prefs.density,
@@ -517,10 +548,16 @@
         'data-motion-loading': prefs.motionLoading ? 'on' : 'off',
         'data-motion-toast': prefs.motionToast ? 'on' : 'off',
         'data-accent': prefs.accent,
+        'data-theme': globalUi.theme,
+        'data-glow': globalUi.glow === false ? 'off' : 'on',
+        'data-bot-watermark': globalUi.bot?.inWatermark === false ? 'off' : 'on',
+        'data-bot-empty': globalUi.bot?.inEmpty === false ? 'off' : 'on',
       },
       h('div', { className: 'fm-wrap' },
         h('div', { className: 'fm-hero' },
-          h('div', { className: 'fm-hero-icon' }, h(Icon, { name: 'book', size: 20 })),
+          globalUi.bot?.inHero !== false
+            ? h('div', { className: 'fm-hero-icon fm-hero-bot' }, h(BotFace, { state: heroBotState, size: 60, variant: 'hero' }))
+            : null,
           h('div', { className: 'fm-grow' },
             h('h2', { className: 'fm-title' }, title),
             h('p', { className: 'fm-sub' }, t('panel.subtitle')),

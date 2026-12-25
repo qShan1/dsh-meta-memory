@@ -66,7 +66,8 @@
         : (noteNode !== null
           ? h('span', { className: 'fm-rule-meta-line' }, noteNode)
           : (exists ? h('span', { className: 'fm-rule-meta-line' }, t('settings.rulesMeta', { chars: current.chars ?? content.length, lines: current.lines ?? 0 })) : h('span', { className: 'fm-rule-meta-line' }, '')))
-      return h('div', { className: 'fm-card fm-anim fm-rules-card' },
+      const embedded = props.embedded === true
+      return h('div', { className: `${embedded ? 'fm-rules-embed' : 'fm-card fm-anim'} fm-rules-card` },
         h('div', { className: 'fm-card-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.rules')),

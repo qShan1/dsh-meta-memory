@@ -36,7 +36,10 @@
           try { source?.close?.() } catch { /* 忽略 */ }
         }
         return () => {
-          if (timerRef.current !== null) clearTimeout(timerRef.current)
+          if (timerRef.current !== null) {
+            clearTimeout(timerRef.current)
+            timerRef.current = null
+          }
           try { source?.close?.() } catch { /* 忽略 */ }
         }
       }, [buildParams, workspace, onWrite])
@@ -58,19 +61,23 @@
           'data-pulse': pulse > 0 ? 'true' : 'false',
         },
         h('div', { className: 'fm-cat-rail', role: 'list' },
-          ...groups.map((group) => h('button', {
+          ...groups.map((group, index) => h('button', {
             key: group.id,
             type: 'button',
             role: 'listitem',
             className: 'fm-cat fm-cat-node',
+            'data-cat': group.id,
+            'data-tone': String(index % 6),
+            style: { '--fm-cat-i': String(index % 6) },
             onClick: () => onOpenCategory(group.id),
           },
-          h('span', { className: 'fm-cat-icon' }, h(Icon, { name: group.icon, size: 15 })),
+          h('span', { className: 'fm-cat-top' },
+            h('span', { className: 'fm-cat-icon' }, h(Icon, { name: group.icon, size: 15 })),
+            h('span', { className: 'fm-cat-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
+          ),
           h('span', { className: 'fm-cat-body' },
-            h('span', { className: 'fm-cat-top' },
-              h('span', { className: 'fm-cat-name' }, t(group.key)),
-              h('span', { className: 'fm-cat-count' }, t('dir.groupCount', { count: group.sections.length })),
-            ),
+            h('span', { className: 'fm-cat-name' }, t(group.key)),
+            h('span', { className: 'fm-cat-count' }, t('dir.groupCount', { count: group.sections.length })),
             h('span', { className: 'fm-cat-titles' }, group.sections.slice(0, 3).map((section) => section.title).join(' · ')),
           ),
           )),

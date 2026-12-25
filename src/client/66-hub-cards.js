@@ -112,7 +112,7 @@
       if (projects.length === 0) {
         return h('div', { className: 'fm-card fm-anim' }, head,
           h('div', { className: 'fm-empty' },
-            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'inbox', size: 18 })),
+            ...panelEmptyVisual('inbox', 'empty'),
             h('div', { className: 'fm-empty-title' }, t('hub.empty')),
             h('div', { className: 'fm-empty-hint' }, t('hub.emptyHint')),
           ),
@@ -191,7 +191,7 @@
       if (sortedProjects.length === 0) {
         return h('div', { className: 'fm-card fm-anim' }, head, toolbar,
           h('div', { className: 'fm-empty' },
-            h('div', { className: 'fm-empty-icon' }, h(Icon, { name: 'search', size: 18 })),
+            ...panelEmptyVisual('search', 'missing'),
             h('div', { className: 'fm-empty-title' }, t('hub.noMatch')),
             h('div', { className: 'fm-empty-hint' }, t('hub.noMatchHint')),
             h('button', {
@@ -218,7 +218,7 @@
             const issueCodes = issueCodesOf(project)
             const issueLabels = issueCodes.map((code) => healthLabel(t, code))
             const issueText = issueLabels.length > 0
-              ? `${t('hub.issuePrefix')}${issueLabels.slice(0, 2).join('、')}${issueLabels.length > 2 ? '…' : ''}`
+              ? `${t('hub.issuePrefix')}${issueLabels.slice(0, 2).join(t('common.listSep'))}${issueLabels.length > 2 ? '…' : ''}`
               : ''
             return h('div', {
               key: path || String(index),
