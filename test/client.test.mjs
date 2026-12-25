@@ -1738,6 +1738,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
     render()
   }
   const find = (node, predicate, out = []) => {
+    if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
     if (node === null || typeof node !== 'object') return out
     if (predicate(node)) out.push(node)
     for (const child of node.children ?? []) find(child, predicate, out)
@@ -1795,8 +1796,12 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.ok(idleFace, '空闲状态继续渲染动态小脸')
   assert.equal(idleFace.props['data-state'], 'idle')
   assert.equal(find(idleKaomojiButton, (node) => node.props?.className === 'fm-hbtn-label-in').length, 0, '小脸模式不再整块上滑')
-  assert.ok(source.includes('const BOT_FACE_PRESETS = {') && source.includes('const BOT_FACE_IDLE_GAZE = [') && source.includes('requestAnimationFrame(frame)') && source.includes('cancelAnimationFrame'), '小脸使用单帧回调驱动视线、眨眼与状态动作')
-  assert.ok(source.includes("open: { sy: 1, sx: 1, rotL: 0, rotR: 0, tilt: -2.6") && source.includes('winkR: 0.3'), '打开菜单时只让右眼轻眨，不改动整体尺寸')
+  assert.ok(source.includes('const BOT_FACE_PRESETS = {') && source.includes('const BOT_FACE_IDLE_GAZE = [') && source.includes('requestAnimationFrame(botFaceTick)') && source.includes('cancelAnimationFrame'), '小脸使用共享单帧回调驱动视线、眨眼与状态动作')
+  assert.ok(source.includes("open: { sy: 1, sx: 1, rotL: 0, rotR: 0, tilt: -2.6") && !/open: \{[^}]*winkR/.test(source), '打开菜单时不再长期压右眼，避免与点击单眼眨眼冲突')
+  assert.ok(source.includes('data-liquid-pool') && source.includes('fm-bot-liquid-wrap') && source.includes('BOT_FACE_LIQUID_BACK') && source.includes('BOT_FACE_LIQUID_FRONT'), '液态小脸使用静态波浪路径与 CSS 过渡，不再逐帧拼 path')
+  assert.ok(source.includes("className: 'fm-onboard-close'") && source.includes('onPointerDown: (event) => { event?.stopPropagation?.(); dismiss() }'), '引导气泡提供可点击的关闭按钮并阻止外部 pointerdown 拦截')
+  assert.ok(source.includes("'data-face-on': hasBotFace ? 'true' : 'false'") && source.includes('className: \'fm-hbtn-face-slot\''), '状态联动按钮常态显示文字，小脸出现时才展开槽位')
+  assert.ok(source.includes('.fm-set-row.fm-set-row-col.fm-set-field-row>.fm-input{display:block;width:100%'), '检索增强等长输入项纵向排布，输入框独占整行')
   assert.equal(source.match(/mouth\s*:/g), null, '动态小脸不再绘制嘴部')
   assert.ok(source.includes('.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{width:68px;min-width:68px;max-width:68px;flex:none;'), '小脸标签使用固定宽度，切换状态不改变按钮大小')
   assert.ok(source.includes('.fm-hbtn-dot[data-state="writing"]{width:7px;height:7px;border-width:1.5px}'), '写入中的圆点也保持 7px，不把按钮撑宽')
@@ -1815,7 +1820,8 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   const writingButton = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
   assert.equal(writingButton.props['data-phase'], 'writing', '状态联动写入中切换对应小脸')
   assert.equal(writingButton.props['data-label'], 'writing')
-  assert.equal(find(writingButton, (node) => node.props?.className?.includes('fm-bot-face'))[0].props['data-state'], 'writing')
+  const writingFace = find(writingButton, (node) => node.props?.className?.includes('fm-bot-face'))[0]
+  assert.equal(writingFace.props['data-state'], 'writing')
   assert.ok(textOf(lastTree).includes('menu.statusWriting'), '菜单状态行显示正在写入')
   assert.ok(textOf(lastTree).includes('决定'))
 
@@ -1848,7 +1854,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   const defaultButton = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
   assert.equal(defaultButton.props['data-display'], 'text')
   assert.equal(defaultButton.props['data-label'], 'tab.memory')
-  assert.ok(source.includes('requestAnimationFrame(frame)') && source.includes('cancelAnimationFrame'), '动态小脸用单帧回调驱动，不用定时器轮换表情')
+  assert.ok(source.includes('requestAnimationFrame(botFaceTick)') && source.includes('cancelAnimationFrame'), '动态小脸用共享单帧回调驱动，不用定时器轮换表情')
 
   sse.onerror()
   assert.equal(sse.closed, true, 'SSE 出错后关闭且不重连')

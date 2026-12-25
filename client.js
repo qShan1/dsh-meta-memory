@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.20'
+    const PLUGIN_VERSION = '1.2.21'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -132,6 +132,47 @@ window.__ModuleLoader__.load({
         window.addEventListener('blur', botFaceClearPointer)
       }
     }
+    // 全插件共用一个 rAF 调度器：多个小脸不再各自常驻一帧回调，页面隐藏时整个循环暂停。
+    const botFaceTickers = new Set()
+    let botFaceTickerRaf = 0
+    let botFaceTickerBound = false
+    function botFaceTickerStart() {
+      if (botFaceTickerRaf !== 0 || botFaceTickers.size === 0 || typeof requestAnimationFrame !== 'function') return
+      if (typeof document !== 'undefined' && document.hidden === true) return
+      botFaceTickerRaf = requestAnimationFrame(botFaceTick)
+    }
+    function botFaceTick(stamp) {
+      botFaceTickerRaf = 0
+      const now = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : botFaceNow()
+      if (typeof document !== 'undefined' && document.hidden === true) return
+      for (const tick of Array.from(botFaceTickers)) {
+        if (typeof document !== 'undefined' && document.hidden === true) return
+        try { tick(now) } catch { /* 单个实例异常不影响其他小脸 */ }
+      }
+      botFaceTickerStart()
+    }
+    function botFaceSubscribe(tick) {
+      botFaceTickers.add(tick)
+      if (!botFaceTickerBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        botFaceTickerBound = true
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden === true) {
+            if (botFaceTickerRaf !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(botFaceTickerRaf)
+            botFaceTickerRaf = 0
+            return
+          }
+          botFaceTickerStart()
+        })
+      }
+      botFaceTickerStart()
+      return () => {
+        botFaceTickers.delete(tick)
+        if (botFaceTickers.size === 0 && botFaceTickerRaf !== 0 && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(botFaceTickerRaf)
+          botFaceTickerRaf = 0
+        }
+      }
+    }
     const BOT_FACE_BASE = { leftX: 36, rightX: 64, eyeY: 47, eyeW: 11.5, eyeH: 24 }
     const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall']
     const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval']
@@ -220,7 +261,7 @@ window.__ModuleLoader__.load({
       missing: { sy: 1.08, sx: 1, rotL: 0, rotR: 0, tilt: 4.5, eyeDrop: 0, bodyY: 0, dim: 1 },
       empty: { sy: 1.04, sx: 1, rotL: 0, rotR: 0, tilt: 0, eyeDrop: -0.5, bodyY: 0, dim: 0.96 },
       loading: { sy: 0.88, sx: 1, rotL: 0, rotR: 0, tilt: 2, eyeDrop: -1, bodyY: 0, dim: 0.94 },
-      open: { sy: 1, sx: 1, rotL: 0, rotR: 0, tilt: -2.6, eyeDrop: 0, bodyY: 0, dim: 1, winkR: 0.3 },
+      open: { sy: 1, sx: 1, rotL: 0, rotR: 0, tilt: -2.6, eyeDrop: 0, bodyY: 0, dim: 1 },
     }
     const BOT_FACE_IDLE_GAZE = [
       [0, 0], [0.42, -0.1], [-0.34, 0.08], [0.16, 0.3], [-0.48, -0.12],
@@ -258,37 +299,17 @@ window.__ModuleLoader__.load({
       }
     }
 
-    // 液态是“底部积水 + 起伏水面”：melt 0→1 时水面从底部升起并铺满画框，眼睛留在水里游动。
-    function botFaceLiquidPath(melt, time, amp, canvasW = 100) {
-      const m = Math.max(0, Math.min(1, melt))
-      const ease = 1 - Math.pow(1 - m, 1.7)
-      const cx = canvasW / 2
-      const half = 3 + (cx - 4) * ease
-      const left = cx - half
-      const right = cx + half
-      const bottom = 98
-      const topBase = 96 - (96 - 23) * ease + Math.sin(time * 1.35) * 1.15 * ease
-      const waveAmp = (0.5 + 2.5 * ease) * amp
-      const segs = 8
-      const pts = []
-      for (let i = 0; i <= segs; i += 1) {
-        const t = i / segs
-        const x = left + (right - left) * t
-        const phase = t * Math.PI * 3.1 + time * 1.65
-        const y = topBase + Math.sin(phase) * waveAmp * (0.62 + 0.38 * Math.sin(time * 0.8 + t * 5.2))
-        pts.push([x, y])
-      }
-      const r = Math.min(16, half * 0.55, Math.max(2, bottom - topBase - 2))
-      let d = `M ${left.toFixed(2)} ${(bottom - r).toFixed(2)} L ${left.toFixed(2)} ${pts[0][1].toFixed(2)}`
-      for (let i = 0; i < pts.length - 1; i += 1) {
-        const p1 = pts[i]
-        const p2 = pts[i + 1]
-        const mx = (p1[0] + p2[0]) / 2
-        d += ` C ${mx.toFixed(2)} ${p1[1].toFixed(2)} ${mx.toFixed(2)} ${p2[1].toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`
-      }
-      d += ` L ${right.toFixed(2)} ${(bottom - r).toFixed(2)} Q ${right.toFixed(2)} ${bottom} ${(right - r).toFixed(2)} ${bottom} L ${(left + r).toFixed(2)} ${bottom} Q ${left.toFixed(2)} ${bottom} ${left.toFixed(2)} ${(bottom - r).toFixed(2)} Z`
-      return { d, top: topBase, left, right }
+    // 液态水波：预生成一条周期 100 的静态波浪路径，由 CSS 平移 + 上升过渡驱动，
+    // 不再逐帧拼 SVG path 字符串，避免多实例 rAF 掉帧。
+    function botFaceLiquidWavePath(baseY, amp, phase) {
+      const yAt = (x) => baseY + Math.sin((x / 100) * Math.PI * 2 + phase) * amp + Math.sin((x / 50) * Math.PI * 2 + phase * 0.7) * amp * 0.34
+      let d = `M -100 170 L -100 ${yAt(-100).toFixed(2)}`
+      for (let x = -96; x <= 300; x += 4) d += ` L ${x} ${yAt(x).toFixed(2)}`
+      d += ' L 300 170 Z'
+      return d
     }
+    const BOT_FACE_LIQUID_BACK = botFaceLiquidWavePath(24, 4.6, 0.4)
+    const BOT_FACE_LIQUID_FRONT = botFaceLiquidWavePath(31, 3.8, 2.1)
 
     function botFaceBodyAttrs(shape) {
       return { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }
@@ -337,7 +358,7 @@ window.__ModuleLoader__.load({
       else node.removeAttribute('transform')
     }
 
-    function BotFace(props) {
+function BotFace(props) {
       const [globalUi] = useGlobalUiPrefs()
       const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
       const appearance = botFaceResolveAppearance({
@@ -360,13 +381,11 @@ window.__ModuleLoader__.load({
         uidRef.current = `fm-bot-${botFaceUid}`
       }
       const maskId = `${uidRef.current}-mask`
+      const clipId = `${uidRef.current}-clip`
       const rootRef = useRef(null)
       const bodyRef = useRef(null)
       const eyeLRef = useRef(null)
       const eyeRRef = useRef(null)
-      const glossRef = useRef(null)
-      const liquidPathRef = useRef(null)
-      const dripRefs = useRef([])
       const stateRef = useRef(state)
       stateRef.current = state
       const appearanceRef = useRef(appearance)
@@ -374,6 +393,49 @@ window.__ModuleLoader__.load({
       // 帧循环读取最新跟随开关；切换时循环会重建，让目光回到小脸自己的节奏。
       const followActiveRef = useRef(follow)
       followActiveRef.current = follow
+      // 液态：头部条常驻液态；普通小脸除了写入/成功/打开菜单外，由低频定时器偶尔“融化成水”。
+      const forcedPool = appearance.liquid === true && !isHeaderBar && (state === 'writing' || state === 'success' || state === 'open')
+      const [poolPhase, setPoolPhase] = useState(false)
+      const poolOn = appearance.liquid === true && (isHeaderBar || forcedPool || poolPhase)
+      const poolActiveRef = useRef(poolOn)
+      poolActiveRef.current = poolOn
+
+      useEffect(() => {
+        if (!appearance.liquid || isHeaderBar || !animate || forcedPool) {
+          setPoolPhase(false)
+          return undefined
+        }
+        // 只在真实浏览器里排定时器；测试/SSR 不留下悬空定时器。
+        if (typeof window === 'undefined' || typeof document === 'undefined' || typeof document.hidden !== 'boolean') return undefined
+        let stopped = false
+        let showTimer = null
+        let hideTimer = null
+        const arm = (fn, ms) => {
+          const timer = setTimeout(fn, ms)
+          if (timer !== null && typeof timer === 'object' && typeof timer.unref === 'function') timer.unref()
+          return timer
+        }
+        const show = () => {
+          if (stopped) return
+          if (document.hidden === true) {
+            showTimer = arm(show, 1600)
+            return
+          }
+          setPoolPhase(true)
+          hideTimer = arm(() => {
+            if (stopped) return
+            setPoolPhase(false)
+            showTimer = arm(show, 4200 + Math.random() * 2400)
+          }, 3600 + Math.random() * 700)
+        }
+        showTimer = arm(show, 2000 + Math.random() * 1600)
+        return () => {
+          stopped = true
+          if (showTimer !== null) clearTimeout(showTimer)
+          if (hideTimer !== null) clearTimeout(hideTimer)
+        }
+      }, [appearance.liquid, isHeaderBar, animate, forcedPool])
+
       const pose = botFaceStaticPose(state, appearance, isHeaderBar)
       const isOutline = appearance.shape === 'outline'
       const shape = isHeaderBar ? botFaceHeaderShape(appearance.shape) : (BOT_FACE_SHAPE_SPECS[appearance.shape] || BOT_FACE_SHAPE_SPECS.classic)
@@ -395,10 +457,8 @@ window.__ModuleLoader__.load({
           }
           if (bodyRef.current) {
             bodyRef.current.setAttribute('transform', still.bodyTransform)
-            // 头部液态时整组保持可见（实体眼睛要在水里游动），只由 CSS 隐藏身体与高光。
             bodyRef.current.setAttribute('opacity', String(still.opacity))
           }
-          if (glossRef.current) glossRef.current.style.opacity = isHeaderBar && appearanceRef.current.liquid === true ? '0' : '1'
         }
         if (!animate) {
           applyStaticPose()
@@ -412,9 +472,8 @@ window.__ModuleLoader__.load({
         botFaceBindActivity()
 
         let stopped = false
-        let raf = 0
-        let last = performance.now()
-        let startedAt = last
+        let last = botFaceNow()
+        const startedAt = last
         let prevState = stateRef.current
         let stateSince = last
         let reactUntil = 0
@@ -437,10 +496,7 @@ window.__ModuleLoader__.load({
         let rectAt = 0
         let napAmount = 0
         let wasNap = false
-        let liquidMelt = 0
-        let liquidUntil = 0
-        let nextLiquidAt = last + 1800 + rand() * 2200
-        let wasLiquid = false
+        let swimAmount = 0
         let reactWinkL = 1
         let reactWinkR = 1
         let reactSide = 1
@@ -448,29 +504,34 @@ window.__ModuleLoader__.load({
 
         const canPoke = variant !== 'watermark' && poke
         const onPoke = (event) => {
-          botFaceTouchActivity()
+          botFaceTouchActivity(event)
           const nowPoke = botFaceNow()
           let side = pokeFlip
           pokeFlip *= -1
-          if (event && Number.isFinite(Number(event.clientX)) && typeof rootEl.getBoundingClientRect === 'function') {
+          const clickX = event && event.clientX !== undefined && event.clientX !== null ? Number(event.clientX) : NaN
+          if (Number.isFinite(clickX) && typeof rootEl.getBoundingClientRect === 'function') {
             const rect = rootEl.getBoundingClientRect()
-            side = Number(event.clientX) < rect.left + rect.width / 2 ? -1 : 1
+            if (rect.width > 0) side = clickX < rect.left + rect.width / 2 ? -1 : 1
           }
           reactSide = side
           reactWinkL = 1
           reactWinkR = 1
           reactUntil = nowPoke + 640
+          // 点击期间取消自动眨眼，避免两只眼睛一起眨。
+          blinkStart = -1
+          nextBlinkAt = nowPoke + 2400 + rand() * 1200
+          gazeX = 0
+          gazeY = 0
         }
         if (canPoke && typeof rootEl.addEventListener === 'function') rootEl.addEventListener('pointerdown', onPoke)
 
-        const frame = (now) => {
-          raf = 0
+        const frame = (stamp) => {
           if (stopped) return
-          if (typeof document !== 'undefined' && document.hidden) {
+          const now = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : botFaceNow()
+          if (typeof document !== 'undefined' && document.hidden === true) {
             last = now
             return
           }
-          raf = requestAnimationFrame(frame)
           if (rootEl.closest && rootEl.closest('[data-motion="reduced"]')) {
             last = now
             return
@@ -586,7 +647,8 @@ window.__ModuleLoader__.load({
           gazeY += (desiredY - gazeY) * gazeK
 
           let blink = 1
-          const allowBlink = currentState !== 'success' && currentState !== 'disabled' && currentState !== 'open'
+          const reacting = now < reactUntil
+          const allowBlink = !reacting && currentState !== 'success' && currentState !== 'disabled' && currentState !== 'open'
           if (allowBlink) {
             if (blinkStart < 0 && now >= nextBlinkAt) {
               blinkStart = now
@@ -607,7 +669,7 @@ window.__ModuleLoader__.load({
 
           let reactTilt = 0
           let reactHop = 0
-          if (now < reactUntil) {
+          if (reacting) {
             const progress = 1 - Math.max(0, reactUntil - now) / 640
             const wave = Math.sin(Math.min(1, progress) * Math.PI)
             reactHop = -wave * 4.4
@@ -624,50 +686,11 @@ window.__ModuleLoader__.load({
             reactWinkR = 1
           }
 
-          const liquidOn = currentAppearance.liquid === true
-          if (!liquidOn) {
-            wasLiquid = false
-            liquidUntil = 0
-            liquidMelt += (0 - liquidMelt) * Math.min(1, dt * 7)
-            if (liquidMelt < 0.002) liquidMelt = 0
-          } else if (isHeaderBar) {
-            liquidMelt += (1 - liquidMelt) * Math.min(1, dt * 3.1)
-          } else {
-            if (!wasLiquid) {
-              wasLiquid = true
-              nextLiquidAt = now + 1600 + rand() * 1800
-            }
-            if (now >= nextLiquidAt) {
-              liquidUntil = now + 3600 + rand() * 900
-              nextLiquidAt = liquidUntil + 7000 + rand() * 3600
-            }
-            const meltTarget = (now < liquidUntil || currentState === 'writing' || currentState === 'success' || currentState === 'open') ? 1 : 0
-            const meltRate = meltTarget > liquidMelt ? 1.65 : 1.25
-            liquidMelt += (meltTarget - liquidMelt) * Math.min(1, dt * meltRate)
-            if (meltTarget === 0 && liquidMelt < 0.002) liquidMelt = 0
-          }
-          const melt = Math.max(0, Math.min(1, liquidMelt))
-
-          // 流动水面 + 融化瞬间的滴落
-          const liquidPathEl = liquidPathRef.current
-          if (liquidPathEl) {
-            if (liquidOn && melt > 0.004) {
-              const surface = botFaceLiquidPath(melt, time * speed, amp, canvasW)
-              liquidPathEl.setAttribute('d', surface.d)
-              liquidPathEl.setAttribute('opacity', Math.min(1, melt * 1.35).toFixed(2))
-            } else if (liquidPathEl.getAttribute('opacity') !== '0') {
-              liquidPathEl.setAttribute('opacity', '0')
-            }
-          }
-          const dripWave = Math.sin(Math.PI * melt)
-          for (let i = 0; i < dripRefs.current.length; i += 1) {
-            const node = dripRefs.current[i]
-            if (!node) continue
-            const phase = (time * 0.9 + i * 0.37) % 1
-            node.setAttribute('cx', (36 + i * 14 + Math.sin(time * 2 + i) * 2).toFixed(2))
-            node.setAttribute('cy', (60 + i * 5 + phase * 28).toFixed(2))
-            node.setAttribute('opacity', (dripWave * (1 - phase * 0.55) * 0.95).toFixed(2))
-          }
+          // 液态只在出现/消失时切换 CSS 过渡，眼睛在水里缓慢游动的位移在这里轻量计算。
+          const poolNow = poolActiveRef.current === true
+          swimAmount += ((poolNow ? 1 : 0) - swimAmount) * Math.min(1, dt * (poolNow ? 3.6 : 5.2))
+          if (!poolNow && swimAmount < 0.002) swimAmount = 0
+          const swimOn = swimAmount
 
           const winkL = reactWinkL
           const winkR = (preset.winkR ?? 1) * reactWinkR
@@ -675,11 +698,10 @@ window.__ModuleLoader__.load({
           const eyeScale = isHeaderBar ? 1.65 : 1
           const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkL * blink * napLid))
           const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkR * blink * napLid))
-          const swimOn = liquidOn ? Math.min(1, melt * 1.4) : 0
           const swimAmp = isHeaderBar ? 8.5 : 4.6
           const swimGlide = Math.sin(time * 0.86 * speed) * swimAmp * swimOn
-          const swimL = Math.sin(time * 1.04 * speed + 0.9) * swimAmp * 0.58 * swimOn
-          const swimR = Math.sin(time * 1.12 * speed + 2.3) * swimAmp * 0.58 * swimOn
+          const swimL = Math.sin(time * 1.04 * speed + 0.9) * swimAmp * 0.36 * swimOn
+          const swimR = Math.sin(time * 1.12 * speed + 2.3) * swimAmp * 0.36 * swimOn
           const swimY = isHeaderBar
             ? Math.sin(time * 1.8 * speed) * 3.2 * swimOn
             : (swimOn * 5.2 + Math.sin(time * 1.5 * speed + 0.4) * 2.1 * swimOn)
@@ -704,43 +726,25 @@ window.__ModuleLoader__.load({
 
           const tilt = (preset.tilt || 0) + sway + wobble + reactTilt + napAmount * 1.8
           const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5
-          const meltSquash = isHeaderBar ? 0 : melt
-          const scaleX = (1 + breathe) * (1 + meltSquash * 0.08)
-          const scaleY = (1 - breathe * 0.55) * (1 - meltSquash * 0.58)
+          const scaleX = 1 + breathe
+          const scaleY = 1 - breathe * 0.55
           const centerX = isHeaderBar ? 100 : 50
-          const meltDrop = isHeaderBar ? 0 : meltSquash * 15
-          bodyEl.setAttribute('transform', `translate(${centerX} ${(50 + bodyY + meltDrop).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
-          const groupOpacity = isHeaderBar
-            ? (isHeaderLiquid ? 1 : (preset.dim ?? 1))
-            : Math.max(0, (preset.dim ?? 1) * (1 - melt * 0.97))
-          bodyEl.setAttribute('opacity', groupOpacity.toFixed(3))
-          const glossEl = glossRef.current
-          if (glossEl) glossEl.style.opacity = Math.max(0, 1 - melt * 1.25).toFixed(2)
+          bodyEl.setAttribute('transform', `translate(${centerX} ${(50 + bodyY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
+          bodyEl.setAttribute('opacity', String(preset.dim ?? 1))
         }
 
-        const onVisibility = () => {
-          if (stopped || typeof document === 'undefined' || document.hidden) return
-          botFaceTouchActivity()
-          last = performance.now()
-          if (raf === 0) raf = requestAnimationFrame(frame)
-        }
-        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-          document.addEventListener('visibilitychange', onVisibility)
-        }
-        raf = requestAnimationFrame(frame)
+        const unsubscribe = botFaceSubscribe(frame)
         return () => {
           stopped = true
-          if (raf) cancelAnimationFrame(raf)
-          raf = 0
-          if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-            document.removeEventListener('visibilitychange', onVisibility)
-          }
+          unsubscribe()
           if (canPoke && typeof rootEl.removeEventListener === 'function') rootEl.removeEventListener('pointerdown', onPoke)
         }
       }, [follow, variant, animate, poke])
 
       const showSolidEyes = isOutline || isHeaderLiquid
-      const showMask = !showSolidEyes
+      const showMask = !isOutline && !isHeaderLiquid
+      const needsLiquidLayers = !isHeaderBar && appearance.liquid === true
+      const hasEyeMask = showMask || needsLiquidLayers
       const bodyNode = h('rect', {
         className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
         ...bodyAttrs,
@@ -750,32 +754,30 @@ window.__ModuleLoader__.load({
       })
       const glossNode = !isOutline && shape.gloss
         ? h('ellipse', {
-          ref: glossRef,
           className: 'fm-bot-gloss',
           cx: shape.gloss.cx, cy: shape.gloss.cy, rx: shape.gloss.rx, ry: shape.gloss.ry,
           transform: `rotate(${shape.gloss.rot} ${shape.gloss.cx} ${shape.gloss.cy})`,
-          style: { opacity: isHeaderLiquid ? 0 : 1 },
         })
         : null
-      const liquidPathNode = !isHeaderBar
-        ? h('path', {
-          ref: liquidPathRef,
-          className: 'fm-bot-liquid',
-          d: 'M 4 98 L 96 98 Z',
-          fill: 'currentColor',
-          ...(showMask ? { mask: `url(#${maskId})` } : {}),
-          opacity: 0,
-        })
+      const liquidWrapNode = needsLiquidLayers
+        ? h('g', {
+          className: 'fm-bot-liquid-wrap',
+          mask: `url(#${maskId})`,
+          clipPath: `url(#${clipId})`,
+        },
+        h('g', { className: 'fm-bot-liquid-flow fm-bot-liquid-flow-back' },
+          h('path', { className: 'fm-bot-liquid fm-bot-liquid-back', d: BOT_FACE_LIQUID_BACK, fill: 'currentColor' }),
+        ),
+        h('g', { className: 'fm-bot-liquid-flow fm-bot-liquid-flow-front' },
+          h('path', { className: 'fm-bot-liquid', d: BOT_FACE_LIQUID_FRONT, fill: 'currentColor' }),
+        ),
+        )
         : null
-      const dripNodes = !isHeaderBar
-        ? [0, 1, 2].map((i) => h('circle', {
-          key: `drip-${i}`,
-          ref: (node) => { dripRefs.current[i] = node },
-          className: 'fm-bot-drip',
-          cx: 36 + i * 14, cy: 64 + i * 5, r: 2.1 + i * 0.35,
-          fill: 'currentColor',
-          opacity: 0,
-        }))
+      const solidEyeNodes = showSolidEyes
+        ? [
+          h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.left }),
+          h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.right }),
+        ]
         : []
 
       return h('svg', {
@@ -796,48 +798,48 @@ window.__ModuleLoader__.load({
         'data-botcolor': appearance.color,
         'data-bot-anim': animate ? 'on' : 'off',
         'data-liquid': appearance.liquid ? 'on' : 'off',
+        'data-liquid-pool': poolOn ? 'on' : 'off',
         'data-drift': appearance.drift ? 'on' : 'off',
       },
-      showMask
+      hasEyeMask
         ? h('defs', null,
           h('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: canvasW, height: 100 },
             h('rect', { x: 0, y: 0, width: canvasW, height: 100, fill: '#fff' }),
             h('rect', { ref: eyeLRef, className: 'fm-bot-eye', fill: '#000', ...pose.left }),
             h('rect', { ref: eyeRRef, className: 'fm-bot-eye', fill: '#000', ...pose.right }),
           ),
+          needsLiquidLayers
+            ? h('clipPath', { id: clipId },
+              h('rect', { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }),
+            )
+            : null,
         )
         : null,
       h('g', { ref: bodyRef, className: 'fm-bot-body', transform: pose.bodyTransform, opacity: pose.opacity },
         bodyNode,
-        showSolidEyes
-          ? [
-            h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.left }),
-            h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.right }),
-          ]
-          : [],
         glossNode,
-        liquidPathNode,
-        ...dripNodes,
+        liquidWrapNode,
+        ...solidEyeNodes,
       ),
       )
     }
 
-    /** 背景飘浮小机器人：远景贴后景、近景偶尔游到界面前方，眼睛跟随指针，纯装饰且不拦截点击。 */
+    /** 背景飘浮小机器人：远景贴后景、近景偶尔游到界面前方，纯装饰且不拦截卡片点击；静态脸减少后台帧开销。 */
     function BotDriftLayer() {
       const [globalUi] = useGlobalUiPrefs()
       if (globalUi?.bot?.drift === false) return null
       return [
         h('div', { key: 'drift-back', className: 'fm-drift-layer fm-drift-back', 'aria-hidden': 'true' },
           h('span', { className: 'fm-drift-bot fm-drift-bot-a' },
-            h(BotFace, { state: 'idle', size: 16, variant: 'drift', follow: true }),
+            h(BotFace, { state: 'idle', size: 16, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
           h('span', { className: 'fm-drift-bot fm-drift-bot-b' },
-            h(BotFace, { state: 'missing', size: 21, variant: 'drift', follow: true }),
+            h(BotFace, { state: 'missing', size: 21, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
         ),
         h('div', { key: 'drift-front', className: 'fm-drift-layer fm-drift-front', 'aria-hidden': 'true' },
           h('span', { className: 'fm-drift-bot fm-drift-bot-c' },
-            h(BotFace, { state: 'idle', size: 20, variant: 'drift', follow: true }),
+            h(BotFace, { state: 'idle', size: 20, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
         ),
       ]
@@ -3120,6 +3122,9 @@ function translateWith(dict, key, params) {
 .fm-set-warn{color:var(--dsw-alias-state-error-primary,#b42318)}
 .fm-set-row.fm-set-row-col{flex-direction:column;align-items:stretch;gap:8px}
 .fm-set-row.fm-set-row-col>.fm-seg{align-self:flex-start;max-width:100%}
+.fm-set-row.fm-set-row-col.fm-set-field-row{gap:7px}
+.fm-set-row.fm-set-row-col.fm-set-field-row>.fm-set-info{flex:none;width:100%;min-width:0}
+.fm-set-row.fm-set-row-col.fm-set-field-row>.fm-input{display:block;width:100%;min-width:0;max-width:none;flex:none}
 .fm-textarea{width:100%;min-height:56px;box-sizing:border-box;resize:vertical;font:inherit;font-size:12px;line-height:1.5}
 .fm-scene-custom-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
 .fm-rule-group{padding:9px 0;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
@@ -3305,7 +3310,12 @@ function translateWith(dict, key, params) {
   background:var(--dsw-alias-bg-layer-2,#fff);border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));
   box-shadow:0 10px 28px rgba(0,0,0,.16);text-align:left;white-space:normal;color:var(--dsw-alias-label-primary,#1f2328);
   animation:fm-pop .18s ease}
-.fm-onboard-title{font-size:13px;font-weight:650;line-height:1.4}
+.fm-onboard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.fm-onboard-title{flex:1;min-width:0;font-size:13px;font-weight:650;line-height:1.4}
+.fm-onboard-close{display:inline-grid;place-items:center;width:23px;height:23px;flex:none;margin:-2px -3px 0 0;padding:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);cursor:pointer;transition:background-color .16s ease,color .16s ease,transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-onboard-close:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06));color:var(--dsw-alias-label-primary,#1f2328);transform:scale(1.06)}
+.fm-onboard-close:active{transform:scale(.92)}
+.fm-onboard-close:focus-visible{outline:2px solid var(--fm-hbtn-accent,var(--fm-accent));outline-offset:1px}
 .fm-onboard-text{margin-top:5px;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-onboard-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
 .fm-onboard-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
@@ -3588,7 +3598,8 @@ function translateWith(dict, key, params) {
 .fm-btn:active:not(:disabled){transform:translateY(0) scale(.97)}
 .fm-input,.fm-select,.fm-textarea{border-radius:10px;transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease}
 .fm-input:focus,.fm-select:focus,.fm-textarea:focus{outline:none;border-color:var(--fm-accent-line);box-shadow:0 0 0 3px var(--fm-accent-soft)}
-.fm-status-card .fm-card-head{margin-bottom:10px}
+.fm-status-card .fm-card-head{margin-bottom:10px;flex-wrap:nowrap}
+.fm-status-card .fm-card-head>div:first-child{min-width:0;flex:1}
 .fm-status-showcase{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:2px;padding:12px 13px;border-radius:12px;
   border:1px solid color-mix(in srgb,var(--fm-accent) 18%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));
   background:linear-gradient(135deg,var(--fm-accent-soft),color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 76%,transparent) 72%)}
@@ -3632,7 +3643,14 @@ function translateWith(dict, key, params) {
 .fm-hbtn-label-in{display:inline-block;white-space:nowrap;animation:fm-hbtn-label-in .36s var(--fm-spring) both}
 .fm-hbtn[data-display="kaomoji"]{padding:0 8px;gap:6px}
 .fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{width:68px;min-width:68px;max-width:68px;flex:none;font-variant-ligatures:none;letter-spacing:.02em}
-.fm-hbtn[data-display="status"] .fm-hbtn-label{min-width:56px}
+.fm-hbtn[data-display="status"] .fm-hbtn-label{display:inline-grid;place-items:center;min-width:0;max-width:none;overflow:visible}
+.fm-hbtn[data-display="status"] .fm-hbtn-label>*{grid-area:1/1}
+.fm-hbtn[data-display="status"] .fm-hbtn-label-text{display:inline-block;animation:none;white-space:nowrap;opacity:1;transform:none;transition:opacity .2s ease .08s,transform .3s var(--fm-spring) .04s}
+.fm-hbtn[data-display="status"] .fm-hbtn-label-text[data-on="false"]{opacity:0;transform:translateY(-3px) scale(.92);transition:opacity .12s ease,transform .22s ease}
+.fm-hbtn[data-display="status"] .fm-hbtn-face-slot{display:inline-flex;align-items:center;justify-content:center;width:0;height:28px;opacity:0;transform:translateY(4px) scale(.72);pointer-events:none;overflow:visible;transition:width .34s var(--fm-spring),opacity .18s ease,transform .34s var(--fm-spring)}
+.fm-hbtn[data-display="status"] .fm-hbtn-face-slot[data-on="true"]{width:58px;opacity:1;transform:none}
+.fm-hbtn[data-display="status"] .fm-hbtn-face{width:56px;min-width:56px;max-width:56px;height:28px;flex:none}
+.fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{width:56px;height:28px}
 .fm-hbtn-chevron{transition:transform .24s var(--fm-spring),opacity .18s ease}
 .fm-hbtn[aria-expanded="true"] .fm-hbtn-chevron{transform:rotate(180deg)}
 .fm-hmenu{width:286px;padding:7px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#fff) 88%,transparent);
@@ -4832,11 +4850,8 @@ function translateWith(dict, key, params) {
 .fm-hist-pager-note{font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e)}
 @keyframes fm-hist-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
 
-/* 状态按钮：文字↔小脸共用固定宽度，避免切换时按钮宽度跳动 */
+/* 状态按钮：文字常态为普通按钮，小脸跳出时中间槽位动态拉长，跳走后收回 */
 .fm-hbtn-face{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;overflow:visible;will-change:transform,opacity}
-.fm-hbtn[data-display="status"] .fm-hbtn-face{width:56px;min-width:56px;max-width:56px;height:28px}
-.fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{width:56px;height:28px}
-.fm-hbtn[data-display="status"] .fm-hbtn-label{width:56px;min-width:56px;max-width:56px;height:28px;flex:none}
 .fm-hbtn-face.is-in{animation:fm-face-in .28s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
 .fm-hbtn-face.is-exit{animation:fm-face-exit-right .38s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
 .fm-hbtn-face.is-exit-left{animation-name:fm-face-exit-left}
@@ -4845,7 +4860,8 @@ function translateWith(dict, key, params) {
 @keyframes fm-face-exit-left{0%{opacity:1;transform:none}35%{opacity:1;transform:translate(-5px,-4px) scale(1.06) rotate(-8deg)}100%{opacity:0;transform:translate(-24px,-2px) scale(.55) rotate(-24deg)}}
 
 /* 状态联动预览：文字常显 → 小脸跳出停留 → 向左右跳走 → 文字渐显 */
-.fm-status-linked-demo{position:relative;display:inline-flex;align-items:center;justify-content:center;width:60px;height:22px}
+.fm-status-linked-demo{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:22px;animation:fm-demo-slot 7.6s cubic-bezier(.2,1.16,.3,1) infinite}
+@keyframes fm-demo-slot{0%,27%{width:36px}33%,47%{width:58px}53%,64%{width:36px}70%,82%{width:58px}88%,100%{width:36px}}
 .fm-status-demo-text{position:absolute;inset:0;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;animation:fm-demo-text 7.6s ease-in-out infinite}
 .fm-status-demo-face{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;display:inline-flex;align-items:center;justify-content:center;opacity:0;animation:fm-demo-face 7.6s cubic-bezier(.2,1.16,.3,1) infinite}
 .fm-status-demo-face .fm-bot-face{width:22px;height:22px}
@@ -4868,13 +4884,20 @@ function translateWith(dict, key, params) {
   90%,100%{opacity:0;transform:translateY(7px) scale(.4)}
 }
 
-/* 小脸液态融化：底部水波由 rAF 的 path 驱动（形状随液面时间流动），渐变湿润感由 CSS 负责 */
-.fm-bot-liquid{filter:drop-shadow(0 2px 4px color-mix(in srgb,currentColor 20%,transparent))}
-.fm-bot-liquid-path{transform-box:fill-box}
-.fm-bot-drip{fill:currentColor;transform-box:fill-box;transform-origin:center;animation:fm-bot-drip 3.2s cubic-bezier(.35,.05,.35,1) infinite}
-.fm-bot-drip-b{animation-delay:.72s}
-.fm-bot-drip-c{animation-delay:1.46s}
-@keyframes fm-bot-drip{0%{opacity:0;transform:translateY(-5px) scaleY(.7)}38%{opacity:.85}72%{opacity:.7;transform:translateY(4px) scaleY(1.1)}100%{opacity:0;transform:translateY(6px) scaleY(.55)}}
+/* 小脸液态：静态双层水波 + CSS 上升/平移过渡，不再逐帧拼 SVG path */
+.fm-bot-liquid-wrap{transform:translateY(102px);opacity:0;pointer-events:none;transition:transform .72s cubic-bezier(.32,.72,.3,1),opacity .36s ease .14s;will-change:transform,opacity}
+.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-wrap{transform:translateY(0);opacity:1;transition:transform .92s cubic-bezier(.24,.84,.3,1),opacity .26s ease}
+.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-flow{will-change:transform}
+.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-flow-front{animation:fm-bot-liquid-flow 6.6s linear infinite}
+.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-flow-back{animation:fm-bot-liquid-flow-rev 9.4s linear infinite}
+.fm-bot-liquid-back{opacity:.42}
+@keyframes fm-bot-liquid-flow{from{transform:translateX(0)}to{transform:translateX(-100px)}}
+@keyframes fm-bot-liquid-flow-rev{from{transform:translateX(-100px)}to{transform:translateX(0)}}
+.fm-bot-face:not([data-variant="header-bar"]) .fm-bot-body-shape{transform-box:fill-box;transform-origin:50% 100%;transition:opacity .5s ease,transform .82s cubic-bezier(.3,.75,.3,1)}
+.fm-bot-face:not([data-variant="header-bar"]) .fm-bot-gloss{transition:opacity .32s ease}
+.fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-body-shape{opacity:0;transform:translateY(8%) scale(.94,.44)}
+.fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-gloss{opacity:0}
+.fm-bot-face[data-shape="outline"][data-liquid-pool="on"] .fm-bot-eye-solid{opacity:0}
 .fm-bot-facedraw{border-radius:32%;transform-origin:50% 60%;animation:fm-facedraw 4.2s ease-in-out infinite}
 @keyframes fm-facedraw{0%,100%{transform:scale(1,1)}45%{transform:scale(1.01,.985)}70%{transform:scale(.995,1.012)}}
 /* 头部小脸（联动按钮中间的长圆角框） */
@@ -4917,53 +4940,30 @@ function translateWith(dict, key, params) {
 @keyframes fm-hdr-gloss-melt{0%{opacity:.35}100%{opacity:0}}
 .fm-bot-face[data-bot-anim="off"][data-variant="header-bar"][data-liquid="on"] .fm-bot-body-shape,
 .fm-bot-face[data-bot-anim="off"][data-variant="header-bar"][data-liquid="on"] .fm-bot-gloss{animation:none;opacity:0}
-.fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{transform-box:fill-box;transform-origin:center;animation:fm-hdr-eye 5.2s ease-in-out infinite}
-.fm-bot-face[data-variant="header-bar"][data-state="writing"] .fm-bot-eye-solid{animation-duration:1.1s}
 .fm-bot-face[data-variant="header-bar"][data-state="success"]{animation:fm-hdr-bounce 1.5s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
-@keyframes fm-hdr-eye{0%,100%{transform:scaleY(1)}46%{transform:scaleY(1)}50%{transform:scaleY(.14)}54%{transform:scaleY(1)}}
 @keyframes fm-hdr-bounce{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-3px) scale(1.05,.96)}60%{transform:translateY(0) scale(.98,1.04)}100%{transform:translateY(0) scale(1)}}
 
-@keyframes fm-hdr-wave-in{0%{opacity:.35;transform:translateY(3px) scale(.94,.9)}100%{opacity:1;transform:none}}
-@keyframes fm-hdr-melt{0%{transform:scale(1,1)}40%{transform:scale(1.04,.76) translateY(3px)}100%{transform:scale(1,1) translateY(1px)}}
-/* 头部液态：水从底部涌起、铺满整个条框，眼睛在水里游动 */
-.fm-hbtn[data-display="status"] .fm-hbtn-face{animation:fm-hdr-wave-in .7s cubic-bezier(.22,.9,.3,1) both}
-.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-face .fm-bot-face[data-variant="header-bar"]{animation:fm-hdr-melt .8s cubic-bezier(.3,.7,.3,1) both}
-
-/* 状态按钮背景被水填满：与头部水波同步的“融化 → 铺满” */
-.fm-hbtn{position:relative;overflow:hidden;isolation:isolate}
+/* 头部液态：整条按钮从底部化水涌满圆角框（两层旋转水波只动 transform，退场淡出） */
+.fm-hbtn{position:relative;overflow:visible;isolation:isolate}
 .fm-hbtn>*:not(.fm-hbtn-liquid){position:relative;z-index:1}
-.fm-hbtn-liquid{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .35s ease}
+.fm-hbtn-liquid{display:none;position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .26s ease}
 .fm-hbtn[data-display="status"] .fm-hbtn-liquid{display:block}
 .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-liquid{opacity:1}
-.fm-hbtn[data-display="status"] .fm-hbtn-liquid-drop{display:block}
-.fm-hbtn-liquid-drop{display:none;position:absolute;width:6px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--fm-hbtn-accent) 62%,transparent);opacity:0;pointer-events:none}
-.fm-hbtn-liquid-drop-a{left:38%;bottom:1px;animation:fm-hbtn-drop .9s ease-in .05s both}
-.fm-hbtn-liquid-drop-b{left:54%;bottom:1px;animation:fm-hbtn-drop .9s ease-in .28s both}
-@keyframes fm-hbtn-drop{0%{opacity:0;transform:translateY(-16px) scale(.5)}30%{opacity:.9}55%{opacity:.85;transform:translateY(1px) scale(1.1,.75)}100%{opacity:0;transform:translateY(4px) scale(1.4,.3)}}
-.fm-hbtn-liquid .fm-hbtn-liquid-drop-a,.fm-hbtn-liquid .fm-hbtn-liquid-drop-b{display:none}
-.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-liquid-drop{display:block}
-/* 融化：先有一点高光定位，随后整条水膜从底部涌满按钮，再像水面一样缓缓起伏 */
-.fm-hbtn[data-liquid-fill="true"]::after{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--fm-hbtn-accent) 84%,#fff),color-mix(in srgb,var(--fm-hbtn-accent) 76%,transparent) 55%,color-mix(in srgb,var(--fm-hbtn-accent) 88%,transparent));
-  transform-origin:center bottom;animation:fm-hbtn-fill .85s cubic-bezier(.22,.9,.3,1) both,fm-hbtn-water 4.8s ease-in-out .85s infinite;opacity:.95}
+.fm-hbtn-wave{position:absolute;left:50%;top:50%;width:240%;aspect-ratio:1;border-radius:46% 54% 52% 48%/48% 44% 56% 52%;translate:-50% -50%;scale:1.24;rotate:0deg;opacity:.55;background:linear-gradient(155deg,color-mix(in srgb,var(--fm-hbtn-accent) 72%,#fff) 0%,var(--fm-hbtn-accent) 48%,color-mix(in srgb,var(--fm-hbtn-accent) 84%,#000) 100%);transform-origin:50% 50%}
+.fm-hbtn-wave-a{background:color-mix(in srgb,var(--fm-hbtn-accent) 80%,#fff);opacity:.5}
+.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-wave-a{animation:fm-hbtn-wave-rise .86s cubic-bezier(.24,.84,.3,1) both,fm-hbtn-wave-spin 9s linear .86s infinite}
+.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-wave-b{animation:fm-hbtn-wave-rise .96s cubic-bezier(.24,.84,.3,1) .04s both,fm-hbtn-wave-spin-rev 6.4s linear .96s infinite}
+@keyframes fm-hbtn-wave-rise{from{translate:-50% 86%;scale:1.02}to{translate:-50% -50%;scale:1.24}}
+@keyframes fm-hbtn-wave-spin{from{rotate:0deg}to{rotate:360deg}}
+@keyframes fm-hbtn-wave-spin-rev{from{rotate:0deg}to{rotate:-360deg}}
 .fm-hbtn[data-liquid-fill="true"]{color:#fff;border-color:transparent}
 .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-label,.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-chevron{color:#fff}
 .fm-hbtn[data-liquid-fill="true"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:#fff}
-@keyframes fm-hbtn-fill{0%{clip-path:inset(100% 8% 0 8% round 12px);opacity:.2}55%{clip-path:inset(28% 0 0 0 round 12px);opacity:.95}100%{clip-path:inset(0 0 0 0 round 12px);opacity:.95}}
-@keyframes fm-hbtn-water{0%,100%{filter:brightness(1) saturate(1);transform:scaleY(1)}50%{filter:brightness(1.08) saturate(1.12);transform:scaleY(1.02) translateY(-.4px)}}
 .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-dot{opacity:0;transform:scale(.4);transition:opacity .3s ease,transform .3s ease}
 
-/* 状态联动预览 pill：与真实按钮一致的长圆角框，可演示液态铺满 */
-.fm-status-preview-pill{position:relative;overflow:hidden;isolation:isolate}
-.fm-status-preview-pill>*:not(.fm-hbtn-liquid){position:relative;z-index:1}
-.fm-status-preview-pill .fm-hbtn-liquid{position:absolute;inset:0;z-index:0;pointer-events:none;display:none}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-hbtn-liquid{display:block;opacity:1;background:linear-gradient(180deg,color-mix(in srgb,var(--fm-accent) 84%,#fff),color-mix(in srgb,var(--fm-accent) 76%,transparent) 55%,color-mix(in srgb,var(--fm-accent) 88%,transparent));animation:fm-status-fill .95s cubic-bezier(.22,.9,.3,1) both}
-.fm-status-preview-pill[data-liquid-fill="true"]{border-color:transparent;color:#fff}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-status-preview-label,.fm-status-preview-pill[data-liquid-fill="true"] .fm-icon{color:#fff}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-icon{opacity:.85}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:#fff}
-@keyframes fm-status-fill{0%{clip-path:inset(100% 6% 0 6% round 10px);opacity:.25}55%{clip-path:inset(28% 0 0 0 round 10px);opacity:.95}100%{clip-path:inset(0 0 0 0 round 10px);opacity:.95}}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-hbtn-dot{opacity:0}
+/* 状态联动预览 pill：文字常显，小脸跳出时中间槽位动态拉长，跳走后收回 */
+.fm-status-preview-pill{position:relative;overflow:visible;isolation:isolate}
+.fm-status-preview-pill>*{position:relative;z-index:1}
 .fm-status-preview-pill .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
 .fm-status-preview-pill .fm-bot-face[data-variant="header-bar"] .fm-bot-body-shape{fill:var(--fm-face-color,var(--fm-accent))}
 .fm-status-demo-face .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
@@ -5023,14 +5023,19 @@ function translateWith(dict, key, params) {
 @media (prefers-reduced-motion:reduce){.fm-drift-layer{display:none}}
 
 /* 状态联动演示在减少动效时保留静态文字 */
+.fm-root[data-motion="reduced"] .fm-status-linked-demo{animation:none;width:36px}
 .fm-root[data-motion="reduced"] .fm-status-demo-text{animation:none;opacity:1;transform:none;filter:none}
 .fm-root[data-motion="reduced"] .fm-status-demo-face{display:none}
 .fm-root[data-motion="reduced"] .fm-hbtn-face.is-in,.fm-root[data-motion="reduced"] .fm-hbtn-face.is-exit{animation:none!important}
-.fm-root[data-motion="reduced"] .fm-bot-drip,.fm-root[data-motion="reduced"] .fm-bot-facedraw,.fm-root[data-motion="reduced"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{animation:none!important}
-.fm-root[data-motion="reduced"] .fm-hbtn-liquid,.fm-root[data-motion="reduced"] .fm-hbtn-liquid-drop{display:none!important}
-.fm-root[data-motion="reduced"] .fm-hbtn[data-liquid-fill="true"]::after{animation:none!important;clip-path:inset(0 0 0 0 round 12px)}
-.fm-root[data-motion-cards="off"] .fm-hbtn[data-liquid-fill="true"]::after,.fm-root[data-motion-cards="off"] .fm-status-preview-pill[data-liquid-fill="true"] .fm-hbtn-liquid,
-.fm-root[data-motion-cards="off"] .fm-bot-drip,.fm-root[data-motion-cards="off"] .fm-drift-bot{animation:none!important}
+.fm-root[data-motion="reduced"] .fm-hbtn-face-slot,.fm-root[data-motion="reduced"] .fm-hbtn-label-text{transition:none!important}
+.fm-root[data-motion="reduced"] .fm-bot-liquid-flow,.fm-root[data-motion="reduced"] .fm-bot-facedraw{animation:none!important}
+.fm-root[data-motion="reduced"] .fm-bot-liquid-wrap{transition:none!important}
+.fm-root[data-motion="reduced"] .fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-body-shape{transform:none}
+.fm-root[data-motion="reduced"] .fm-hbtn-liquid{display:none!important}
+.fm-root[data-motion-cards="off"] .fm-hbtn-wave,.fm-root[data-motion-cards="off"] .fm-bot-liquid-flow,.fm-root[data-motion-cards="off"] .fm-bot-liquid-wrap,
+.fm-root[data-motion-cards="off"] .fm-drift-bot{animation:none!important}
+.fm-root[data-motion-cards="off"] .fm-hbtn-wave{translate:-50% -50%;scale:1.24;rotate:0deg}
+.fm-root[data-motion-cards="off"] .fm-bot-liquid-wrap{transition:none!important}
 
 /* 设置页：小脸定制独占整栏，内部控件双列铺开 */
 .fm-bot-studio-card{margin-bottom:12px}
@@ -7173,7 +7178,6 @@ function translateWith(dict, key, params) {
       const flashTimerRef = useRef(null)
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
-      const [stageTick, setStageTick] = useState(0)
       const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       useEffect(() => {
@@ -7191,7 +7195,6 @@ function translateWith(dict, key, params) {
       }, [])
       const previewStageState = (next) => {
         setStageState(next === 'writing' || next === 'success' ? next : 'idle')
-        setStageTick((value) => value + 1)
         if (stageTimerRef.current !== null) {
           clearTimeout(stageTimerRef.current)
           stageTimerRef.current = null
@@ -7343,7 +7346,7 @@ function translateWith(dict, key, params) {
       },
       override
         ? h('span', { className: 'fm-bot-option-face', 'aria-hidden': 'true' },
-          h(BotFace, { state: 'idle', size: 24, variant: 'inline', appearance: override, follow: false }),
+          h(BotFace, { state: 'idle', size: 24, variant: 'inline', appearance: { ...(override ?? {}), animate: false, liquid: false }, follow: false }),
         )
         : null,
       h('span', null, t(labelKey)),
@@ -7974,7 +7977,7 @@ function translateWith(dict, key, params) {
               size: 22,
               variant: 'header-bar',
               follow: false,
-              appearance: { liquid: botPrefs.liquid === true, color: globalBotColor },
+              appearance: { liquid: false, animate: false, color: globalBotColor },
             })),
             )
           : t('tab.memory'))
@@ -8023,13 +8026,9 @@ function translateWith(dict, key, params) {
             h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
               h('span', {
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
-                'data-liquid-fill': globalStatusDisplay === 'status' && botPrefs.liquid === true ? 'true' : 'false',
+                'data-liquid-fill': 'false',
                 'data-botcolor': globalStatusDisplay === 'status' ? globalBotColor : undefined,
               },
-                h('span', { className: 'fm-hbtn-liquid', 'aria-hidden': 'true' },
-                  h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-a' }),
-                  h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-b' }),
-                ),
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
                   h('span', {
@@ -8079,12 +8078,8 @@ function translateWith(dict, key, params) {
                   className: 'fm-bot-stage-face',
                   'aria-label': t('settings.botStagePoke'),
                   disabled: botPrefs.animate === false || botPrefs.poke === false,
-                  onClick: (event) => {
-                    const face = event.currentTarget.querySelector('.fm-bot-face')
-                    if (face) face.dispatchEvent(new Event('pointerdown', { bubbles: true }))
-                  },
                 },
-                  h(BotFace, { key: `stage-${stageState}-${stageTick}`, state: stageState, size: 96, variant: 'preview' }),
+                  h(BotFace, { state: stageState, size: 96, variant: 'preview' }),
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
@@ -8114,7 +8109,7 @@ function translateWith(dict, key, params) {
                       'aria-label': t('settings.botStagePreviewState', { state: t(labelKey) }),
                       title: t(labelKey),
                       onClick: () => previewStageState(state),
-                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { liquid: false } }))),
+                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { liquid: false, animate: false } }))),
                   ),
                 ),
               ),
@@ -8275,7 +8270,14 @@ function translateWith(dict, key, params) {
         : null
       const embeddingMode = ['auto', 'ollama', 'openai', 'off'].includes(status.embeddingMode) ? status.embeddingMode : 'auto'
       const rerankMode = ['off', 'openai', 'dashscope'].includes(status.rerankMode) ? status.rerankMode : 'off'
-      const textSettingRow = (key, label, hint, value, placeholder, type = 'text') => row(key, label, hint, h('input', {
+      const fieldSettingRow = (key, label, hint, control) => h('div', { className: 'fm-set-row fm-set-row-col fm-set-field-row', key },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, label),
+          hint ? h('div', { className: 'fm-set-hint' }, hint) : null,
+        ),
+        control,
+      )
+      const textSettingRow = (key, label, hint, value, placeholder, type = 'text') => fieldSettingRow(key, label, hint, h('input', {
         key: `${key}-${value ?? ''}`,
         type,
         className: 'fm-input fm-retrieval-input',
@@ -8290,7 +8292,7 @@ function translateWith(dict, key, params) {
           if (next !== (value ?? '')) saveSettings({ [key]: next })
         },
       }))
-      const secretSettingRow = (key, isSet, label, hint, placeholder) => row(key, label, hint, h('input', {
+      const secretSettingRow = (key, isSet, label, hint, placeholder) => fieldSettingRow(key, label, hint, h('input', {
         key: `${key}-${isSet ? 'set' : 'empty'}`,
         type: 'password',
         autoComplete: 'off',
@@ -12121,6 +12123,7 @@ function translateWith(dict, key, params) {
       const Portal = usePortalHook()
       const anchorRef = useRef(null)
       const menuRef = useRef(null)
+      const popupRef = useRef(null)
       const inputRef = useRef(null)
       const menuTimer = useRef(null)
       const writeTimer = useRef(null)
@@ -12497,6 +12500,26 @@ function translateWith(dict, key, params) {
         requestProjectIntent(sessionCwd, 'settings')
         if (typeof open === 'function') open()
       }
+      // 引导气泡：点击外部或按 Esc 也关闭；按钮在 pointerdown 就立即关闭，避免宿主拦截 click 导致“关不掉”。
+      useEffect(() => {
+        if (!guideOpen || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onDown = (event) => {
+          const target = event?.target
+          if (anchorRef.current?.contains?.(target) || popupRef.current?.contains?.(target)) return
+          dismiss()
+        }
+        const onKey = (event) => {
+          if (event?.key !== 'Escape') return
+          event.preventDefault?.()
+          dismiss()
+        }
+        document.addEventListener('pointerdown', onDown, true)
+        document.addEventListener('keydown', onKey, true)
+        return () => {
+          document.removeEventListener('pointerdown', onDown, true)
+          document.removeEventListener('keydown', onKey, true)
+        }
+      }, [guideOpen, sessionCwd])
 
       let dotState = 'empty'
       if (status.phase === 'ready') {
@@ -12675,16 +12698,33 @@ function translateWith(dict, key, params) {
 
       const popup = guideOpen
         ? h('div', {
+          ref: popupRef,
           className: 'fm-onboard',
           role: 'dialog',
           'aria-label': tr('onboard.title'),
           style: Portal !== null ? { position: 'fixed', top: `${portalPos?.top ?? 64}px`, right: `${portalPos?.right ?? 24}px`, zIndex: 1200 } : undefined,
+          onPointerDown: (event) => { event?.stopPropagation?.() },
         },
-        h('div', { className: 'fm-onboard-title' }, tr('onboard.title')),
+        h('div', { className: 'fm-onboard-head' },
+          h('div', { className: 'fm-onboard-title' }, tr('onboard.title')),
+          h('button', {
+            type: 'button',
+            className: 'fm-onboard-close',
+            'aria-label': tr('onboard.dismiss'),
+            title: tr('onboard.dismiss'),
+            onPointerDown: (event) => { event?.stopPropagation?.(); dismiss() },
+            onClick: dismiss,
+          }, h(Icon, { name: 'close', size: 12 })),
+        ),
         h('div', { className: 'fm-onboard-text' }, tr('onboard.text')),
         h('div', { className: 'fm-onboard-actions' },
           h('button', { type: 'button', className: 'fm-btn', onClick: goSettings }, tr('onboard.goSettings')),
-          h('button', { type: 'button', className: 'fm-btn ghost', onClick: dismiss }, tr('onboard.dismiss')),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost',
+            onPointerDown: (event) => { event?.stopPropagation?.(); dismiss() },
+            onClick: dismiss,
+          }, tr('onboard.dismiss')),
         ),
         )
         : null
@@ -12699,6 +12739,7 @@ function translateWith(dict, key, params) {
           'data-display': statusDisplay,
           'data-phase': buttonPhase,
           'data-label': buttonLabel,
+          'data-face-on': hasBotFace ? 'true' : 'false',
           'data-link-exit': linkExiting ? linkSide : 'none',
           'data-liquid-fill': statusDisplay === 'status' && hasBotFace && headerLiquid ? 'true' : 'false',
           'data-botcolor': statusDisplay === 'status' ? headerBotColor : undefined,
@@ -12706,14 +12747,28 @@ function translateWith(dict, key, params) {
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),
         h('span', { className: 'fm-hbtn-label' },
-          buttonFace !== null
-            ? buttonFace
-            : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel),
+          statusDisplay === 'status'
+            ? [
+              h('span', {
+                key: 'status-text',
+                className: 'fm-hbtn-label-in fm-hbtn-label-text',
+                'data-on': hasBotFace ? 'false' : 'true',
+                'aria-hidden': hasBotFace ? 'true' : undefined,
+              }, tr('tab.memory')),
+              h('span', {
+                key: 'status-face-slot',
+                className: 'fm-hbtn-face-slot',
+                'data-on': hasBotFace ? 'true' : 'false',
+              }, buttonFace),
+            ]
+            : (buttonFace !== null
+              ? buttonFace
+              : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel)),
         ),
         h('span', { className: 'fm-hbtn-chevron', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
         h('span', { className: 'fm-hbtn-liquid', 'aria-hidden': 'true' },
-          h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-a' }),
-          h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-b' }),
+          h('i', { className: 'fm-hbtn-wave fm-hbtn-wave-a' }),
+          h('i', { className: 'fm-hbtn-wave fm-hbtn-wave-b' }),
         ),
         ),
         Portal !== null && popup !== null ? h(Portal, null, popup) : popup,

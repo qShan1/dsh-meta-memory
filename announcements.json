@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.21",
+      "date": "2026-12-25",
+      "version": "1.2.21",
+      "title": {
+        "zh": "元记忆 1.2.21 已发布",
+        "en": "Meta Memory 1.2.21 released"
+      },
+      "body": {
+        "zh": "界面回归修复：修复全局设置「检索增强」中 Ollama 地址、Embedding 模型等输入项被挤成竖排的问题；引导气泡新增关闭按钮并支持点击外部或 Esc 关闭；状态联动按钮恢复文字常态，只在空闲小脸跳出或写入/成功/失败时动态拉长，小脸向左右跳走后收回；液态效果改为静态波浪 + CSS 贴底融化流动，小脸共用单帧调度器、预览与背景改为静态脸，显著减少掉帧；修复点击左右眨眼错位与两边同时眨、打开菜单右眼半闭的问题；设置页底部三张状态预览点击不再闪动并可自动回落。",
+        "en": "UI regression fixes: long input rows in Global Settings > Retrieval no longer collapse into vertical text; the onboarding bubble gets an explicit close button plus outside-click and Esc dismissal; the status-linked button shows text by default and only expands into a rounded bar when a face periodically hops in or during writing/success/failure, then retracts after the face hops away; the liquid effect now uses static wave paths with CSS bottom-up melt/flow, shared rAF scheduling, and static previews/background faces for smoother performance; left/right click winks now map to the correct eye without conflicts or a half-closed right eye after opening the menu; the three state previews no longer remount or flicker when clicked and return to idle automatically."
+      }
+    },
+    {
       "id": "1.2.20",
       "date": "2026-12-25",
       "version": "1.2.20",

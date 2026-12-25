@@ -46,7 +46,6 @@
       const flashTimerRef = useRef(null)
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
-      const [stageTick, setStageTick] = useState(0)
       const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       useEffect(() => {
@@ -64,7 +63,6 @@
       }, [])
       const previewStageState = (next) => {
         setStageState(next === 'writing' || next === 'success' ? next : 'idle')
-        setStageTick((value) => value + 1)
         if (stageTimerRef.current !== null) {
           clearTimeout(stageTimerRef.current)
           stageTimerRef.current = null
@@ -216,7 +214,7 @@
       },
       override
         ? h('span', { className: 'fm-bot-option-face', 'aria-hidden': 'true' },
-          h(BotFace, { state: 'idle', size: 24, variant: 'inline', appearance: override, follow: false }),
+          h(BotFace, { state: 'idle', size: 24, variant: 'inline', appearance: { ...(override ?? {}), animate: false, liquid: false }, follow: false }),
         )
         : null,
       h('span', null, t(labelKey)),
@@ -847,7 +845,7 @@
               size: 22,
               variant: 'header-bar',
               follow: false,
-              appearance: { liquid: botPrefs.liquid === true, color: globalBotColor },
+              appearance: { liquid: false, animate: false, color: globalBotColor },
             })),
             )
           : t('tab.memory'))
@@ -896,13 +894,9 @@
             h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
               h('span', {
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
-                'data-liquid-fill': globalStatusDisplay === 'status' && botPrefs.liquid === true ? 'true' : 'false',
+                'data-liquid-fill': 'false',
                 'data-botcolor': globalStatusDisplay === 'status' ? globalBotColor : undefined,
               },
-                h('span', { className: 'fm-hbtn-liquid', 'aria-hidden': 'true' },
-                  h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-a' }),
-                  h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-b' }),
-                ),
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
                   h('span', {
@@ -952,12 +946,8 @@
                   className: 'fm-bot-stage-face',
                   'aria-label': t('settings.botStagePoke'),
                   disabled: botPrefs.animate === false || botPrefs.poke === false,
-                  onClick: (event) => {
-                    const face = event.currentTarget.querySelector('.fm-bot-face')
-                    if (face) face.dispatchEvent(new Event('pointerdown', { bubbles: true }))
-                  },
                 },
-                  h(BotFace, { key: `stage-${stageState}-${stageTick}`, state: stageState, size: 96, variant: 'preview' }),
+                  h(BotFace, { state: stageState, size: 96, variant: 'preview' }),
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
@@ -987,7 +977,7 @@
                       'aria-label': t('settings.botStagePreviewState', { state: t(labelKey) }),
                       title: t(labelKey),
                       onClick: () => previewStageState(state),
-                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { liquid: false } }))),
+                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { liquid: false, animate: false } }))),
                   ),
                 ),
               ),
@@ -1148,7 +1138,14 @@
         : null
       const embeddingMode = ['auto', 'ollama', 'openai', 'off'].includes(status.embeddingMode) ? status.embeddingMode : 'auto'
       const rerankMode = ['off', 'openai', 'dashscope'].includes(status.rerankMode) ? status.rerankMode : 'off'
-      const textSettingRow = (key, label, hint, value, placeholder, type = 'text') => row(key, label, hint, h('input', {
+      const fieldSettingRow = (key, label, hint, control) => h('div', { className: 'fm-set-row fm-set-row-col fm-set-field-row', key },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, label),
+          hint ? h('div', { className: 'fm-set-hint' }, hint) : null,
+        ),
+        control,
+      )
+      const textSettingRow = (key, label, hint, value, placeholder, type = 'text') => fieldSettingRow(key, label, hint, h('input', {
         key: `${key}-${value ?? ''}`,
         type,
         className: 'fm-input fm-retrieval-input',
@@ -1163,7 +1160,7 @@
           if (next !== (value ?? '')) saveSettings({ [key]: next })
         },
       }))
-      const secretSettingRow = (key, isSet, label, hint, placeholder) => row(key, label, hint, h('input', {
+      const secretSettingRow = (key, isSet, label, hint, placeholder) => fieldSettingRow(key, label, hint, h('input', {
         key: `${key}-${isSet ? 'set' : 'empty'}`,
         type: 'password',
         autoComplete: 'off',

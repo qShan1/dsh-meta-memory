@@ -265,6 +265,9 @@
 .fm-set-warn{color:var(--dsw-alias-state-error-primary,#b42318)}
 .fm-set-row.fm-set-row-col{flex-direction:column;align-items:stretch;gap:8px}
 .fm-set-row.fm-set-row-col>.fm-seg{align-self:flex-start;max-width:100%}
+.fm-set-row.fm-set-row-col.fm-set-field-row{gap:7px}
+.fm-set-row.fm-set-row-col.fm-set-field-row>.fm-set-info{flex:none;width:100%;min-width:0}
+.fm-set-row.fm-set-row-col.fm-set-field-row>.fm-input{display:block;width:100%;min-width:0;max-width:none;flex:none}
 .fm-textarea{width:100%;min-height:56px;box-sizing:border-box;resize:vertical;font:inherit;font-size:12px;line-height:1.5}
 .fm-scene-custom-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
 .fm-rule-group{padding:9px 0;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
@@ -450,7 +453,12 @@
   background:var(--dsw-alias-bg-layer-2,#fff);border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));
   box-shadow:0 10px 28px rgba(0,0,0,.16);text-align:left;white-space:normal;color:var(--dsw-alias-label-primary,#1f2328);
   animation:fm-pop .18s ease}
-.fm-onboard-title{font-size:13px;font-weight:650;line-height:1.4}
+.fm-onboard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.fm-onboard-title{flex:1;min-width:0;font-size:13px;font-weight:650;line-height:1.4}
+.fm-onboard-close{display:inline-grid;place-items:center;width:23px;height:23px;flex:none;margin:-2px -3px 0 0;padding:0;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);cursor:pointer;transition:background-color .16s ease,color .16s ease,transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-onboard-close:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06));color:var(--dsw-alias-label-primary,#1f2328);transform:scale(1.06)}
+.fm-onboard-close:active{transform:scale(.92)}
+.fm-onboard-close:focus-visible{outline:2px solid var(--fm-hbtn-accent,var(--fm-accent));outline-offset:1px}
 .fm-onboard-text{margin-top:5px;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-onboard-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
 .fm-onboard-actions .fm-btn{min-height:28px;padding:0 10px;font-size:12px}
@@ -733,7 +741,8 @@
 .fm-btn:active:not(:disabled){transform:translateY(0) scale(.97)}
 .fm-input,.fm-select,.fm-textarea{border-radius:10px;transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease}
 .fm-input:focus,.fm-select:focus,.fm-textarea:focus{outline:none;border-color:var(--fm-accent-line);box-shadow:0 0 0 3px var(--fm-accent-soft)}
-.fm-status-card .fm-card-head{margin-bottom:10px}
+.fm-status-card .fm-card-head{margin-bottom:10px;flex-wrap:nowrap}
+.fm-status-card .fm-card-head>div:first-child{min-width:0;flex:1}
 .fm-status-showcase{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:2px;padding:12px 13px;border-radius:12px;
   border:1px solid color-mix(in srgb,var(--fm-accent) 18%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));
   background:linear-gradient(135deg,var(--fm-accent-soft),color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 76%,transparent) 72%)}
@@ -777,7 +786,14 @@
 .fm-hbtn-label-in{display:inline-block;white-space:nowrap;animation:fm-hbtn-label-in .36s var(--fm-spring) both}
 .fm-hbtn[data-display="kaomoji"]{padding:0 8px;gap:6px}
 .fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{width:68px;min-width:68px;max-width:68px;flex:none;font-variant-ligatures:none;letter-spacing:.02em}
-.fm-hbtn[data-display="status"] .fm-hbtn-label{min-width:56px}
+.fm-hbtn[data-display="status"] .fm-hbtn-label{display:inline-grid;place-items:center;min-width:0;max-width:none;overflow:visible}
+.fm-hbtn[data-display="status"] .fm-hbtn-label>*{grid-area:1/1}
+.fm-hbtn[data-display="status"] .fm-hbtn-label-text{display:inline-block;animation:none;white-space:nowrap;opacity:1;transform:none;transition:opacity .2s ease .08s,transform .3s var(--fm-spring) .04s}
+.fm-hbtn[data-display="status"] .fm-hbtn-label-text[data-on="false"]{opacity:0;transform:translateY(-3px) scale(.92);transition:opacity .12s ease,transform .22s ease}
+.fm-hbtn[data-display="status"] .fm-hbtn-face-slot{display:inline-flex;align-items:center;justify-content:center;width:0;height:28px;opacity:0;transform:translateY(4px) scale(.72);pointer-events:none;overflow:visible;transition:width .34s var(--fm-spring),opacity .18s ease,transform .34s var(--fm-spring)}
+.fm-hbtn[data-display="status"] .fm-hbtn-face-slot[data-on="true"]{width:58px;opacity:1;transform:none}
+.fm-hbtn[data-display="status"] .fm-hbtn-face{width:56px;min-width:56px;max-width:56px;height:28px;flex:none}
+.fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{width:56px;height:28px}
 .fm-hbtn-chevron{transition:transform .24s var(--fm-spring),opacity .18s ease}
 .fm-hbtn[aria-expanded="true"] .fm-hbtn-chevron{transform:rotate(180deg)}
 .fm-hmenu{width:286px;padding:7px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#fff) 88%,transparent);
@@ -1977,11 +1993,8 @@
 .fm-hist-pager-note{font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e)}
 @keyframes fm-hist-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
 
-/* 状态按钮：文字↔小脸共用固定宽度，避免切换时按钮宽度跳动 */
+/* 状态按钮：文字常态为普通按钮，小脸跳出时中间槽位动态拉长，跳走后收回 */
 .fm-hbtn-face{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;overflow:visible;will-change:transform,opacity}
-.fm-hbtn[data-display="status"] .fm-hbtn-face{width:56px;min-width:56px;max-width:56px;height:28px}
-.fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{width:56px;height:28px}
-.fm-hbtn[data-display="status"] .fm-hbtn-label{width:56px;min-width:56px;max-width:56px;height:28px;flex:none}
 .fm-hbtn-face.is-in{animation:fm-face-in .28s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
 .fm-hbtn-face.is-exit{animation:fm-face-exit-right .38s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
 .fm-hbtn-face.is-exit-left{animation-name:fm-face-exit-left}
@@ -1990,7 +2003,8 @@
 @keyframes fm-face-exit-left{0%{opacity:1;transform:none}35%{opacity:1;transform:translate(-5px,-4px) scale(1.06) rotate(-8deg)}100%{opacity:0;transform:translate(-24px,-2px) scale(.55) rotate(-24deg)}}
 
 /* 状态联动预览：文字常显 → 小脸跳出停留 → 向左右跳走 → 文字渐显 */
-.fm-status-linked-demo{position:relative;display:inline-flex;align-items:center;justify-content:center;width:60px;height:22px}
+.fm-status-linked-demo{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:22px;animation:fm-demo-slot 7.6s cubic-bezier(.2,1.16,.3,1) infinite}
+@keyframes fm-demo-slot{0%,27%{width:36px}33%,47%{width:58px}53%,64%{width:36px}70%,82%{width:58px}88%,100%{width:36px}}
 .fm-status-demo-text{position:absolute;inset:0;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;animation:fm-demo-text 7.6s ease-in-out infinite}
 .fm-status-demo-face{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;display:inline-flex;align-items:center;justify-content:center;opacity:0;animation:fm-demo-face 7.6s cubic-bezier(.2,1.16,.3,1) infinite}
 .fm-status-demo-face .fm-bot-face{width:22px;height:22px}
@@ -2013,13 +2027,20 @@
   90%,100%{opacity:0;transform:translateY(7px) scale(.4)}
 }
 
-/* 小脸液态融化：底部水波由 rAF 的 path 驱动（形状随液面时间流动），渐变湿润感由 CSS 负责 */
-.fm-bot-liquid{filter:drop-shadow(0 2px 4px color-mix(in srgb,currentColor 20%,transparent))}
-.fm-bot-liquid-path{transform-box:fill-box}
-.fm-bot-drip{fill:currentColor;transform-box:fill-box;transform-origin:center;animation:fm-bot-drip 3.2s cubic-bezier(.35,.05,.35,1) infinite}
-.fm-bot-drip-b{animation-delay:.72s}
-.fm-bot-drip-c{animation-delay:1.46s}
-@keyframes fm-bot-drip{0%{opacity:0;transform:translateY(-5px) scaleY(.7)}38%{opacity:.85}72%{opacity:.7;transform:translateY(4px) scaleY(1.1)}100%{opacity:0;transform:translateY(6px) scaleY(.55)}}
+/* 小脸液态：静态双层水波 + CSS 上升/平移过渡，不再逐帧拼 SVG path */
+.fm-bot-liquid-wrap{transform:translateY(102px);opacity:0;pointer-events:none;transition:transform .72s cubic-bezier(.32,.72,.3,1),opacity .36s ease .14s;will-change:transform,opacity}
+.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-wrap{transform:translateY(0);opacity:1;transition:transform .92s cubic-bezier(.24,.84,.3,1),opacity .26s ease}
+.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-flow{will-change:transform}
+.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-flow-front{animation:fm-bot-liquid-flow 6.6s linear infinite}
+.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-flow-back{animation:fm-bot-liquid-flow-rev 9.4s linear infinite}
+.fm-bot-liquid-back{opacity:.42}
+@keyframes fm-bot-liquid-flow{from{transform:translateX(0)}to{transform:translateX(-100px)}}
+@keyframes fm-bot-liquid-flow-rev{from{transform:translateX(-100px)}to{transform:translateX(0)}}
+.fm-bot-face:not([data-variant="header-bar"]) .fm-bot-body-shape{transform-box:fill-box;transform-origin:50% 100%;transition:opacity .5s ease,transform .82s cubic-bezier(.3,.75,.3,1)}
+.fm-bot-face:not([data-variant="header-bar"]) .fm-bot-gloss{transition:opacity .32s ease}
+.fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-body-shape{opacity:0;transform:translateY(8%) scale(.94,.44)}
+.fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-gloss{opacity:0}
+.fm-bot-face[data-shape="outline"][data-liquid-pool="on"] .fm-bot-eye-solid{opacity:0}
 .fm-bot-facedraw{border-radius:32%;transform-origin:50% 60%;animation:fm-facedraw 4.2s ease-in-out infinite}
 @keyframes fm-facedraw{0%,100%{transform:scale(1,1)}45%{transform:scale(1.01,.985)}70%{transform:scale(.995,1.012)}}
 /* 头部小脸（联动按钮中间的长圆角框） */
@@ -2062,53 +2083,30 @@
 @keyframes fm-hdr-gloss-melt{0%{opacity:.35}100%{opacity:0}}
 .fm-bot-face[data-bot-anim="off"][data-variant="header-bar"][data-liquid="on"] .fm-bot-body-shape,
 .fm-bot-face[data-bot-anim="off"][data-variant="header-bar"][data-liquid="on"] .fm-bot-gloss{animation:none;opacity:0}
-.fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{transform-box:fill-box;transform-origin:center;animation:fm-hdr-eye 5.2s ease-in-out infinite}
-.fm-bot-face[data-variant="header-bar"][data-state="writing"] .fm-bot-eye-solid{animation-duration:1.1s}
 .fm-bot-face[data-variant="header-bar"][data-state="success"]{animation:fm-hdr-bounce 1.5s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
-@keyframes fm-hdr-eye{0%,100%{transform:scaleY(1)}46%{transform:scaleY(1)}50%{transform:scaleY(.14)}54%{transform:scaleY(1)}}
 @keyframes fm-hdr-bounce{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-3px) scale(1.05,.96)}60%{transform:translateY(0) scale(.98,1.04)}100%{transform:translateY(0) scale(1)}}
 
-@keyframes fm-hdr-wave-in{0%{opacity:.35;transform:translateY(3px) scale(.94,.9)}100%{opacity:1;transform:none}}
-@keyframes fm-hdr-melt{0%{transform:scale(1,1)}40%{transform:scale(1.04,.76) translateY(3px)}100%{transform:scale(1,1) translateY(1px)}}
-/* 头部液态：水从底部涌起、铺满整个条框，眼睛在水里游动 */
-.fm-hbtn[data-display="status"] .fm-hbtn-face{animation:fm-hdr-wave-in .7s cubic-bezier(.22,.9,.3,1) both}
-.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-face .fm-bot-face[data-variant="header-bar"]{animation:fm-hdr-melt .8s cubic-bezier(.3,.7,.3,1) both}
-
-/* 状态按钮背景被水填满：与头部水波同步的“融化 → 铺满” */
-.fm-hbtn{position:relative;overflow:hidden;isolation:isolate}
+/* 头部液态：整条按钮从底部化水涌满圆角框（两层旋转水波只动 transform，退场淡出） */
+.fm-hbtn{position:relative;overflow:visible;isolation:isolate}
 .fm-hbtn>*:not(.fm-hbtn-liquid){position:relative;z-index:1}
-.fm-hbtn-liquid{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .35s ease}
+.fm-hbtn-liquid{display:none;position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .26s ease}
 .fm-hbtn[data-display="status"] .fm-hbtn-liquid{display:block}
 .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-liquid{opacity:1}
-.fm-hbtn[data-display="status"] .fm-hbtn-liquid-drop{display:block}
-.fm-hbtn-liquid-drop{display:none;position:absolute;width:6px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--fm-hbtn-accent) 62%,transparent);opacity:0;pointer-events:none}
-.fm-hbtn-liquid-drop-a{left:38%;bottom:1px;animation:fm-hbtn-drop .9s ease-in .05s both}
-.fm-hbtn-liquid-drop-b{left:54%;bottom:1px;animation:fm-hbtn-drop .9s ease-in .28s both}
-@keyframes fm-hbtn-drop{0%{opacity:0;transform:translateY(-16px) scale(.5)}30%{opacity:.9}55%{opacity:.85;transform:translateY(1px) scale(1.1,.75)}100%{opacity:0;transform:translateY(4px) scale(1.4,.3)}}
-.fm-hbtn-liquid .fm-hbtn-liquid-drop-a,.fm-hbtn-liquid .fm-hbtn-liquid-drop-b{display:none}
-.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-liquid-drop{display:block}
-/* 融化：先有一点高光定位，随后整条水膜从底部涌满按钮，再像水面一样缓缓起伏 */
-.fm-hbtn[data-liquid-fill="true"]::after{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--fm-hbtn-accent) 84%,#fff),color-mix(in srgb,var(--fm-hbtn-accent) 76%,transparent) 55%,color-mix(in srgb,var(--fm-hbtn-accent) 88%,transparent));
-  transform-origin:center bottom;animation:fm-hbtn-fill .85s cubic-bezier(.22,.9,.3,1) both,fm-hbtn-water 4.8s ease-in-out .85s infinite;opacity:.95}
+.fm-hbtn-wave{position:absolute;left:50%;top:50%;width:240%;aspect-ratio:1;border-radius:46% 54% 52% 48%/48% 44% 56% 52%;translate:-50% -50%;scale:1.24;rotate:0deg;opacity:.55;background:linear-gradient(155deg,color-mix(in srgb,var(--fm-hbtn-accent) 72%,#fff) 0%,var(--fm-hbtn-accent) 48%,color-mix(in srgb,var(--fm-hbtn-accent) 84%,#000) 100%);transform-origin:50% 50%}
+.fm-hbtn-wave-a{background:color-mix(in srgb,var(--fm-hbtn-accent) 80%,#fff);opacity:.5}
+.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-wave-a{animation:fm-hbtn-wave-rise .86s cubic-bezier(.24,.84,.3,1) both,fm-hbtn-wave-spin 9s linear .86s infinite}
+.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-wave-b{animation:fm-hbtn-wave-rise .96s cubic-bezier(.24,.84,.3,1) .04s both,fm-hbtn-wave-spin-rev 6.4s linear .96s infinite}
+@keyframes fm-hbtn-wave-rise{from{translate:-50% 86%;scale:1.02}to{translate:-50% -50%;scale:1.24}}
+@keyframes fm-hbtn-wave-spin{from{rotate:0deg}to{rotate:360deg}}
+@keyframes fm-hbtn-wave-spin-rev{from{rotate:0deg}to{rotate:-360deg}}
 .fm-hbtn[data-liquid-fill="true"]{color:#fff;border-color:transparent}
 .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-label,.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-chevron{color:#fff}
 .fm-hbtn[data-liquid-fill="true"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:#fff}
-@keyframes fm-hbtn-fill{0%{clip-path:inset(100% 8% 0 8% round 12px);opacity:.2}55%{clip-path:inset(28% 0 0 0 round 12px);opacity:.95}100%{clip-path:inset(0 0 0 0 round 12px);opacity:.95}}
-@keyframes fm-hbtn-water{0%,100%{filter:brightness(1) saturate(1);transform:scaleY(1)}50%{filter:brightness(1.08) saturate(1.12);transform:scaleY(1.02) translateY(-.4px)}}
 .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-dot{opacity:0;transform:scale(.4);transition:opacity .3s ease,transform .3s ease}
 
-/* 状态联动预览 pill：与真实按钮一致的长圆角框，可演示液态铺满 */
-.fm-status-preview-pill{position:relative;overflow:hidden;isolation:isolate}
-.fm-status-preview-pill>*:not(.fm-hbtn-liquid){position:relative;z-index:1}
-.fm-status-preview-pill .fm-hbtn-liquid{position:absolute;inset:0;z-index:0;pointer-events:none;display:none}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-hbtn-liquid{display:block;opacity:1;background:linear-gradient(180deg,color-mix(in srgb,var(--fm-accent) 84%,#fff),color-mix(in srgb,var(--fm-accent) 76%,transparent) 55%,color-mix(in srgb,var(--fm-accent) 88%,transparent));animation:fm-status-fill .95s cubic-bezier(.22,.9,.3,1) both}
-.fm-status-preview-pill[data-liquid-fill="true"]{border-color:transparent;color:#fff}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-status-preview-label,.fm-status-preview-pill[data-liquid-fill="true"] .fm-icon{color:#fff}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-icon{opacity:.85}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:#fff}
-@keyframes fm-status-fill{0%{clip-path:inset(100% 6% 0 6% round 10px);opacity:.25}55%{clip-path:inset(28% 0 0 0 round 10px);opacity:.95}100%{clip-path:inset(0 0 0 0 round 10px);opacity:.95}}
-.fm-status-preview-pill[data-liquid-fill="true"] .fm-hbtn-dot{opacity:0}
+/* 状态联动预览 pill：文字常显，小脸跳出时中间槽位动态拉长，跳走后收回 */
+.fm-status-preview-pill{position:relative;overflow:visible;isolation:isolate}
+.fm-status-preview-pill>*{position:relative;z-index:1}
 .fm-status-preview-pill .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
 .fm-status-preview-pill .fm-bot-face[data-variant="header-bar"] .fm-bot-body-shape{fill:var(--fm-face-color,var(--fm-accent))}
 .fm-status-demo-face .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
@@ -2168,14 +2166,19 @@
 @media (prefers-reduced-motion:reduce){.fm-drift-layer{display:none}}
 
 /* 状态联动演示在减少动效时保留静态文字 */
+.fm-root[data-motion="reduced"] .fm-status-linked-demo{animation:none;width:36px}
 .fm-root[data-motion="reduced"] .fm-status-demo-text{animation:none;opacity:1;transform:none;filter:none}
 .fm-root[data-motion="reduced"] .fm-status-demo-face{display:none}
 .fm-root[data-motion="reduced"] .fm-hbtn-face.is-in,.fm-root[data-motion="reduced"] .fm-hbtn-face.is-exit{animation:none!important}
-.fm-root[data-motion="reduced"] .fm-bot-drip,.fm-root[data-motion="reduced"] .fm-bot-facedraw,.fm-root[data-motion="reduced"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{animation:none!important}
-.fm-root[data-motion="reduced"] .fm-hbtn-liquid,.fm-root[data-motion="reduced"] .fm-hbtn-liquid-drop{display:none!important}
-.fm-root[data-motion="reduced"] .fm-hbtn[data-liquid-fill="true"]::after{animation:none!important;clip-path:inset(0 0 0 0 round 12px)}
-.fm-root[data-motion-cards="off"] .fm-hbtn[data-liquid-fill="true"]::after,.fm-root[data-motion-cards="off"] .fm-status-preview-pill[data-liquid-fill="true"] .fm-hbtn-liquid,
-.fm-root[data-motion-cards="off"] .fm-bot-drip,.fm-root[data-motion-cards="off"] .fm-drift-bot{animation:none!important}
+.fm-root[data-motion="reduced"] .fm-hbtn-face-slot,.fm-root[data-motion="reduced"] .fm-hbtn-label-text{transition:none!important}
+.fm-root[data-motion="reduced"] .fm-bot-liquid-flow,.fm-root[data-motion="reduced"] .fm-bot-facedraw{animation:none!important}
+.fm-root[data-motion="reduced"] .fm-bot-liquid-wrap{transition:none!important}
+.fm-root[data-motion="reduced"] .fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-body-shape{transform:none}
+.fm-root[data-motion="reduced"] .fm-hbtn-liquid{display:none!important}
+.fm-root[data-motion-cards="off"] .fm-hbtn-wave,.fm-root[data-motion-cards="off"] .fm-bot-liquid-flow,.fm-root[data-motion-cards="off"] .fm-bot-liquid-wrap,
+.fm-root[data-motion-cards="off"] .fm-drift-bot{animation:none!important}
+.fm-root[data-motion-cards="off"] .fm-hbtn-wave{translate:-50% -50%;scale:1.24;rotate:0deg}
+.fm-root[data-motion-cards="off"] .fm-bot-liquid-wrap{transition:none!important}
 
 /* 设置页：小脸定制独占整栏，内部控件双列铺开 */
 .fm-bot-studio-card{margin-bottom:12px}

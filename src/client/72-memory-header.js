@@ -18,6 +18,7 @@
       const Portal = usePortalHook()
       const anchorRef = useRef(null)
       const menuRef = useRef(null)
+      const popupRef = useRef(null)
       const inputRef = useRef(null)
       const menuTimer = useRef(null)
       const writeTimer = useRef(null)
@@ -394,6 +395,26 @@
         requestProjectIntent(sessionCwd, 'settings')
         if (typeof open === 'function') open()
       }
+      // 引导气泡：点击外部或按 Esc 也关闭；按钮在 pointerdown 就立即关闭，避免宿主拦截 click 导致“关不掉”。
+      useEffect(() => {
+        if (!guideOpen || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onDown = (event) => {
+          const target = event?.target
+          if (anchorRef.current?.contains?.(target) || popupRef.current?.contains?.(target)) return
+          dismiss()
+        }
+        const onKey = (event) => {
+          if (event?.key !== 'Escape') return
+          event.preventDefault?.()
+          dismiss()
+        }
+        document.addEventListener('pointerdown', onDown, true)
+        document.addEventListener('keydown', onKey, true)
+        return () => {
+          document.removeEventListener('pointerdown', onDown, true)
+          document.removeEventListener('keydown', onKey, true)
+        }
+      }, [guideOpen, sessionCwd])
 
       let dotState = 'empty'
       if (status.phase === 'ready') {
@@ -572,16 +593,33 @@
 
       const popup = guideOpen
         ? h('div', {
+          ref: popupRef,
           className: 'fm-onboard',
           role: 'dialog',
           'aria-label': tr('onboard.title'),
           style: Portal !== null ? { position: 'fixed', top: `${portalPos?.top ?? 64}px`, right: `${portalPos?.right ?? 24}px`, zIndex: 1200 } : undefined,
+          onPointerDown: (event) => { event?.stopPropagation?.() },
         },
-        h('div', { className: 'fm-onboard-title' }, tr('onboard.title')),
+        h('div', { className: 'fm-onboard-head' },
+          h('div', { className: 'fm-onboard-title' }, tr('onboard.title')),
+          h('button', {
+            type: 'button',
+            className: 'fm-onboard-close',
+            'aria-label': tr('onboard.dismiss'),
+            title: tr('onboard.dismiss'),
+            onPointerDown: (event) => { event?.stopPropagation?.(); dismiss() },
+            onClick: dismiss,
+          }, h(Icon, { name: 'close', size: 12 })),
+        ),
         h('div', { className: 'fm-onboard-text' }, tr('onboard.text')),
         h('div', { className: 'fm-onboard-actions' },
           h('button', { type: 'button', className: 'fm-btn', onClick: goSettings }, tr('onboard.goSettings')),
-          h('button', { type: 'button', className: 'fm-btn ghost', onClick: dismiss }, tr('onboard.dismiss')),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost',
+            onPointerDown: (event) => { event?.stopPropagation?.(); dismiss() },
+            onClick: dismiss,
+          }, tr('onboard.dismiss')),
         ),
         )
         : null
@@ -596,6 +634,7 @@
           'data-display': statusDisplay,
           'data-phase': buttonPhase,
           'data-label': buttonLabel,
+          'data-face-on': hasBotFace ? 'true' : 'false',
           'data-link-exit': linkExiting ? linkSide : 'none',
           'data-liquid-fill': statusDisplay === 'status' && hasBotFace && headerLiquid ? 'true' : 'false',
           'data-botcolor': statusDisplay === 'status' ? headerBotColor : undefined,
@@ -603,14 +642,28 @@
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),
         h('span', { className: 'fm-hbtn-label' },
-          buttonFace !== null
-            ? buttonFace
-            : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel),
+          statusDisplay === 'status'
+            ? [
+              h('span', {
+                key: 'status-text',
+                className: 'fm-hbtn-label-in fm-hbtn-label-text',
+                'data-on': hasBotFace ? 'false' : 'true',
+                'aria-hidden': hasBotFace ? 'true' : undefined,
+              }, tr('tab.memory')),
+              h('span', {
+                key: 'status-face-slot',
+                className: 'fm-hbtn-face-slot',
+                'data-on': hasBotFace ? 'true' : 'false',
+              }, buttonFace),
+            ]
+            : (buttonFace !== null
+              ? buttonFace
+              : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel)),
         ),
         h('span', { className: 'fm-hbtn-chevron', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
         h('span', { className: 'fm-hbtn-liquid', 'aria-hidden': 'true' },
-          h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-a' }),
-          h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-b' }),
+          h('i', { className: 'fm-hbtn-wave fm-hbtn-wave-a' }),
+          h('i', { className: 'fm-hbtn-wave fm-hbtn-wave-b' }),
         ),
         ),
         Portal !== null && popup !== null ? h(Portal, null, popup) : popup,

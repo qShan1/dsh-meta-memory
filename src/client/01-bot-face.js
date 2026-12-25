@@ -38,6 +38,47 @@
         window.addEventListener('blur', botFaceClearPointer)
       }
     }
+    // 全插件共用一个 rAF 调度器：多个小脸不再各自常驻一帧回调，页面隐藏时整个循环暂停。
+    const botFaceTickers = new Set()
+    let botFaceTickerRaf = 0
+    let botFaceTickerBound = false
+    function botFaceTickerStart() {
+      if (botFaceTickerRaf !== 0 || botFaceTickers.size === 0 || typeof requestAnimationFrame !== 'function') return
+      if (typeof document !== 'undefined' && document.hidden === true) return
+      botFaceTickerRaf = requestAnimationFrame(botFaceTick)
+    }
+    function botFaceTick(stamp) {
+      botFaceTickerRaf = 0
+      const now = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : botFaceNow()
+      if (typeof document !== 'undefined' && document.hidden === true) return
+      for (const tick of Array.from(botFaceTickers)) {
+        if (typeof document !== 'undefined' && document.hidden === true) return
+        try { tick(now) } catch { /* 单个实例异常不影响其他小脸 */ }
+      }
+      botFaceTickerStart()
+    }
+    function botFaceSubscribe(tick) {
+      botFaceTickers.add(tick)
+      if (!botFaceTickerBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        botFaceTickerBound = true
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden === true) {
+            if (botFaceTickerRaf !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(botFaceTickerRaf)
+            botFaceTickerRaf = 0
+            return
+          }
+          botFaceTickerStart()
+        })
+      }
+      botFaceTickerStart()
+      return () => {
+        botFaceTickers.delete(tick)
+        if (botFaceTickers.size === 0 && botFaceTickerRaf !== 0 && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(botFaceTickerRaf)
+          botFaceTickerRaf = 0
+        }
+      }
+    }
     const BOT_FACE_BASE = { leftX: 36, rightX: 64, eyeY: 47, eyeW: 11.5, eyeH: 24 }
     const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall']
     const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval']
@@ -126,7 +167,7 @@
       missing: { sy: 1.08, sx: 1, rotL: 0, rotR: 0, tilt: 4.5, eyeDrop: 0, bodyY: 0, dim: 1 },
       empty: { sy: 1.04, sx: 1, rotL: 0, rotR: 0, tilt: 0, eyeDrop: -0.5, bodyY: 0, dim: 0.96 },
       loading: { sy: 0.88, sx: 1, rotL: 0, rotR: 0, tilt: 2, eyeDrop: -1, bodyY: 0, dim: 0.94 },
-      open: { sy: 1, sx: 1, rotL: 0, rotR: 0, tilt: -2.6, eyeDrop: 0, bodyY: 0, dim: 1, winkR: 0.3 },
+      open: { sy: 1, sx: 1, rotL: 0, rotR: 0, tilt: -2.6, eyeDrop: 0, bodyY: 0, dim: 1 },
     }
     const BOT_FACE_IDLE_GAZE = [
       [0, 0], [0.42, -0.1], [-0.34, 0.08], [0.16, 0.3], [-0.48, -0.12],
@@ -164,37 +205,17 @@
       }
     }
 
-    // 液态是“底部积水 + 起伏水面”：melt 0→1 时水面从底部升起并铺满画框，眼睛留在水里游动。
-    function botFaceLiquidPath(melt, time, amp, canvasW = 100) {
-      const m = Math.max(0, Math.min(1, melt))
-      const ease = 1 - Math.pow(1 - m, 1.7)
-      const cx = canvasW / 2
-      const half = 3 + (cx - 4) * ease
-      const left = cx - half
-      const right = cx + half
-      const bottom = 98
-      const topBase = 96 - (96 - 23) * ease + Math.sin(time * 1.35) * 1.15 * ease
-      const waveAmp = (0.5 + 2.5 * ease) * amp
-      const segs = 8
-      const pts = []
-      for (let i = 0; i <= segs; i += 1) {
-        const t = i / segs
-        const x = left + (right - left) * t
-        const phase = t * Math.PI * 3.1 + time * 1.65
-        const y = topBase + Math.sin(phase) * waveAmp * (0.62 + 0.38 * Math.sin(time * 0.8 + t * 5.2))
-        pts.push([x, y])
-      }
-      const r = Math.min(16, half * 0.55, Math.max(2, bottom - topBase - 2))
-      let d = `M ${left.toFixed(2)} ${(bottom - r).toFixed(2)} L ${left.toFixed(2)} ${pts[0][1].toFixed(2)}`
-      for (let i = 0; i < pts.length - 1; i += 1) {
-        const p1 = pts[i]
-        const p2 = pts[i + 1]
-        const mx = (p1[0] + p2[0]) / 2
-        d += ` C ${mx.toFixed(2)} ${p1[1].toFixed(2)} ${mx.toFixed(2)} ${p2[1].toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`
-      }
-      d += ` L ${right.toFixed(2)} ${(bottom - r).toFixed(2)} Q ${right.toFixed(2)} ${bottom} ${(right - r).toFixed(2)} ${bottom} L ${(left + r).toFixed(2)} ${bottom} Q ${left.toFixed(2)} ${bottom} ${left.toFixed(2)} ${(bottom - r).toFixed(2)} Z`
-      return { d, top: topBase, left, right }
+    // 液态水波：预生成一条周期 100 的静态波浪路径，由 CSS 平移 + 上升过渡驱动，
+    // 不再逐帧拼 SVG path 字符串，避免多实例 rAF 掉帧。
+    function botFaceLiquidWavePath(baseY, amp, phase) {
+      const yAt = (x) => baseY + Math.sin((x / 100) * Math.PI * 2 + phase) * amp + Math.sin((x / 50) * Math.PI * 2 + phase * 0.7) * amp * 0.34
+      let d = `M -100 170 L -100 ${yAt(-100).toFixed(2)}`
+      for (let x = -96; x <= 300; x += 4) d += ` L ${x} ${yAt(x).toFixed(2)}`
+      d += ' L 300 170 Z'
+      return d
     }
+    const BOT_FACE_LIQUID_BACK = botFaceLiquidWavePath(24, 4.6, 0.4)
+    const BOT_FACE_LIQUID_FRONT = botFaceLiquidWavePath(31, 3.8, 2.1)
 
     function botFaceBodyAttrs(shape) {
       return { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }
@@ -243,7 +264,7 @@
       else node.removeAttribute('transform')
     }
 
-    function BotFace(props) {
+function BotFace(props) {
       const [globalUi] = useGlobalUiPrefs()
       const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
       const appearance = botFaceResolveAppearance({
@@ -266,13 +287,11 @@
         uidRef.current = `fm-bot-${botFaceUid}`
       }
       const maskId = `${uidRef.current}-mask`
+      const clipId = `${uidRef.current}-clip`
       const rootRef = useRef(null)
       const bodyRef = useRef(null)
       const eyeLRef = useRef(null)
       const eyeRRef = useRef(null)
-      const glossRef = useRef(null)
-      const liquidPathRef = useRef(null)
-      const dripRefs = useRef([])
       const stateRef = useRef(state)
       stateRef.current = state
       const appearanceRef = useRef(appearance)
@@ -280,6 +299,49 @@
       // 帧循环读取最新跟随开关；切换时循环会重建，让目光回到小脸自己的节奏。
       const followActiveRef = useRef(follow)
       followActiveRef.current = follow
+      // 液态：头部条常驻液态；普通小脸除了写入/成功/打开菜单外，由低频定时器偶尔“融化成水”。
+      const forcedPool = appearance.liquid === true && !isHeaderBar && (state === 'writing' || state === 'success' || state === 'open')
+      const [poolPhase, setPoolPhase] = useState(false)
+      const poolOn = appearance.liquid === true && (isHeaderBar || forcedPool || poolPhase)
+      const poolActiveRef = useRef(poolOn)
+      poolActiveRef.current = poolOn
+
+      useEffect(() => {
+        if (!appearance.liquid || isHeaderBar || !animate || forcedPool) {
+          setPoolPhase(false)
+          return undefined
+        }
+        // 只在真实浏览器里排定时器；测试/SSR 不留下悬空定时器。
+        if (typeof window === 'undefined' || typeof document === 'undefined' || typeof document.hidden !== 'boolean') return undefined
+        let stopped = false
+        let showTimer = null
+        let hideTimer = null
+        const arm = (fn, ms) => {
+          const timer = setTimeout(fn, ms)
+          if (timer !== null && typeof timer === 'object' && typeof timer.unref === 'function') timer.unref()
+          return timer
+        }
+        const show = () => {
+          if (stopped) return
+          if (document.hidden === true) {
+            showTimer = arm(show, 1600)
+            return
+          }
+          setPoolPhase(true)
+          hideTimer = arm(() => {
+            if (stopped) return
+            setPoolPhase(false)
+            showTimer = arm(show, 4200 + Math.random() * 2400)
+          }, 3600 + Math.random() * 700)
+        }
+        showTimer = arm(show, 2000 + Math.random() * 1600)
+        return () => {
+          stopped = true
+          if (showTimer !== null) clearTimeout(showTimer)
+          if (hideTimer !== null) clearTimeout(hideTimer)
+        }
+      }, [appearance.liquid, isHeaderBar, animate, forcedPool])
+
       const pose = botFaceStaticPose(state, appearance, isHeaderBar)
       const isOutline = appearance.shape === 'outline'
       const shape = isHeaderBar ? botFaceHeaderShape(appearance.shape) : (BOT_FACE_SHAPE_SPECS[appearance.shape] || BOT_FACE_SHAPE_SPECS.classic)
@@ -301,10 +363,8 @@
           }
           if (bodyRef.current) {
             bodyRef.current.setAttribute('transform', still.bodyTransform)
-            // 头部液态时整组保持可见（实体眼睛要在水里游动），只由 CSS 隐藏身体与高光。
             bodyRef.current.setAttribute('opacity', String(still.opacity))
           }
-          if (glossRef.current) glossRef.current.style.opacity = isHeaderBar && appearanceRef.current.liquid === true ? '0' : '1'
         }
         if (!animate) {
           applyStaticPose()
@@ -318,9 +378,8 @@
         botFaceBindActivity()
 
         let stopped = false
-        let raf = 0
-        let last = performance.now()
-        let startedAt = last
+        let last = botFaceNow()
+        const startedAt = last
         let prevState = stateRef.current
         let stateSince = last
         let reactUntil = 0
@@ -343,10 +402,7 @@
         let rectAt = 0
         let napAmount = 0
         let wasNap = false
-        let liquidMelt = 0
-        let liquidUntil = 0
-        let nextLiquidAt = last + 1800 + rand() * 2200
-        let wasLiquid = false
+        let swimAmount = 0
         let reactWinkL = 1
         let reactWinkR = 1
         let reactSide = 1
@@ -354,29 +410,34 @@
 
         const canPoke = variant !== 'watermark' && poke
         const onPoke = (event) => {
-          botFaceTouchActivity()
+          botFaceTouchActivity(event)
           const nowPoke = botFaceNow()
           let side = pokeFlip
           pokeFlip *= -1
-          if (event && Number.isFinite(Number(event.clientX)) && typeof rootEl.getBoundingClientRect === 'function') {
+          const clickX = event && event.clientX !== undefined && event.clientX !== null ? Number(event.clientX) : NaN
+          if (Number.isFinite(clickX) && typeof rootEl.getBoundingClientRect === 'function') {
             const rect = rootEl.getBoundingClientRect()
-            side = Number(event.clientX) < rect.left + rect.width / 2 ? -1 : 1
+            if (rect.width > 0) side = clickX < rect.left + rect.width / 2 ? -1 : 1
           }
           reactSide = side
           reactWinkL = 1
           reactWinkR = 1
           reactUntil = nowPoke + 640
+          // 点击期间取消自动眨眼，避免两只眼睛一起眨。
+          blinkStart = -1
+          nextBlinkAt = nowPoke + 2400 + rand() * 1200
+          gazeX = 0
+          gazeY = 0
         }
         if (canPoke && typeof rootEl.addEventListener === 'function') rootEl.addEventListener('pointerdown', onPoke)
 
-        const frame = (now) => {
-          raf = 0
+        const frame = (stamp) => {
           if (stopped) return
-          if (typeof document !== 'undefined' && document.hidden) {
+          const now = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : botFaceNow()
+          if (typeof document !== 'undefined' && document.hidden === true) {
             last = now
             return
           }
-          raf = requestAnimationFrame(frame)
           if (rootEl.closest && rootEl.closest('[data-motion="reduced"]')) {
             last = now
             return
@@ -492,7 +553,8 @@
           gazeY += (desiredY - gazeY) * gazeK
 
           let blink = 1
-          const allowBlink = currentState !== 'success' && currentState !== 'disabled' && currentState !== 'open'
+          const reacting = now < reactUntil
+          const allowBlink = !reacting && currentState !== 'success' && currentState !== 'disabled' && currentState !== 'open'
           if (allowBlink) {
             if (blinkStart < 0 && now >= nextBlinkAt) {
               blinkStart = now
@@ -513,7 +575,7 @@
 
           let reactTilt = 0
           let reactHop = 0
-          if (now < reactUntil) {
+          if (reacting) {
             const progress = 1 - Math.max(0, reactUntil - now) / 640
             const wave = Math.sin(Math.min(1, progress) * Math.PI)
             reactHop = -wave * 4.4
@@ -530,50 +592,11 @@
             reactWinkR = 1
           }
 
-          const liquidOn = currentAppearance.liquid === true
-          if (!liquidOn) {
-            wasLiquid = false
-            liquidUntil = 0
-            liquidMelt += (0 - liquidMelt) * Math.min(1, dt * 7)
-            if (liquidMelt < 0.002) liquidMelt = 0
-          } else if (isHeaderBar) {
-            liquidMelt += (1 - liquidMelt) * Math.min(1, dt * 3.1)
-          } else {
-            if (!wasLiquid) {
-              wasLiquid = true
-              nextLiquidAt = now + 1600 + rand() * 1800
-            }
-            if (now >= nextLiquidAt) {
-              liquidUntil = now + 3600 + rand() * 900
-              nextLiquidAt = liquidUntil + 7000 + rand() * 3600
-            }
-            const meltTarget = (now < liquidUntil || currentState === 'writing' || currentState === 'success' || currentState === 'open') ? 1 : 0
-            const meltRate = meltTarget > liquidMelt ? 1.65 : 1.25
-            liquidMelt += (meltTarget - liquidMelt) * Math.min(1, dt * meltRate)
-            if (meltTarget === 0 && liquidMelt < 0.002) liquidMelt = 0
-          }
-          const melt = Math.max(0, Math.min(1, liquidMelt))
-
-          // 流动水面 + 融化瞬间的滴落
-          const liquidPathEl = liquidPathRef.current
-          if (liquidPathEl) {
-            if (liquidOn && melt > 0.004) {
-              const surface = botFaceLiquidPath(melt, time * speed, amp, canvasW)
-              liquidPathEl.setAttribute('d', surface.d)
-              liquidPathEl.setAttribute('opacity', Math.min(1, melt * 1.35).toFixed(2))
-            } else if (liquidPathEl.getAttribute('opacity') !== '0') {
-              liquidPathEl.setAttribute('opacity', '0')
-            }
-          }
-          const dripWave = Math.sin(Math.PI * melt)
-          for (let i = 0; i < dripRefs.current.length; i += 1) {
-            const node = dripRefs.current[i]
-            if (!node) continue
-            const phase = (time * 0.9 + i * 0.37) % 1
-            node.setAttribute('cx', (36 + i * 14 + Math.sin(time * 2 + i) * 2).toFixed(2))
-            node.setAttribute('cy', (60 + i * 5 + phase * 28).toFixed(2))
-            node.setAttribute('opacity', (dripWave * (1 - phase * 0.55) * 0.95).toFixed(2))
-          }
+          // 液态只在出现/消失时切换 CSS 过渡，眼睛在水里缓慢游动的位移在这里轻量计算。
+          const poolNow = poolActiveRef.current === true
+          swimAmount += ((poolNow ? 1 : 0) - swimAmount) * Math.min(1, dt * (poolNow ? 3.6 : 5.2))
+          if (!poolNow && swimAmount < 0.002) swimAmount = 0
+          const swimOn = swimAmount
 
           const winkL = reactWinkL
           const winkR = (preset.winkR ?? 1) * reactWinkR
@@ -581,11 +604,10 @@
           const eyeScale = isHeaderBar ? 1.65 : 1
           const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkL * blink * napLid))
           const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkR * blink * napLid))
-          const swimOn = liquidOn ? Math.min(1, melt * 1.4) : 0
           const swimAmp = isHeaderBar ? 8.5 : 4.6
           const swimGlide = Math.sin(time * 0.86 * speed) * swimAmp * swimOn
-          const swimL = Math.sin(time * 1.04 * speed + 0.9) * swimAmp * 0.58 * swimOn
-          const swimR = Math.sin(time * 1.12 * speed + 2.3) * swimAmp * 0.58 * swimOn
+          const swimL = Math.sin(time * 1.04 * speed + 0.9) * swimAmp * 0.36 * swimOn
+          const swimR = Math.sin(time * 1.12 * speed + 2.3) * swimAmp * 0.36 * swimOn
           const swimY = isHeaderBar
             ? Math.sin(time * 1.8 * speed) * 3.2 * swimOn
             : (swimOn * 5.2 + Math.sin(time * 1.5 * speed + 0.4) * 2.1 * swimOn)
@@ -610,43 +632,25 @@
 
           const tilt = (preset.tilt || 0) + sway + wobble + reactTilt + napAmount * 1.8
           const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5
-          const meltSquash = isHeaderBar ? 0 : melt
-          const scaleX = (1 + breathe) * (1 + meltSquash * 0.08)
-          const scaleY = (1 - breathe * 0.55) * (1 - meltSquash * 0.58)
+          const scaleX = 1 + breathe
+          const scaleY = 1 - breathe * 0.55
           const centerX = isHeaderBar ? 100 : 50
-          const meltDrop = isHeaderBar ? 0 : meltSquash * 15
-          bodyEl.setAttribute('transform', `translate(${centerX} ${(50 + bodyY + meltDrop).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
-          const groupOpacity = isHeaderBar
-            ? (isHeaderLiquid ? 1 : (preset.dim ?? 1))
-            : Math.max(0, (preset.dim ?? 1) * (1 - melt * 0.97))
-          bodyEl.setAttribute('opacity', groupOpacity.toFixed(3))
-          const glossEl = glossRef.current
-          if (glossEl) glossEl.style.opacity = Math.max(0, 1 - melt * 1.25).toFixed(2)
+          bodyEl.setAttribute('transform', `translate(${centerX} ${(50 + bodyY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
+          bodyEl.setAttribute('opacity', String(preset.dim ?? 1))
         }
 
-        const onVisibility = () => {
-          if (stopped || typeof document === 'undefined' || document.hidden) return
-          botFaceTouchActivity()
-          last = performance.now()
-          if (raf === 0) raf = requestAnimationFrame(frame)
-        }
-        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-          document.addEventListener('visibilitychange', onVisibility)
-        }
-        raf = requestAnimationFrame(frame)
+        const unsubscribe = botFaceSubscribe(frame)
         return () => {
           stopped = true
-          if (raf) cancelAnimationFrame(raf)
-          raf = 0
-          if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-            document.removeEventListener('visibilitychange', onVisibility)
-          }
+          unsubscribe()
           if (canPoke && typeof rootEl.removeEventListener === 'function') rootEl.removeEventListener('pointerdown', onPoke)
         }
       }, [follow, variant, animate, poke])
 
       const showSolidEyes = isOutline || isHeaderLiquid
-      const showMask = !showSolidEyes
+      const showMask = !isOutline && !isHeaderLiquid
+      const needsLiquidLayers = !isHeaderBar && appearance.liquid === true
+      const hasEyeMask = showMask || needsLiquidLayers
       const bodyNode = h('rect', {
         className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
         ...bodyAttrs,
@@ -656,32 +660,30 @@
       })
       const glossNode = !isOutline && shape.gloss
         ? h('ellipse', {
-          ref: glossRef,
           className: 'fm-bot-gloss',
           cx: shape.gloss.cx, cy: shape.gloss.cy, rx: shape.gloss.rx, ry: shape.gloss.ry,
           transform: `rotate(${shape.gloss.rot} ${shape.gloss.cx} ${shape.gloss.cy})`,
-          style: { opacity: isHeaderLiquid ? 0 : 1 },
         })
         : null
-      const liquidPathNode = !isHeaderBar
-        ? h('path', {
-          ref: liquidPathRef,
-          className: 'fm-bot-liquid',
-          d: 'M 4 98 L 96 98 Z',
-          fill: 'currentColor',
-          ...(showMask ? { mask: `url(#${maskId})` } : {}),
-          opacity: 0,
-        })
+      const liquidWrapNode = needsLiquidLayers
+        ? h('g', {
+          className: 'fm-bot-liquid-wrap',
+          mask: `url(#${maskId})`,
+          clipPath: `url(#${clipId})`,
+        },
+        h('g', { className: 'fm-bot-liquid-flow fm-bot-liquid-flow-back' },
+          h('path', { className: 'fm-bot-liquid fm-bot-liquid-back', d: BOT_FACE_LIQUID_BACK, fill: 'currentColor' }),
+        ),
+        h('g', { className: 'fm-bot-liquid-flow fm-bot-liquid-flow-front' },
+          h('path', { className: 'fm-bot-liquid', d: BOT_FACE_LIQUID_FRONT, fill: 'currentColor' }),
+        ),
+        )
         : null
-      const dripNodes = !isHeaderBar
-        ? [0, 1, 2].map((i) => h('circle', {
-          key: `drip-${i}`,
-          ref: (node) => { dripRefs.current[i] = node },
-          className: 'fm-bot-drip',
-          cx: 36 + i * 14, cy: 64 + i * 5, r: 2.1 + i * 0.35,
-          fill: 'currentColor',
-          opacity: 0,
-        }))
+      const solidEyeNodes = showSolidEyes
+        ? [
+          h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.left }),
+          h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.right }),
+        ]
         : []
 
       return h('svg', {
@@ -702,48 +704,48 @@
         'data-botcolor': appearance.color,
         'data-bot-anim': animate ? 'on' : 'off',
         'data-liquid': appearance.liquid ? 'on' : 'off',
+        'data-liquid-pool': poolOn ? 'on' : 'off',
         'data-drift': appearance.drift ? 'on' : 'off',
       },
-      showMask
+      hasEyeMask
         ? h('defs', null,
           h('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: canvasW, height: 100 },
             h('rect', { x: 0, y: 0, width: canvasW, height: 100, fill: '#fff' }),
             h('rect', { ref: eyeLRef, className: 'fm-bot-eye', fill: '#000', ...pose.left }),
             h('rect', { ref: eyeRRef, className: 'fm-bot-eye', fill: '#000', ...pose.right }),
           ),
+          needsLiquidLayers
+            ? h('clipPath', { id: clipId },
+              h('rect', { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }),
+            )
+            : null,
         )
         : null,
       h('g', { ref: bodyRef, className: 'fm-bot-body', transform: pose.bodyTransform, opacity: pose.opacity },
         bodyNode,
-        showSolidEyes
-          ? [
-            h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.left }),
-            h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.right }),
-          ]
-          : [],
         glossNode,
-        liquidPathNode,
-        ...dripNodes,
+        liquidWrapNode,
+        ...solidEyeNodes,
       ),
       )
     }
 
-    /** 背景飘浮小机器人：远景贴后景、近景偶尔游到界面前方，眼睛跟随指针，纯装饰且不拦截点击。 */
+    /** 背景飘浮小机器人：远景贴后景、近景偶尔游到界面前方，纯装饰且不拦截卡片点击；静态脸减少后台帧开销。 */
     function BotDriftLayer() {
       const [globalUi] = useGlobalUiPrefs()
       if (globalUi?.bot?.drift === false) return null
       return [
         h('div', { key: 'drift-back', className: 'fm-drift-layer fm-drift-back', 'aria-hidden': 'true' },
           h('span', { className: 'fm-drift-bot fm-drift-bot-a' },
-            h(BotFace, { state: 'idle', size: 16, variant: 'drift', follow: true }),
+            h(BotFace, { state: 'idle', size: 16, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
           h('span', { className: 'fm-drift-bot fm-drift-bot-b' },
-            h(BotFace, { state: 'missing', size: 21, variant: 'drift', follow: true }),
+            h(BotFace, { state: 'missing', size: 21, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
         ),
         h('div', { key: 'drift-front', className: 'fm-drift-layer fm-drift-front', 'aria-hidden': 'true' },
           h('span', { className: 'fm-drift-bot fm-drift-bot-c' },
-            h(BotFace, { state: 'idle', size: 20, variant: 'drift', follow: true }),
+            h(BotFace, { state: 'idle', size: 20, variant: 'drift', follow: false, appearance: { animate: false, liquid: false, follow: false } }),
           ),
         ),
       ]
