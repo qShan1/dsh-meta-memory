@@ -80,7 +80,7 @@
       }
     }
     const BOT_FACE_BASE = { leftX: 36, rightX: 64, eyeY: 47, eyeW: 11.5, eyeH: 24 }
-    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall', 'hexagon', 'drop', 'cloud', 'grok']
+    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall', 'hexagon', 'drop', 'cloud']
     const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval', 'slanted']
     const BOT_FACE_TEMPO_IDS = ['calm', 'standard', 'lively']
     const BOT_FACE_SHAPE_SPECS = {
@@ -137,12 +137,6 @@
         path: 'M26 84 C12 84 4 72 5 59 C6 46 16 37 30 36 C34 21 46 12 60 14 C73 16 82 26 84 41 C93 45 97 55 95 66 C93 77 83 84 71 84 Z',
         leftX: 38, rightX: 64, eyeY: 55,
         gloss: { cx: 36, cy: 30, rx: 13, ry: 4.4, rot: -14 },
-      },
-      // 纯圆扁平脸，作为 bbot 表情引擎在状态条/液态/飘浮场景下的同轮廓回退。
-      grok: {
-        x: 10, y: 10, w: 80, h: 80, rx: 39,
-        leftX: 36, rightX: 64, eyeY: 48,
-        gloss: null,
       },
     }
     // 状态按钮里的横向圆角条矩形（200×100 画布，中间是两只常规比例的眼睛）。
@@ -202,6 +196,22 @@
       [0.52, 0.06], [0, 0], [-0.24, 0.26], [0.3, -0.3], [0.08, 0],
     ]
     const BOT_FACE_IDLE_HOLD = [2600, 1900, 1700, 2200, 1800, 2100, 2800, 1700, 1900, 2400]
+    // 原生小表情：待机时偶尔换一下眼神，像真在发呆、打量或突然精神一下；只改眼睛与轻微姿态，不打断呼吸节奏。
+    const BOT_FACE_IDLE_BEATS = [
+      { kind: 'squint', ms: 520 },
+      { kind: 'wide', ms: 460 },
+      { kind: 'smirk', ms: 620 },
+      { kind: 'peek', ms: 560 },
+      { kind: 'happy', ms: 540 },
+    ]
+    // 状态切换时的一次性身体反应：成功弹跳、打开轻弹、失败抖动/歪斜、缺入口左右张望。
+    const BOT_FACE_STATE_REACTIONS = {
+      success: { kind: 'bounce', ms: 620 },
+      open: { kind: 'pop', ms: 440 },
+      failed: { kind: 'shake', ms: 540 },
+      error: { kind: 'jitter', ms: 560 },
+      missing: { kind: 'wobble', ms: 600 },
+    }
 
     function botFaceResolveAppearance(raw) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
@@ -315,126 +325,7 @@
       else node.removeAttribute('transform')
     }
 
-// 复用 @bwnd/bbot 的成熟表情/反应/眼动引擎：30 种表情 + 9 种一次性反应，仅用于 Grok 造型的非状态条场景。
-    const BBOT_FACE_STATE_MAP = {
-      idle: { expression: 'idle' },
-      writing: { expression: 'focus' },
-      success: { expression: 'joy', reaction: 'bounce' },
-      failed: { expression: 'sad', reaction: 'shake' },
-      error: { expression: 'worried', reaction: 'jitter' },
-      disabled: { expression: 'sleep' },
-      missing: { expression: 'confused' },
-      empty: { expression: 'curious' },
-      loading: { expression: 'thinking' },
-      open: { expression: 'curious', reaction: 'pop' },
-    }
-    function BbotEngineFace(props) {
-      const appearance = props._appearance
-      const state = props._state
-      const variant = props._variant
-      const rawSize = Number(props.size)
-      const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 24
-      const animate = appearance.animate !== false
-      const follow = props.follow !== false && appearance.follow !== false
-      const poke = appearance.poke !== false
-      const react = appearance.react !== false
-      const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
-      const info = BBOT_FACE_STATE_MAP[state] || BBOT_FACE_STATE_MAP.idle
-      const infoRef = useRef(info)
-      infoRef.current = info
-      const hostRef = useRef(null)
-      const faceRef = useRef(null)
-      const prevStateRef = useRef(null)
-      useEffect(() => {
-        const host = hostRef.current
-        if (!host || typeof BbotFaceLib === 'undefined' || !BbotFaceLib || typeof BbotFaceLib.createFace !== 'function') return undefined
-        let face = null
-        try {
-          face = BbotFaceLib.createFace(host, {
-            expression: infoRef.current.expression,
-            pupils: false,
-            track: follow,
-            blink: animate,
-            idle: animate,
-          })
-        } catch {
-          return undefined
-        }
-        faceRef.current = face
-        return () => {
-          faceRef.current = null
-          try { face.destroy() } catch { /* 宿主销毁阶段忽略 */ }
-        }
-      }, [follow, animate])
-      useEffect(() => {
-        const face = faceRef.current
-        if (!face) return
-        try { face.setExpression(info.expression) } catch { /* 表情名兼容保护 */ }
-        const prev = prevStateRef.current
-        prevStateRef.current = state
-        if (prev !== null && prev !== state && react) {
-          try { face.react(info.reaction || 'pop') } catch { /* 反应名兼容保护 */ }
-        }
-      }, [state, react])
-      const onPoke = (event) => {
-        const face = faceRef.current
-        if (face && poke) {
-          const host = hostRef.current
-          if (host && typeof host.getBoundingClientRect === 'function' && event && Number.isFinite(event.clientX)) {
-            const rect = host.getBoundingClientRect()
-            const dir = rect.width > 0 ? Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1)) : 0
-            try { face.look(dir, 0, 520) } catch { /* 忽略 */ }
-          }
-          try { face.react('boing') } catch { /* 忽略 */ }
-        }
-        if (typeof props.onClick === 'function') props.onClick(event)
-      }
-      const style = {
-        width: size,
-        height: size,
-        '--face-skin': 'var(--fm-face-color, var(--fm-accent))',
-        '--face-ink': '#ffffff',
-        '--face-pupil': '#ffffff',
-        '--face-ring': 'transparent',
-      }
-      if (customColor) style['--fm-face-color'] = customColor
-      return h('div', {
-        ref: hostRef,
-        className: `fm-bot-face fm-bbot-host${typeof props.className === 'string' && props.className !== '' ? ` ${props.className}` : ''}`,
-        style,
-        role: 'presentation',
-        'aria-hidden': 'true',
-        'data-bot-face': '1',
-        'data-engine': 'bbot',
-        'data-state': state,
-        'data-variant': variant,
-        'data-shape': 'grok',
-        'data-eyes': appearance.eyes,
-        'data-tempo': appearance.tempo,
-        'data-botcolor': appearance.color,
-        'data-bot-anim': animate ? 'on' : 'off',
-        'data-liquid': 'off',
-        'data-drift': appearance.drift ? 'on' : 'off',
-        'data-react': react ? 'on' : 'off',
-        'data-finish': appearance.finish === 'flat' ? 'flat' : 'soft',
-        onClick: onPoke,
-      })
-    }
     function BotFace(props) {
-      const [globalUi] = useGlobalUiPrefs()
-      const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
-      const appearance = botFaceResolveAppearance({
-        ...(globalUi?.bot ?? {}),
-        ...(overrideAppearance ?? {}),
-      })
-      const state = typeof props?.state === 'string' && BOT_FACE_PRESETS[props.state] ? props.state : 'idle'
-      const variant = typeof props?.variant === 'string' && props.variant !== '' ? props.variant : 'inline'
-      const useBbot = appearance.shape === 'grok' && variant !== 'header-bar' && variant !== 'drift' && appearance.liquid !== true
-      if (useBbot) return h(BbotEngineFace, { ...props, _appearance: appearance, _state: state, _variant: variant })
-      return h(BotFaceCustom, props)
-    }
-
-    function BotFaceCustom(props) {
       const [globalUi] = useGlobalUiPrefs()
       const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
       const appearance = botFaceResolveAppearance({
@@ -612,6 +503,17 @@
         let reactDirX = 0
         let reactDirY = 0
         let reactAttention = 0
+        let stateReactKind = ''
+        let stateReactStart = -1
+        let stateReactMs = 0
+        let idleBeatKind = ''
+        let idleBeatStart = 0
+        let idleBeatEnd = 0
+        let idleBeatIndex = -1
+        let idleBeatDir = 1
+        let nextIdleBeatAt = last + (2700 + rand() * 2200) * tempo.gazeHold
+        let reactGazeX = 0
+        let reactGazeY = 0
         let lastEyeL = null
         let lastEyeR = null
         let lastOpacity = null
@@ -624,9 +526,18 @@
           let side = pokeFlip
           pokeFlip *= -1
           const clickX = event && event.clientX !== undefined && event.clientX !== null ? Number(event.clientX) : NaN
+          const clickY = event && event.clientY !== undefined && event.clientY !== null ? Number(event.clientY) : NaN
+          reactGazeX = 0
+          reactGazeY = 0
           if (Number.isFinite(clickX) && typeof rootEl.getBoundingClientRect === 'function') {
             const rect = rootEl.getBoundingClientRect()
-            if (rect.width > 0) side = clickX < rect.left + rect.width / 2 ? -1 : 1
+            if (rect.width > 0) {
+              side = clickX < rect.left + rect.width / 2 ? -1 : 1
+              reactGazeX = Math.max(-1, Math.min(1, ((clickX - rect.left) / rect.width) * 2 - 1)) * 0.92
+              if (Number.isFinite(clickY) && rect.height > 0) {
+                reactGazeY = Math.max(-1, Math.min(1, ((clickY - rect.top) / rect.height) * 2 - 1)) * 0.6
+              }
+            }
           }
           reactSide = side
           reactWinkL = 1
@@ -701,6 +612,19 @@
             gazeY = 0
             targetX = 0
             targetY = 0
+            const nextReaction = BOT_FACE_STATE_REACTIONS[currentState]
+            if (nextReaction) {
+              stateReactKind = nextReaction.kind
+              stateReactStart = now
+              stateReactMs = nextReaction.ms
+            } else {
+              stateReactKind = ''
+              stateReactStart = -1
+              stateReactMs = 0
+            }
+            idleBeatEnd = 0
+            idleBeatKind = ''
+            nextIdleBeatAt = now + (1800 + rand() * 1500) * tempo.gazeHold
           }
 
           const idleLike = currentState === 'idle' || currentState === 'empty'
@@ -711,6 +635,113 @@
           }
           wasNap = wantsNap
           napAmount += ((wantsNap ? 1 : 0) - napAmount) * (1 - Math.exp(-dt * (wantsNap ? 2.2 : 5.5)))
+
+          // 待机小表情与一次性状态反应：眼睛形状/角度变化 + 轻微身体弹性，让闲置的小脸更像活的。
+          let beatWave = 0
+          let beatKind = ''
+          if (idleLike && !wantsNap && !reacting) {
+            if (idleBeatEnd > 0) {
+              if (now >= idleBeatEnd) {
+                idleBeatEnd = 0
+                idleBeatKind = ''
+                nextIdleBeatAt = now + (2500 + rand() * 2400) * tempo.gazeHold
+              } else {
+                beatKind = idleBeatKind
+                beatWave = Math.sin(((now - idleBeatStart) / (idleBeatEnd - idleBeatStart)) * Math.PI)
+              }
+            } else if (now >= nextIdleBeatAt) {
+              if (idleBeatIndex === -1 && idleBeatDir === 1) idleBeatDir = rand() < 0.5 ? -1 : 1
+              const idx = (idleBeatIndex + 1) % BOT_FACE_IDLE_BEATS.length
+              idleBeatIndex = idx
+              idleBeatDir *= -1
+              idleBeatKind = BOT_FACE_IDLE_BEATS[idx].kind
+              idleBeatStart = now
+              idleBeatEnd = now + BOT_FACE_IDLE_BEATS[idx].ms / Math.max(0.7, tempo.speed)
+              beatKind = idleBeatKind
+            }
+          } else if (idleBeatEnd > 0 && (wantsNap || reacting)) {
+            idleBeatEnd = 0
+            idleBeatKind = ''
+            nextIdleBeatAt = now + 1800 * tempo.gazeHold
+          }
+          let beatLeftH = 1
+          let beatRightH = 1
+          let beatRotL = 0
+          let beatRotR = 0
+          let beatTilt = 0
+          let beatHop = 0
+          let beatDrop = 0
+          let beatLookX = 0
+          let beatLookY = 0
+          let beatWidth = 1
+          if (beatWave > 0 && beatKind !== '') {
+            if (beatKind === 'squint') {
+              beatLeftH = 1 - 0.34 * beatWave
+              beatRightH = 1 - 0.34 * beatWave
+              beatWidth = 1.04
+              beatTilt = 2.6 * beatWave
+              beatDrop = 0.5 * beatWave
+            } else if (beatKind === 'wide') {
+              beatLeftH = 1 + 0.18 * beatWave
+              beatRightH = 1 + 0.18 * beatWave
+              beatWidth = 1.05
+              beatDrop = -1.3 * beatWave
+              beatHop = -1.2 * beatWave
+            } else if (beatKind === 'smirk') {
+              beatLeftH = 1 - 0.3 * beatWave
+              beatRightH = 1 + 0.06 * beatWave
+              beatRotL = 12 * beatWave
+              beatRotR = -4 * beatWave
+              beatTilt = 3.2 * beatWave
+              beatLookX = 0.3 * beatWave
+              beatDrop = 0.3 * beatWave
+            } else if (beatKind === 'peek') {
+              beatLookX = idleBeatDir * 0.82 * beatWave
+              beatLookY = 0.08 * beatWave
+              beatTilt = idleBeatDir * 2.4 * beatWave
+              beatWidth = 1 - 0.08 * beatWave
+            } else if (beatKind === 'happy') {
+              beatLeftH = 1 - 0.42 * beatWave
+              beatRightH = 1 - 0.42 * beatWave
+              beatRotL = 18 * beatWave
+              beatRotR = -18 * beatWave
+              beatTilt = 1.2 * beatWave
+              beatHop = -2.2 * beatWave
+            }
+          }
+          let stateReactX = 0
+          let stateReactY = 0
+          let stateReactTilt = 0
+          let stateReactHop = 0
+          let stateReactScaleX = 1
+          let stateReactScaleY = 1
+          if (stateReactKind !== '' && stateReactMs > 0) {
+            const p = (now - stateReactStart) / stateReactMs
+            if (p >= 1) {
+              stateReactKind = ''
+            } else {
+              const pClamped = Math.max(0, p)
+              const wave = Math.sin(pClamped * Math.PI)
+              if (stateReactKind === 'bounce') {
+                stateReactHop = -wave * 5
+                stateReactScaleX = 1 + wave * 0.06
+                stateReactScaleY = 1 - Math.sin(Math.min(1, pClamped * 1.25) * Math.PI) * 0.08
+              } else if (stateReactKind === 'pop') {
+                stateReactScaleX = 1 + wave * 0.12
+                stateReactScaleY = 1 + wave * 0.12
+                stateReactHop = -wave * 2.4
+              } else if (stateReactKind === 'shake') {
+                stateReactX = Math.sin(pClamped * Math.PI * 6) * (1 - pClamped) * 3.4
+                stateReactTilt = Math.sin(pClamped * Math.PI * 6) * (1 - pClamped) * 2.8
+              } else if (stateReactKind === 'jitter') {
+                stateReactX = Math.sin(pClamped * Math.PI * 12) * (1 - pClamped) * 2.0
+                stateReactY = Math.cos(pClamped * Math.PI * 10) * (1 - pClamped) * 1.5
+              } else if (stateReactKind === 'wobble') {
+                stateReactTilt = Math.sin(pClamped * Math.PI * 3) * (1 - pClamped) * 7.5
+                stateReactX = Math.sin(pClamped * Math.PI * 3) * (1 - pClamped) * 1.8
+              }
+            }
+          }
 
           if (currentState === 'idle' || currentState === 'empty') {
             if (now >= nextLookAt) {
@@ -818,6 +849,11 @@
             reactDirY = 0
             reactAttention = 0
           }
+          if (reacting) {
+            // 点击瞬间先看向点击的位置，再回落到正常张望节奏。
+            desiredX = reactGazeX
+            desiredY = reactGazeY
+          }
           if (napAmount > 0.001) {
             desiredX *= 1 - napAmount
             desiredY *= 1 - napAmount
@@ -849,10 +885,14 @@
             }
           }
 
+          let reactScaleX = 1
+          let reactScaleY = 1
           if (reacting) {
             const progress = 1 - Math.max(0, reactUntil - now) / 640
             const wave = Math.sin(Math.min(1, progress) * Math.PI)
             reactHop = -wave * 4.4
+            reactScaleX = 1 + wave * 0.07
+            reactScaleY = 1 - wave * 0.05
             if (reactSide < 0) {
               reactWinkL = 1 - 0.68 * wave
               reactWinkR = 1
@@ -883,8 +923,8 @@
           const guardLScale = 1 - 0.84 * guardL
           const guardRScale = 1 - 0.84 * guardR
           const recoilBoost = 1 + recoilAmt * 0.14
-          const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkL * blink * napLid) * guardLScale * recoilBoost)
-          const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkR * blink * napLid) * guardRScale * recoilBoost)
+          const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkL * blink * napLid * beatLeftH) * guardLScale * recoilBoost)
+          const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkR * blink * napLid * beatRightH) * guardRScale * recoilBoost)
           const swimAmp = isHeaderBar ? 8.5 : 4.6
           const swimGlide = Math.sin(time * 0.86 * speed) * swimAmp * swimOn
           const swimL = Math.sin(time * 1.04 * speed + 0.9) * swimAmp * 0.36 * swimOn
@@ -892,21 +932,28 @@
           const swimY = isHeaderBar
             ? Math.sin(time * 1.8 * speed) * 3.2 * swimOn
             : (swimOn * 5.2 + Math.sin(time * 1.5 * speed + 0.4) * 2.1 * swimOn)
-          const eyeWidth = eyeCfg.w * eyeScale * poseSx * (1 - recoilAmt * 0.04)
-          const eyeCenterY = shapeCfg.eyeY + sp.drop + gazeY * 3.4 + swimY
-          const lookX = gazeX * 4.4
-          const rotL = (preset.rotL || 0) + (eyeCfg.slant || 0)
-          const rotR = (preset.rotR || 0) - (eyeCfg.slant || 0)
+          const eyeWidthBase = eyeCfg.w * eyeScale * poseSx * (1 - recoilAmt * 0.04) * beatWidth
+          // 侧看时远侧眼睛轻微收窄，模拟眼球转动后的透视，而不是两只眼睛平行平移。
+          const gazeFar = Math.min(0.24, Math.abs(gazeX) * 0.26)
+          const leftW = eyeWidthBase * (gazeX > 0 ? 1 - gazeFar : 1)
+          const rightW = eyeWidthBase * (gazeX < 0 ? 1 - gazeFar : 1)
+          const beatGazeWeight = botFacePointerSeen && followActiveRef.current ? 0.22 : 1
+          const eyeCenterY = shapeCfg.eyeY + sp.drop + gazeY * 3.4 + swimY + beatDrop + beatLookY * 2.4
+          const lookX = (gazeX + beatLookX * beatGazeWeight) * 4.4
+          const rotL = (preset.rotL || 0) + (eyeCfg.slant || 0) + beatRotL
+          const rotR = (preset.rotR || 0) - (eyeCfg.slant || 0) + beatRotR
+          const leftY = eyeCenterY + (beatKind === 'smirk' ? -0.45 * beatWave : 0)
+          const rightY = eyeCenterY + (beatKind === 'smirk' ? 0.3 * beatWave : 0)
           const leftX = shapeCfg.leftX + lookX + swimGlide + swimL
           const rightX = shapeCfg.rightX + lookX + swimGlide + swimR
           // 只在眼睛几何真的变化时写 SVG 属性：静止的待机帧几乎零 DOM 写入。
-          if (!lastEyeL || Math.abs(lastEyeL.cx - leftX) > 0.02 || Math.abs(lastEyeL.cy - eyeCenterY) > 0.02 || Math.abs(lastEyeL.w - eyeWidth) > 0.02 || Math.abs(lastEyeL.h - leftH) > 0.02 || Math.abs(lastEyeL.rot - rotL) > 0.05) {
-            botFaceSetEye(eyeL, leftX, eyeCenterY, eyeWidth, leftH, rotL)
-            lastEyeL = { cx: leftX, cy: eyeCenterY, w: eyeWidth, h: leftH, rot: rotL }
+          if (!lastEyeL || Math.abs(lastEyeL.cx - leftX) > 0.02 || Math.abs(lastEyeL.cy - leftY) > 0.02 || Math.abs(lastEyeL.w - leftW) > 0.02 || Math.abs(lastEyeL.h - leftH) > 0.02 || Math.abs(lastEyeL.rot - rotL) > 0.05) {
+            botFaceSetEye(eyeL, leftX, leftY, leftW, leftH, rotL)
+            lastEyeL = { cx: leftX, cy: leftY, w: leftW, h: leftH, rot: rotL }
           }
-          if (!lastEyeR || Math.abs(lastEyeR.cx - rightX) > 0.02 || Math.abs(lastEyeR.cy - eyeCenterY) > 0.02 || Math.abs(lastEyeR.w - eyeWidth) > 0.02 || Math.abs(lastEyeR.h - rightH) > 0.02 || Math.abs(lastEyeR.rot - rotR) > 0.05) {
-            botFaceSetEye(eyeR, rightX, eyeCenterY, eyeWidth, rightH, rotR)
-            lastEyeR = { cx: rightX, cy: eyeCenterY, w: eyeWidth, h: rightH, rot: rotR }
+          if (!lastEyeR || Math.abs(lastEyeR.cx - rightX) > 0.02 || Math.abs(lastEyeR.cy - rightY) > 0.02 || Math.abs(lastEyeR.w - rightW) > 0.02 || Math.abs(lastEyeR.h - rightH) > 0.02 || Math.abs(lastEyeR.rot - rotR) > 0.05) {
+            botFaceSetEye(eyeR, rightX, rightY, rightW, rightH, rotR)
+            lastEyeR = { cx: rightX, cy: rightY, w: rightW, h: rightH, rot: rotR }
           }
 
           const breathSpeed = (currentState === 'writing' ? 3.6 : (currentState === 'loading' ? 2.2 : (currentState === 'failed' || currentState === 'error' ? 1.0 : (currentState === 'disabled' ? 0.55 : 1.55)))) * speed * (1 - 0.45 * napAmount)
@@ -916,20 +963,16 @@
             ? Math.sin(time * 0.68 * speed) * 0.9 * amp * (1 - napAmount)
             : (currentState === 'missing' ? Math.sin(time * 2.2 * speed) * 2.2 * amp : 0)
           const wobble = currentState === 'writing' ? Math.sin(time * 3.6 * speed) * 0.55 * amp : 0
-          let hop = 0
-          const since = (now - stateSince) / 1000
-          if (currentState === 'success' && since < 0.56) hop = -Math.sin(Math.min(1, since / 0.56) * Math.PI) * 3.2
-          else if (currentState === 'open' && since < 0.5) hop = -Math.sin(Math.min(1, since / 0.5) * Math.PI) * 1.5
-          hop += reactHop
+          const hop = reactHop + beatHop + stateReactHop
 
-          const tilt = sp.tilt + sway + wobble + reactTilt + reactTiltExtra + napAmount * 1.8
-          const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5
+          const tilt = sp.tilt + sway + wobble + reactTilt + reactTiltExtra + beatTilt + stateReactTilt + napAmount * 1.8
+          const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5 + stateReactY
           const squashY = 1 - (1 - Math.min(1.12, poseSy)) * 0.15
           const squashX = 1 + (poseSx - 1) * 0.2
-          const scaleX = (1 + breathe) * squashX
-          const scaleY = (1 - breathe * 0.55) * squashY
+          const scaleX = (1 + breathe) * squashX * reactScaleX * stateReactScaleX
+          const scaleY = (1 - breathe * 0.55) * squashY * reactScaleY * stateReactScaleY
           const centerX = isHeaderBar ? 100 : 50
-          bodyEl.setAttribute('transform', `translate(${(centerX + avoidX).toFixed(2)} ${(50 + bodyY + avoidY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
+          bodyEl.setAttribute('transform', `translate(${(centerX + avoidX + stateReactX).toFixed(2)} ${(50 + bodyY + avoidY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
           const opacityNow = preset.dim ?? 1
           if (lastOpacity === null || Math.abs(lastOpacity - opacityNow) > 0.01) {
             bodyEl.setAttribute('opacity', String(opacityNow))

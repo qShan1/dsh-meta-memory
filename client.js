@@ -92,69 +92,6 @@ window.__ModuleLoader__.load({
       { id: 'other', icon: 'tag', key: 'cat.other', re: /.*/ },
     ]
 
-/*!
- * @bwnd/bbot v0.6.1 — A face for AI agents (MIT)
- * https://github.com/bwndapp/bbot
- * Copyright (c) 2026 bwnd
- * Vendored unmodified except wrapping the ESM export into BbotFaceLib; see THIRD_PARTY_NOTICES.md.
- */
-const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1,squashY:1,gap:1,eyeY:0,head:0,gazeX:0,gazeY:0,mouth:.1,open:0,track:1},content:{lidT:.1,lidB:.2,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:.96,squashY:1,gap:.98,eyeY:1,head:3,gazeX:0,gazeY:.16,mouth:.55,open:0,track:.55},relieved:{lidT:0,lidB:.34,lidSkew:0,scaleSkew:0,tilt:-5,eyeScale:1.06,squashY:.72,gap:.98,eyeY:2,head:9,gazeX:0,gazeY:.12,mouth:.62,open:.14,track:.4},happy:{lidT:0,lidB:.44,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1.06,squashY:1,gap:1,eyeY:1,head:0,gazeX:0,gazeY:0,mouth:.85,open:0,track:.85},joy:{lidT:.16,lidB:.6,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1.22,squashY:1,gap:1.05,eyeY:2,head:0,gazeX:0,gazeY:0,mouth:1,open:.35,track:.4},excited:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1.24,squashY:1,gap:1.07,eyeY:-2,head:0,gazeX:0,gazeY:0,mouth:1,open:.5,track:1.25},love:{lidT:0,lidB:.12,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1.26,squashY:1,gap:1.02,eyeY:1,head:9,gazeX:0,gazeY:.1,mouth:.95,open:0,track:.55},pleading:{lidT:0,lidB:.16,lidSkew:0,scaleSkew:0,tilt:-9,eyeScale:1.3,squashY:1,gap:.9,eyeY:1,head:7,gazeX:0,gazeY:-.3,mouth:.3,open:0,track:.85},shy:{lidT:.34,lidB:.2,lidSkew:.1,scaleSkew:0,tilt:-6,eyeScale:.98,squashY:1,gap:.96,eyeY:1,head:12,gazeX:-.5,gazeY:.26,mouth:.45,open:0,track:.35},surprised:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1.3,squashY:1,gap:1.02,eyeY:-1,head:0,gazeX:0,gazeY:0,mouth:0,open:.95,track:1},scared:{lidT:.16,lidB:.04,lidSkew:0,scaleSkew:0,tilt:-22,eyeScale:1.26,squashY:1,gap:.86,eyeY:-1,head:0,gazeX:0,gazeY:.12,mouth:-.6,open:.55,track:1.3},curious:{lidT:0,lidB:0,lidSkew:.12,scaleSkew:0,tilt:0,eyeScale:1.08,squashY:1,gap:1,eyeY:0,head:9,gazeX:0,gazeY:-.22,mouth:.35,open:.1,track:1},confused:{lidT:0,lidB:0,lidSkew:.1,scaleSkew:-.18,tilt:0,eyeScale:1,squashY:1,gap:1,eyeY:0,head:13,gazeX:.22,gazeY:-.2,mouth:-.1,open:0,track:.7},dizzy:{lidT:0,lidB:0,lidSkew:0,scaleSkew:.42,tilt:0,eyeScale:1.06,squashY:1,gap:1.04,eyeY:0,head:13,gazeX:-.15,gazeY:.08,mouth:.15,open:.32,track:.15},thinking:{lidT:.22,lidB:0,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1,squashY:1,gap:1,eyeY:0,head:6,gazeX:.55,gazeY:-.5,mouth:.1,open:0,track:.12},focus:{lidT:.32,lidB:.28,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1.05,squashY:1,gap:.94,eyeY:0,head:0,gazeX:0,gazeY:0,mouth:0,open:0,track:1.25},suspicious:{lidT:.3,lidB:.22,lidSkew:.24,scaleSkew:0,tilt:6,eyeScale:1,squashY:1,gap:.96,eyeY:0,head:-5,gazeX:0,gazeY:0,mouth:-.25,open:0,track:1},unimpressed:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1.04,squashY:.42,gap:1,eyeY:0,head:0,gazeX:0,gazeY:0,mouth:-.08,open:0,track:.9},smug:{lidT:.34,lidB:0,lidSkew:.16,scaleSkew:0,tilt:8,eyeScale:1,squashY:1,gap:1,eyeY:0,head:6,gazeX:.38,gazeY:0,mouth:.55,open:0,track:.5},sly:{lidT:.28,lidB:.36,lidSkew:0,scaleSkew:0,tilt:7,eyeScale:1,squashY:1,gap:1,eyeY:0,head:0,gazeX:.42,gazeY:0,mouth:.7,open:0,track:.45},bored:{lidT:.46,lidB:0,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1,squashY:1,gap:1,eyeY:0,head:4,gazeX:-.62,gazeY:.16,mouth:-.2,open:0,track:.18},exasperated:{lidT:.5,lidB:0,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1.02,squashY:1,gap:1,eyeY:0,head:0,gazeX:.1,gazeY:-.72,mouth:-.28,open:0,track:.15},worried:{lidT:.22,lidB:0,lidSkew:0,scaleSkew:0,tilt:-14,eyeScale:1.06,squashY:1,gap:.97,eyeY:1,head:0,gazeX:0,gazeY:0,mouth:-.45,open:0,track:.9},guilty:{lidT:.38,lidB:.1,lidSkew:0,scaleSkew:0,tilt:-12,eyeScale:.96,squashY:1,gap:.97,eyeY:2,head:-8,gazeX:-.42,gazeY:.4,mouth:-.4,open:0,track:.3},sad:{lidT:.34,lidB:0,lidSkew:0,scaleSkew:0,tilt:-20,eyeScale:1.02,squashY:1,gap:1,eyeY:2,head:0,gazeX:0,gazeY:0,mouth:-.75,open:0,track:.7},disgusted:{lidT:.3,lidB:.2,lidSkew:.16,scaleSkew:-.1,tilt:9,eyeScale:1.02,squashY:.82,gap:.94,eyeY:0,head:-7,gazeX:-.2,gazeY:0,mouth:-.7,open:.18,track:.6},annoyed:{lidT:.5,lidB:.05,lidSkew:0,scaleSkew:0,tilt:10,eyeScale:1,squashY:1,gap:.96,eyeY:0,head:-4,gazeX:0,gazeY:0,mouth:-.3,open:0,track:1.05},angry:{lidT:.42,lidB:0,lidSkew:0,scaleSkew:0,tilt:22,eyeScale:1,squashY:1,gap:.94,eyeY:0,head:0,gazeX:0,gazeY:0,mouth:-.55,open:0,track:1.15},sleepy:{lidT:.6,lidB:.05,lidSkew:0,scaleSkew:0,tilt:-4,eyeScale:1,squashY:1,gap:1,eyeY:2,head:5,gazeX:0,gazeY:.2,mouth:-.15,open:.15,track:.45},sleep:{lidT:.5,lidB:.5,lidSkew:0,scaleSkew:0,tilt:0,eyeScale:1,squashY:1,gap:1,eyeY:2,head:6,gazeX:0,gazeY:0,mouth:.1,open:.1,track:0}},He=Object.keys(w),te=Math.PI*2,Ue=e=>e<.5?2*e*e:1-2*(1-e)*(1-e),Q={blink:{dur:.26,apply:(e,t)=>{t.blink=Math.max(t.blink,Math.sin(e*Math.PI)**.55)}},wink:{dur:.42,apply:(e,t)=>{t.winkR=Math.max(t.winkR,Math.sin(e*Math.PI)**.55)}},nod:{dur:.72,apply:(e,t)=>{t.hy+=Math.sin(e*te*1.5)*7*(1-e)}},shake:{dur:.72,apply:(e,t)=>{t.hx+=Math.sin(e*te*2)*7*(1-e)}},bounce:{dur:.85,apply:(e,t)=>{let i=Math.sin(e*te)*(1-e);t.hy-=Math.abs(i)*13,t.sy+=i*.13,t.sx-=i*.13}},pop:{dur:.5,apply:(e,t)=>{let i=Math.sin(e*Math.PI)*(1-e*.4);t.sx+=i*.17,t.sy+=i*.17}},boing:{dur:.95,apply:(e,t)=>{let i=Math.sin(e*te*2.2)*Math.exp(-e*4);t.sy+=i*.24,t.sx-=i*.24}},spin:{dur:.95,apply:(e,t)=>{t.rot+=Ue(e)*360}},jitter:{dur:.5,apply:(e,t)=>{let i=1-e;t.hx+=Math.sin(e*79)*2.2*i,t.hy+=Math.cos(e*67)*2.2*i}}},Ve=Object.keys(Q);var $e="http://www.w3.org/2000/svg",r=(e,t,i)=>e<t?t:e>i?i:e,F=(e,t)=>e+Math.random()*(t-e),o={headR:46,eyeX:19,eyeY:-3,eyeR:12,turn:.36,lean:1.8,clipPad:.6,lidSlack:1,pupilR:4.6,pupilTravel:4.2,mouthY:20,talkHold:.5,mouthW:14},x={x:0,y:0,has:!1,t:0},qe=!1;function Ze(){if(qe||typeof window>"u")return;qe=!0;let e=t=>{x.x=t.clientX,x.y=t.clientY,x.has=!0,x.t=performance.now()};window.addEventListener("pointermove",e,{passive:!0}),window.addEventListener("pointerdown",e,{passive:!0}),window.addEventListener("blur",()=>{x.has=!1})}function De(){return typeof window<"u"&&typeof window.matchMedia=="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches}var W=new Set,C=null,ne=0;function Be(e){let t=ne?r((e-ne)/1e3,.001,.03333333333333333):.016666666666666666;ne=e;for(let i of W)i._frame(t,e);C=W.size?requestAnimationFrame(Be):null}function Je(e){W.add(e),C===null&&(ne=0,C=requestAnimationFrame(Be))}function Ke(e){W.delete(e),!W.size&&C!==null&&(cancelAnimationFrame(C),C=null)}function ae(e,t,i){return{x:e,v:0,to:e,k:t,d:i}}function ie(e,t){return e.v+=((e.to-e.x)*e.k-e.v*e.d)*t,e.x+=e.v*t,e.x}function et(e){e.x=e.to,e.v=0}var A={x:0,y:0,squash:1,phi:0};function Xe(e,t,i,f,Y,m){let b=Math.sqrt(Math.max(o.headR*o.headR-e*e-t*t,1)),R=e*i+b*f,E=b*i-e*f;A.x=R,A.y=t*Y-E*m;let z=t*m+E*Y;return A.squash=r(z/b,.25,1),A.phi=Math.atan2(A.y,R)*180/Math.PI,A}var tt=0;function c(e,t){let i=document.createElementNS($e,e);for(let f in t)i.setAttribute(f,t[f]);return i}function Ae(e,t={}){let i={expression:"idle",mouth:!1,pupils:!1,track:!0,blink:!0,idle:!0,...t},f=De(),Y=`bwf-eye-${++tt}`,m=c("svg",{class:"bwface",viewBox:"-50 -50 100 100",xmlns:$e,"aria-hidden":"true"}),b=c("defs",{}),R=c("clipPath",{id:Y});R.appendChild(c("circle",{r:o.eyeR+o.clipPad,cx:0,cy:0})),b.appendChild(R);let E=c("clipPath",{id:`${Y}-head`});E.appendChild(c("circle",{r:o.headR,cx:0,cy:0})),b.appendChild(E),m.appendChild(b);let z=c("g",{});z.appendChild(c("circle",{class:"bwf-head",r:o.headR})),z.appendChild(c("circle",{class:"bwf-ring",r:o.headR}));let ue=c("g",{class:"bwf-fx"}),le=c("g",{"clip-path":`url(#${Y}-head)`});ue.appendChild(le),z.appendChild(ue);let pe=c("g",{}),Re=[-1,1].map(a=>{let n=c("g",{class:"bwf-eye-group"}),s=c("g",{"clip-path":`url(#${Y})`}),v=c("circle",{class:"bwf-eye",r:o.eyeR});s.appendChild(v);let y=null;i.pupils&&(y=c("circle",{class:"bwf-pupil",r:o.pupilR}),s.appendChild(y));let p=c("rect",{class:"bwf-lid",x:-22,y:-44,width:44,height:44}),h=c("rect",{class:"bwf-lid",x:-22,y:0,width:44,height:44});return s.appendChild(p),s.appendChild(h),n.appendChild(s),pe.appendChild(n),{side:a,group:n,pupil:y,lidTop:p,lidBottom:h}});le.appendChild(pe);let I=null,O=null,H=null,q=null,X=0,U=0,se=99,N=0,fe=0,ye=0;i.mouth&&(q=c("g",{}),I=c("path",{class:"bwf-mouth"}),O=c("ellipse",{class:"bwf-mouth-open",cy:2,rx:7,ry:0}),H=c("path",{class:"bwf-mouth-talk",opacity:0}),q.appendChild(O),q.appendChild(I),q.appendChild(H),le.appendChild(q)),m.appendChild(z),e.appendChild(m);let V={x:ae(0,150,19),y:ae(0,150,19)},l={};for(let a in w.idle)l[a]=ae(w.idle[a],190,24);let oe=w[i.expression]||w.idle;for(let a in oe)l[a]&&(l[a].x=oe[a],l[a].to=oe[a]);let P=[],ce=performance.now()+F(1200,4200),ke={x:0,y:0},de=0,j=null,ge=!0,Z=null,we=0,re=0,xe=!0,D=()=>{Z=null};window.addEventListener("scroll",D,{passive:!0,capture:!0}),window.addEventListener("resize",D,{passive:!0});let J=null;typeof IntersectionObserver=="function"&&(J=new IntersectionObserver(([a])=>{ge=a.isIntersecting},{rootMargin:"80px"}),J.observe(e));function Ee(a){return(!Z||a-we>400)&&(Z=e.getBoundingClientRect(),we=a),Z}function Ie(a){if(j){if(a<j.until)return j;j=null}let n=!x.has||a-x.t>2200;if(i.track&&!n){let s=Ee(a);if(s.width){let v=x.x-(s.left+s.width/2),y=x.y-(s.top+s.height/2),p=Math.hypot(v,y);if(p<.001)return{x:0,y:0};let h=Math.max(s.width,s.height)*2.2,g=r(p/h,0,1),K=g*(2-g);return{x:v/p*K,y:y/p*K}}}return!i.idle||f?{x:0,y:0}:(a>de&&(de=a+F(700,2600),ke=Math.random()<.3?{x:0,y:0}:{x:F(-.9,.9),y:F(-.6,.6)}),ke)}function me(a,n){if(!ge)return;re&&n-re>500&&(ce=n+F(900,3600),de=n+F(400,1400)),re=n;let s=Ie(n),v=l.track.x;V.x.to=r(s.x*v+l.gazeX.x,-1.15,1.15),V.y.to=r(s.y*v+l.gazeY.x,-1.15,1.15);let y=ie(V.x,a),p=ie(V.y,a);for(let d in l)ie(l[d],a);i.blink&&!f&&n>ce&&(l.lidT.to+l.lidB.to<.9&&P.push({def:Q.blink,t:0}),ce=n+(Math.random()<.24?240:F(2200,6e3)));let h={hx:0,hy:0,rot:0,sx:1,sy:1,blink:0,winkR:0};for(let d=P.length-1;d>=0;d--){let k=P[d];k.t+=a;let M=k.t/k.def.dur;if(M>=1){P.splice(d,1);continue}k.def.apply(M,h)}let g=r(ie(Se,a),0,1),K=h.hx+y*o.lean,Oe=h.hy+p*o.lean-g*(1+Math.sin(n*.013)*.9),Ne=h.rot+l.head.x+Math.sin(n*.021)*g*1.7,Pe=h.sx*(1-g*.012),je=h.sy*(1+g*.028);z.setAttribute("transform",`translate(${K.toFixed(2)} ${Oe.toFixed(2)}) rotate(${Ne.toFixed(2)}) scale(${Pe.toFixed(3)} ${je.toFixed(3)})`);let Ye=y*o.turn,be=-p*o.turn,ze=Math.cos(Ye),ve=Math.sin(Ye),Me=Math.cos(be),Te=Math.sin(be),Le=r(l.lidT.x,0,1),_e=r(l.lidB.x,0,1),Ge=l.tilt.x,Qe=l.eyeScale.x;for(let d of Re){let k=d.side>0?Math.max(h.blink,h.winkR):h.blink,M=r(Le+(d.side>0?l.lidSkew.x:0),0,1),$=Qe*(d.side>0?1+l.scaleSkew.x:1),ee=$,B=$*l.squashY.x*(1-k*.94),T=Xe(d.side*o.eyeX*l.gap.x,o.eyeY+l.eyeY.x,ze,ve,Me,Te);d.group.setAttribute("transform",`translate(${T.x.toFixed(2)} ${T.y.toFixed(2)}) rotate(${T.phi.toFixed(2)}) scale(${T.squash.toFixed(3)} 1) rotate(${(-T.phi).toFixed(2)}) scale(${ee.toFixed(3)} ${Math.max(B,.001).toFixed(3)})`);let S=-d.side*Ge,L=2*o.eyeR+o.lidSlack;d.lidTop.setAttribute("transform",`rotate(${S.toFixed(2)}) translate(0 ${(-o.eyeR+M*L).toFixed(2)})`),d.lidBottom.setAttribute("transform",`rotate(${S.toFixed(2)}) translate(0 ${(o.eyeR-_e*L).toFixed(2)})`),d.pupil&&d.pupil.setAttribute("transform",`translate(${(y*o.pupilTravel).toFixed(2)} ${(p*o.pupilTravel).toFixed(2)})`)}if(I){let d=l.mouth.x,k=_=>1-Math.pow(1-_,Math.min(a,.1)*60),M=g*.9;X+=(M-X)*k(M>X?.5:.22);let $=g>.03||X>.05;U+=(($?1:0)-U)*k($?.28:.1),se=$?0:se+a;let ee=se<o.talkHold?1:0;N+=(ee-N)*k(ee>N?1:.06);let B=r(l.open.x,0,1),T=o.mouthW,S=Xe(0,o.mouthY,ze,ve,Me,Te);q.setAttribute("transform",`translate(${S.x.toFixed(2)} ${S.y.toFixed(2)}) rotate(${S.phi.toFixed(2)}) scale(${S.squash.toFixed(3)} 1) rotate(${(-S.phi).toFixed(2)})`);let L=Math.max(.5,T*(1-B*1.6));if(I.setAttribute("d",`M ${-L.toFixed(2)} 0 Q 0 ${(d*11).toFixed(2)} ${L.toFixed(2)} 0`),I.setAttribute("opacity",(r(1-B*2.5,0,1)*(1-N)).toFixed(3)),O.setAttribute("rx",(6.5+B*3.2).toFixed(2)),O.setAttribute("ry",(B*9.5).toFixed(2)),O.setAttribute("opacity",(1-N).toFixed(3)),H.setAttribute("opacity",U.toFixed(3)),U>=.002){let _=r((fe-.16)*3.2,0,1),Fe=r((ye-.48)*2.6,0,1),G=(11.5-X*3.2)*(1+_*.35-Fe*.42),he=(1.6+X*15)*(1-_*.45+Fe*.12),We=1.6-_*1.1;H.setAttribute("d",`M ${(-G).toFixed(2)} 0 Q 0 ${We.toFixed(2)} ${G.toFixed(2)} 0 Q ${G.toFixed(2)} ${he.toFixed(2)} 0 ${he.toFixed(2)} Q ${(-G).toFixed(2)} ${he.toFixed(2)} ${(-G).toFixed(2)} 0 Z`)}}}let Se=ae(0,950,22),u={el:m,_frame:me,talk(a,n){return Se.to=r(a,0,1),n&&(typeof n.wide=="number"&&(fe=n.wide),typeof n.round=="number"&&(ye=n.round)),u},setExpression(a){let n=w[a];if(!n)return u;for(let s in l)l[s].to=s in n?n[s]:w.idle[s];return u},react(a,{force:n=!1}={}){let s=Q[a];return!s||f&&!n||P.push({def:s,t:0}),u},look(a,n,s=900){return j={x:r(a,-1,1),y:r(n,-1,1),until:performance.now()+s},u},set(a){return Object.assign(i,a),u},destroy(){xe&&(xe=!1,Ke(u),J&&J.disconnect(),window.removeEventListener("scroll",D,{capture:!0}),window.removeEventListener("resize",D),m.remove())}};if(f)for(let a in l)et(l[a]);return Ze(),Je(u),me(1/60,performance.now()),u}var Ce=!1;function at(){if(Ce||typeof document>"u")return;Ce=!0;let e=document.createElement("style");e.dataset.bwface="",e.textContent=`/* Everything about how a face *looks* is here, driven by four custom
-   properties. Set them on the face or on any ancestor.
-
-     --face-skin   the big circle (and the lids, which have to match)
-     --face-ink    the eyes and mouth
-     --face-ring   optional hairline around the head; transparent by default
-     --face-pupil  inner dot when pupils are on; defaults to --face-skin  */
-
-.bwface {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.bwface .bwf-head {
-  fill: var(--face-skin, #17191c);
-}
-
-.bwface .bwf-ring {
-  fill: none;
-  stroke: var(--face-ring, transparent);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.bwface .bwf-eye {
-  fill: var(--face-ink, #f7f9f9);
-}
-
-/* Lids are cut out of the head colour \u2014 they have to match it exactly or the
-   seam shows. */
-.bwface .bwf-lid {
-  fill: var(--face-skin, #17191c);
-}
-
-.bwface .bwf-pupil {
-  fill: var(--face-pupil, var(--face-skin, #17191c));
-}
-
-.bwface .bwf-mouth {
-  fill: none;
-  stroke: var(--face-ink, #f7f9f9);
-  stroke-width: 3.2;
-  stroke-linecap: round;
-}
-
-.bwface .bwf-mouth-talk {
-  fill: var(--face-ink);
-}
-
-.bwface .bwf-mouth-open {
-  fill: var(--face-ink, #f7f9f9);
-}
-`,document.head.appendChild(e)}function ot(e,t){return at(),Ae(e,t)}return{EXPRESSIONS:w,EXPRESSION_NAMES:He,REACTIONS:Q,REACTION_NAMES:Ve,createFace:ot};
-})()
-
 // === Grok 风格动态小脸：一个扁平身体 + 两只眼睛，没有嘴和手臂 ===
     // 状态靠眼神、眼型、眨眼、微倾和节奏表达；每帧只改 SVG 属性，不触发 React 重渲染。
     // 组件效果尊重 prefers-reduced-motion 与 .fm-root[data-motion="reduced"]，并在页面隐藏时暂停。
@@ -237,7 +174,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       }
     }
     const BOT_FACE_BASE = { leftX: 36, rightX: 64, eyeY: 47, eyeW: 11.5, eyeH: 24 }
-    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall', 'hexagon', 'drop', 'cloud', 'grok']
+    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall', 'hexagon', 'drop', 'cloud']
     const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval', 'slanted']
     const BOT_FACE_TEMPO_IDS = ['calm', 'standard', 'lively']
     const BOT_FACE_SHAPE_SPECS = {
@@ -294,12 +231,6 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         path: 'M26 84 C12 84 4 72 5 59 C6 46 16 37 30 36 C34 21 46 12 60 14 C73 16 82 26 84 41 C93 45 97 55 95 66 C93 77 83 84 71 84 Z',
         leftX: 38, rightX: 64, eyeY: 55,
         gloss: { cx: 36, cy: 30, rx: 13, ry: 4.4, rot: -14 },
-      },
-      // 纯圆扁平脸，作为 bbot 表情引擎在状态条/液态/飘浮场景下的同轮廓回退。
-      grok: {
-        x: 10, y: 10, w: 80, h: 80, rx: 39,
-        leftX: 36, rightX: 64, eyeY: 48,
-        gloss: null,
       },
     }
     // 状态按钮里的横向圆角条矩形（200×100 画布，中间是两只常规比例的眼睛）。
@@ -359,6 +290,22 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       [0.52, 0.06], [0, 0], [-0.24, 0.26], [0.3, -0.3], [0.08, 0],
     ]
     const BOT_FACE_IDLE_HOLD = [2600, 1900, 1700, 2200, 1800, 2100, 2800, 1700, 1900, 2400]
+    // 原生小表情：待机时偶尔换一下眼神，像真在发呆、打量或突然精神一下；只改眼睛与轻微姿态，不打断呼吸节奏。
+    const BOT_FACE_IDLE_BEATS = [
+      { kind: 'squint', ms: 520 },
+      { kind: 'wide', ms: 460 },
+      { kind: 'smirk', ms: 620 },
+      { kind: 'peek', ms: 560 },
+      { kind: 'happy', ms: 540 },
+    ]
+    // 状态切换时的一次性身体反应：成功弹跳、打开轻弹、失败抖动/歪斜、缺入口左右张望。
+    const BOT_FACE_STATE_REACTIONS = {
+      success: { kind: 'bounce', ms: 620 },
+      open: { kind: 'pop', ms: 440 },
+      failed: { kind: 'shake', ms: 540 },
+      error: { kind: 'jitter', ms: 560 },
+      missing: { kind: 'wobble', ms: 600 },
+    }
 
     function botFaceResolveAppearance(raw) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
@@ -472,126 +419,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       else node.removeAttribute('transform')
     }
 
-// 复用 @bwnd/bbot 的成熟表情/反应/眼动引擎：30 种表情 + 9 种一次性反应，仅用于 Grok 造型的非状态条场景。
-    const BBOT_FACE_STATE_MAP = {
-      idle: { expression: 'idle' },
-      writing: { expression: 'focus' },
-      success: { expression: 'joy', reaction: 'bounce' },
-      failed: { expression: 'sad', reaction: 'shake' },
-      error: { expression: 'worried', reaction: 'jitter' },
-      disabled: { expression: 'sleep' },
-      missing: { expression: 'confused' },
-      empty: { expression: 'curious' },
-      loading: { expression: 'thinking' },
-      open: { expression: 'curious', reaction: 'pop' },
-    }
-    function BbotEngineFace(props) {
-      const appearance = props._appearance
-      const state = props._state
-      const variant = props._variant
-      const rawSize = Number(props.size)
-      const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 24
-      const animate = appearance.animate !== false
-      const follow = props.follow !== false && appearance.follow !== false
-      const poke = appearance.poke !== false
-      const react = appearance.react !== false
-      const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
-      const info = BBOT_FACE_STATE_MAP[state] || BBOT_FACE_STATE_MAP.idle
-      const infoRef = useRef(info)
-      infoRef.current = info
-      const hostRef = useRef(null)
-      const faceRef = useRef(null)
-      const prevStateRef = useRef(null)
-      useEffect(() => {
-        const host = hostRef.current
-        if (!host || typeof BbotFaceLib === 'undefined' || !BbotFaceLib || typeof BbotFaceLib.createFace !== 'function') return undefined
-        let face = null
-        try {
-          face = BbotFaceLib.createFace(host, {
-            expression: infoRef.current.expression,
-            pupils: false,
-            track: follow,
-            blink: animate,
-            idle: animate,
-          })
-        } catch {
-          return undefined
-        }
-        faceRef.current = face
-        return () => {
-          faceRef.current = null
-          try { face.destroy() } catch { /* 宿主销毁阶段忽略 */ }
-        }
-      }, [follow, animate])
-      useEffect(() => {
-        const face = faceRef.current
-        if (!face) return
-        try { face.setExpression(info.expression) } catch { /* 表情名兼容保护 */ }
-        const prev = prevStateRef.current
-        prevStateRef.current = state
-        if (prev !== null && prev !== state && react) {
-          try { face.react(info.reaction || 'pop') } catch { /* 反应名兼容保护 */ }
-        }
-      }, [state, react])
-      const onPoke = (event) => {
-        const face = faceRef.current
-        if (face && poke) {
-          const host = hostRef.current
-          if (host && typeof host.getBoundingClientRect === 'function' && event && Number.isFinite(event.clientX)) {
-            const rect = host.getBoundingClientRect()
-            const dir = rect.width > 0 ? Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1)) : 0
-            try { face.look(dir, 0, 520) } catch { /* 忽略 */ }
-          }
-          try { face.react('boing') } catch { /* 忽略 */ }
-        }
-        if (typeof props.onClick === 'function') props.onClick(event)
-      }
-      const style = {
-        width: size,
-        height: size,
-        '--face-skin': 'var(--fm-face-color, var(--fm-accent))',
-        '--face-ink': '#ffffff',
-        '--face-pupil': '#ffffff',
-        '--face-ring': 'transparent',
-      }
-      if (customColor) style['--fm-face-color'] = customColor
-      return h('div', {
-        ref: hostRef,
-        className: `fm-bot-face fm-bbot-host${typeof props.className === 'string' && props.className !== '' ? ` ${props.className}` : ''}`,
-        style,
-        role: 'presentation',
-        'aria-hidden': 'true',
-        'data-bot-face': '1',
-        'data-engine': 'bbot',
-        'data-state': state,
-        'data-variant': variant,
-        'data-shape': 'grok',
-        'data-eyes': appearance.eyes,
-        'data-tempo': appearance.tempo,
-        'data-botcolor': appearance.color,
-        'data-bot-anim': animate ? 'on' : 'off',
-        'data-liquid': 'off',
-        'data-drift': appearance.drift ? 'on' : 'off',
-        'data-react': react ? 'on' : 'off',
-        'data-finish': appearance.finish === 'flat' ? 'flat' : 'soft',
-        onClick: onPoke,
-      })
-    }
     function BotFace(props) {
-      const [globalUi] = useGlobalUiPrefs()
-      const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
-      const appearance = botFaceResolveAppearance({
-        ...(globalUi?.bot ?? {}),
-        ...(overrideAppearance ?? {}),
-      })
-      const state = typeof props?.state === 'string' && BOT_FACE_PRESETS[props.state] ? props.state : 'idle'
-      const variant = typeof props?.variant === 'string' && props.variant !== '' ? props.variant : 'inline'
-      const useBbot = appearance.shape === 'grok' && variant !== 'header-bar' && variant !== 'drift' && appearance.liquid !== true
-      if (useBbot) return h(BbotEngineFace, { ...props, _appearance: appearance, _state: state, _variant: variant })
-      return h(BotFaceCustom, props)
-    }
-
-    function BotFaceCustom(props) {
       const [globalUi] = useGlobalUiPrefs()
       const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
       const appearance = botFaceResolveAppearance({
@@ -769,6 +597,17 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         let reactDirX = 0
         let reactDirY = 0
         let reactAttention = 0
+        let stateReactKind = ''
+        let stateReactStart = -1
+        let stateReactMs = 0
+        let idleBeatKind = ''
+        let idleBeatStart = 0
+        let idleBeatEnd = 0
+        let idleBeatIndex = -1
+        let idleBeatDir = 1
+        let nextIdleBeatAt = last + (2700 + rand() * 2200) * tempo.gazeHold
+        let reactGazeX = 0
+        let reactGazeY = 0
         let lastEyeL = null
         let lastEyeR = null
         let lastOpacity = null
@@ -781,9 +620,18 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           let side = pokeFlip
           pokeFlip *= -1
           const clickX = event && event.clientX !== undefined && event.clientX !== null ? Number(event.clientX) : NaN
+          const clickY = event && event.clientY !== undefined && event.clientY !== null ? Number(event.clientY) : NaN
+          reactGazeX = 0
+          reactGazeY = 0
           if (Number.isFinite(clickX) && typeof rootEl.getBoundingClientRect === 'function') {
             const rect = rootEl.getBoundingClientRect()
-            if (rect.width > 0) side = clickX < rect.left + rect.width / 2 ? -1 : 1
+            if (rect.width > 0) {
+              side = clickX < rect.left + rect.width / 2 ? -1 : 1
+              reactGazeX = Math.max(-1, Math.min(1, ((clickX - rect.left) / rect.width) * 2 - 1)) * 0.92
+              if (Number.isFinite(clickY) && rect.height > 0) {
+                reactGazeY = Math.max(-1, Math.min(1, ((clickY - rect.top) / rect.height) * 2 - 1)) * 0.6
+              }
+            }
           }
           reactSide = side
           reactWinkL = 1
@@ -858,6 +706,19 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             gazeY = 0
             targetX = 0
             targetY = 0
+            const nextReaction = BOT_FACE_STATE_REACTIONS[currentState]
+            if (nextReaction) {
+              stateReactKind = nextReaction.kind
+              stateReactStart = now
+              stateReactMs = nextReaction.ms
+            } else {
+              stateReactKind = ''
+              stateReactStart = -1
+              stateReactMs = 0
+            }
+            idleBeatEnd = 0
+            idleBeatKind = ''
+            nextIdleBeatAt = now + (1800 + rand() * 1500) * tempo.gazeHold
           }
 
           const idleLike = currentState === 'idle' || currentState === 'empty'
@@ -868,6 +729,113 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           }
           wasNap = wantsNap
           napAmount += ((wantsNap ? 1 : 0) - napAmount) * (1 - Math.exp(-dt * (wantsNap ? 2.2 : 5.5)))
+
+          // 待机小表情与一次性状态反应：眼睛形状/角度变化 + 轻微身体弹性，让闲置的小脸更像活的。
+          let beatWave = 0
+          let beatKind = ''
+          if (idleLike && !wantsNap && !reacting) {
+            if (idleBeatEnd > 0) {
+              if (now >= idleBeatEnd) {
+                idleBeatEnd = 0
+                idleBeatKind = ''
+                nextIdleBeatAt = now + (2500 + rand() * 2400) * tempo.gazeHold
+              } else {
+                beatKind = idleBeatKind
+                beatWave = Math.sin(((now - idleBeatStart) / (idleBeatEnd - idleBeatStart)) * Math.PI)
+              }
+            } else if (now >= nextIdleBeatAt) {
+              if (idleBeatIndex === -1 && idleBeatDir === 1) idleBeatDir = rand() < 0.5 ? -1 : 1
+              const idx = (idleBeatIndex + 1) % BOT_FACE_IDLE_BEATS.length
+              idleBeatIndex = idx
+              idleBeatDir *= -1
+              idleBeatKind = BOT_FACE_IDLE_BEATS[idx].kind
+              idleBeatStart = now
+              idleBeatEnd = now + BOT_FACE_IDLE_BEATS[idx].ms / Math.max(0.7, tempo.speed)
+              beatKind = idleBeatKind
+            }
+          } else if (idleBeatEnd > 0 && (wantsNap || reacting)) {
+            idleBeatEnd = 0
+            idleBeatKind = ''
+            nextIdleBeatAt = now + 1800 * tempo.gazeHold
+          }
+          let beatLeftH = 1
+          let beatRightH = 1
+          let beatRotL = 0
+          let beatRotR = 0
+          let beatTilt = 0
+          let beatHop = 0
+          let beatDrop = 0
+          let beatLookX = 0
+          let beatLookY = 0
+          let beatWidth = 1
+          if (beatWave > 0 && beatKind !== '') {
+            if (beatKind === 'squint') {
+              beatLeftH = 1 - 0.34 * beatWave
+              beatRightH = 1 - 0.34 * beatWave
+              beatWidth = 1.04
+              beatTilt = 2.6 * beatWave
+              beatDrop = 0.5 * beatWave
+            } else if (beatKind === 'wide') {
+              beatLeftH = 1 + 0.18 * beatWave
+              beatRightH = 1 + 0.18 * beatWave
+              beatWidth = 1.05
+              beatDrop = -1.3 * beatWave
+              beatHop = -1.2 * beatWave
+            } else if (beatKind === 'smirk') {
+              beatLeftH = 1 - 0.3 * beatWave
+              beatRightH = 1 + 0.06 * beatWave
+              beatRotL = 12 * beatWave
+              beatRotR = -4 * beatWave
+              beatTilt = 3.2 * beatWave
+              beatLookX = 0.3 * beatWave
+              beatDrop = 0.3 * beatWave
+            } else if (beatKind === 'peek') {
+              beatLookX = idleBeatDir * 0.82 * beatWave
+              beatLookY = 0.08 * beatWave
+              beatTilt = idleBeatDir * 2.4 * beatWave
+              beatWidth = 1 - 0.08 * beatWave
+            } else if (beatKind === 'happy') {
+              beatLeftH = 1 - 0.42 * beatWave
+              beatRightH = 1 - 0.42 * beatWave
+              beatRotL = 18 * beatWave
+              beatRotR = -18 * beatWave
+              beatTilt = 1.2 * beatWave
+              beatHop = -2.2 * beatWave
+            }
+          }
+          let stateReactX = 0
+          let stateReactY = 0
+          let stateReactTilt = 0
+          let stateReactHop = 0
+          let stateReactScaleX = 1
+          let stateReactScaleY = 1
+          if (stateReactKind !== '' && stateReactMs > 0) {
+            const p = (now - stateReactStart) / stateReactMs
+            if (p >= 1) {
+              stateReactKind = ''
+            } else {
+              const pClamped = Math.max(0, p)
+              const wave = Math.sin(pClamped * Math.PI)
+              if (stateReactKind === 'bounce') {
+                stateReactHop = -wave * 5
+                stateReactScaleX = 1 + wave * 0.06
+                stateReactScaleY = 1 - Math.sin(Math.min(1, pClamped * 1.25) * Math.PI) * 0.08
+              } else if (stateReactKind === 'pop') {
+                stateReactScaleX = 1 + wave * 0.12
+                stateReactScaleY = 1 + wave * 0.12
+                stateReactHop = -wave * 2.4
+              } else if (stateReactKind === 'shake') {
+                stateReactX = Math.sin(pClamped * Math.PI * 6) * (1 - pClamped) * 3.4
+                stateReactTilt = Math.sin(pClamped * Math.PI * 6) * (1 - pClamped) * 2.8
+              } else if (stateReactKind === 'jitter') {
+                stateReactX = Math.sin(pClamped * Math.PI * 12) * (1 - pClamped) * 2.0
+                stateReactY = Math.cos(pClamped * Math.PI * 10) * (1 - pClamped) * 1.5
+              } else if (stateReactKind === 'wobble') {
+                stateReactTilt = Math.sin(pClamped * Math.PI * 3) * (1 - pClamped) * 7.5
+                stateReactX = Math.sin(pClamped * Math.PI * 3) * (1 - pClamped) * 1.8
+              }
+            }
+          }
 
           if (currentState === 'idle' || currentState === 'empty') {
             if (now >= nextLookAt) {
@@ -975,6 +943,11 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             reactDirY = 0
             reactAttention = 0
           }
+          if (reacting) {
+            // 点击瞬间先看向点击的位置，再回落到正常张望节奏。
+            desiredX = reactGazeX
+            desiredY = reactGazeY
+          }
           if (napAmount > 0.001) {
             desiredX *= 1 - napAmount
             desiredY *= 1 - napAmount
@@ -1006,10 +979,14 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             }
           }
 
+          let reactScaleX = 1
+          let reactScaleY = 1
           if (reacting) {
             const progress = 1 - Math.max(0, reactUntil - now) / 640
             const wave = Math.sin(Math.min(1, progress) * Math.PI)
             reactHop = -wave * 4.4
+            reactScaleX = 1 + wave * 0.07
+            reactScaleY = 1 - wave * 0.05
             if (reactSide < 0) {
               reactWinkL = 1 - 0.68 * wave
               reactWinkR = 1
@@ -1040,8 +1017,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           const guardLScale = 1 - 0.84 * guardL
           const guardRScale = 1 - 0.84 * guardR
           const recoilBoost = 1 + recoilAmt * 0.14
-          const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkL * blink * napLid) * guardLScale * recoilBoost)
-          const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkR * blink * napLid) * guardRScale * recoilBoost)
+          const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkL * blink * napLid * beatLeftH) * guardLScale * recoilBoost)
+          const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, poseSy * winkR * blink * napLid * beatRightH) * guardRScale * recoilBoost)
           const swimAmp = isHeaderBar ? 8.5 : 4.6
           const swimGlide = Math.sin(time * 0.86 * speed) * swimAmp * swimOn
           const swimL = Math.sin(time * 1.04 * speed + 0.9) * swimAmp * 0.36 * swimOn
@@ -1049,21 +1026,28 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           const swimY = isHeaderBar
             ? Math.sin(time * 1.8 * speed) * 3.2 * swimOn
             : (swimOn * 5.2 + Math.sin(time * 1.5 * speed + 0.4) * 2.1 * swimOn)
-          const eyeWidth = eyeCfg.w * eyeScale * poseSx * (1 - recoilAmt * 0.04)
-          const eyeCenterY = shapeCfg.eyeY + sp.drop + gazeY * 3.4 + swimY
-          const lookX = gazeX * 4.4
-          const rotL = (preset.rotL || 0) + (eyeCfg.slant || 0)
-          const rotR = (preset.rotR || 0) - (eyeCfg.slant || 0)
+          const eyeWidthBase = eyeCfg.w * eyeScale * poseSx * (1 - recoilAmt * 0.04) * beatWidth
+          // 侧看时远侧眼睛轻微收窄，模拟眼球转动后的透视，而不是两只眼睛平行平移。
+          const gazeFar = Math.min(0.24, Math.abs(gazeX) * 0.26)
+          const leftW = eyeWidthBase * (gazeX > 0 ? 1 - gazeFar : 1)
+          const rightW = eyeWidthBase * (gazeX < 0 ? 1 - gazeFar : 1)
+          const beatGazeWeight = botFacePointerSeen && followActiveRef.current ? 0.22 : 1
+          const eyeCenterY = shapeCfg.eyeY + sp.drop + gazeY * 3.4 + swimY + beatDrop + beatLookY * 2.4
+          const lookX = (gazeX + beatLookX * beatGazeWeight) * 4.4
+          const rotL = (preset.rotL || 0) + (eyeCfg.slant || 0) + beatRotL
+          const rotR = (preset.rotR || 0) - (eyeCfg.slant || 0) + beatRotR
+          const leftY = eyeCenterY + (beatKind === 'smirk' ? -0.45 * beatWave : 0)
+          const rightY = eyeCenterY + (beatKind === 'smirk' ? 0.3 * beatWave : 0)
           const leftX = shapeCfg.leftX + lookX + swimGlide + swimL
           const rightX = shapeCfg.rightX + lookX + swimGlide + swimR
           // 只在眼睛几何真的变化时写 SVG 属性：静止的待机帧几乎零 DOM 写入。
-          if (!lastEyeL || Math.abs(lastEyeL.cx - leftX) > 0.02 || Math.abs(lastEyeL.cy - eyeCenterY) > 0.02 || Math.abs(lastEyeL.w - eyeWidth) > 0.02 || Math.abs(lastEyeL.h - leftH) > 0.02 || Math.abs(lastEyeL.rot - rotL) > 0.05) {
-            botFaceSetEye(eyeL, leftX, eyeCenterY, eyeWidth, leftH, rotL)
-            lastEyeL = { cx: leftX, cy: eyeCenterY, w: eyeWidth, h: leftH, rot: rotL }
+          if (!lastEyeL || Math.abs(lastEyeL.cx - leftX) > 0.02 || Math.abs(lastEyeL.cy - leftY) > 0.02 || Math.abs(lastEyeL.w - leftW) > 0.02 || Math.abs(lastEyeL.h - leftH) > 0.02 || Math.abs(lastEyeL.rot - rotL) > 0.05) {
+            botFaceSetEye(eyeL, leftX, leftY, leftW, leftH, rotL)
+            lastEyeL = { cx: leftX, cy: leftY, w: leftW, h: leftH, rot: rotL }
           }
-          if (!lastEyeR || Math.abs(lastEyeR.cx - rightX) > 0.02 || Math.abs(lastEyeR.cy - eyeCenterY) > 0.02 || Math.abs(lastEyeR.w - eyeWidth) > 0.02 || Math.abs(lastEyeR.h - rightH) > 0.02 || Math.abs(lastEyeR.rot - rotR) > 0.05) {
-            botFaceSetEye(eyeR, rightX, eyeCenterY, eyeWidth, rightH, rotR)
-            lastEyeR = { cx: rightX, cy: eyeCenterY, w: eyeWidth, h: rightH, rot: rotR }
+          if (!lastEyeR || Math.abs(lastEyeR.cx - rightX) > 0.02 || Math.abs(lastEyeR.cy - rightY) > 0.02 || Math.abs(lastEyeR.w - rightW) > 0.02 || Math.abs(lastEyeR.h - rightH) > 0.02 || Math.abs(lastEyeR.rot - rotR) > 0.05) {
+            botFaceSetEye(eyeR, rightX, rightY, rightW, rightH, rotR)
+            lastEyeR = { cx: rightX, cy: rightY, w: rightW, h: rightH, rot: rotR }
           }
 
           const breathSpeed = (currentState === 'writing' ? 3.6 : (currentState === 'loading' ? 2.2 : (currentState === 'failed' || currentState === 'error' ? 1.0 : (currentState === 'disabled' ? 0.55 : 1.55)))) * speed * (1 - 0.45 * napAmount)
@@ -1073,20 +1057,16 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             ? Math.sin(time * 0.68 * speed) * 0.9 * amp * (1 - napAmount)
             : (currentState === 'missing' ? Math.sin(time * 2.2 * speed) * 2.2 * amp : 0)
           const wobble = currentState === 'writing' ? Math.sin(time * 3.6 * speed) * 0.55 * amp : 0
-          let hop = 0
-          const since = (now - stateSince) / 1000
-          if (currentState === 'success' && since < 0.56) hop = -Math.sin(Math.min(1, since / 0.56) * Math.PI) * 3.2
-          else if (currentState === 'open' && since < 0.5) hop = -Math.sin(Math.min(1, since / 0.5) * Math.PI) * 1.5
-          hop += reactHop
+          const hop = reactHop + beatHop + stateReactHop
 
-          const tilt = sp.tilt + sway + wobble + reactTilt + reactTiltExtra + napAmount * 1.8
-          const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5
+          const tilt = sp.tilt + sway + wobble + reactTilt + reactTiltExtra + beatTilt + stateReactTilt + napAmount * 1.8
+          const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5 + stateReactY
           const squashY = 1 - (1 - Math.min(1.12, poseSy)) * 0.15
           const squashX = 1 + (poseSx - 1) * 0.2
-          const scaleX = (1 + breathe) * squashX
-          const scaleY = (1 - breathe * 0.55) * squashY
+          const scaleX = (1 + breathe) * squashX * reactScaleX * stateReactScaleX
+          const scaleY = (1 - breathe * 0.55) * squashY * reactScaleY * stateReactScaleY
           const centerX = isHeaderBar ? 100 : 50
-          bodyEl.setAttribute('transform', `translate(${(centerX + avoidX).toFixed(2)} ${(50 + bodyY + avoidY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
+          bodyEl.setAttribute('transform', `translate(${(centerX + avoidX + stateReactX).toFixed(2)} ${(50 + bodyY + avoidY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
           const opacityNow = preset.dim ?? 1
           if (lastOpacity === null || Math.abs(lastOpacity - opacityNow) > 0.01) {
             bodyEl.setAttribute('opacity', String(opacityNow))
@@ -1681,7 +1661,6 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botShapeHexagon': '六边',
       'settings.botShapeDrop': '水滴',
       'settings.botShapeCloud': '云朵',
-      'settings.botShapeGrok': 'Grok 原版',
       'settings.botEyes': '眼型',
       'settings.botEyesHint': '眼神仍会随状态变化，眼型只决定它的底子。',
       'settings.botEyesCapsule': '胶囊',
@@ -1723,9 +1702,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBehavior': '行为',
       'settings.botBehaviorHint': '控制它在页面上的存在感；关闭待机动画后，其余行为开关会进入休眠。',
       'settings.botAnimate': '待机动画',
-      'settings.botAnimateHint': '呼吸、眨眼、张望和点击回应；关闭后所有小脸保持静止。',
+      'settings.botAnimateHint': '呼吸、眨眼、张望、待机小表情和状态反应；关闭后所有小脸保持静止。',
       'settings.botPoke': '点击互动',
-      'settings.botPokeHint': '戳一下或按回车，会轻跳、眨眼并歪头。',
+      'settings.botPokeHint': '戳一下或按回车，会看向点击方向、轻弹一下并眨对应一侧的眼睛。',
       'settings.botNap': '闲时打盹',
       'settings.botNapHint': '一小段时间没操作后眯眼休息，移动鼠标或按键就会醒来。',
       'settings.botStagePoke': '戳一下小脸',
@@ -2496,7 +2475,6 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botShapeHexagon': 'Hexagon',
       'settings.botShapeDrop': 'Drop',
       'settings.botShapeCloud': 'Cloud',
-      'settings.botShapeGrok': 'Grok Original',
       'settings.botEyes': 'Eyes',
       'settings.botEyesHint': 'Expressions still follow memory states; eye style sets the base look.',
       'settings.botEyesCapsule': 'Capsule',
@@ -2538,9 +2516,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBehavior': 'Behavior',
       'settings.botBehaviorHint': 'Controls how present it feels; turning idle animation off puts the other behavior switches to sleep.',
       'settings.botAnimate': 'Idle animation',
-      'settings.botAnimateHint': 'Breathing, blinking, looking around and click reactions; off keeps every face still.',
+      'settings.botAnimateHint': 'Breathing, blinking, looking around, idle micro-expressions and state reactions; off keeps every face still.',
       'settings.botPoke': 'Click reaction',
-      'settings.botPokeHint': 'Click or press Enter to make it hop, wink and tilt.',
+      'settings.botPokeHint': 'Click or press Enter to make it glance toward the click, boing and wink that side.',
       'settings.botNap': 'Doze when idle',
       'settings.botNapHint': 'After a quiet spell it closes its eyes to rest; move the pointer or press a key to wake it.',
       'settings.botStagePoke': 'Poke the bot',
@@ -4214,10 +4192,8 @@ function translateWith(dict, key, params) {
   .fm-seg{width:100%}
   .fm-seg button{flex:1}
 }
-/* === 动态小脸（02-bot-face.js）：扁平身体 + 两只眼睛，无嘴无手 === */
+/* === 动态小脸（01-bot-face.js）：扁平身体 + 两只眼睛，无嘴无手 === */
 .fm-bot-face{display:block;flex:none;overflow:visible;color:var(--fm-face-color,var(--fm-accent))}
-.fm-bot-face.fm-bbot-host{line-height:0;overflow:visible}
-.fm-bbot-host .bwface{display:block;width:100%;height:100%;overflow:visible}
 .fm-bot-face .fm-bot-body-shape{fill:currentColor}
 .fm-bot-face .fm-bot-gloss{fill:rgba(255,255,255,.16)}
 .fm-bot-face[data-botcolor="blue"]{--fm-face-color:#5574f2}
@@ -7789,7 +7765,6 @@ function translateWith(dict, key, params) {
       }
       const botShapeOptions = [
         ['classic', 'settings.botShapeClassic'],
-        ['grok', 'settings.botShapeGrok'],
         ['round', 'settings.botShapeRound'],
         ['wide', 'settings.botShapeWide'],
         ['outline', 'settings.botShapeOutline'],
