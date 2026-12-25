@@ -156,6 +156,7 @@
       }
       const botShapeOptions = [
         ['classic', 'settings.botShapeClassic'],
+        ['grok', 'settings.botShapeGrok'],
         ['round', 'settings.botShapeRound'],
         ['wide', 'settings.botShapeWide'],
         ['outline', 'settings.botShapeOutline'],

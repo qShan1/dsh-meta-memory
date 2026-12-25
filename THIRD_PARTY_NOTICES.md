@@ -1,5 +1,35 @@
 # 第三方声明
 
+## @bwnd/bbot
+
+- 仓库：https://github.com/bwndapp/bbot
+- 用途：`src/client/01-bbot-vendor.js` 原样内嵌 `@bwnd/bbot@0.6.1` 的 `dist/face.js`（仅将 ESM export 包进 `BbotFaceLib` IIFE），为「Grok 原版」小脸提供 30 种表情、9 种一次性反应、指针眼动、自动眨眼与弹簧过渡；`src/client/02-bot-face.js` 将记忆状态映射到其表情/反应接口。
+- 许可证：MIT
+
+```
+MIT License
+
+Copyright (c) 2026 bwnd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## dsh-memory-keeper
 
 - 仓库：https://github.com/flywalker68/dsh-memory-keeper

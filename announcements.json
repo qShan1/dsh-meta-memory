@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.24",
+      "date": "2026-12-25",
+      "version": "1.2.24",
+      "title": {
+        "zh": "元记忆 1.2.24 已发布",
+        "en": "Meta Memory 1.2.24 released"
+      },
+      "body": {
+        "zh": "小脸体验升级：新增「Grok 原版」造型，直接内嵌 MIT 开源的 @bwnd/bbot 表情引擎，带来 30 种表情、9 种一次性反应动作、指针眼动、自动眨眼与弹簧回弹；写入、成功、失败、错误和空状态会切换到对应表情与动作，点一下会看向点击方向并弹起来。可在「全局设置 → 小脸定制 → 造型」切换；经典造型、液态融化、状态联动和已有偏好全部保留。",
+        "en": "Bot-face upgrade: a new 'Grok Original' shape embeds the MIT-licensed @bwnd/bbot expression engine, bringing 30 expressions, 9 one-shot reactions, pointer-tracked eyes, auto blinking, and springy transitions. Writing, success, failure, error, and empty states map to matching expressions and reactions, and a tap makes it glance toward the click and boing. Switch it under Global Settings > Bot face studio > Shape; all classic shapes, liquid melt, status-linked mode, and existing preferences are preserved."
+      }
+    },
+    {
       "id": "1.2.23",
       "date": "2026-12-25",
       "version": "1.2.23",

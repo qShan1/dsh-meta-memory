@@ -950,8 +950,10 @@
   .fm-seg{width:100%}
   .fm-seg button{flex:1}
 }
-/* === 动态小脸（01-bot-face.js）：扁平身体 + 两只眼睛，无嘴无手 === */
+/* === 动态小脸（02-bot-face.js）：扁平身体 + 两只眼睛，无嘴无手 === */
 .fm-bot-face{display:block;flex:none;overflow:visible;color:var(--fm-face-color,var(--fm-accent))}
+.fm-bot-face.fm-bbot-host{line-height:0;overflow:visible}
+.fm-bbot-host .bwface{display:block;width:100%;height:100%;overflow:visible}
 .fm-bot-face .fm-bot-body-shape{fill:currentColor}
 .fm-bot-face .fm-bot-gloss{fill:rgba(255,255,255,.16)}
 .fm-bot-face[data-botcolor="blue"]{--fm-face-color:#5574f2}

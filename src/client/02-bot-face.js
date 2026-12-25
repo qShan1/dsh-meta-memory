@@ -80,7 +80,7 @@
       }
     }
     const BOT_FACE_BASE = { leftX: 36, rightX: 64, eyeY: 47, eyeW: 11.5, eyeH: 24 }
-    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall', 'hexagon', 'drop', 'cloud']
+    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall', 'hexagon', 'drop', 'cloud', 'grok']
     const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval', 'slanted']
     const BOT_FACE_TEMPO_IDS = ['calm', 'standard', 'lively']
     const BOT_FACE_SHAPE_SPECS = {
@@ -137,6 +137,12 @@
         path: 'M26 84 C12 84 4 72 5 59 C6 46 16 37 30 36 C34 21 46 12 60 14 C73 16 82 26 84 41 C93 45 97 55 95 66 C93 77 83 84 71 84 Z',
         leftX: 38, rightX: 64, eyeY: 55,
         gloss: { cx: 36, cy: 30, rx: 13, ry: 4.4, rot: -14 },
+      },
+      // 纯圆扁平脸，作为 bbot 表情引擎在状态条/液态/飘浮场景下的同轮廓回退。
+      grok: {
+        x: 10, y: 10, w: 80, h: 80, rx: 39,
+        leftX: 36, rightX: 64, eyeY: 48,
+        gloss: null,
       },
     }
     // 状态按钮里的横向圆角条矩形（200×100 画布，中间是两只常规比例的眼睛）。
@@ -309,7 +315,126 @@
       else node.removeAttribute('transform')
     }
 
-function BotFace(props) {
+// 复用 @bwnd/bbot 的成熟表情/反应/眼动引擎：30 种表情 + 9 种一次性反应，仅用于 Grok 造型的非状态条场景。
+    const BBOT_FACE_STATE_MAP = {
+      idle: { expression: 'idle' },
+      writing: { expression: 'focus' },
+      success: { expression: 'joy', reaction: 'bounce' },
+      failed: { expression: 'sad', reaction: 'shake' },
+      error: { expression: 'worried', reaction: 'jitter' },
+      disabled: { expression: 'sleep' },
+      missing: { expression: 'confused' },
+      empty: { expression: 'curious' },
+      loading: { expression: 'thinking' },
+      open: { expression: 'curious', reaction: 'pop' },
+    }
+    function BbotEngineFace(props) {
+      const appearance = props._appearance
+      const state = props._state
+      const variant = props._variant
+      const rawSize = Number(props.size)
+      const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 24
+      const animate = appearance.animate !== false
+      const follow = props.follow !== false && appearance.follow !== false
+      const poke = appearance.poke !== false
+      const react = appearance.react !== false
+      const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
+      const info = BBOT_FACE_STATE_MAP[state] || BBOT_FACE_STATE_MAP.idle
+      const infoRef = useRef(info)
+      infoRef.current = info
+      const hostRef = useRef(null)
+      const faceRef = useRef(null)
+      const prevStateRef = useRef(null)
+      useEffect(() => {
+        const host = hostRef.current
+        if (!host || typeof BbotFaceLib === 'undefined' || !BbotFaceLib || typeof BbotFaceLib.createFace !== 'function') return undefined
+        let face = null
+        try {
+          face = BbotFaceLib.createFace(host, {
+            expression: infoRef.current.expression,
+            pupils: false,
+            track: follow,
+            blink: animate,
+            idle: animate,
+          })
+        } catch {
+          return undefined
+        }
+        faceRef.current = face
+        return () => {
+          faceRef.current = null
+          try { face.destroy() } catch { /* 宿主销毁阶段忽略 */ }
+        }
+      }, [follow, animate])
+      useEffect(() => {
+        const face = faceRef.current
+        if (!face) return
+        try { face.setExpression(info.expression) } catch { /* 表情名兼容保护 */ }
+        const prev = prevStateRef.current
+        prevStateRef.current = state
+        if (prev !== null && prev !== state && react) {
+          try { face.react(info.reaction || 'pop') } catch { /* 反应名兼容保护 */ }
+        }
+      }, [state, react])
+      const onPoke = (event) => {
+        const face = faceRef.current
+        if (face && poke) {
+          const host = hostRef.current
+          if (host && typeof host.getBoundingClientRect === 'function' && event && Number.isFinite(event.clientX)) {
+            const rect = host.getBoundingClientRect()
+            const dir = rect.width > 0 ? Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1)) : 0
+            try { face.look(dir, 0, 520) } catch { /* 忽略 */ }
+          }
+          try { face.react('boing') } catch { /* 忽略 */ }
+        }
+        if (typeof props.onClick === 'function') props.onClick(event)
+      }
+      const style = {
+        width: size,
+        height: size,
+        '--face-skin': 'var(--fm-face-color, var(--fm-accent))',
+        '--face-ink': '#ffffff',
+        '--face-pupil': '#ffffff',
+        '--face-ring': 'transparent',
+      }
+      if (customColor) style['--fm-face-color'] = customColor
+      return h('div', {
+        ref: hostRef,
+        className: `fm-bot-face fm-bbot-host${typeof props.className === 'string' && props.className !== '' ? ` ${props.className}` : ''}`,
+        style,
+        role: 'presentation',
+        'aria-hidden': 'true',
+        'data-bot-face': '1',
+        'data-engine': 'bbot',
+        'data-state': state,
+        'data-variant': variant,
+        'data-shape': 'grok',
+        'data-eyes': appearance.eyes,
+        'data-tempo': appearance.tempo,
+        'data-botcolor': appearance.color,
+        'data-bot-anim': animate ? 'on' : 'off',
+        'data-liquid': 'off',
+        'data-drift': appearance.drift ? 'on' : 'off',
+        'data-react': react ? 'on' : 'off',
+        'data-finish': appearance.finish === 'flat' ? 'flat' : 'soft',
+        onClick: onPoke,
+      })
+    }
+    function BotFace(props) {
+      const [globalUi] = useGlobalUiPrefs()
+      const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
+      const appearance = botFaceResolveAppearance({
+        ...(globalUi?.bot ?? {}),
+        ...(overrideAppearance ?? {}),
+      })
+      const state = typeof props?.state === 'string' && BOT_FACE_PRESETS[props.state] ? props.state : 'idle'
+      const variant = typeof props?.variant === 'string' && props.variant !== '' ? props.variant : 'inline'
+      const useBbot = appearance.shape === 'grok' && variant !== 'header-bar' && variant !== 'drift' && appearance.liquid !== true
+      if (useBbot) return h(BbotEngineFace, { ...props, _appearance: appearance, _state: state, _variant: variant })
+      return h(BotFaceCustom, props)
+    }
+
+    function BotFaceCustom(props) {
       const [globalUi] = useGlobalUiPrefs()
       const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
       const appearance = botFaceResolveAppearance({
