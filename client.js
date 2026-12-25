@@ -156,7 +156,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
 })()
 
 // === 内置动态小脸：表情、反应、视线与眨眼全部由 01-bbot-vendor.js 的同一套实现驱动 ===
-    // 所有出现位置（设置预览、状态联动、标题卡、空状态、水印、背景飘浮）共用这一份渲染逻辑。
+    // 所有出现位置（设置预览、状态联动、标题卡、空状态、水印）共用这一份渲染逻辑。
     const BOT_FACE_NAP_AFTER_MS = 15000
     let botFaceLastActivityAt = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()
     let botFaceActivityBound = false
@@ -198,7 +198,6 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       nap: true,
       poke: true,
       liquid: false,
-      drift: true,
       react: true,
       finish: 'soft',
     }
@@ -222,7 +221,6 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         nap: value.nap !== false,
         poke: value.poke !== false,
         liquid: value.liquid === true,
-        drift: value.drift !== false,
         react: value.react !== false,
         finish: value.finish === 'flat' ? 'flat' : 'soft',
       }
@@ -358,39 +356,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         'data-variant': variant,
         'data-botcolor': appearance.color,
         'data-bot-anim': animate ? 'on' : 'off',
-        'data-drift': appearance.drift ? 'on' : 'off',
         'data-react': react ? 'on' : 'off',
         onClick: onPoke,
       })
-    }
-
-    /** 背景飘浮小机器人：远景贴近后景、近景偶尔游到界面前方，纯装饰且不拦截卡片点击。 */
-    function BotDriftLayer() {
-      const [globalUi] = useGlobalUiPrefs()
-      const [poked, setPoked] = useState('')
-      const pokeTimer = useRef(null)
-      useEffect(() => () => { if (pokeTimer.current !== null) clearTimeout(pokeTimer.current) }, [])
-      if (globalUi?.bot?.drift === false) return null
-      const pokeBot = (key) => {
-        setPoked(key)
-        if (pokeTimer.current !== null) clearTimeout(pokeTimer.current)
-        pokeTimer.current = setTimeout(() => { pokeTimer.current = null; setPoked('') }, 780)
-      }
-      return [
-        h('div', { key: 'drift-back', className: 'fm-drift-layer fm-drift-back', 'aria-hidden': 'true' },
-          h('span', { className: `fm-drift-bot fm-drift-bot-a${poked === 'a' ? ' is-poked' : ''}`, onClick: () => pokeBot('a') },
-            h(BotFace, { state: 'idle', size: 16, variant: 'drift', follow: false, appearance: { animate: false, follow: false } }),
-          ),
-          h('span', { className: `fm-drift-bot fm-drift-bot-b${poked === 'b' ? ' is-poked' : ''}`, onClick: () => pokeBot('b') },
-            h(BotFace, { state: 'missing', size: 21, variant: 'drift', follow: false, appearance: { animate: false, follow: false } }),
-          ),
-        ),
-        h('div', { key: 'drift-front', className: 'fm-drift-layer fm-drift-front', 'aria-hidden': 'true' },
-          h('span', { className: `fm-drift-bot fm-drift-bot-c${poked === 'c' ? ' is-poked' : ''}`, onClick: () => pokeBot('c') },
-            h(BotFace, { state: 'idle', size: 20, variant: 'drift', follow: false, appearance: { animate: false, follow: false } }),
-          ),
-        ),
-      ]
     }        const DICT_ZH = {
       'tab.memory': '元记忆',
       'tab.overview': '概览',
@@ -804,7 +772,6 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'history.showLess': '收起列表',
       'settings.botLiquid': '液态融化',
       'settings.botLiquidHint': '偶尔化成水铺满底部，眼睛在水里游动',
-      'settings.botDrift': '背景飘浮',
       'settings.tidyStateOn': '已开启',
       'settings.tidyStateOff': '已关闭',
       'settings.tidySwitchGlobal': '全局记忆维护',
@@ -1618,7 +1585,6 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'history.showLess': 'Show fewer',
       'settings.botLiquid': 'Liquid melt',
       'settings.botLiquidHint': 'Occasionally melts into water pooled at the bottom with eyes drifting inside',
-      'settings.botDrift': 'Floating background',
       'settings.tidyStateOn': 'On',
       'settings.tidyStateOff': 'Off',
       'settings.tidySwitchGlobal': 'Global memory maintenance',
@@ -4557,52 +4523,9 @@ function translateWith(dict, key, params) {
 .fm-bot-stage-state:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
 .fm-bot-stage-state.is-active{border-color:var(--fm-accent);background:var(--fm-accent-soft);box-shadow:0 0 0 3px var(--fm-accent-soft)}
 
-/* 背景飘浮小机器人：远（后景）/中/近（前景）三层，远近景深 + 悬停互动（不拦截卡片点击） */
+/* 内容层保持在环境光效之上 */
 .fm-wrap{position:relative;isolation:isolate}
-.fm-wrap>*:not(.fm-drift-layer){position:relative;z-index:2}
-.fm-drift-layer{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:18px}
-.fm-drift-layer.fm-drift-front{z-index:3}
-.fm-drift-bot{position:absolute;display:inline-flex;opacity:0;will-change:transform,opacity;transform-origin:50% 50%}
-.fm-drift-bot .fm-bot-face{pointer-events:auto;cursor:pointer}
-.fm-drift-bot-a{left:-54px;top:14%;animation:fm-drift-far 34s linear -7s infinite}
-.fm-drift-bot-b{left:-46px;top:58%;animation:fm-drift-mid 24s linear -15s infinite}
-.fm-drift-bot-c{left:-38px;top:36%;animation:fm-drift-near 19s linear -4s infinite}
-.fm-drift-bot-a .fm-bot-face{opacity:.5;filter:blur(.7px) saturate(.85)}
-.fm-drift-bot-b .fm-bot-face{opacity:.72;filter:blur(.1px) saturate(.95)}
-.fm-drift-bot-c .fm-bot-face{opacity:.95;filter:drop-shadow(0 8px 10px rgba(0,0,0,.18))}
-.fm-drift-bot.is-poked .fm-bot-face{animation:fm-drift-poke .75s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both;pointer-events:none}
-.fm-drift-bot.is-poked{animation-play-state:paused}
-@keyframes fm-drift-far{
-  0%{transform:translate3d(0,0,0) rotate(-9deg);opacity:0}
-  10%{opacity:.75}
-  30%{transform:translate3d(calc(26vw),-12px,0) rotate(5deg)}
-  52%{transform:translate3d(calc(50vw),9px,0) rotate(-4deg)}
-  76%{transform:translate3d(calc(76vw),-10px,0) rotate(6deg);opacity:.75}
-  92%{opacity:.6}
-  100%{transform:translate3d(calc(100vw + 100px),0,0) rotate(-7deg);opacity:0}
-}
-@keyframes fm-drift-mid{
-  0%{transform:translate3d(0,18px,0) scale(.86) rotate(-7deg);opacity:0}
-  12%{opacity:.9}
-  34%{transform:translate3d(calc(30vw),-8px,0) scale(.94) rotate(6deg)}
-  56%{transform:translate3d(calc(56vw),10px,0) scale(1) rotate(-5deg)}
-  80%{transform:translate3d(calc(80vw),-6px,0) scale(.95) rotate(7deg);opacity:.9}
-  94%{opacity:.65}
-  100%{transform:translate3d(calc(100vw + 90px),14px,0) scale(.9) rotate(-6deg);opacity:0}
-}
-@keyframes fm-drift-near{
-  0%{transform:translate3d(0,26px,0) scale(1.22) rotate(-6deg);opacity:0}
-  10%{opacity:1}
-  28%{transform:translate3d(calc(26vw),0,0) scale(1.34) rotate(7deg)}
-  48%{transform:translate3d(calc(48vw),-22px,0) scale(1.42) rotate(-4deg)}
-  70%{transform:translate3d(calc(70vw),-10px,0) scale(1.3) rotate(6deg)}
-  88%{opacity:1}
-  100%{transform:translate3d(calc(100vw + 120px),12px,0) scale(1.24) rotate(-5deg);opacity:0}
-}
-@keyframes fm-drift-poke{0%{transform:scale(1) rotate(0)}30%{transform:scale(1.24) rotate(-10deg)}55%{transform:scale(.9) rotate(8deg)}78%{transform:scale(1.08) rotate(-4deg)}100%{transform:scale(1) rotate(0)}}
-/* 悬停到任意漂浮动的小脸附近时，附近小机器人探头加速（由 JS 在 80ms 节流回调上做，不在 CSS 里做 :has 全局重算） */
-.fm-root[data-motion="reduced"] .fm-drift-layer{display:none}
-@media (prefers-reduced-motion:reduce){.fm-drift-layer{display:none}}
+.fm-wrap>*{position:relative;z-index:2}
 
 /* 状态联动演示在减少动效时保留静态文字 */
 .fm-root[data-motion="reduced"] .fm-status-linked-demo{animation:none;width:36px}
@@ -4614,8 +4537,7 @@ function translateWith(dict, key, params) {
 .fm-root[data-motion="reduced"] .fm-bot-liquid-wrap{transition:none!important}
 .fm-root[data-motion="reduced"] .fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-body-shape{transform:none}
 .fm-root[data-motion="reduced"] .fm-hbtn-liquid{display:none!important}
-.fm-root[data-motion-cards="off"] .fm-hbtn-wave,.fm-root[data-motion-cards="off"] .fm-bot-liquid-flow,.fm-root[data-motion-cards="off"] .fm-bot-liquid-wrap,
-.fm-root[data-motion-cards="off"] .fm-drift-bot{animation:none!important}
+.fm-root[data-motion-cards="off"] .fm-hbtn-wave,.fm-root[data-motion-cards="off"] .fm-bot-liquid-flow,.fm-root[data-motion-cards="off"] .fm-bot-liquid-wrap{animation:none!important}
 .fm-root[data-motion-cards="off"] .fm-hbtn-wave{translate:-50% -50%;scale:1.24;rotate:0deg}
 .fm-root[data-motion-cards="off"] .fm-bot-liquid-wrap{transition:none!important}
 
@@ -4692,16 +4614,6 @@ function translateWith(dict, key, params) {
 @media (prefers-reduced-motion:reduce){.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:none!important}.fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:none!important}}
 /* 性能：吸顶栏去掉 backdrop-filter（滚动时每帧重算背景模糊），改用接近不透明的实体底色 */
 .fm-tabs,.fm-set-nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:color-mix(in srgb,var(--dsw-alias-bg-layer-0,#fff) 96%,transparent)!important}
-/* 背景飘浮：运动元素不用 filter（模糊/投影会让每帧重绘），只靠透明度与缩放做远近 */
-.fm-drift-bot-a .fm-bot-face,.fm-drift-bot-b .fm-bot-face,.fm-drift-bot-c .fm-bot-face{filter:none!important}
-.fm-drift-bot-a .fm-bot-face{opacity:.42}
-.fm-drift-bot-b .fm-bot-face{opacity:.68}
-.fm-drift-bot-c .fm-bot-face{opacity:.94}
-.fm-drift-bot{pointer-events:none}
-.fm-drift-bot .fm-bot-face{pointer-events:auto}
-.fm-drift-bot:hover .fm-bot-face{filter:brightness(1.06)}
-.fm-root[data-theme="dark"] .fm-drift-bot-a .fm-bot-face{opacity:.34}
-.fm-root[data-theme="dark"] .fm-drift-bot-b .fm-bot-face{opacity:.56}
 /* 注入预算条：分段进度 + 去重 */
 .fm-inject-meter{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--dsw-alias-bg-layer-2,#eef1f5);margin:8px 0 6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.03)}
 .fm-inject-meter-seg{height:100%;min-width:2px;transition:flex-grow .36s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),background-color .2s ease}
@@ -6986,7 +6898,6 @@ function translateWith(dict, key, params) {
         ['inHero', 'settings.botInHero'],
         ['inWatermark', 'settings.botInWatermark'],
         ['inEmpty', 'settings.botInEmpty'],
-        ['drift', 'settings.botDrift'],
       ]
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
@@ -10244,7 +10155,6 @@ function translateWith(dict, key, params) {
         content,
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
-        h(BotDriftLayer, { key: 'drift' }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
@@ -11439,7 +11349,6 @@ function translateWith(dict, key, params) {
           ),
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
-        h(BotDriftLayer, { key: 'drift' }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)

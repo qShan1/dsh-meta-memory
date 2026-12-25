@@ -180,7 +180,6 @@
         ['inHero', 'settings.botInHero'],
         ['inWatermark', 'settings.botInWatermark'],
         ['inEmpty', 'settings.botInEmpty'],
-        ['drift', 'settings.botDrift'],
       ]
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },

@@ -739,7 +739,6 @@
   "history.showLess": "Show fewer",
   "settings.botLiquid": "Liquid melt",
   "settings.botLiquidHint": "Occasionally melts into water pooled at the bottom with eyes drifting inside",
-  "settings.botDrift": "Floating background",
   "settings.tidyStateOn": "On",
   "settings.tidyStateOff": "Off",
   "settings.tidySwitchGlobal": "Global memory maintenance",

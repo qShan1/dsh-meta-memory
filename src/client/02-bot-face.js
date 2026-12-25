@@ -1,5 +1,5 @@
 // === 内置动态小脸：表情、反应、视线与眨眼全部由 01-bbot-vendor.js 的同一套实现驱动 ===
-    // 所有出现位置（设置预览、状态联动、标题卡、空状态、水印、背景飘浮）共用这一份渲染逻辑。
+    // 所有出现位置（设置预览、状态联动、标题卡、空状态、水印）共用这一份渲染逻辑。
     const BOT_FACE_NAP_AFTER_MS = 15000
     let botFaceLastActivityAt = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()
     let botFaceActivityBound = false
@@ -41,7 +41,6 @@
       nap: true,
       poke: true,
       liquid: false,
-      drift: true,
       react: true,
       finish: 'soft',
     }
@@ -65,7 +64,6 @@
         nap: value.nap !== false,
         poke: value.poke !== false,
         liquid: value.liquid === true,
-        drift: value.drift !== false,
         react: value.react !== false,
         finish: value.finish === 'flat' ? 'flat' : 'soft',
       }
@@ -201,37 +199,7 @@
         'data-variant': variant,
         'data-botcolor': appearance.color,
         'data-bot-anim': animate ? 'on' : 'off',
-        'data-drift': appearance.drift ? 'on' : 'off',
         'data-react': react ? 'on' : 'off',
         onClick: onPoke,
       })
-    }
-
-    /** 背景飘浮小机器人：远景贴近后景、近景偶尔游到界面前方，纯装饰且不拦截卡片点击。 */
-    function BotDriftLayer() {
-      const [globalUi] = useGlobalUiPrefs()
-      const [poked, setPoked] = useState('')
-      const pokeTimer = useRef(null)
-      useEffect(() => () => { if (pokeTimer.current !== null) clearTimeout(pokeTimer.current) }, [])
-      if (globalUi?.bot?.drift === false) return null
-      const pokeBot = (key) => {
-        setPoked(key)
-        if (pokeTimer.current !== null) clearTimeout(pokeTimer.current)
-        pokeTimer.current = setTimeout(() => { pokeTimer.current = null; setPoked('') }, 780)
-      }
-      return [
-        h('div', { key: 'drift-back', className: 'fm-drift-layer fm-drift-back', 'aria-hidden': 'true' },
-          h('span', { className: `fm-drift-bot fm-drift-bot-a${poked === 'a' ? ' is-poked' : ''}`, onClick: () => pokeBot('a') },
-            h(BotFace, { state: 'idle', size: 16, variant: 'drift', follow: false, appearance: { animate: false, follow: false } }),
-          ),
-          h('span', { className: `fm-drift-bot fm-drift-bot-b${poked === 'b' ? ' is-poked' : ''}`, onClick: () => pokeBot('b') },
-            h(BotFace, { state: 'missing', size: 21, variant: 'drift', follow: false, appearance: { animate: false, follow: false } }),
-          ),
-        ),
-        h('div', { key: 'drift-front', className: 'fm-drift-layer fm-drift-front', 'aria-hidden': 'true' },
-          h('span', { className: `fm-drift-bot fm-drift-bot-c${poked === 'c' ? ' is-poked' : ''}`, onClick: () => pokeBot('c') },
-            h(BotFace, { state: 'idle', size: 20, variant: 'drift', follow: false, appearance: { animate: false, follow: false } }),
-          ),
-        ),
-      ]
     }

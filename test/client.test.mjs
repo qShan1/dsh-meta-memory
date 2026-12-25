@@ -1425,7 +1425,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
     },
   })
   const json = JSON.stringify(tree)
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, drift: true, react: true, finish: 'soft' }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft' }
   assert.ok(json.includes('fm-status-card'), '全局设置包含外观与动效卡片')
   assert.ok(json.includes('fm-status-preview-pill'), '提供状态按钮预览')
   assert.ok(json.includes('settings.statusDisplayText'))
@@ -1506,7 +1506,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
       },
     },
   })
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, drift: true, react: true, finish: 'soft' }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft' }
 
   // 1) 定制控件、实时预览与保存
   const { store, localStorage } = makeStorage()
@@ -1523,7 +1523,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-option').length === 0, '不再保留造型与眼型选项')
   assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-color').length === 13, '配色提供跟随强调色与 12 个固定色（含曜黑）')
   assert.ok(nodes.some((n) => typeof n.props?.className === 'string' && n.props.className.includes('fm-bot-color-picker')), '配色提供自定义取色器')
-  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-placement').length === 4, '出现位置提供总览/项目页、目录水印、空状态与背景飘浮四处开关')
+  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-placement').length === 3, '出现位置提供总览/项目页、目录水印与空状态三处开关，不再提供背景飘浮')
   assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-stage-liquid') === false, '不再显示已移除的液态融化开关')
   const stageStates = nodes.filter((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-stage-state'))
   assert.equal(stageStates.length, 3, '预览台提供空闲/写入/成功三个可点击的状态缩略预览')
@@ -1549,7 +1549,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
     statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true,
-    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, drift: true, react: true, finish: 'soft' },
+    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, react: true, finish: 'soft' },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
   assert.ok(resetButton, '小脸定制提供恢复默认按钮')
@@ -1602,6 +1602,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.equal(hiddenTree.props['data-bot-empty'], 'off', '关闭空状态小脸通过根节点属性通知样式')
   assert.equal(hiddenTree.props['data-bot-watermark'], 'on', '未关闭的其他位置保持开启')
   assert.equal(JSON.stringify(hiddenTree).includes('fm-hero-bot'), false, '关闭总览与项目页小脸后不渲染 hero 小脸')
+  assert.equal(source.includes('BotDriftLayer') || source.includes('fm-drift-'), false, '背景飘浮小机器人已彻底移除')
   assert.ok(source.includes('.fm-root[data-bot-empty="off"] .fm-empty-bot{display:none}') && source.includes('.fm-root[data-bot-empty="off"] .fm-empty-icon-fallback{display:grid}'), '关闭后隐藏小脸并显示回退图标')
   assert.ok(source.includes('.fm-bot-color:hover') && source.includes('.fm-bot-color[aria-checked="true"]'), '配色选项具备悬停与选中反馈')
   assert.equal(source.includes("variant: 'hero', follow: true"), false, 'hero 小脸跟随开关读取全局偏好而不是硬编码')

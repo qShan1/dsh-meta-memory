@@ -650,7 +650,6 @@
         content,
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
-        h(BotDriftLayer, { key: 'drift' }),
         toast !== null && toast !== undefined
           ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
