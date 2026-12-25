@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.21'
+    const PLUGIN_VERSION = '1.2.22'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -1075,7 +1075,9 @@ function BotFace(props) {
       'settings.updateProgressLabel': '更新进度',
       'settings.updateCopyCommand': '复制命令',
       'settings.updateInstallFailed': '安装失败：{message}',
-      'settings.updateErrBusy': '已有安装任务进行中，请等待当前安装结束。',
+      'settings.updateErrBusy': 'DSH 正在执行其他插件安装任务，请等它结束后再点一次更新。',
+      'settings.updateErrMarketBusy': '插件市场里还有另一个更新任务没有结束；可以重启 DSH 后重试，或直接在「设置 → 插件」里更新。',
+      'settings.updateErrHostUnavailable': '当前宿主不支持原地更新；请重启 DSH 后再试，或在「设置 → 插件」里更新。',
       'settings.updateErrAgentsRunning': '有智能体正在运行，插件市场暂不替换文件；请等当前任务结束后再更新。',
       'settings.updateErrReleaseTooFresh': '新版本刚发布，插件市场还在等待发布冷却期结束；可点击「强制更新」继续。',
       'settings.updateErrCancelled': '更新已取消。',
@@ -1873,7 +1875,9 @@ function BotFace(props) {
       'settings.updateProgressLabel': 'Update progress',
       'settings.updateCopyCommand': 'Copy command',
       'settings.updateInstallFailed': 'Install failed: {message}',
-      'settings.updateErrBusy': 'Another installation is already running. Wait for it to finish.',
+      'settings.updateErrBusy': 'DSH is running another plugin installation. Wait for it to finish, then try updating again.',
+      'settings.updateErrMarketBusy': 'The plugin market still has another update task open. Restart DSH and retry, or update from Settings → Plugins.',
+      'settings.updateErrHostUnavailable': 'This host does not support in-place updates. Restart DSH and retry, or update from Settings → Plugins.',
       'settings.updateErrAgentsRunning': 'An agent is running, so the plugin market will not replace files yet. Wait for the current task to finish, then try again.',
       'settings.updateErrReleaseTooFresh': 'The new release is still in the plugin market release-age waiting period. Click "Force update" to continue.',
       'settings.updateErrCancelled': 'The update was cancelled.',
@@ -6455,7 +6459,9 @@ function translateWith(dict, key, params) {
       UPDATE_INTEGRITY_FAILED: 'settings.updateErrIntegrity',
       UPDATE_PACKAGE_INVALID: 'settings.updateErrPackageInvalid',
       PNPM_RESTART_REQUIRED: 'settings.updateErrPnpmRestart',
-      OPERATION_BUSY: 'settings.updateErrBusy',
+      OPERATION_BUSY: 'settings.updateErrMarketBusy',
+      HOST_MANAGER_UNAVAILABLE: 'settings.updateErrHostUnavailable',
+      UPDATE_APPROVAL_REQUIRED: 'settings.updateInstallFailed',
       AGENTS_RUNNING: 'settings.updateErrAgentsRunning',
       RELEASE_TOO_FRESH: 'settings.updateErrReleaseTooFresh',
       VERSION_UNCHANGED: 'settings.updateErrReleaseTooFresh',
@@ -6596,8 +6602,11 @@ function translateWith(dict, key, params) {
         if (updating) return
         await runUpdateCheck()
       }, [updating])
+      const installBusyRef = useRef(false)
       const installUpdate = useCallback(async (force = false) => {
+        if (installBusyRef.current) return
         if (installState.phase === 'installing') return
+        installBusyRef.current = true
         const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
         const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
         const reportInstall = (next) => withInstall({
@@ -6614,66 +6623,77 @@ function translateWith(dict, key, params) {
           ...next,
         })
         const reportProgress = (progress) => reportInstall({ progress })
-        reportInstall({})
-        setCommandCopied(false)
-        const market = await detectMarketUpdateApi()
-        if (market !== null) {
-          // 用户已经点击安装：始终跳过市场接口的发布冷却/目录刷新检查，直接交给宿主插件管理器安装。
-          const marketResult = await runMarketUpdate(market, true, reportProgress)
-          if (!marketResult.fallback) {
-            if (marketResult.ok) {
-              const installed = typeof marketResult.installedVersion === 'string' && marketResult.installedVersion !== '' ? marketResult.installedVersion : version
-              withInstall({
-                phase: 'installed',
-                message: '',
-                code: '',
-                warningCode: '',
-                command: '',
-                version: installed,
-                refreshRequired: marketResult.outcome?.refreshRequired === true,
-                restartRequired: marketResult.outcome?.restartRequired === true,
-                canForce: false,
-                progress: null,
-              })
-            } else {
-              withInstall({
-                phase: 'failed',
-                message: typeof marketResult.message === 'string' ? marketResult.message : '',
-                code: typeof marketResult.code === 'string' ? marketResult.code : '',
-                warningCode: '',
-                command: '',
-                version,
-                canForce: marketResult.canForce === true,
-                progress: null,
-              })
-            }
-            return
+        const reportInstalled = (installedVersion, extra = {}) => withInstall({
+          phase: 'installed',
+          message: '',
+          code: '',
+          warningCode: '',
+          command: '',
+          version: installedVersion,
+          refreshRequired: false,
+          restartRequired: false,
+          canForce: false,
+          progress: null,
+          ...extra,
+        })
+        const reportFailed = (failure, extra = {}) => withInstall({
+          phase: 'failed',
+          message: typeof failure?.message === 'string' ? failure.message : '',
+          code: typeof failure?.code === 'string' ? failure.code : '',
+          warningCode: '',
+          command: typeof failure?.command === 'string' ? failure.command : '',
+          version,
+          canForce: false,
+          progress: null,
+          ...extra,
+        })
+        // 插件市场公共更新 API 仅作为宿主插件管理器不可用时的后备路径。
+        const tryMarketFallback = async () => {
+          const market = await detectMarketUpdateApi()
+          if (market === null) return false
+          let marketResult = await runMarketUpdate(market, force, reportProgress)
+          if (marketResult.fallback) return false
+          if (!marketResult.ok && marketResult.canForce === true && force !== true) {
+            marketResult = await runMarketUpdate(market, true, reportProgress)
+            if (marketResult.fallback) return false
           }
+          if (marketResult.ok) {
+            const installed = typeof marketResult.installedVersion === 'string' && marketResult.installedVersion !== '' ? marketResult.installedVersion : version
+            reportInstalled(installed, {
+              refreshRequired: marketResult.outcome?.refreshRequired === true,
+              restartRequired: marketResult.outcome?.restartRequired === true,
+            })
+          } else {
+            reportFailed(marketResult, { canForce: marketResult.canForce === true })
+          }
+          return true
         }
         try {
-          const data = await request(`${API}/update-install`, 120000, { method: 'POST' })
-          const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
-          withInstall({
-            phase: 'installed',
-            message: '',
-            code: '',
-            warningCode: typeof data?.warningCode === 'string' ? data.warningCode : '',
-            command: '',
-            version: installed,
-            canForce: false,
-            progress: null,
-          })
-        } catch (failure) {
-          withInstall({
-            phase: 'failed',
-            message: typeof failure?.message === 'string' ? failure.message : '',
-            code: typeof failure?.code === 'string' ? failure.code : '',
-            warningCode: '',
-            command: typeof failure?.command === 'string' ? failure.command : '',
-            version,
-            canForce: false,
-            progress: null,
-          })
+          reportInstall({})
+          setCommandCopied(false)
+          try {
+            const data = await request(`${API}/update-install`, 180000, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(version === '' ? {} : { version }),
+            })
+            const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
+            reportInstalled(installed, {
+              warningCode: typeof data?.warningCode === 'string' ? data.warningCode : '',
+              refreshRequired: data?.refreshRequired === true,
+              restartRequired: data?.restartRequired === true,
+            })
+            return
+          } catch (failure) {
+            const code = typeof failure?.code === 'string' ? failure.code : ''
+            // 宿主没有插件管理器（例如纯 web 环境）或在 pnpm profile 上只能退出后更新时，才退回市场公共 API。
+            if (code === 'HOST_MANAGER_UNAVAILABLE' || code === 'PNPM_RESTART_REQUIRED' || code === 'FALLBACK') {
+              if (await tryMarketFallback()) return
+            }
+            reportFailed(failure)
+          }
+        } finally {
+          installBusyRef.current = false
         }
       }, [installState.phase, result])
       const autoPrefs = normalizeUpdateCheckPrefs(autoCheck !== null && typeof autoCheck === 'object' ? autoCheck : readUpdateCheckPrefs())

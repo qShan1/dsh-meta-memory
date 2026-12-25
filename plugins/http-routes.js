@@ -13,6 +13,7 @@ import { saveAgentRules } from '../engine/rules.js'
 import { restoreHiddenWorkspaces, setWorkspaceHidden } from '../engine/hidden-workspaces.js'
 import { currentVersion, readBundledAnnouncements, checkForUpdate, fetchRemoteAnnouncements } from '../engine/updates.js'
 import { installLatestUpdate } from '../engine/update-install.js'
+import { installUpdateInHost } from '../engine/host-update.js'
 import { knownWorkspaces } from '../engine/host.js'
 import { queryRoutes } from './http-query-routes.js'
 import {
@@ -129,13 +130,26 @@ function endpoints(ctx, config, queries) {
     },
     '/update-install': {
       methods: ['POST'],
-      run: async () => {
-        const result = await installLatestUpdate()
+      run: async ({ req }) => {
+        let version = ''
+        try {
+          const body = await jsonBodyOrFailure(req)
+          if (body.reply) {
+            const code = Array.isArray(body.reply) ? body.reply[1]?.code : ''
+            const message = Array.isArray(body.reply) ? body.reply[1]?.message : ''
+            if (!(code === 'BAD_REQUEST' && typeof message === 'string' && message.includes('请求体为空'))) return body.reply
+          } else if (body.value !== null && typeof body.value === 'object' && typeof body.value.version === 'string') {
+            version = body.value.version.trim()
+          }
+        } catch { /* 没有可读取的请求体时按最新版本安装 */ }
+        let result = await installUpdateInHost(ctx, { version })
+        if (result?.fallback === true) result = await installLatestUpdate()
         if (result.ok) return [200, result]
         const code = typeof result.code === 'string' ? result.code : ''
-        if (code === 'UPDATE_INSTALL_BUSY' || code === 'LINKED_INSTALL' || code === 'INSTALL_PATH_MISMATCH' || code === 'INSTALL_NOT_FOUND' || code === 'PROFILE_NOT_FOUND' || code === 'PROFILE_UNEXPECTED' || code === 'PNPM_RESTART_REQUIRED') {
+        if (code === 'UPDATE_INSTALL_BUSY' || code === 'UPDATE_CANCELLED' || code === 'LINKED_INSTALL' || code === 'INSTALL_PATH_MISMATCH' || code === 'INSTALL_NOT_FOUND' || code === 'PROFILE_NOT_FOUND' || code === 'PROFILE_UNEXPECTED' || code === 'PNPM_RESTART_REQUIRED') {
           return [409, result]
         }
+        if (code === 'HOST_MANAGER_UNAVAILABLE') return [503, result]
         if (code === 'UPDATE_FETCH_FAILED' || code === 'UPDATE_TIMEOUT' || code === 'UPDATE_BAD_RESPONSE' || code === 'UPDATE_INTEGRITY_FAILED') {
           return [502, result]
         }

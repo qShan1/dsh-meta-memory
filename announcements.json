@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.22",
+      "date": "2026-12-25",
+      "version": "1.2.22",
+      "title": {
+        "zh": "元记忆 1.2.22 已发布",
+        "en": "Meta Memory 1.2.22 released"
+      },
+      "body": {
+        "zh": "内置安装更新修复：点击「安装更新」现在直接交给 DSH 宿主插件管理器原地更新，与「设置 → 插件」走同一条安装链路，不再被插件市场的全局安装锁卡住而反复提示「已有安装任务进行中」；重复点击会复用同一个更新任务，不会并发装两次；只有宿主不可用或需要重启时才回退原有安装方式。同时再次确认状态联动默认只显示「元记忆」文字与圆点，小脸出现时才会短暂拉长。",
+        "en": "Built-in update fix: Install Update now hands off directly to the DSH host plugin manager for an in-place update, the same path as Settings > Plugins, so it no longer gets stuck on the plugin market's global install lock with repeated 'install already in progress' messages. Repeated clicks reuse the same update task instead of starting concurrent installs, and the old install fallback is used only when the host is unavailable or a restart is required. The status-linked button again shows only the Meta Memory label and dot by default, expanding briefly only when a face appears."
+      }
+    },
+    {
       "id": "1.2.21",
       "date": "2026-12-25",
       "version": "1.2.21",

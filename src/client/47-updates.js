@@ -115,7 +115,9 @@
       UPDATE_INTEGRITY_FAILED: 'settings.updateErrIntegrity',
       UPDATE_PACKAGE_INVALID: 'settings.updateErrPackageInvalid',
       PNPM_RESTART_REQUIRED: 'settings.updateErrPnpmRestart',
-      OPERATION_BUSY: 'settings.updateErrBusy',
+      OPERATION_BUSY: 'settings.updateErrMarketBusy',
+      HOST_MANAGER_UNAVAILABLE: 'settings.updateErrHostUnavailable',
+      UPDATE_APPROVAL_REQUIRED: 'settings.updateInstallFailed',
       AGENTS_RUNNING: 'settings.updateErrAgentsRunning',
       RELEASE_TOO_FRESH: 'settings.updateErrReleaseTooFresh',
       VERSION_UNCHANGED: 'settings.updateErrReleaseTooFresh',
@@ -256,8 +258,11 @@
         if (updating) return
         await runUpdateCheck()
       }, [updating])
+      const installBusyRef = useRef(false)
       const installUpdate = useCallback(async (force = false) => {
+        if (installBusyRef.current) return
         if (installState.phase === 'installing') return
+        installBusyRef.current = true
         const version = result !== null && result.ok === true && typeof result.latest === 'string' ? result.latest : ''
         const withInstall = (next) => setResult((prev) => (prev !== null && typeof prev === 'object' ? { ...prev, install: next } : prev))
         const reportInstall = (next) => withInstall({
@@ -274,66 +279,77 @@
           ...next,
         })
         const reportProgress = (progress) => reportInstall({ progress })
-        reportInstall({})
-        setCommandCopied(false)
-        const market = await detectMarketUpdateApi()
-        if (market !== null) {
-          // 用户已经点击安装：始终跳过市场接口的发布冷却/目录刷新检查，直接交给宿主插件管理器安装。
-          const marketResult = await runMarketUpdate(market, true, reportProgress)
-          if (!marketResult.fallback) {
-            if (marketResult.ok) {
-              const installed = typeof marketResult.installedVersion === 'string' && marketResult.installedVersion !== '' ? marketResult.installedVersion : version
-              withInstall({
-                phase: 'installed',
-                message: '',
-                code: '',
-                warningCode: '',
-                command: '',
-                version: installed,
-                refreshRequired: marketResult.outcome?.refreshRequired === true,
-                restartRequired: marketResult.outcome?.restartRequired === true,
-                canForce: false,
-                progress: null,
-              })
-            } else {
-              withInstall({
-                phase: 'failed',
-                message: typeof marketResult.message === 'string' ? marketResult.message : '',
-                code: typeof marketResult.code === 'string' ? marketResult.code : '',
-                warningCode: '',
-                command: '',
-                version,
-                canForce: marketResult.canForce === true,
-                progress: null,
-              })
-            }
-            return
+        const reportInstalled = (installedVersion, extra = {}) => withInstall({
+          phase: 'installed',
+          message: '',
+          code: '',
+          warningCode: '',
+          command: '',
+          version: installedVersion,
+          refreshRequired: false,
+          restartRequired: false,
+          canForce: false,
+          progress: null,
+          ...extra,
+        })
+        const reportFailed = (failure, extra = {}) => withInstall({
+          phase: 'failed',
+          message: typeof failure?.message === 'string' ? failure.message : '',
+          code: typeof failure?.code === 'string' ? failure.code : '',
+          warningCode: '',
+          command: typeof failure?.command === 'string' ? failure.command : '',
+          version,
+          canForce: false,
+          progress: null,
+          ...extra,
+        })
+        // 插件市场公共更新 API 仅作为宿主插件管理器不可用时的后备路径。
+        const tryMarketFallback = async () => {
+          const market = await detectMarketUpdateApi()
+          if (market === null) return false
+          let marketResult = await runMarketUpdate(market, force, reportProgress)
+          if (marketResult.fallback) return false
+          if (!marketResult.ok && marketResult.canForce === true && force !== true) {
+            marketResult = await runMarketUpdate(market, true, reportProgress)
+            if (marketResult.fallback) return false
           }
+          if (marketResult.ok) {
+            const installed = typeof marketResult.installedVersion === 'string' && marketResult.installedVersion !== '' ? marketResult.installedVersion : version
+            reportInstalled(installed, {
+              refreshRequired: marketResult.outcome?.refreshRequired === true,
+              restartRequired: marketResult.outcome?.restartRequired === true,
+            })
+          } else {
+            reportFailed(marketResult, { canForce: marketResult.canForce === true })
+          }
+          return true
         }
         try {
-          const data = await request(`${API}/update-install`, 120000, { method: 'POST' })
-          const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
-          withInstall({
-            phase: 'installed',
-            message: '',
-            code: '',
-            warningCode: typeof data?.warningCode === 'string' ? data.warningCode : '',
-            command: '',
-            version: installed,
-            canForce: false,
-            progress: null,
-          })
-        } catch (failure) {
-          withInstall({
-            phase: 'failed',
-            message: typeof failure?.message === 'string' ? failure.message : '',
-            code: typeof failure?.code === 'string' ? failure.code : '',
-            warningCode: '',
-            command: typeof failure?.command === 'string' ? failure.command : '',
-            version,
-            canForce: false,
-            progress: null,
-          })
+          reportInstall({})
+          setCommandCopied(false)
+          try {
+            const data = await request(`${API}/update-install`, 180000, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(version === '' ? {} : { version }),
+            })
+            const installed = typeof data?.installedVersion === 'string' && data.installedVersion !== '' ? data.installedVersion : version
+            reportInstalled(installed, {
+              warningCode: typeof data?.warningCode === 'string' ? data.warningCode : '',
+              refreshRequired: data?.refreshRequired === true,
+              restartRequired: data?.restartRequired === true,
+            })
+            return
+          } catch (failure) {
+            const code = typeof failure?.code === 'string' ? failure.code : ''
+            // 宿主没有插件管理器（例如纯 web 环境）或在 pnpm profile 上只能退出后更新时，才退回市场公共 API。
+            if (code === 'HOST_MANAGER_UNAVAILABLE' || code === 'PNPM_RESTART_REQUIRED' || code === 'FALLBACK') {
+              if (await tryMarketFallback()) return
+            }
+            reportFailed(failure)
+          }
+        } finally {
+          installBusyRef.current = false
         }
       }, [installState.phase, result])
       const autoPrefs = normalizeUpdateCheckPrefs(autoCheck !== null && typeof autoCheck === 'object' ? autoCheck : readUpdateCheckPrefs())
