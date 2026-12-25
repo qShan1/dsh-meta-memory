@@ -2,6 +2,9 @@
     function MemoryHeaderButton(props) {
       useAutoUpdateCheck()
       const [tr, uiLocale] = usePluginT(props?.t)
+      const [globalUi] = useGlobalUiPrefs()
+      const headerLiquid = globalUi?.bot?.liquid === true
+      const headerBotColor = typeof globalUi?.bot?.color === 'string' && globalUi.bot.color !== '' ? globalUi.bot.color : 'auto'
       const open = props?.open
       const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
       const useSessionsHook = typeof props?.useSessions === 'function' ? props.useSessions : noSessions
@@ -370,7 +373,12 @@
           key: statusDisplay === 'kaomoji' ? 'kaomoji-face' : `link-face-${activeLinkFace.id}`,
           className: `fm-hbtn-face${linkActive ? (linkExiting ? ` is-exit is-exit-${linkSide}` : ' is-in') : ''}`,
           'data-state': botState,
-        }, h(BotFace, { state: botState, size: 24, variant: 'header' }))
+        }, h(BotFace, {
+          state: botState,
+          size: 24,
+          variant: statusDisplay === 'status' ? 'header-bar' : 'header',
+          appearance: statusDisplay === 'status' ? { liquid: headerLiquid, color: headerBotColor } : undefined,
+        }))
         : null
       const buttonLabelKey = linkActive ? `face:${activeLinkFace.id}` : `${statusDisplay}:text`
 
@@ -589,6 +597,8 @@
           'data-phase': buttonPhase,
           'data-label': buttonLabel,
           'data-link-exit': linkExiting ? linkSide : 'none',
+          'data-liquid-fill': statusDisplay === 'status' && hasBotFace && headerLiquid ? 'true' : 'false',
+          'data-botcolor': statusDisplay === 'status' ? headerBotColor : undefined,
           onClick: toggleMenu,
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),
@@ -598,6 +608,10 @@
             : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel),
         ),
         h('span', { className: 'fm-hbtn-chevron', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
+        h('span', { className: 'fm-hbtn-liquid', 'aria-hidden': 'true' },
+          h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-a' }),
+          h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-b' }),
+        ),
         ),
         Portal !== null && popup !== null ? h(Portal, null, popup) : popup,
         menuNode !== null ? (Portal !== null ? h(Portal, null, menuNode) : menuNode) : null,

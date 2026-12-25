@@ -2,7 +2,7 @@
 // 走 dsh-tools 的公开契约：ctx.tools.register({ name, description, parameters, output: { schema, render }, execute })。
 
 import { MEMORY_FILE, SHARD_DIR, HANDOFF_TITLE, redactLocalPaths } from '../engine/store.js'
-import { toolSearch, toolList, toolRead, toolUpdate } from '../engine/actions.js'
+import { toolSearchHybrid, toolList, toolRead, toolUpdate } from '../engine/actions.js'
 import { habitsRoot, saveHabits, saveProjectHabits, USER_HABITS_TITLE, USER_HABITS_LIMIT } from '../engine/habits.js'
 import { readProjectSettings } from '../engine/project-settings.js'
 import { normalizeSubagentMode } from '../engine/config.js'
@@ -92,7 +92,7 @@ export function apply({ ctx, config, log }) {
       }, ['ok', 'message', 'items']),
       render: (_args, value) => text(value?.message),
     },
-    execute: wrap('meta_memory_search', { items: [] }, async (args, root) => toolSearch(root, args)),
+    execute: wrap('meta_memory_search', { items: [] }, async (args, root) => toolSearchHybrid(root, args, config)),
   }, 'dsh-meta-memory: search tool')
 
   register({
@@ -231,7 +231,8 @@ export function apply({ ctx, config, log }) {
     name: 'meta_memory_settings',
     description:
       '查看或修改元记忆插件的全局设置，并查看跨项目用户习惯。'
-      + 'action:"get" 读取；action:"update" 修改可改字段（inject、tools、maxInjectChars、autoHabits、autoEvolve、memoryLimitChars、subagentMode），至少一项；maxInjectChars 为 200–4000 整数，memoryLimitChars 为 0–100000 整数（0 表示不限制），subagentMode 为 readonly/off/inherit（默认 readonly）。'
+      + 'action:"get" 读取；action:"update" 修改可改字段（inject、tools、maxInjectChars、autoHabits、autoEvolve、memoryLimitChars、subagentMode、embeddingMode、ollamaUrl、embeddingBaseUrl、embeddingModel、embeddingApiKey、rerankMode、rerankBaseUrl、rerankModel、rerankApiKey、rerankTopN），至少一项；maxInjectChars 为 200–4000 整数，memoryLimitChars 为 0–100000 整数（0 表示不限制），subagentMode 为 readonly/off/inherit（默认 readonly）。'
+      + '检索增强默认 embeddingMode:"auto"（自动探测本机 Ollama），可设 ollama/openai/off；rerankMode 默认 off，可设 openai（兼容 /rerank）或 dashscope（云端 qwen3-rerank），rerankTopN 为 3–20 整数（默认 10）。API Key 也可用环境变量 META_MEMORY_EMBED_KEY / META_MEMORY_RERANK_KEY / DASHSCOPE_API_KEY；snapshot 只返回是否已设置，不回显明文。'
       + '项目级的场景、记忆语言、记忆写法、补充说明、写入时机、新鲜度与项目维护选项在面板「项目设置」中修改。'
       + '注意：每次调用（包括 get 和 update）都会先通过 DSH 用户确认卡片申请许可（选项为“允许一次”/“拒绝”）；只有用户选择“允许一次”才会执行。用户拒绝、关闭、取消或没有确认界面时调用失败，不会读取或修改设置，且每次都要重新确认、不会记住授权。'
       + '调用前先在回复里说明目的和准备修改的字段；被拒绝后不要重试或假装成功。普通记忆工具不需要这层确认。enabled 与 httpApi 只读，需到 DSH 插件设置中修改并重载。',
@@ -244,6 +245,16 @@ export function apply({ ctx, config, log }) {
       autoEvolve: { type: 'boolean', description: 'update 可选：是否开启会话中自动更新记忆提示（非后台任务）。' },
       memoryLimitChars: { type: 'integer', description: 'update 可选：记忆瘦身上限（0–100000 字符）；0 表示不限制并关闭瘦身提示（默认 0）。' },
       subagentMode: { type: 'string', enum: ['readonly', 'off', 'inherit'], description: 'update 可选：子智能体记忆策略；默认 readonly 只读。' },
+      embeddingMode: { type: 'string', enum: ['auto', 'ollama', 'openai', 'off'], description: 'update 可选：语义召回来源。auto 自动探测本机 Ollama（默认）；ollama 本机；openai 兼容千问等接口；off 只用 BM25。' },
+      ollamaUrl: { type: 'string', description: 'update 可选：本机 Ollama 地址，默认 http://127.0.0.1:11434。' },
+      embeddingBaseUrl: { type: 'string', description: 'update 可选：OpenAI 兼容 embedding 接口基址（/v1）。' },
+      embeddingModel: { type: 'string', description: 'update 可选：embedding 模型名；Ollama 留空自动挑选。' },
+      embeddingApiKey: { type: 'string', description: 'update 可选：embedding 接口 API Key；可用环境变量替代，返回值不会回显。' },
+      rerankMode: { type: 'string', enum: ['off', 'openai', 'dashscope'], description: 'update 可选：重排模式，默认 off；dashscope 为云端 qwen3-rerank。' },
+      rerankBaseUrl: { type: 'string', description: 'update 可选：兼容 /rerank 完整地址；千问留空用官方地址。' },
+      rerankModel: { type: 'string', description: 'update 可选：重排模型；兼容示例 Qwen3-Reranker-0.6B，千问填 qwen3-rerank。' },
+      rerankApiKey: { type: 'string', description: 'update 可选：重排接口 API Key；返回值不会回显。' },
+      rerankTopN: { type: 'integer', description: 'update 可选：重排候选条数，3–20，默认 10。' },
     }),
     output: {
       schema: obj({
@@ -259,6 +270,16 @@ export function apply({ ctx, config, log }) {
           autoEvolve: { type: 'boolean' },
           memoryLimitChars: { type: 'integer' },
           subagentMode: { type: 'string' },
+          embeddingMode: { type: 'string' },
+          ollamaUrl: { type: 'string' },
+          embeddingBaseUrl: { type: 'string' },
+          embeddingModel: { type: 'string' },
+          embeddingApiKey: { type: 'string' },
+          rerankMode: { type: 'string' },
+          rerankBaseUrl: { type: 'string' },
+          rerankModel: { type: 'string' },
+          rerankApiKey: { type: 'string' },
+          rerankTopN: { type: 'integer' },
         }),
         editable: { type: 'array', items: { type: 'string' } },
         settings: obj({
@@ -270,6 +291,16 @@ export function apply({ ctx, config, log }) {
           autoEvolve: { type: 'boolean' },
           memoryLimitChars: { type: 'integer' },
           subagentMode: { type: 'string' },
+          embeddingMode: { type: 'string' },
+          ollamaUrl: { type: 'string' },
+          embeddingBaseUrl: { type: 'string' },
+          embeddingModel: { type: 'string' },
+          embeddingApiKeySet: { type: 'boolean' },
+          rerankMode: { type: 'string' },
+          rerankBaseUrl: { type: 'string' },
+          rerankModel: { type: 'string' },
+          rerankApiKeySet: { type: 'boolean' },
+          rerankTopN: { type: 'integer' },
           httpApi: { type: 'boolean' },
         }),
         habits: obj({

@@ -8,7 +8,11 @@ import { redactLocalPaths } from './store.js'
 
 export const SETTINGS_NS = 'dsh-meta-memory'
 
-export const EDITABLE_KEYS = Object.freeze(['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode'])
+export const EDITABLE_KEYS = Object.freeze([
+  'inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode',
+  'embeddingMode', 'ollamaUrl', 'embeddingBaseUrl', 'embeddingModel', 'embeddingApiKey',
+  'rerankMode', 'rerankBaseUrl', 'rerankModel', 'rerankApiKey', 'rerankTopN',
+])
 
 const EDITABLE = {
   inject: 'boolean',
@@ -18,8 +22,20 @@ const EDITABLE = {
   autoEvolve: 'boolean',
   memoryLimitChars: 'limit',
   subagentMode: 'subagent',
+  embeddingMode: 'embedMode',
+  ollamaUrl: 'shortText',
+  embeddingBaseUrl: 'url',
+  embeddingModel: 'shortText',
+  embeddingApiKey: 'secret',
+  rerankMode: 'rerankMode',
+  rerankBaseUrl: 'url',
+  rerankModel: 'shortText',
+  rerankApiKey: 'secret',
+  rerankTopN: 'rerankTopN',
 }
 const SUBAGENT_MODES = ['readonly', 'off', 'inherit']
+const EMBEDDING_MODES = ['auto', 'ollama', 'openai', 'off']
+const RERANK_MODES = ['off', 'openai', 'dashscope']
 
 const LABELS_ZH = {
   enabled: '插件总开关',
@@ -31,6 +47,16 @@ const LABELS_ZH = {
   memoryLimitChars: '记忆维护上限',
   subagentMode: '子智能体记忆策略',
   httpApi: '面板接口',
+  embeddingMode: '语义召回来源',
+  ollamaUrl: '本机 Ollama 地址',
+  embeddingBaseUrl: 'Embedding 接口地址',
+  embeddingModel: 'Embedding 模型',
+  embeddingApiKey: 'Embedding API Key',
+  rerankMode: '重排模式',
+  rerankBaseUrl: '重排接口地址',
+  rerankModel: '重排模型',
+  rerankApiKey: '重排 API Key',
+  rerankTopN: '重排候选数',
 }
 
 const LABELS_EN = {
@@ -43,6 +69,16 @@ const LABELS_EN = {
   memoryLimitChars: 'memory maintenance limit',
   subagentMode: 'subagent memory policy',
   httpApi: 'panel API',
+  embeddingMode: 'semantic recall source',
+  ollamaUrl: 'local Ollama URL',
+  embeddingBaseUrl: 'embedding endpoint',
+  embeddingModel: 'embedding model',
+  embeddingApiKey: 'embedding API key',
+  rerankMode: 'rerank mode',
+  rerankBaseUrl: 'rerank endpoint',
+  rerankModel: 'rerank model',
+  rerankApiKey: 'rerank API key',
+  rerankTopN: 'rerank candidates',
 }
 
 /** 校验 HTTP/工具传入的 patch；只允许白名单字段与合法范围。 */
@@ -70,6 +106,24 @@ export function parseSettingsPatch(input) {
     } else if (kind === 'subagent') {
       if (!SUBAGENT_MODES.includes(value)) return { error: 'subagentMode 只能是 readonly / off / inherit。' }
       patch[key] = value
+    } else if (kind === 'embedMode') {
+      if (!EMBEDDING_MODES.includes(value)) return { error: 'embeddingMode 只能是 auto / ollama / openai / off。' }
+      patch[key] = value
+    } else if (kind === 'rerankMode') {
+      if (!RERANK_MODES.includes(value)) return { error: 'rerankMode 只能是 off / openai / dashscope。' }
+      patch[key] = value
+    } else if (kind === 'rerankTopN') {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return { error: 'rerankTopN 必须是 3–20 的整数。' }
+      const rounded = Math.round(value)
+      if (rounded < 3 || rounded > 20) return { error: 'rerankTopN 必须在 3–20 之间。' }
+      patch[key] = rounded
+    } else if (kind === 'shortText' || kind === 'url' || kind === 'secret') {
+      if (typeof value !== 'string') return { error: `${key} 必须是字符串。` }
+      const clean = value.trim()
+      const max = kind === 'url' ? 500 : (kind === 'secret' ? 500 : 160)
+      if (clean.length > max) return { error: `${key} 不能超过 ${max} 个字符。` }
+      if (kind === 'url' && clean !== '' && !/^https?:\/\//i.test(clean)) return { error: `${key} 必须以 http:// 或 https:// 开头。` }
+      patch[key] = clean
     }
   }
   if (Object.keys(patch).length === 0) return { error: '没有要保存的设置。' }
@@ -133,6 +187,14 @@ export function describeSettingsChanges(patch, current, lang = 'zh') {
   const labels = lang === 'en' ? LABELS_EN : LABELS_ZH
   return Object.entries(patch).map(([key, next]) => {
     const from = current?.[key]
+    if (/ApiKey$/i.test(key)) {
+      const wasSet = current?.[`${key}Set`] === true || (typeof from === 'string' && from !== '')
+      const fromText = wasSet ? (lang === 'en' ? 'set' : '已设置') : (lang === 'en' ? 'unset' : '未设置')
+      const nextText = typeof next === 'string' && next !== '' ? (lang === 'en' ? 'set' : '已设置') : (lang === 'en' ? 'unset' : '未设置')
+      return lang === 'en'
+        ? `${labels[key] ?? key} (${key}) ${fromText} -> ${nextText}`
+        : `${labels[key] ?? key}（${key}）${fromText} → ${nextText}`
+    }
     if (lang === 'en') {
       return `${labels[key] ?? key} (${key}) ${valueText(from, 'en')} -> ${valueText(next, 'en')}`
     }

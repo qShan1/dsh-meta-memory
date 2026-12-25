@@ -307,12 +307,15 @@ function endpoints(ctx, config, queries) {
         if (parsed.error !== undefined) return failure(400, 'BAD_REQUEST', parsed.error)
         const saved = await updateSettings(ctx, parsed.patch)
         if (!saved.ok) return failedSave(saved, { SETTINGS_UNAVAILABLE: 503 }, 409)
-        const nextConfig = { ...configSnapshot(config), ...parsed.patch }
+        const { embeddingApiKey, rerankApiKey, ...publicPatch } = parsed.patch
+        const nextConfig = { ...configSnapshot(config), ...publicPatch }
+        if (embeddingApiKey !== undefined) nextConfig.embeddingApiKeySet = embeddingApiKey !== ''
+        if (rerankApiKey !== undefined) nextConfig.rerankApiKeySet = rerankApiKey !== ''
         return [200, {
           ok: true,
           status: nextConfig,
           habits: habitsInfo(nextConfig),
-          applied: parsed.patch,
+          applied: publicPatch,
         }]
       },
     },

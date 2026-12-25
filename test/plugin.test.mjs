@@ -636,7 +636,7 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     assert.equal(got.settings.autoEvolve, false)
     assert.equal(got.settings.memoryLimitChars, 0)
     assert.equal(got.settings.subagentMode, 'readonly')
-    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode'])
+    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode', 'embeddingMode', 'ollamaUrl', 'embeddingBaseUrl', 'embeddingModel', 'embeddingApiKey', 'rerankMode', 'rerankBaseUrl', 'rerankModel', 'rerankApiKey', 'rerankTopN'])
     assert.equal(got.habits.enabled, true)
     assert.equal(got.habits.exists, true)
     assert.equal(got.habits.content.includes('偏好简洁回答'), true)

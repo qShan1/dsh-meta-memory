@@ -1,7 +1,7 @@
 // 元记忆动作的共享实现：宿主工具与 MCP bridge 复用同一套文案与返回形状。
 
 import { readMemory, saveMemory, MEMORY_FILE, HANDOFF_TITLE, isHandoffTitle, redactLocalPaths } from './store.js'
-import { searchMemory } from './search.js'
+import { searchMemory, searchMemoryHybrid } from './search.js'
 import { reviewWriteWarnings } from './review.js'
 import { readProjectSettings } from './project-settings.js'
 import {
@@ -29,34 +29,55 @@ function boundaryLanguage(root, title, body) {
   return /[\u3400-\u9fff]/.test(`${String(title ?? '')}\n${String(body ?? '')}`) ? 'zh' : 'en'
 }
 
-export function toolSearch(root, args) {
+function queryArgs(args) {
   const query = typeof args?.query === 'string' ? args.query.trim() : ''
-  if (query === '') return { ok: false, message: 'query 不能为空：给出要查的关键词。', items: [] }
+  if (query === '') return { error: { ok: false, message: 'query 不能为空：给出要查的关键词。', items: [] } }
   if (args?.top !== undefined && args?.top !== null && !Number.isInteger(args.top)) {
-    return { ok: false, message: 'top 必须是 1 到 20 的整数。', items: [] }
+    return { error: { ok: false, message: 'top 必须是 1 到 20 的整数。', items: [] } }
   }
   const top = Number.isInteger(args?.top) ? Math.min(Math.max(args.top, 1), 20) : 5
-  const result = searchMemory(root, query, top)
-  if (!result.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [], explanation: result.explanation }
+  return { query, top }
+}
+
+function searchMessage(result, query) {
+  if (!result.exists) return `这个项目还没有 ${MEMORY_FILE}。`
+  const semantic = result.explanation?.retrieval?.semantic
+  const rerank = result.explanation?.retrieval?.rerank
+  const semanticNote = semantic?.status === 'fallback'
+    ? `\n语义检索不可用，已退回词面检索${semantic.error ? `：${semantic.error}` : '。'}`
+    : (rerank?.status === 'fallback' && rerank.error ? `\n重排不可用，已保留 RRF 排序：${rerank.error}` : '')
   if (result.items.length === 0) {
     const info = result.explanation ?? {}
     const searched = Array.isArray(info.queryTerms) && info.queryTerms.length > 0 ? `；检索词：${info.queryTerms.slice(0, 8).join('、')}` : ''
     if (info.reason === 'identifiers_not_found') {
       const ids = Array.isArray(info.identifiers) ? info.identifiers.join('、') : ''
-      return { ok: true, message: `没有命中「${query}」：标识符「${ids}」没有匹配到条目（共 ${result.total} 条${searched}）。`, items: [], explanation: info }
+      return `没有命中「${query}」：标识符「${ids}」没有匹配到条目（共 ${result.total} 条${searched}）。${semanticNote}`
     }
-    return { ok: true, message: `没有命中「${query}」（共 ${result.total} 条${searched}）。`, items: [], explanation: info }
+    return `没有命中「${query}」（共 ${result.total} 条${searched}）。${semanticNote}`
   }
   const listing = result.items.map((item, index) => {
     const reason = typeof item.reason === 'string' && item.reason !== '' ? `；命中原因：${item.reason}` : ''
     return `${index + 1}. ${kindPrefix(item.kind, item.appliesTo)}${item.title}（${item.score} 分，${item.lines} 行${reason}）\n   ${item.excerpt}`
   })
-  return {
-    ok: true,
-    message: `命中 ${result.items.length} 条（共 ${result.total} 条）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。`,
-    items: result.items,
-    explanation: result.explanation,
-  }
+  const modeNote = semantic?.status === 'used' ? '；语义召回已生效' : ''
+  return `命中 ${result.items.length} 条（共 ${result.total} 条${modeNote}）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。${semanticNote}`
+}
+
+export function toolSearch(root, args) {
+  const parsed = queryArgs(args)
+  if (parsed.error) return parsed.error
+  const result = searchMemory(root, parsed.query, parsed.top)
+  return { ok: true, message: searchMessage(result, parsed.query), items: result.items, explanation: result.explanation }
+}
+
+/** 混合检索版工具入口：无 config 时退回普通词面检索。 */
+export async function toolSearchHybrid(root, args, config) {
+  const parsed = queryArgs(args)
+  if (parsed.error) return parsed.error
+  const result = config && typeof config === 'object'
+    ? await searchMemoryHybrid(root, parsed.query, parsed.top, config)
+    : searchMemory(root, parsed.query, parsed.top)
+  return { ok: true, message: searchMessage(result, parsed.query), items: result.items, explanation: result.explanation }
 }
 
 export function toolList(root) {

@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.19'
+    const PLUGIN_VERSION = '1.2.20'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -133,8 +133,8 @@ window.__ModuleLoader__.load({
       }
     }
     const BOT_FACE_BASE = { leftX: 36, rightX: 64, eyeY: 47, eyeW: 11.5, eyeH: 24 }
-    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline']
-    const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide']
+    const BOT_FACE_SHAPE_IDS = ['classic', 'round', 'wide', 'outline', 'pill', 'squircle', 'tall']
+    const BOT_FACE_EYE_IDS = ['capsule', 'round', 'wide', 'dot', 'tall', 'oval']
     const BOT_FACE_TEMPO_IDS = ['calm', 'standard', 'lively']
     const BOT_FACE_SHAPE_SPECS = {
       classic: {
@@ -157,11 +157,35 @@ window.__ModuleLoader__.load({
         leftX: BOT_FACE_BASE.leftX, rightX: BOT_FACE_BASE.rightX, eyeY: BOT_FACE_BASE.eyeY,
         gloss: null, stroke: 5.2,
       },
+      pill: {
+        x: 6, y: 17, w: 88, h: 66, rx: 33,
+        leftX: 35, rightX: 65, eyeY: 50,
+        gloss: { cx: 30, cy: 27, rx: 15, ry: 4.6, rot: -14 },
+      },
+      squircle: {
+        x: 8, y: 10, w: 84, h: 80, rx: 25,
+        leftX: 36, rightX: 64, eyeY: 49,
+        gloss: { cx: 30, cy: 22, rx: 14, ry: 5.2, rot: -18 },
+      },
+      tall: {
+        x: 18, y: 7, w: 64, h: 86, rx: 27,
+        leftX: 38, rightX: 62, eyeY: 47,
+        gloss: { cx: 35, cy: 20, rx: 11, ry: 5, rot: -18 },
+      },
+    }
+    // 状态按钮里的横向圆角条矩形（200×100 画布，中间是两只常规比例的眼睛）。
+    const BOT_FACE_HEADER_BAR = {
+      x: 6, y: 14, w: 188, h: 72, rx: 25,
+      leftX: 78, rightX: 122, eyeY: 50,
+      gloss: { cx: 54, cy: 27, rx: 30, ry: 4.4, rot: -10 },
     }
     const BOT_FACE_EYE_SPECS = {
       capsule: { w: 11.5, h: 24 },
       round: { w: 14.5, h: 14.5 },
       wide: { w: 17, h: 8 },
+      dot: { w: 8.5, h: 8.5 },
+      tall: { w: 8.5, h: 27 },
+      oval: { w: 15, h: 11 },
     }
     const BOT_FACE_TEMPO_SPECS = {
       calm: { speed: 0.72, amp: 0.68, blink: 1.35, gazeHold: 1.35, follow: 0.78 },
@@ -227,17 +251,47 @@ window.__ModuleLoader__.load({
       }
     }
 
-    // 液态模式下身体是一个会呼吸、会周期涨满画框的软团；静态/减少动效时使用稳定的液态轮廓。
-    function botFaceBodyAttrs(shape, appearance, swell = 0) {
-      if (!appearance || appearance.liquid !== true) {
-        return { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }
+    function botFaceHeaderShape(shape) {
+      return {
+        ...BOT_FACE_HEADER_BAR,
+        rx: shape === 'round' ? 36 : (shape === 'wide' ? 18 : 25),
       }
-      const x = 6 + (1.4 - 6) * swell
-      const y = 6 + (1.4 - 6) * swell
-      const w = 88 + (97.2 - 88) * swell
-      const h = 88 + (97.2 - 88) * swell
-      const rx = 42 + (48.6 - 42) * swell
-      return { x: +x.toFixed(2), y: +y.toFixed(2), width: +w.toFixed(2), height: +h.toFixed(2), rx: +rx.toFixed(2) }
+    }
+
+    // 液态是“底部积水 + 起伏水面”：melt 0→1 时水面从底部升起并铺满画框，眼睛留在水里游动。
+    function botFaceLiquidPath(melt, time, amp, canvasW = 100) {
+      const m = Math.max(0, Math.min(1, melt))
+      const ease = 1 - Math.pow(1 - m, 1.7)
+      const cx = canvasW / 2
+      const half = 3 + (cx - 4) * ease
+      const left = cx - half
+      const right = cx + half
+      const bottom = 98
+      const topBase = 96 - (96 - 23) * ease + Math.sin(time * 1.35) * 1.15 * ease
+      const waveAmp = (0.5 + 2.5 * ease) * amp
+      const segs = 8
+      const pts = []
+      for (let i = 0; i <= segs; i += 1) {
+        const t = i / segs
+        const x = left + (right - left) * t
+        const phase = t * Math.PI * 3.1 + time * 1.65
+        const y = topBase + Math.sin(phase) * waveAmp * (0.62 + 0.38 * Math.sin(time * 0.8 + t * 5.2))
+        pts.push([x, y])
+      }
+      const r = Math.min(16, half * 0.55, Math.max(2, bottom - topBase - 2))
+      let d = `M ${left.toFixed(2)} ${(bottom - r).toFixed(2)} L ${left.toFixed(2)} ${pts[0][1].toFixed(2)}`
+      for (let i = 0; i < pts.length - 1; i += 1) {
+        const p1 = pts[i]
+        const p2 = pts[i + 1]
+        const mx = (p1[0] + p2[0]) / 2
+        d += ` C ${mx.toFixed(2)} ${p1[1].toFixed(2)} ${mx.toFixed(2)} ${p2[1].toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`
+      }
+      d += ` L ${right.toFixed(2)} ${(bottom - r).toFixed(2)} Q ${right.toFixed(2)} ${bottom} ${(right - r).toFixed(2)} ${bottom} L ${(left + r).toFixed(2)} ${bottom} Q ${left.toFixed(2)} ${bottom} ${left.toFixed(2)} ${(bottom - r).toFixed(2)} Z`
+      return { d, top: topBase, left, right }
+    }
+
+    function botFaceBodyAttrs(shape) {
+      return { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }
     }
 
     function botFaceEyeAttrs(cx, cy, width, height, rotation) {
@@ -252,19 +306,22 @@ window.__ModuleLoader__.load({
       return attrs
     }
 
-    function botFaceStaticPose(state, appearance) {
+    function botFaceStaticPose(state, appearance, headerBar = false) {
       const preset = BOT_FACE_PRESETS[state] || BOT_FACE_PRESETS.idle
       const app = botFaceResolveAppearance(appearance)
-      const shape = BOT_FACE_SHAPE_SPECS[app.shape] || BOT_FACE_SHAPE_SPECS.classic
+      const baseShape = BOT_FACE_SHAPE_SPECS[app.shape] || BOT_FACE_SHAPE_SPECS.classic
+      const shape = headerBar ? botFaceHeaderShape(app.shape) : baseShape
       const eye = BOT_FACE_EYE_SPECS[app.eyes] || BOT_FACE_EYE_SPECS.capsule
-      const width = eye.w * preset.sx
-      const leftH = Math.max(1.2, eye.h * preset.sy)
-      const rightH = Math.max(1.2, eye.h * preset.sy * (preset.winkR ?? 1))
+      const eyeScale = headerBar ? 1.65 : 1
+      const width = eye.w * eyeScale * preset.sx
+      const leftH = Math.max(1.2, eye.h * eyeScale * preset.sy)
+      const rightH = Math.max(1.2, eye.h * eyeScale * preset.sy * (preset.winkR ?? 1))
       const cy = shape.eyeY + (preset.eyeDrop || 0)
+      const centerX = headerBar ? 100 : 50
       return {
         left: botFaceEyeAttrs(shape.leftX, cy, width, leftH, preset.rotL || 0),
         right: botFaceEyeAttrs(shape.rightX, cy, width, rightH, preset.rotR || 0),
-        bodyTransform: `translate(50 ${+(50 + (preset.bodyY || 0)).toFixed(2)}) rotate(${+(preset.tilt || 0).toFixed(2)}) translate(-50 -50)`,
+        bodyTransform: `translate(${centerX} ${+(50 + (preset.bodyY || 0)).toFixed(2)}) rotate(${+(preset.tilt || 0).toFixed(2)}) translate(-${centerX} -50)`,
         opacity: preset.dim ?? 1,
       }
     }
@@ -294,6 +351,8 @@ window.__ModuleLoader__.load({
       const follow = props?.follow !== false && appearance.follow !== false
       const animate = appearance.animate !== false
       const poke = appearance.poke !== false
+      const isHeaderBar = variant === 'header-bar'
+      const canvasW = isHeaderBar ? 200 : 100
       const className = `fm-bot-face${typeof props?.className === 'string' && props.className !== '' ? ` ${props.className}` : ''}`
       const uidRef = useRef('')
       if (uidRef.current === '') {
@@ -305,7 +364,9 @@ window.__ModuleLoader__.load({
       const bodyRef = useRef(null)
       const eyeLRef = useRef(null)
       const eyeRRef = useRef(null)
-      const bodyShapeRef = useRef(null)
+      const glossRef = useRef(null)
+      const liquidPathRef = useRef(null)
+      const dripRefs = useRef([])
       const stateRef = useRef(state)
       stateRef.current = state
       const appearanceRef = useRef(appearance)
@@ -313,12 +374,11 @@ window.__ModuleLoader__.load({
       // 帧循环读取最新跟随开关；切换时循环会重建，让目光回到小脸自己的节奏。
       const followActiveRef = useRef(follow)
       followActiveRef.current = follow
-      const pose = botFaceStaticPose(state, appearance)
+      const pose = botFaceStaticPose(state, appearance, isHeaderBar)
       const isOutline = appearance.shape === 'outline'
-      const shape = BOT_FACE_SHAPE_SPECS[appearance.shape] || BOT_FACE_SHAPE_SPECS.classic
-      const bodyAttrs = botFaceBodyAttrs(shape, appearance, 0)
-      const baseBodyRef = useRef(null)
-      baseBodyRef.current = { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.rx }
+      const shape = isHeaderBar ? botFaceHeaderShape(appearance.shape) : (BOT_FACE_SHAPE_SPECS[appearance.shape] || BOT_FACE_SHAPE_SPECS.classic)
+      const bodyAttrs = botFaceBodyAttrs(shape)
+      const isHeaderLiquid = isHeaderBar && appearance.liquid === true
 
       useEffect(() => {
         const rootEl = rootRef.current
@@ -327,7 +387,7 @@ window.__ModuleLoader__.load({
         const eyeR = eyeRRef.current
         if (!rootEl || !bodyEl || !eyeL || !eyeR) return undefined
         const applyStaticPose = () => {
-          const still = botFaceStaticPose(stateRef.current, appearanceRef.current)
+          const still = botFaceStaticPose(stateRef.current, appearanceRef.current, isHeaderBar)
           for (const [node, attrs] of [[eyeLRef.current, still.left], [eyeRRef.current, still.right]]) {
             if (!node) continue
             node.removeAttribute('transform')
@@ -335,15 +395,20 @@ window.__ModuleLoader__.load({
           }
           if (bodyRef.current) {
             bodyRef.current.setAttribute('transform', still.bodyTransform)
+            // 头部液态时整组保持可见（实体眼睛要在水里游动），只由 CSS 隐藏身体与高光。
             bodyRef.current.setAttribute('opacity', String(still.opacity))
           }
+          if (glossRef.current) glossRef.current.style.opacity = isHeaderBar && appearanceRef.current.liquid === true ? '0' : '1'
         }
         if (!animate) {
           applyStaticPose()
           return undefined
         }
         if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') return undefined
-        if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+        if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          applyStaticPose()
+          return undefined
+        }
         botFaceBindActivity()
 
         let stopped = false
@@ -372,9 +437,9 @@ window.__ModuleLoader__.load({
         let rectAt = 0
         let napAmount = 0
         let wasNap = false
-        let liquidSwell = 0
+        let liquidMelt = 0
         let liquidUntil = 0
-        let nextLiquidAt = last + 2600 + rand() * 2200
+        let nextLiquidAt = last + 1800 + rand() * 2200
         let wasLiquid = false
         let reactWinkL = 1
         let reactWinkR = 1
@@ -424,7 +489,9 @@ window.__ModuleLoader__.load({
           const currentState = stateRef.current
           const preset = BOT_FACE_PRESETS[currentState] || BOT_FACE_PRESETS.idle
           const currentAppearance = appearanceRef.current
-          const shapeCfg = BOT_FACE_SHAPE_SPECS[currentAppearance.shape] || BOT_FACE_SHAPE_SPECS.classic
+          const shapeCfg = isHeaderBar
+            ? botFaceHeaderShape(currentAppearance.shape)
+            : (BOT_FACE_SHAPE_SPECS[currentAppearance.shape] || BOT_FACE_SHAPE_SPECS.classic)
           const eyeCfg = BOT_FACE_EYE_SPECS[currentAppearance.eyes] || BOT_FACE_EYE_SPECS.capsule
           const nextTempo = BOT_FACE_TEMPO_SPECS[currentAppearance.tempo] || BOT_FACE_TEMPO_SPECS.standard
           if (nextTempo !== tempo) {
@@ -557,16 +624,70 @@ window.__ModuleLoader__.load({
             reactWinkR = 1
           }
 
+          const liquidOn = currentAppearance.liquid === true
+          if (!liquidOn) {
+            wasLiquid = false
+            liquidUntil = 0
+            liquidMelt += (0 - liquidMelt) * Math.min(1, dt * 7)
+            if (liquidMelt < 0.002) liquidMelt = 0
+          } else if (isHeaderBar) {
+            liquidMelt += (1 - liquidMelt) * Math.min(1, dt * 3.1)
+          } else {
+            if (!wasLiquid) {
+              wasLiquid = true
+              nextLiquidAt = now + 1600 + rand() * 1800
+            }
+            if (now >= nextLiquidAt) {
+              liquidUntil = now + 3600 + rand() * 900
+              nextLiquidAt = liquidUntil + 7000 + rand() * 3600
+            }
+            const meltTarget = (now < liquidUntil || currentState === 'writing' || currentState === 'success' || currentState === 'open') ? 1 : 0
+            const meltRate = meltTarget > liquidMelt ? 1.65 : 1.25
+            liquidMelt += (meltTarget - liquidMelt) * Math.min(1, dt * meltRate)
+            if (meltTarget === 0 && liquidMelt < 0.002) liquidMelt = 0
+          }
+          const melt = Math.max(0, Math.min(1, liquidMelt))
+
+          // 流动水面 + 融化瞬间的滴落
+          const liquidPathEl = liquidPathRef.current
+          if (liquidPathEl) {
+            if (liquidOn && melt > 0.004) {
+              const surface = botFaceLiquidPath(melt, time * speed, amp, canvasW)
+              liquidPathEl.setAttribute('d', surface.d)
+              liquidPathEl.setAttribute('opacity', Math.min(1, melt * 1.35).toFixed(2))
+            } else if (liquidPathEl.getAttribute('opacity') !== '0') {
+              liquidPathEl.setAttribute('opacity', '0')
+            }
+          }
+          const dripWave = Math.sin(Math.PI * melt)
+          for (let i = 0; i < dripRefs.current.length; i += 1) {
+            const node = dripRefs.current[i]
+            if (!node) continue
+            const phase = (time * 0.9 + i * 0.37) % 1
+            node.setAttribute('cx', (36 + i * 14 + Math.sin(time * 2 + i) * 2).toFixed(2))
+            node.setAttribute('cy', (60 + i * 5 + phase * 28).toFixed(2))
+            node.setAttribute('opacity', (dripWave * (1 - phase * 0.55) * 0.95).toFixed(2))
+          }
+
           const winkL = reactWinkL
           const winkR = (preset.winkR ?? 1) * reactWinkR
           const napLid = 1 - 0.8 * napAmount
-          const leftH = Math.max(1.2, eyeCfg.h * Math.max(0.055, preset.sy * winkL * blink * napLid))
-          const rightH = Math.max(1.2, eyeCfg.h * Math.max(0.055, preset.sy * winkR * blink * napLid))
-          const eyeWidth = eyeCfg.w * preset.sx
-          const eyeCenterY = shapeCfg.eyeY + (preset.eyeDrop || 0) + gazeY * 3.4
+          const eyeScale = isHeaderBar ? 1.65 : 1
+          const leftH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkL * blink * napLid))
+          const rightH = Math.max(1.2, eyeCfg.h * eyeScale * Math.max(0.055, preset.sy * winkR * blink * napLid))
+          const swimOn = liquidOn ? Math.min(1, melt * 1.4) : 0
+          const swimAmp = isHeaderBar ? 8.5 : 4.6
+          const swimGlide = Math.sin(time * 0.86 * speed) * swimAmp * swimOn
+          const swimL = Math.sin(time * 1.04 * speed + 0.9) * swimAmp * 0.58 * swimOn
+          const swimR = Math.sin(time * 1.12 * speed + 2.3) * swimAmp * 0.58 * swimOn
+          const swimY = isHeaderBar
+            ? Math.sin(time * 1.8 * speed) * 3.2 * swimOn
+            : (swimOn * 5.2 + Math.sin(time * 1.5 * speed + 0.4) * 2.1 * swimOn)
+          const eyeWidth = eyeCfg.w * eyeScale * preset.sx
+          const eyeCenterY = shapeCfg.eyeY + (preset.eyeDrop || 0) + gazeY * 3.4 + swimY
           const lookX = gazeX * 4.4
-          botFaceSetEye(eyeL, shapeCfg.leftX + lookX, eyeCenterY, eyeWidth, leftH, preset.rotL || 0)
-          botFaceSetEye(eyeR, shapeCfg.rightX + lookX, eyeCenterY, eyeWidth, rightH, preset.rotR || 0)
+          botFaceSetEye(eyeL, shapeCfg.leftX + lookX + swimGlide + swimL, eyeCenterY, eyeWidth, leftH, preset.rotL || 0)
+          botFaceSetEye(eyeR, shapeCfg.rightX + lookX + swimGlide + swimR, eyeCenterY, eyeWidth, rightH, preset.rotR || 0)
 
           const breathSpeed = (currentState === 'writing' ? 3.6 : (currentState === 'loading' ? 2.2 : (currentState === 'failed' || currentState === 'error' ? 1.0 : (currentState === 'disabled' ? 0.55 : 1.55)))) * speed * (1 - 0.45 * napAmount)
           const breathAmp = (currentState === 'writing' ? 0.015 : (currentState === 'disabled' ? 0.005 : 0.009)) * amp * (1 - 0.35 * napAmount)
@@ -581,52 +702,20 @@ window.__ModuleLoader__.load({
           else if (currentState === 'open' && since < 0.5) hop = -Math.sin(Math.min(1, since / 0.5) * Math.PI) * 1.5
           hop += reactHop
 
-          const liquidOn = currentAppearance.liquid === true
-          const bodyShapeEl = bodyShapeRef.current
-          if (!liquidOn) {
-            if (wasLiquid && bodyShapeEl && baseBodyRef.current) {
-              // 关闭液态时把 rAF 改过的矩形几何还原，避免残留膨胀形状。
-              for (const key of ['x', 'y', 'width', 'height', 'rx']) bodyShapeEl.setAttribute(key, String(baseBodyRef.current[key]))
-            }
-            wasLiquid = false
-            liquidSwell = 0
-            liquidUntil = 0
-          } else {
-            if (!wasLiquid) {
-              wasLiquid = true
-              nextLiquidAt = now + 2000 + rand() * 2200
-            }
-            if (now >= nextLiquidAt) {
-              liquidUntil = now + 1450
-              nextLiquidAt = now + 6200 + rand() * 3200
-            }
-            const swellTarget = (now < liquidUntil || currentState === 'writing' || currentState === 'success' || currentState === 'open') ? 1 : 0
-            liquidSwell += (swellTarget - liquidSwell) * Math.min(1, dt * 4.4)
-            if (bodyShapeEl) {
-              const wob = Math.sin(time * 1.85 * speed) * 1.35 * amp
-              const wob2 = Math.cos(time * 1.32 * speed + 0.7) * 1.1 * amp
-              const base = { x: 6, y: 6, w: 88, h: 88, rx: 42 }
-              const full = { x: 1.2, y: 1.2, w: 97.6, h: 97.6, rx: 48.8 }
-              const x = base.x + (full.x - base.x) * liquidSwell + wob * (0.42 + liquidSwell * 0.25)
-              const y = base.y + (full.y - base.y) * liquidSwell + wob2 * (0.42 + liquidSwell * 0.25)
-              const w = base.w + (full.w - base.w) * liquidSwell + wob * 0.55
-              const h = base.h + (full.h - base.h) * liquidSwell - wob2 * 0.55
-              const rx = Math.min(w, h) * (0.475 - 0.02 * liquidSwell + Math.sin(time * 1.1 * speed) * 0.01)
-              bodyShapeEl.setAttribute('x', Math.max(0.4, x).toFixed(2))
-              bodyShapeEl.setAttribute('y', Math.max(0.4, y).toFixed(2))
-              bodyShapeEl.setAttribute('width', Math.min(99.2, w).toFixed(2))
-              bodyShapeEl.setAttribute('height', Math.min(99.2, h).toFixed(2))
-              bodyShapeEl.setAttribute('rx', Math.max(2, rx).toFixed(2))
-            }
-          }
-
           const tilt = (preset.tilt || 0) + sway + wobble + reactTilt + napAmount * 1.8
           const bodyY = (preset.bodyY || 0) + hop + napAmount * 1.5
-          const liquidBoost = 1 + liquidSwell * (liquidOn ? 0.025 : 0)
-          const scaleX = (1 + breathe) * liquidBoost
-          const scaleY = (1 - breathe * 0.55) * liquidBoost
-          bodyEl.setAttribute('transform', `translate(50 ${(50 + bodyY).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-50 -50)`)
-          bodyEl.setAttribute('opacity', String(preset.dim ?? 1))
+          const meltSquash = isHeaderBar ? 0 : melt
+          const scaleX = (1 + breathe) * (1 + meltSquash * 0.08)
+          const scaleY = (1 - breathe * 0.55) * (1 - meltSquash * 0.58)
+          const centerX = isHeaderBar ? 100 : 50
+          const meltDrop = isHeaderBar ? 0 : meltSquash * 15
+          bodyEl.setAttribute('transform', `translate(${centerX} ${(50 + bodyY + meltDrop).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${scaleX.toFixed(4)} ${scaleY.toFixed(4)}) translate(-${centerX} -50)`)
+          const groupOpacity = isHeaderBar
+            ? (isHeaderLiquid ? 1 : (preset.dim ?? 1))
+            : Math.max(0, (preset.dim ?? 1) * (1 - melt * 0.97))
+          bodyEl.setAttribute('opacity', groupOpacity.toFixed(3))
+          const glossEl = glossRef.current
+          if (glossEl) glossEl.style.opacity = Math.max(0, 1 - melt * 1.25).toFixed(2)
         }
 
         const onVisibility = () => {
@@ -650,27 +739,50 @@ window.__ModuleLoader__.load({
         }
       }, [follow, variant, animate, poke])
 
+      const showSolidEyes = isOutline || isHeaderLiquid
+      const showMask = !showSolidEyes
       const bodyNode = h('rect', {
-        ref: bodyShapeRef,
         className: `fm-bot-body-shape${isOutline ? ' fm-bot-body-outline' : ''}${appearance.liquid ? ' fm-bot-body-liquid' : ''}`,
         ...bodyAttrs,
         ...(isOutline
           ? { fill: 'none', stroke: 'currentColor', strokeWidth: shape.stroke ?? 5.2, strokeLinejoin: 'round' }
-          : { mask: `url(#${maskId})` }),
+          : (showMask ? { mask: `url(#${maskId})` } : {})),
       })
       const glossNode = !isOutline && shape.gloss
         ? h('ellipse', {
+          ref: glossRef,
           className: 'fm-bot-gloss',
           cx: shape.gloss.cx, cy: shape.gloss.cy, rx: shape.gloss.rx, ry: shape.gloss.ry,
           transform: `rotate(${shape.gloss.rot} ${shape.gloss.cx} ${shape.gloss.cy})`,
+          style: { opacity: isHeaderLiquid ? 0 : 1 },
         })
         : null
+      const liquidPathNode = !isHeaderBar
+        ? h('path', {
+          ref: liquidPathRef,
+          className: 'fm-bot-liquid',
+          d: 'M 4 98 L 96 98 Z',
+          fill: 'currentColor',
+          ...(showMask ? { mask: `url(#${maskId})` } : {}),
+          opacity: 0,
+        })
+        : null
+      const dripNodes = !isHeaderBar
+        ? [0, 1, 2].map((i) => h('circle', {
+          key: `drip-${i}`,
+          ref: (node) => { dripRefs.current[i] = node },
+          className: 'fm-bot-drip',
+          cx: 36 + i * 14, cy: 64 + i * 5, r: 2.1 + i * 0.35,
+          fill: 'currentColor',
+          opacity: 0,
+        }))
+        : []
 
       return h('svg', {
         ref: rootRef,
         className,
-        viewBox: '0 0 100 100',
-        width: size,
+        viewBox: `0 0 ${canvasW} 100`,
+        width: isHeaderBar ? size * 2 : size,
         height: size,
         role: 'presentation',
         'aria-hidden': 'true',
@@ -686,42 +798,49 @@ window.__ModuleLoader__.load({
         'data-liquid': appearance.liquid ? 'on' : 'off',
         'data-drift': appearance.drift ? 'on' : 'off',
       },
-      isOutline
-        ? null
-        : h('defs', null,
-          h('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 100, height: 100 },
-            h('rect', { x: 0, y: 0, width: 100, height: 100, fill: '#fff' }),
+      showMask
+        ? h('defs', null,
+          h('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: canvasW, height: 100 },
+            h('rect', { x: 0, y: 0, width: canvasW, height: 100, fill: '#fff' }),
             h('rect', { ref: eyeLRef, className: 'fm-bot-eye', fill: '#000', ...pose.left }),
             h('rect', { ref: eyeRRef, className: 'fm-bot-eye', fill: '#000', ...pose.right }),
           ),
-        ),
+        )
+        : null,
       h('g', { ref: bodyRef, className: 'fm-bot-body', transform: pose.bodyTransform, opacity: pose.opacity },
         bodyNode,
-        isOutline
+        showSolidEyes
           ? [
             h('rect', { key: 'eye-l', ref: eyeLRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.left }),
             h('rect', { key: 'eye-r', ref: eyeRRef, className: 'fm-bot-eye fm-bot-eye-solid', fill: 'currentColor', ...pose.right }),
           ]
-          : [
-            glossNode,
-            appearance.liquid ? h('circle', { key: 'liquid-drop', className: 'fm-bot-drop', cx: 74, cy: 76, r: 2.8 }) : null,
-          ],
+          : [],
+        glossNode,
+        liquidPathNode,
+        ...dripNodes,
       ),
       )
     }
 
-    /** 背景飘浮小机器人：低频横穿内容区，纯装饰、不可点击，遵守减少动效与位置开关。 */
+    /** 背景飘浮小机器人：远景贴后景、近景偶尔游到界面前方，眼睛跟随指针，纯装饰且不拦截点击。 */
     function BotDriftLayer() {
       const [globalUi] = useGlobalUiPrefs()
       if (globalUi?.bot?.drift === false) return null
-      return h('div', { className: 'fm-drift-layer', 'aria-hidden': 'true' },
-        h('span', { className: 'fm-drift-bot fm-drift-bot-a' },
-          h(BotFace, { state: 'idle', size: 28, variant: 'drift', follow: false }),
+      return [
+        h('div', { key: 'drift-back', className: 'fm-drift-layer fm-drift-back', 'aria-hidden': 'true' },
+          h('span', { className: 'fm-drift-bot fm-drift-bot-a' },
+            h(BotFace, { state: 'idle', size: 16, variant: 'drift', follow: true }),
+          ),
+          h('span', { className: 'fm-drift-bot fm-drift-bot-b' },
+            h(BotFace, { state: 'missing', size: 21, variant: 'drift', follow: true }),
+          ),
         ),
-        h('span', { className: 'fm-drift-bot fm-drift-bot-b' },
-          h(BotFace, { state: 'idle', size: 18, variant: 'drift', follow: false, poke: false }),
+        h('div', { key: 'drift-front', className: 'fm-drift-layer fm-drift-front', 'aria-hidden': 'true' },
+          h('span', { className: 'fm-drift-bot fm-drift-bot-c' },
+            h(BotFace, { state: 'idle', size: 20, variant: 'drift', follow: true }),
+          ),
         ),
-      )
+      ]
     }        const DICT_ZH = {
       'tab.memory': '元记忆',
       'tab.overview': '概览',
@@ -798,6 +917,8 @@ window.__ModuleLoader__.load({
       'state.missing': '未启用',
       'state.empty': '空记忆',
       'state.ready': '可正常使用',
+      'state.writing': '写入中',
+      'state.success': '已完成',
       'state.attention': '待整理',
       'state.attentionCount': '待整理 · {count} 项',
       'state.error': '不可读',
@@ -1070,6 +1191,36 @@ window.__ModuleLoader__.load({
       'settings.subagentDescReadonly': '注入只读提示，可查可读，禁止写入与修改设置。',
       'settings.subagentDescOff': '不注入，子智能体也不能调用元记忆工具。',
       'settings.subagentDescInherit': '和主会话一致，可读写；仅在了解并发风险时使用。',
+      'settings.retrieval': '检索增强',
+      'settings.retrievalOff': '仅词面',
+      'settings.retrievalHybrid': '混合检索',
+      'settings.retrievalHint': '默认只用 BM25 关键词检索，离线可用；语义召回会在本机自动探测 Ollama 嵌入模型，或调用你配置的 OpenAI 兼容接口，结果用 RRF 融合。未配置或调用失败自动退回词面检索。',
+            'settings.embeddingApiKey': 'Embedding API Key',
+      'settings.rerankApiKey': '重排 API Key',
+      'settings.keySaved': '已设置（留空保持当前 Key）',
+      'settings.modelAutoPlaceholder': '自动选择本机嵌入模型',
+      'settings.keyOptionalPlaceholder': '本地接口可留空',
+      'settings.retrievalKeyHint': 'API Key 不在这里回显：可在 DSH 插件设置里填写，或使用环境变量 META_MEMORY_EMBED_KEY / META_MEMORY_RERANK_KEY / DASHSCOPE_API_KEY；Key 只保存在本机配置，不写入项目记忆和日志。',
+      'settings.embeddingMode': '语义召回来源',
+      'settings.embeddingModeHint': '自动探测本机 Ollama（默认）；也可手动选本机 Ollama、OpenAI 兼容接口（如千问），或关闭只用关键词。',
+      'settings.embeddingAuto': '自动',
+      'settings.embeddingOllama': '本机 Ollama',
+      'settings.embeddingOpenai': '千问/兼容 API',
+      'settings.embeddingOff': '关闭',
+      'settings.ollamaUrl': '本机 Ollama 地址',
+      'settings.ollamaUrlHint': '默认 http://127.0.0.1:11434；只在本机访问，不对外发送记忆内容。',
+      'settings.embeddingBaseUrl': 'Embedding 接口地址',
+      'settings.embeddingBaseUrlHint': 'OpenAI 兼容接口的 /v1 基址，例如千问 compatible-mode/v1。',
+      'settings.embeddingModel': 'Embedding 模型',
+      'settings.embeddingModelHint': 'Ollama 留空时自动挑选本机嵌入模型；千问/兼容接口需要填写模型名。',
+      'settings.rerankMode': '重排（可选）',
+      'settings.rerankModeHint': '默认关闭。开启后对前若干条候选做精排；本地需提供 /rerank 接口（如 llama.cpp），千问可用云端 qwen3-rerank，无需本地部署。失败时保留 RRF 顺序。',
+      'settings.rerankOpenai': '本地/兼容 /rerank',
+      'settings.rerankDashscope': '千问 qwen3-rerank',
+      'settings.rerankBaseUrl': '重排接口地址',
+      'settings.rerankBaseUrlHint': '兼容接口填 /v1/rerank 完整地址；千问留空使用官方地址。',
+      'settings.rerankModel': '重排模型',
+      'settings.rerankModelHint': '兼容接口示例 Qwen3-Reranker-0.6B；千问云端填 qwen3-rerank。',
       'settings.tidyPrompt': '记忆维护',
       'settings.tidyPromptHint': '一个入口完成记忆维护：智能体先判断问题，再选择蒸馏、整理、分类、合并、清理或提炼，执行后复查并汇报。只生成指令，不自动执行。',
       'settings.tidyFlowJudge': '判断',
@@ -1099,8 +1250,8 @@ window.__ModuleLoader__.load({
       'history.loadMore': '加载更多（剩余 {count} 条）',
       'history.allShown': '已全部显示（共 {count} 条）',
       'history.showLess': '收起列表',
-      'settings.botLiquid': '液态膨胀',
-      'settings.botLiquidHint': '偶尔充满整个框并轻微摆动',
+      'settings.botLiquid': '液态融化',
+      'settings.botLiquidHint': '偶尔化成水铺满底部，眼睛在水里游动',
       'settings.botDrift': '背景飘浮',
       'settings.tidyStateOn': '已开启',
       'settings.tidyStateOff': '已关闭',
@@ -1139,18 +1290,25 @@ window.__ModuleLoader__.load({
       'settings.botStudio': '小脸定制',
       'settings.botStudioHint': '只影响动态小脸的造型、配色、节奏、行为和出现位置，不改动其他界面偏好；所有位置的按钮尺寸保持稳定。',
       'settings.botStageName': '你的小脸',
-      'settings.botStageHint': '移动鼠标看它跟手，点一下会蹦起来；造型、眼型、配色和行为实时生效。',
+      'settings.botStageHint': '移动鼠标看它跟手，点一下会蹦起来；点下方三个小脸可临时预览表情，几秒后自动回到常态。造型、眼型、配色和行为实时生效。',
+      'settings.botStagePreviewState': '预览「{state}」',
       'settings.botShape': '造型',
       'settings.botShapeHint': '一个扁平身形加两只眼睛，换轮廓不换脾气。',
       'settings.botShapeClassic': '经典',
       'settings.botShapeRound': '圆润',
       'settings.botShapeWide': '宽脸',
       'settings.botShapeOutline': '线稿',
+      'settings.botShapePill': '胶囊',
+      'settings.botShapeSquircle': '方圆',
+      'settings.botShapeTall': '瘦长',
       'settings.botEyes': '眼型',
       'settings.botEyesHint': '眼神仍会随状态变化，眼型只决定它的底子。',
       'settings.botEyesCapsule': '胶囊',
       'settings.botEyesRound': '圆眼',
       'settings.botEyesWide': '横眼',
+      'settings.botEyesDot': '豆豆眼',
+      'settings.botEyesTall': '竖瞳',
+      'settings.botEyesOval': '鹅卵',
       'settings.botColor': '配色',
       'settings.botColorHint': '默认跟随当前项目的强调色，也可以固定一种小脸专属颜色。',
       'settings.botColorAuto': '跟随强调色',
@@ -1160,6 +1318,12 @@ window.__ModuleLoader__.load({
       'settings.botColorAmber': '琥珀',
       'settings.botColorRose': '珊瑚',
       'settings.botColorInk': '石墨',
+      'settings.botColorObsidian': '曜黑',
+      'settings.botColorEmerald': '翡翠',
+      'settings.botColorIndigo': '靛蓝',
+      'settings.botColorCrimson': '绯红',
+      'settings.botColorLime': '青柠',
+      'settings.botColorPlum': '梅紫',
       'settings.botTempo': '节奏',
       'settings.botTempoHint': '控制呼吸、张望和眨眼的快慢；安静模式更稳，活泼模式更爱动。',
       'settings.botTempoCalm': '安静',
@@ -1551,6 +1715,8 @@ window.__ModuleLoader__.load({
       'state.missing': 'Not active',
       'state.empty': 'Empty',
       'state.ready': 'Ready to use',
+      'state.writing': 'Writing',
+      'state.success': 'Done',
       'state.attention': 'Needs tidy',
       'state.attentionCount': 'Needs tidy · {count}',
       'state.error': 'Unreadable',
@@ -1823,6 +1989,36 @@ window.__ModuleLoader__.load({
       'settings.subagentDescReadonly': 'Injects read-only guidance; can search and read, writes and settings changes are blocked.',
       'settings.subagentDescOff': 'No injection, and subagents cannot call Meta Memory tools.',
       'settings.subagentDescInherit': 'Same as the main session, including writes; use only if you understand concurrency risks.',
+      'settings.retrieval': 'Retrieval',
+      'settings.retrievalOff': 'Lexical only',
+      'settings.retrievalHybrid': 'Hybrid search',
+      'settings.retrievalHint': 'Defaults to local BM25 keyword search. Semantic recall auto-detects a local Ollama embedding model or calls your OpenAI-compatible endpoint and fuses results with RRF; failures fall back to lexical search.',
+            'settings.embeddingApiKey': 'Embedding API key',
+      'settings.rerankApiKey': 'Rerank API key',
+      'settings.keySaved': 'Set (leave blank to keep current key)',
+      'settings.modelAutoPlaceholder': 'Auto-pick local embedding model',
+      'settings.keyOptionalPlaceholder': 'Optional for local endpoint',
+      'settings.retrievalKeyHint': 'API keys are never echoed here: set them in DSH plugin settings or use META_MEMORY_EMBED_KEY / META_MEMORY_RERANK_KEY / DASHSCOPE_API_KEY. Keys stay in local config, never in project memory or logs.',
+      'settings.embeddingMode': 'Semantic recall source',
+      'settings.embeddingModeHint': 'Auto-detects local Ollama by default; or choose local Ollama, an OpenAI-compatible endpoint (such as Qwen), or turn it off for lexical search only.',
+      'settings.embeddingAuto': 'Auto',
+      'settings.embeddingOllama': 'Local Ollama',
+      'settings.embeddingOpenai': 'Qwen / compatible API',
+      'settings.embeddingOff': 'Off',
+      'settings.ollamaUrl': 'Local Ollama URL',
+      'settings.ollamaUrlHint': 'Defaults to http://127.0.0.1:11434; only accessed locally, no memory content leaves the machine.',
+      'settings.embeddingBaseUrl': 'Embedding endpoint',
+      'settings.embeddingBaseUrlHint': 'Base URL of an OpenAI-compatible /v1 endpoint, e.g. Qwen compatible-mode/v1.',
+      'settings.embeddingModel': 'Embedding model',
+      'settings.embeddingModelHint': 'Leave empty for Ollama to auto-pick an embedding model; required for Qwen/compatible endpoints.',
+      'settings.rerankMode': 'Rerank (optional)',
+      'settings.rerankModeHint': 'Off by default. Reranks the top candidates; local mode needs a /rerank endpoint (e.g. llama.cpp), Qwen uses cloud qwen3-rerank without local deployment. Keeps RRF order on failure.',
+      'settings.rerankOpenai': 'Local / compatible /rerank',
+      'settings.rerankDashscope': 'Qwen qwen3-rerank',
+      'settings.rerankBaseUrl': 'Rerank endpoint',
+      'settings.rerankBaseUrlHint': 'Full /v1/rerank URL for compatible endpoints; leave empty for Qwen official endpoint.',
+      'settings.rerankModel': 'Rerank model',
+      'settings.rerankModelHint': 'Compatible example: Qwen3-Reranker-0.6B; Qwen cloud: qwen3-rerank.',
       'settings.tidyPrompt': 'Memory maintenance',
       'settings.tidyPromptHint': 'One entry for a full pass: the agent diagnoses memory, chooses distill, organize, classify, merge, clean or refine, then verifies and reports. Generates a prompt only; never runs by itself.',
       'settings.tidyFlowJudge': 'Diagnose',
@@ -1852,8 +2048,8 @@ window.__ModuleLoader__.load({
       'history.loadMore': 'Load more ({count} left)',
       'history.allShown': 'All {count} shown',
       'history.showLess': 'Show fewer',
-      'settings.botLiquid': 'Liquid swell',
-      'settings.botLiquidHint': 'Occasionally fills the whole frame with a soft wobble',
+      'settings.botLiquid': 'Liquid melt',
+      'settings.botLiquidHint': 'Occasionally melts into water pooled at the bottom with eyes drifting inside',
       'settings.botDrift': 'Floating background',
       'settings.tidyStateOn': 'On',
       'settings.tidyStateOff': 'Off',
@@ -1892,18 +2088,25 @@ window.__ModuleLoader__.load({
       'settings.botStudio': 'Bot face studio',
       'settings.botStudioHint': 'Customize the animated bot face\'s shape, eyes, color, tempo, behavior and where it appears. Other UI preferences and button sizes stay unchanged.',
       'settings.botStageName': 'Your bot',
-      'settings.botStageHint': 'Move the pointer to guide its gaze, click or press Enter for a little hop. Shape, eyes, color and behavior update live.',
+      'settings.botStageHint': 'Move the pointer to guide its gaze, click or press Enter for a little hop. Click the three small faces below to preview an expression, then it returns automatically after a few seconds. Shape, eyes, color and behavior update live.',
+      'settings.botStagePreviewState': 'Preview {state}',
       'settings.botShape': 'Shape',
       'settings.botShapeHint': 'One flat body and two eyes; change the outline, keep the personality.',
       'settings.botShapeClassic': 'Classic',
       'settings.botShapeRound': 'Round',
       'settings.botShapeWide': 'Wide',
       'settings.botShapeOutline': 'Outline',
+      'settings.botShapePill': 'Pill',
+      'settings.botShapeSquircle': 'Squircle',
+      'settings.botShapeTall': 'Tall',
       'settings.botEyes': 'Eyes',
       'settings.botEyesHint': 'Expressions still follow memory states; eye style sets the base look.',
       'settings.botEyesCapsule': 'Capsule',
       'settings.botEyesRound': 'Round',
       'settings.botEyesWide': 'Narrow',
+      'settings.botEyesDot': 'Dot',
+      'settings.botEyesTall': 'Tall',
+      'settings.botEyesOval': 'Oval',
       'settings.botColor': 'Color',
       'settings.botColorHint': 'Follow the current project accent by default, or pin a dedicated face color.',
       'settings.botColorAuto': 'Follow accent',
@@ -1913,6 +2116,12 @@ window.__ModuleLoader__.load({
       'settings.botColorAmber': 'Amber',
       'settings.botColorRose': 'Coral',
       'settings.botColorInk': 'Graphite',
+      'settings.botColorObsidian': 'Obsidian',
+      'settings.botColorEmerald': 'Emerald',
+      'settings.botColorIndigo': 'Indigo',
+      'settings.botColorCrimson': 'Crimson',
+      'settings.botColorLime': 'Lime',
+      'settings.botColorPlum': 'Plum',
       'settings.botTempo': 'Tempo',
       'settings.botTempoHint': 'Controls how fast it breathes, looks around and blinks. Calm is steadier; Lively is busier.',
       'settings.botTempoCalm': 'Calm',
@@ -2268,7 +2477,7 @@ function translateWith(dict, key, params) {
       return STATUS_DISPLAYS.includes(value) ? value : 'text'
     }
 
-    const BOT_FACE_COLORS = ['auto', 'blue', 'violet', 'teal', 'amber', 'rose', 'ink']
+    const BOT_FACE_COLORS = ['auto', 'blue', 'violet', 'teal', 'amber', 'rose', 'ink', 'obsidian', 'emerald', 'indigo', 'crimson', 'lime', 'plum']
 
     function globalUiStorage() {
       try {
@@ -3590,12 +3799,25 @@ function translateWith(dict, key, params) {
 .fm-bot-face[data-botcolor="amber"]{--fm-face-color:#d3932b}
 .fm-bot-face[data-botcolor="rose"]{--fm-face-color:#dd5f88}
 .fm-bot-face[data-botcolor="ink"]{--fm-face-color:#5f6b7d}
+.fm-bot-face[data-botcolor="obsidian"]{--fm-face-color:#14161b;filter:drop-shadow(0 1px 0 rgba(255,255,255,.14))}
+.fm-bot-face[data-botcolor="emerald"]{--fm-face-color:#1b9a70}
+.fm-bot-face[data-botcolor="indigo"]{--fm-face-color:#4f5ed6}
+.fm-bot-face[data-botcolor="crimson"]{--fm-face-color:#d2435f}
+.fm-bot-face[data-botcolor="lime"]{--fm-face-color:#69a53b}
+.fm-bot-face[data-botcolor="plum"]{--fm-face-color:#9a4bcf}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="blue"]{--fm-face-color:#7f99ff}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="violet"]{--fm-face-color:#a695ff}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="teal"]{--fm-face-color:#45c9b9}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="amber"]{--fm-face-color:#e8b45e}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="rose"]{--fm-face-color:#f081a6}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="ink"]{--fm-face-color:#a7b2c3}
+.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="obsidian"] .fm-bot-liquid{fill:#6b7dab;stroke:rgba(205,220,255,.32);stroke-width:.8}
+.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="obsidian"]{--fm-face-color:#30343f;filter:drop-shadow(0 0 .7px rgba(255,255,255,.72)) drop-shadow(0 0 5px rgba(160,190,255,.3))}
+.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="emerald"]{--fm-face-color:#49c99c}
+.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="indigo"]{--fm-face-color:#8e9cff}
+.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="crimson"]{--fm-face-color:#ff7b93}
+.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="lime"]{--fm-face-color:#9bd26a}
+.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="plum"]{--fm-face-color:#c68cf0}
 .fm-bot-face[data-shape="outline"] .fm-bot-body-shape{fill:none;stroke:currentColor;stroke-width:5.2;stroke-linejoin:round}
 .fm-bot-face .fm-bot-eye-solid{fill:currentColor}
 .fm-bot-face[data-variant="hero"],.fm-bot-face[data-variant="preview"],.fm-bot-face[data-variant="empty"]{cursor:pointer}
@@ -3671,6 +3893,12 @@ function translateWith(dict, key, params) {
 .fm-bot-color-dot[data-botcolor="amber"]{background:#d3932b}
 .fm-bot-color-dot[data-botcolor="rose"]{background:#dd5f88}
 .fm-bot-color-dot[data-botcolor="ink"]{background:#5f6b7d}
+.fm-bot-color-dot[data-botcolor="obsidian"]{background:#14161b}
+.fm-bot-color-dot[data-botcolor="emerald"]{background:#1b9a70}
+.fm-bot-color-dot[data-botcolor="indigo"]{background:#4f5ed6}
+.fm-bot-color-dot[data-botcolor="crimson"]{background:#d2435f}
+.fm-bot-color-dot[data-botcolor="lime"]{background:#69a53b}
+.fm-bot-color-dot[data-botcolor="plum"]{background:#9a4bcf}
 .fm-bot-behavior-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .fm-bot-behavior-item{display:flex;flex-direction:column;gap:4px;min-width:0;padding:9px 11px 10px;border-radius:12px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.09));background:var(--dsw-alias-bg-layer-1,#fff);transition:transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),border-color .2s ease,background-color .2s ease,opacity .2s ease}
 .fm-bot-behavior-item:hover{transform:translateY(-1px);border-color:var(--fm-accent-line)}
@@ -4606,8 +4834,9 @@ function translateWith(dict, key, params) {
 
 /* 状态按钮：文字↔小脸共用固定宽度，避免切换时按钮宽度跳动 */
 .fm-hbtn-face{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;overflow:visible;will-change:transform,opacity}
-.fm-hbtn[data-display="status"] .fm-hbtn-face{width:56px;min-width:56px;max-width:56px;height:20px}
-.fm-hbtn[data-display="status"] .fm-hbtn-label{width:56px;min-width:56px;max-width:56px;flex:none}
+.fm-hbtn[data-display="status"] .fm-hbtn-face{width:56px;min-width:56px;max-width:56px;height:28px}
+.fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{width:56px;height:28px}
+.fm-hbtn[data-display="status"] .fm-hbtn-label{width:56px;min-width:56px;max-width:56px;height:28px;flex:none}
 .fm-hbtn-face.is-in{animation:fm-face-in .28s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
 .fm-hbtn-face.is-exit{animation:fm-face-exit-right .38s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
 .fm-hbtn-face.is-exit-left{animation-name:fm-face-exit-left}
@@ -4639,29 +4868,157 @@ function translateWith(dict, key, params) {
   90%,100%{opacity:0;transform:translateY(7px) scale(.4)}
 }
 
-/* 小脸液态：膨胀本体由 rAF 更新，液滴与光晕走 CSS */
-.fm-bot-body-liquid{filter:drop-shadow(0 3px 5px color-mix(in srgb,currentColor 22%,transparent))}
-.fm-bot-drop{fill:currentColor;opacity:.82;transform-box:fill-box;transform-origin:center;animation:fm-bot-drop 2.9s ease-in-out infinite}
-@keyframes fm-bot-drop{0%,100%{opacity:.55;transform:translate(0,0) scale(.85)}50%{opacity:.9;transform:translate(1.5px,-2.4px) scale(1.15)}}
+/* 小脸液态融化：底部水波由 rAF 的 path 驱动（形状随液面时间流动），渐变湿润感由 CSS 负责 */
+.fm-bot-liquid{filter:drop-shadow(0 2px 4px color-mix(in srgb,currentColor 20%,transparent))}
+.fm-bot-liquid-path{transform-box:fill-box}
+.fm-bot-drip{fill:currentColor;transform-box:fill-box;transform-origin:center;animation:fm-bot-drip 3.2s cubic-bezier(.35,.05,.35,1) infinite}
+.fm-bot-drip-b{animation-delay:.72s}
+.fm-bot-drip-c{animation-delay:1.46s}
+@keyframes fm-bot-drip{0%{opacity:0;transform:translateY(-5px) scaleY(.7)}38%{opacity:.85}72%{opacity:.7;transform:translateY(4px) scaleY(1.1)}100%{opacity:0;transform:translateY(6px) scaleY(.55)}}
+.fm-bot-facedraw{border-radius:32%;transform-origin:50% 60%;animation:fm-facedraw 4.2s ease-in-out infinite}
+@keyframes fm-facedraw{0%,100%{transform:scale(1,1)}45%{transform:scale(1.01,.985)}70%{transform:scale(.995,1.012)}}
+/* 头部小脸（联动按钮中间的长圆角框） */
+.fm-bot-face[data-variant="header-bar"]{width:56px;height:28px;overflow:visible}
+.fm-bot-face[data-variant="header-bar"] .fm-bot-body-shape{fill:var(--fm-face-color,var(--fm-hbtn-accent,var(--fm-accent)))}
+.fm-bot-face[data-variant="header-bar"][data-shape="outline"] .fm-bot-body-shape{fill:none;stroke:var(--fm-face-color,var(--fm-hbtn-accent,var(--fm-accent)));stroke-width:5.2}
+.fm-bot-face[data-variant="header-bar"] .fm-bot-gloss{opacity:.35;transition:opacity .3s ease}
+.fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:var(--fm-hbtn-accent,var(--fm-accent))}
+.fm-root[data-theme="dark"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:#fff}
+.fm-hbtn[data-botcolor] .fm-bot-face[data-variant="header-bar"]{--fm-face-color:initial}
+.fm-hbtn[data-botcolor] .fm-bot-face[data-variant="header-bar"] .fm-bot-body-shape{fill:var(--fm-face-color,var(--fm-hbtn-accent))}
+.fm-hbtn[data-botcolor="blue"]{--fm-face-color:#5574f2}
+.fm-hbtn[data-botcolor="violet"]{--fm-face-color:#806ef0}
+.fm-hbtn[data-botcolor="teal"]{--fm-face-color:#19a394}
+.fm-hbtn[data-botcolor="amber"]{--fm-face-color:#d3932b}
+.fm-hbtn[data-botcolor="rose"]{--fm-face-color:#dd5f88}
+.fm-hbtn[data-botcolor="ink"]{--fm-face-color:#5f6b7d}
+.fm-hbtn[data-botcolor="obsidian"]{--fm-face-color:#14161b}
+.fm-hbtn[data-botcolor="emerald"]{--fm-face-color:#1b9a70}
+.fm-hbtn[data-botcolor="indigo"]{--fm-face-color:#4f5ed6}
+.fm-hbtn[data-botcolor="crimson"]{--fm-face-color:#d2435f}
+.fm-hbtn[data-botcolor="lime"]{--fm-face-color:#69a53b}
+.fm-hbtn[data-botcolor="plum"]{--fm-face-color:#9a4bcf}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="blue"]{--fm-face-color:#7f99ff}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="violet"]{--fm-face-color:#a695ff}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="teal"]{--fm-face-color:#45c9b9}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="amber"]{--fm-face-color:#e8b45e}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="rose"]{--fm-face-color:#f081a6}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="ink"]{--fm-face-color:#a7b2c3}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="obsidian"]{--fm-face-color:#30343f}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="emerald"]{--fm-face-color:#49c99c}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="indigo"]{--fm-face-color:#8e9cff}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="crimson"]{--fm-face-color:#ff7b93}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="lime"]{--fm-face-color:#9bd26a}
+.fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="plum"]{--fm-face-color:#c68cf0}
+.fm-hbtn[data-botcolor] .fm-hbtn-dot,.fm-status-preview-pill[data-botcolor] .fm-hbtn-dot{background:var(--fm-face-color,var(--dsw-alias-state-business-primary,#4f6bed))}
+.fm-bot-face[data-variant="header-bar"][data-liquid="on"] .fm-bot-body-shape{opacity:0;transform-box:fill-box;transform-origin:center bottom;animation:fm-hdr-body-melt .72s cubic-bezier(.3,.8,.3,1) both}
+.fm-bot-face[data-variant="header-bar"][data-liquid="on"] .fm-bot-gloss{opacity:0;animation:fm-hdr-gloss-melt .45s ease both}
+@keyframes fm-hdr-body-melt{0%{opacity:1;transform:scale(1,1) translateY(0)}45%{opacity:.72;transform:scale(1.02,.76) translateY(10px)}100%{opacity:0;transform:scale(.94,.42) translateY(24px)}}
+@keyframes fm-hdr-gloss-melt{0%{opacity:.35}100%{opacity:0}}
+.fm-bot-face[data-bot-anim="off"][data-variant="header-bar"][data-liquid="on"] .fm-bot-body-shape,
+.fm-bot-face[data-bot-anim="off"][data-variant="header-bar"][data-liquid="on"] .fm-bot-gloss{animation:none;opacity:0}
+.fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{transform-box:fill-box;transform-origin:center;animation:fm-hdr-eye 5.2s ease-in-out infinite}
+.fm-bot-face[data-variant="header-bar"][data-state="writing"] .fm-bot-eye-solid{animation-duration:1.1s}
+.fm-bot-face[data-variant="header-bar"][data-state="success"]{animation:fm-hdr-bounce 1.5s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
+@keyframes fm-hdr-eye{0%,100%{transform:scaleY(1)}46%{transform:scaleY(1)}50%{transform:scaleY(.14)}54%{transform:scaleY(1)}}
+@keyframes fm-hdr-bounce{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-3px) scale(1.05,.96)}60%{transform:translateY(0) scale(.98,1.04)}100%{transform:translateY(0) scale(1)}}
 
-/* 背景飘浮小机器人：两枚低频横穿，隐藏 overscroll、不拦截点击 */
+@keyframes fm-hdr-wave-in{0%{opacity:.35;transform:translateY(3px) scale(.94,.9)}100%{opacity:1;transform:none}}
+@keyframes fm-hdr-melt{0%{transform:scale(1,1)}40%{transform:scale(1.04,.76) translateY(3px)}100%{transform:scale(1,1) translateY(1px)}}
+/* 头部液态：水从底部涌起、铺满整个条框，眼睛在水里游动 */
+.fm-hbtn[data-display="status"] .fm-hbtn-face{animation:fm-hdr-wave-in .7s cubic-bezier(.22,.9,.3,1) both}
+.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-face .fm-bot-face[data-variant="header-bar"]{animation:fm-hdr-melt .8s cubic-bezier(.3,.7,.3,1) both}
+
+/* 状态按钮背景被水填满：与头部水波同步的“融化 → 铺满” */
+.fm-hbtn{position:relative;overflow:hidden;isolation:isolate}
+.fm-hbtn>*:not(.fm-hbtn-liquid){position:relative;z-index:1}
+.fm-hbtn-liquid{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .35s ease}
+.fm-hbtn[data-display="status"] .fm-hbtn-liquid{display:block}
+.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-liquid{opacity:1}
+.fm-hbtn[data-display="status"] .fm-hbtn-liquid-drop{display:block}
+.fm-hbtn-liquid-drop{display:none;position:absolute;width:6px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--fm-hbtn-accent) 62%,transparent);opacity:0;pointer-events:none}
+.fm-hbtn-liquid-drop-a{left:38%;bottom:1px;animation:fm-hbtn-drop .9s ease-in .05s both}
+.fm-hbtn-liquid-drop-b{left:54%;bottom:1px;animation:fm-hbtn-drop .9s ease-in .28s both}
+@keyframes fm-hbtn-drop{0%{opacity:0;transform:translateY(-16px) scale(.5)}30%{opacity:.9}55%{opacity:.85;transform:translateY(1px) scale(1.1,.75)}100%{opacity:0;transform:translateY(4px) scale(1.4,.3)}}
+.fm-hbtn-liquid .fm-hbtn-liquid-drop-a,.fm-hbtn-liquid .fm-hbtn-liquid-drop-b{display:none}
+.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-liquid-drop{display:block}
+/* 融化：先有一点高光定位，随后整条水膜从底部涌满按钮，再像水面一样缓缓起伏 */
+.fm-hbtn[data-liquid-fill="true"]::after{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--fm-hbtn-accent) 84%,#fff),color-mix(in srgb,var(--fm-hbtn-accent) 76%,transparent) 55%,color-mix(in srgb,var(--fm-hbtn-accent) 88%,transparent));
+  transform-origin:center bottom;animation:fm-hbtn-fill .85s cubic-bezier(.22,.9,.3,1) both,fm-hbtn-water 4.8s ease-in-out .85s infinite;opacity:.95}
+.fm-hbtn[data-liquid-fill="true"]{color:#fff;border-color:transparent}
+.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-label,.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-chevron{color:#fff}
+.fm-hbtn[data-liquid-fill="true"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:#fff}
+@keyframes fm-hbtn-fill{0%{clip-path:inset(100% 8% 0 8% round 12px);opacity:.2}55%{clip-path:inset(28% 0 0 0 round 12px);opacity:.95}100%{clip-path:inset(0 0 0 0 round 12px);opacity:.95}}
+@keyframes fm-hbtn-water{0%,100%{filter:brightness(1) saturate(1);transform:scaleY(1)}50%{filter:brightness(1.08) saturate(1.12);transform:scaleY(1.02) translateY(-.4px)}}
+.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-dot{opacity:0;transform:scale(.4);transition:opacity .3s ease,transform .3s ease}
+
+/* 状态联动预览 pill：与真实按钮一致的长圆角框，可演示液态铺满 */
+.fm-status-preview-pill{position:relative;overflow:hidden;isolation:isolate}
+.fm-status-preview-pill>*:not(.fm-hbtn-liquid){position:relative;z-index:1}
+.fm-status-preview-pill .fm-hbtn-liquid{position:absolute;inset:0;z-index:0;pointer-events:none;display:none}
+.fm-status-preview-pill[data-liquid-fill="true"] .fm-hbtn-liquid{display:block;opacity:1;background:linear-gradient(180deg,color-mix(in srgb,var(--fm-accent) 84%,#fff),color-mix(in srgb,var(--fm-accent) 76%,transparent) 55%,color-mix(in srgb,var(--fm-accent) 88%,transparent));animation:fm-status-fill .95s cubic-bezier(.22,.9,.3,1) both}
+.fm-status-preview-pill[data-liquid-fill="true"]{border-color:transparent;color:#fff}
+.fm-status-preview-pill[data-liquid-fill="true"] .fm-status-preview-label,.fm-status-preview-pill[data-liquid-fill="true"] .fm-icon{color:#fff}
+.fm-status-preview-pill[data-liquid-fill="true"] .fm-icon{opacity:.85}
+.fm-status-preview-pill[data-liquid-fill="true"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:#fff}
+@keyframes fm-status-fill{0%{clip-path:inset(100% 6% 0 6% round 10px);opacity:.25}55%{clip-path:inset(28% 0 0 0 round 10px);opacity:.95}100%{clip-path:inset(0 0 0 0 round 10px);opacity:.95}}
+.fm-status-preview-pill[data-liquid-fill="true"] .fm-hbtn-dot{opacity:0}
+.fm-status-preview-pill .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
+.fm-status-preview-pill .fm-bot-face[data-variant="header-bar"] .fm-bot-body-shape{fill:var(--fm-face-color,var(--fm-accent))}
+.fm-status-demo-face .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
+
+/* 小脸定制预览台：底部三枚小脸可点击临时切换表情，3.2 秒后自动回落 */
+.fm-bot-stage-state{cursor:pointer;font:inherit;padding:0;transition:transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),border-color .18s ease,background-color .18s ease,box-shadow .22s ease}
+.fm-bot-stage-state:hover{transform:translateY(-2px);border-color:var(--fm-accent-line);box-shadow:0 8px 16px -10px rgba(0,0,0,.35)}
+.fm-bot-stage-state:active{transform:scale(.94)}
+.fm-bot-stage-state:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-bot-stage-state.is-active{border-color:var(--fm-accent);background:var(--fm-accent-soft);box-shadow:0 0 0 3px var(--fm-accent-soft)}
+
+/* 背景飘浮小机器人：远（后景）/中/近（前景）三层，远近景深 + 悬停互动（不拦截卡片点击） */
 .fm-wrap{position:relative;isolation:isolate}
-.fm-wrap>*:not(.fm-drift-layer){position:relative;z-index:1}
+.fm-wrap>*:not(.fm-drift-layer){position:relative;z-index:2}
 .fm-drift-layer{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:18px}
-.fm-drift-bot{position:absolute;display:inline-flex;opacity:0;will-change:transform,opacity;filter:saturate(.92)}
-.fm-drift-bot .fm-bot-face{pointer-events:none}
-.fm-drift-bot-a{left:-48px;top:16%;animation:fm-drift-left-to-right 27s linear -6s infinite}
-.fm-drift-bot-b{left:-36px;top:64%;opacity:0;animation:fm-drift-left-to-right 36s linear -19s infinite}
-.fm-drift-bot-b .fm-bot-face{opacity:.75}
-@keyframes fm-drift-left-to-right{
-  0%{transform:translate3d(0,0,0) rotate(-8deg);opacity:0}
-  8%{opacity:.52}
-  28%{transform:translate3d(calc(28vw),-14px,0) rotate(6deg)}
-  48%{transform:translate3d(calc(48vw),10px,0) rotate(-4deg);opacity:.52}
-  72%{transform:translate3d(calc(72vw),-12px,0) rotate(7deg)}
-  92%{opacity:.46}
-  100%{transform:translate3d(calc(100vw + 96px),0,0) rotate(-6deg);opacity:0}
+.fm-drift-layer.fm-drift-front{z-index:3}
+.fm-drift-bot{position:absolute;display:inline-flex;opacity:0;will-change:transform,opacity;transform-origin:50% 50%}
+.fm-drift-bot .fm-bot-face{pointer-events:auto;cursor:pointer}
+.fm-drift-bot-a{left:-54px;top:14%;animation:fm-drift-far 34s linear -7s infinite}
+.fm-drift-bot-b{left:-46px;top:58%;animation:fm-drift-mid 24s linear -15s infinite}
+.fm-drift-bot-c{left:-38px;top:36%;animation:fm-drift-near 19s linear -4s infinite}
+.fm-drift-bot-a .fm-bot-face{opacity:.5;filter:blur(.7px) saturate(.85)}
+.fm-drift-bot-b .fm-bot-face{opacity:.72;filter:blur(.1px) saturate(.95)}
+.fm-drift-bot-c .fm-bot-face{opacity:.95;filter:drop-shadow(0 8px 10px rgba(0,0,0,.18))}
+.fm-drift-bot.is-poked .fm-bot-face{animation:fm-drift-poke .75s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both;pointer-events:none}
+.fm-drift-bot.is-poked{animation-play-state:paused}
+@keyframes fm-drift-far{
+  0%{transform:translate3d(0,0,0) rotate(-9deg);opacity:0}
+  10%{opacity:.75}
+  30%{transform:translate3d(calc(26vw),-12px,0) rotate(5deg)}
+  52%{transform:translate3d(calc(50vw),9px,0) rotate(-4deg)}
+  76%{transform:translate3d(calc(76vw),-10px,0) rotate(6deg);opacity:.75}
+  92%{opacity:.6}
+  100%{transform:translate3d(calc(100vw + 100px),0,0) rotate(-7deg);opacity:0}
 }
+@keyframes fm-drift-mid{
+  0%{transform:translate3d(0,18px,0) scale(.86) rotate(-7deg);opacity:0}
+  12%{opacity:.9}
+  34%{transform:translate3d(calc(30vw),-8px,0) scale(.94) rotate(6deg)}
+  56%{transform:translate3d(calc(56vw),10px,0) scale(1) rotate(-5deg)}
+  80%{transform:translate3d(calc(80vw),-6px,0) scale(.95) rotate(7deg);opacity:.9}
+  94%{opacity:.65}
+  100%{transform:translate3d(calc(100vw + 90px),14px,0) scale(.9) rotate(-6deg);opacity:0}
+}
+@keyframes fm-drift-near{
+  0%{transform:translate3d(0,26px,0) scale(1.22) rotate(-6deg);opacity:0}
+  10%{opacity:1}
+  28%{transform:translate3d(calc(26vw),0,0) scale(1.34) rotate(7deg)}
+  48%{transform:translate3d(calc(48vw),-22px,0) scale(1.42) rotate(-4deg)}
+  70%{transform:translate3d(calc(70vw),-10px,0) scale(1.3) rotate(6deg)}
+  88%{opacity:1}
+  100%{transform:translate3d(calc(100vw + 120px),12px,0) scale(1.24) rotate(-5deg);opacity:0}
+}
+@keyframes fm-drift-poke{0%{transform:scale(1) rotate(0)}30%{transform:scale(1.24) rotate(-10deg)}55%{transform:scale(.9) rotate(8deg)}78%{transform:scale(1.08) rotate(-4deg)}100%{transform:scale(1) rotate(0)}}
+/* 悬停到任意漂浮动的小脸附近时，附近小机器人探头加速（由 JS 在 80ms 节流回调上做，不在 CSS 里做 :has 全局重算） */
 .fm-root[data-motion="reduced"] .fm-drift-layer{display:none}
 @media (prefers-reduced-motion:reduce){.fm-drift-layer{display:none}}
 
@@ -4669,11 +5026,15 @@ function translateWith(dict, key, params) {
 .fm-root[data-motion="reduced"] .fm-status-demo-text{animation:none;opacity:1;transform:none;filter:none}
 .fm-root[data-motion="reduced"] .fm-status-demo-face{display:none}
 .fm-root[data-motion="reduced"] .fm-hbtn-face.is-in,.fm-root[data-motion="reduced"] .fm-hbtn-face.is-exit{animation:none!important}
-.fm-root[data-motion="reduced"] .fm-bot-drop{animation:none}
+.fm-root[data-motion="reduced"] .fm-bot-drip,.fm-root[data-motion="reduced"] .fm-bot-facedraw,.fm-root[data-motion="reduced"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{animation:none!important}
+.fm-root[data-motion="reduced"] .fm-hbtn-liquid,.fm-root[data-motion="reduced"] .fm-hbtn-liquid-drop{display:none!important}
+.fm-root[data-motion="reduced"] .fm-hbtn[data-liquid-fill="true"]::after{animation:none!important;clip-path:inset(0 0 0 0 round 12px)}
+.fm-root[data-motion-cards="off"] .fm-hbtn[data-liquid-fill="true"]::after,.fm-root[data-motion-cards="off"] .fm-status-preview-pill[data-liquid-fill="true"] .fm-hbtn-liquid,
+.fm-root[data-motion-cards="off"] .fm-bot-drip,.fm-root[data-motion-cards="off"] .fm-drift-bot{animation:none!important}
 
 /* 设置页：小脸定制独占整栏，内部控件双列铺开 */
 .fm-bot-studio-card{margin-bottom:12px}
-.fm-bot-studio{grid-template-columns:minmax(200px,228px) minmax(0,1fr);gap:18px}
+.fm-bot-studio{grid-template-columns:minmax(220px,250px) minmax(0,1fr);gap:18px}
 .fm-bot-stage{gap:12px;min-height:268px;padding:20px 16px 18px}
 .fm-bot-stage-info{gap:11px}
 .fm-bot-stage-liquid{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:260px;padding:8px 10px;border-radius:12px;
@@ -4682,30 +5043,6 @@ function translateWith(dict, key, params) {
 .fm-bot-stage-liquid-label{font-size:11.5px;font-weight:700;color:var(--dsw-alias-label-primary,#1f2328)}
 .fm-bot-stage-liquid-hint{font-size:10.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-bot-stage-liquid .fm-switch{flex:none}
-
-/* 全局设置：项目记忆大卡片 */
-.fm-global-projects{margin-bottom:12px}
-.fm-global-project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:10px;margin-top:4px}
-.fm-global-project-card{display:grid;grid-template-columns:38px minmax(0,1fr) auto;grid-template-areas:"icon main arrow" "icon meta arrow";align-items:center;column-gap:11px;row-gap:2px;
-  padding:12px 12px 11px;border-radius:14px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));
-  background:linear-gradient(155deg,var(--dsw-alias-bg-layer-1,#fff),color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 62%,var(--dsw-alias-bg-layer-1,#fff)));
-  color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0;
-  transition:transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),border-color .18s ease,box-shadow .22s ease,background-color .18s ease}
-.fm-global-project-card:hover{transform:translateY(-2px);border-color:var(--fm-accent-line);box-shadow:0 12px 26px -20px rgba(0,0,0,.48);background:var(--dsw-alias-bg-layer-1,#fff)}
-.fm-global-project-card:active{transform:translateY(0) scale(.992)}
-.fm-global-project-card:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
-.fm-gpc-icon{grid-area:icon;width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:var(--fm-accent-soft);color:var(--fm-accent);box-shadow:inset 0 0 0 1px var(--fm-accent-line)}
-.fm-gpc-icon[data-state="missing"],.fm-gpc-icon[data-state="empty"]{background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2,rgba(0,0,0,.16))}
-.fm-gpc-icon[data-state="disabled"]{background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1,rgba(0,0,0,.1));opacity:.75}
-.fm-gpc-icon[data-state="error"]{background:rgba(207,34,46,.1);color:#b4232f;box-shadow:inset 0 0 0 1px rgba(207,34,46,.24)}
-.fm-gpc-main{grid-area:main;display:flex;flex-direction:column;gap:2px;min-width:0}
-.fm-gpc-name{font-size:13px;font-weight:700;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fm-gpc-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fm-gpc-meta{grid-area:meta;font-size:10.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fm-gpc-arrow{grid-area:arrow;display:inline-flex;color:var(--dsw-alias-label-tertiary,#8b949e);transition:transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),color .18s ease}
-.fm-global-project-card:hover .fm-gpc-arrow{transform:translateX(3px);color:var(--fm-accent)}
-.fm-global-projects-empty{display:flex;align-items:center;gap:12px;padding:14px 15px;border-radius:13px;border:1px dashed var(--dsw-alias-border-l2,rgba(0,0,0,.16));background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
-.fm-gpc-empty-icon{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:12px;background:var(--fm-accent-soft);color:var(--fm-accent)}
 
 /* 记忆维护卡片的状态徽章与迁移提示 */
 .fm-tidy-badge[data-on="true"]{background:var(--fm-fresh-soft);color:#237a58;border-color:rgba(47,157,120,.28)}
@@ -4719,11 +5056,10 @@ function translateWith(dict, key, params) {
 }
 @media (max-width:560px){
   .fm-bot-controls{grid-template-columns:1fr}
-  .fm-global-project-grid{grid-template-columns:1fr}
   .fm-hf-emblem{width:74px;height:74px;border-radius:22px}
   .fm-hf-emblem-icon{width:30px;height:30px;border-radius:10px}
 }
-.fm-root[data-motion-buttons="off"] .fm-global-project-card,.fm-root[data-motion-buttons="off"] .fm-announce-more{transition:none!important}
+.fm-root[data-motion-buttons="off"] .fm-bot-stage-state,.fm-root[data-motion-buttons="off"] .fm-announce-more{transition:none!important}
 .fm-root[data-motion-cards="off"] .fm-hf-emblem-halo,.fm-root[data-motion-cards="off"] .fm-hist-entry .fm-hist-detail-wrap[data-open="true"]{animation:none!important}
 `
 
@@ -6835,6 +7171,9 @@ function translateWith(dict, key, params) {
         return () => clearTimeout(timer)
       }, [tidyCopied])
       const flashTimerRef = useRef(null)
+      const stageTimerRef = useRef(null)
+      const [stageState, setStageState] = useState('idle')
+      const [stageTick, setStageTick] = useState(0)
       const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       useEffect(() => {
@@ -6845,7 +7184,27 @@ function translateWith(dict, key, params) {
           clearTimeout(flashTimerRef.current)
           flashTimerRef.current = null
         }
+        if (stageTimerRef.current !== null) {
+          clearTimeout(stageTimerRef.current)
+          stageTimerRef.current = null
+        }
       }, [])
+      const previewStageState = (next) => {
+        setStageState(next === 'writing' || next === 'success' ? next : 'idle')
+        setStageTick((value) => value + 1)
+        if (stageTimerRef.current !== null) {
+          clearTimeout(stageTimerRef.current)
+          stageTimerRef.current = null
+        }
+        if (typeof setTimeout !== 'function') return
+        stageTimerRef.current = setTimeout(() => {
+          stageTimerRef.current = null
+          setStageState('idle')
+        }, 3200)
+        if (stageTimerRef.current !== null && typeof stageTimerRef.current === 'object' && typeof stageTimerRef.current.unref === 'function') {
+          stageTimerRef.current.unref()
+        }
+      }
       const uiLocale = props.uiLocale === 'zh' || props.uiLocale === 'en' ? props.uiLocale : 'auto'
       const changeUiLocale = typeof props.onChangeUiLocale === 'function' ? props.onChangeUiLocale : () => {}
       const memoryStylePresets = [
@@ -6920,6 +7279,7 @@ function translateWith(dict, key, params) {
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
       const botPrefs = globalUi.bot
+      const globalBotColor = typeof botPrefs?.color === 'string' && botPrefs.color !== '' ? botPrefs.color : 'auto'
       const setBotPrefs = (patch) => {
         updateGlobalUi({ bot: { ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
       }
@@ -6928,11 +7288,17 @@ function translateWith(dict, key, params) {
         ['round', 'settings.botShapeRound'],
         ['wide', 'settings.botShapeWide'],
         ['outline', 'settings.botShapeOutline'],
+        ['pill', 'settings.botShapePill'],
+        ['squircle', 'settings.botShapeSquircle'],
+        ['tall', 'settings.botShapeTall'],
       ]
       const botEyeOptions = [
         ['capsule', 'settings.botEyesCapsule'],
         ['round', 'settings.botEyesRound'],
         ['wide', 'settings.botEyesWide'],
+        ['dot', 'settings.botEyesDot'],
+        ['tall', 'settings.botEyesTall'],
+        ['oval', 'settings.botEyesOval'],
       ]
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
@@ -6942,6 +7308,12 @@ function translateWith(dict, key, params) {
         ['amber', 'settings.botColorAmber'],
         ['rose', 'settings.botColorRose'],
         ['ink', 'settings.botColorInk'],
+        ['obsidian', 'settings.botColorObsidian'],
+        ['emerald', 'settings.botColorEmerald'],
+        ['indigo', 'settings.botColorIndigo'],
+        ['crimson', 'settings.botColorCrimson'],
+        ['lime', 'settings.botColorLime'],
+        ['plum', 'settings.botColorPlum'],
       ]
       const botTempoOptions = [
         ['calm', 'settings.botTempoCalm'],
@@ -7597,7 +7969,13 @@ function translateWith(dict, key, params) {
         : (globalStatusDisplay === 'status'
           ? h('span', { className: 'fm-status-linked-demo', 'aria-hidden': 'true' },
             h('span', { className: 'fm-status-demo-text' }, t('tab.memory')),
-            h('span', { className: 'fm-status-demo-face' }, h(BotFace, { state: 'idle', size: 22, variant: 'inline', follow: false })),
+            h('span', { className: 'fm-status-demo-face' }, h(BotFace, {
+              state: 'idle',
+              size: 22,
+              variant: 'header-bar',
+              follow: false,
+              appearance: { liquid: botPrefs.liquid === true, color: globalBotColor },
+            })),
             )
           : t('tab.memory'))
       const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
@@ -7643,7 +8021,15 @@ function translateWith(dict, key, params) {
               }),
             ),
             h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
-              h('span', { className: 'fm-status-preview-pill' },
+              h('span', {
+                className: 'fm-status-preview-pill fm-hbtn-liquid-host',
+                'data-liquid-fill': globalStatusDisplay === 'status' && botPrefs.liquid === true ? 'true' : 'false',
+                'data-botcolor': globalStatusDisplay === 'status' ? globalBotColor : undefined,
+              },
+                h('span', { className: 'fm-hbtn-liquid', 'aria-hidden': 'true' },
+                  h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-a' }),
+                  h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-b' }),
+                ),
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
                   h('span', {
@@ -7698,7 +8084,7 @@ function translateWith(dict, key, params) {
                     if (face) face.dispatchEvent(new Event('pointerdown', { bubbles: true }))
                   },
                 },
-                  h(BotFace, { state: 'idle', size: 96, variant: 'preview' }),
+                  h(BotFace, { key: `stage-${stageState}-${stageTick}`, state: stageState, size: 96, variant: 'preview' }),
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
@@ -7719,12 +8105,16 @@ function translateWith(dict, key, params) {
                       onClick: () => setBotPrefs({ liquid: botPrefs.liquid !== true }),
                     }),
                   ),
-                  h('div', { className: 'fm-bot-stage-states', 'aria-hidden': 'true' },
-                    ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('span', {
+                  h('div', { className: 'fm-bot-stage-states' },
+                    ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('button', {
                       key: `stage-${state}`,
-                      className: 'fm-bot-stage-state',
+                      type: 'button',
+                      className: `fm-bot-stage-state${stageState === state ? ' is-active' : ''}`,
+                      'aria-pressed': stageState === state ? 'true' : 'false',
+                      'aria-label': t('settings.botStagePreviewState', { state: t(labelKey) }),
                       title: t(labelKey),
-                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false }))),
+                      onClick: () => previewStageState(state),
+                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { liquid: false } }))),
                   ),
                 ),
               ),
@@ -7863,61 +8253,7 @@ function translateWith(dict, key, params) {
             ),
           )
         : null
-      const globalProjectList = Array.isArray(props.projects) ? props.projects.filter((item) => item && typeof item.workspace === 'string' && item.workspace !== '') : []
-      const globalProjectsCard = globalMode
-        ? h('div', { className: 'fm-card fm-anim fm-global-projects', id: 'fm-set-project', key: 'globalProjects' },
-            h('div', { className: 'fm-card-head' },
-              h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
-                h('p', { className: 'fm-card-sub' }, t('settings.globalProjectsHint')),
-              ),
-              h('span', { className: 'fm-badge' }, t('settings.globalProjectsCount', { count: globalProjectList.length })),
-            ),
-            globalProjectList.length > 0
-              ? h('div', { className: 'fm-global-project-grid' },
-                ...globalProjectList.map((project) => {
-                  const path = project.workspace
-                  const name = typeof project.name === 'string' && project.name !== ''
-                    ? project.name
-                    : (path.split(/[\\/]/).filter(Boolean).pop() || path)
-                  const exists = project.exists === true
-                  const entries = Number.isFinite(Number(project.entries))
-                    ? Number(project.entries)
-                    : (Number.isFinite(Number(project.tree?.entries)) ? Number(project.tree.entries) : 0)
-                  const chars = Number.isFinite(Number(project.chars))
-                    ? Number(project.chars)
-                    : (Number.isFinite(Number(project.tree?.chars)) ? Number(project.tree.chars) : 0)
-                  const state = project.projectSettings?.enabled === false ? 'disabled' : (project.state ?? (exists ? 'ready' : 'missing'))
-                  return h('button', {
-                    key: path,
-                    type: 'button',
-                    className: 'fm-global-project-card',
-                    title: path,
-                    onClick: () => { if (typeof props.onOpenProject === 'function') props.onOpenProject(path) },
-                  },
-                  h('span', { className: 'fm-gpc-icon', 'data-state': state, 'aria-hidden': 'true' }, h(Icon, { name: 'book', size: 16 })),
-                  h('span', { className: 'fm-gpc-main' },
-                    h('span', { className: 'fm-gpc-name' }, name),
-                    h('span', { className: 'fm-gpc-path' }, path),
-                  ),
-                  h('span', { className: 'fm-gpc-meta' },
-                    exists
-                      ? t('settings.globalProjectMeta', { entries: entries > 0 ? entries : 0, chars })
-                      : t('settings.globalProjectMissing'),
-                  ),
-                  h('span', { className: 'fm-gpc-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
-                  )
-                }),
-              )
-              : h('div', { className: 'fm-global-projects-empty' },
-                h('span', { className: 'fm-gpc-empty-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'book', size: 20 })),
-                h('div', null,
-                  h('div', { className: 'fm-empty-title' }, t('settings.globalProjectsEmpty')),
-                  h('div', { className: 'fm-empty-hint' }, t('settings.projectSettingsNoProject')),
-                ),
-              ),
-          )
-        : null
+      // 全局项目清单已在「元记忆总览」完整展示，设置页不再重复放一份项目网格。
       // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
       const globalHabitsSection = globalMode
         ? h('div', { className: 'fm-set-subsection', id: 'fm-set-habits', key: 'globalHabits' },
@@ -7937,6 +8273,101 @@ function translateWith(dict, key, params) {
             h(HabitsManager, { t, scope: 'global', onChanged: props.onHabitsChanged }),
           )
         : null
+      const embeddingMode = ['auto', 'ollama', 'openai', 'off'].includes(status.embeddingMode) ? status.embeddingMode : 'auto'
+      const rerankMode = ['off', 'openai', 'dashscope'].includes(status.rerankMode) ? status.rerankMode : 'off'
+      const textSettingRow = (key, label, hint, value, placeholder, type = 'text') => row(key, label, hint, h('input', {
+        key: `${key}-${value ?? ''}`,
+        type,
+        className: 'fm-input fm-retrieval-input',
+        defaultValue: typeof value === 'string' ? value : '',
+        placeholder: placeholder || '',
+        disabled: busy,
+        'aria-label': label,
+        onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+        onBlur: (event) => {
+          if (busy) return
+          const next = String(event?.target?.value ?? '').trim()
+          if (next !== (value ?? '')) saveSettings({ [key]: next })
+        },
+      }))
+      const secretSettingRow = (key, isSet, label, hint, placeholder) => row(key, label, hint, h('input', {
+        key: `${key}-${isSet ? 'set' : 'empty'}`,
+        type: 'password',
+        autoComplete: 'off',
+        className: 'fm-input fm-retrieval-input',
+        defaultValue: '',
+        placeholder: isSet ? t('settings.keySaved') : placeholder,
+        disabled: busy,
+        'aria-label': label,
+        onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+        onBlur: (event) => {
+          if (busy) return
+          const next = String(event?.target?.value ?? '').trim()
+          if (next !== '') saveSettings({ [key]: next })
+        },
+      }))
+      const retrievalSection = h('div', { className: 'fm-set-subsection', id: 'fm-set-retrieval', key: 'retrieval' },
+        h('div', { className: 'fm-set-group fm-set-group-row' },
+          h('span', { className: 'fm-set-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.retrieval')),
+          h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.retrievalOff') : t('settings.retrievalHybrid')),
+        ),
+        h('div', { className: 'fm-set-group-hint' }, t('settings.retrievalHint')),
+        h('div', { className: 'fm-set-row fm-set-row-col', key: 'embeddingMode' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('settings.embeddingMode')),
+            h('div', { className: 'fm-set-hint' }, t('settings.embeddingModeHint')),
+          ),
+          h(SettingSegmented, {
+            label: t('settings.embeddingMode'),
+            value: embeddingMode,
+            options: [
+              { value: 'auto', label: t('settings.embeddingAuto') },
+              { value: 'ollama', label: t('settings.embeddingOllama') },
+              { value: 'openai', label: t('settings.embeddingOpenai') },
+              { value: 'off', label: t('settings.embeddingOff') },
+            ],
+            onChange: (value) => { if (!busy && embeddingMode !== value) saveSettings({ embeddingMode: value }) },
+          }),
+        ),
+        embeddingMode === 'auto' || embeddingMode === 'ollama'
+          ? textSettingRow('ollamaUrl', t('settings.ollamaUrl'), t('settings.ollamaUrlHint'), status.ollamaUrl ?? 'http://127.0.0.1:11434', 'http://127.0.0.1:11434', 'url')
+          : null,
+        embeddingMode === 'openai'
+          ? textSettingRow('embeddingBaseUrl', t('settings.embeddingBaseUrl'), t('settings.embeddingBaseUrlHint'), status.embeddingBaseUrl ?? '', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'url')
+          : null,
+        embeddingMode !== 'off'
+          ? textSettingRow('embeddingModel', t('settings.embeddingModel'), t('settings.embeddingModelHint'), status.embeddingModel ?? '', embeddingMode === 'openai' ? 'text-embedding-v4' : t('settings.modelAutoPlaceholder'))
+          : null,
+        embeddingMode === 'openai'
+          ? secretSettingRow('embeddingApiKey', status.embeddingApiKeySet === true, t('settings.embeddingApiKey'), t('settings.retrievalKeyHint'), 'sk-...')
+          : null,
+        h('div', { className: 'fm-set-row fm-set-row-col', key: 'rerankMode' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('settings.rerankMode')),
+            h('div', { className: 'fm-set-hint' }, t('settings.rerankModeHint')),
+          ),
+          h(SettingSegmented, {
+            label: t('settings.rerankMode'),
+            value: rerankMode,
+            options: [
+              { value: 'off', label: t('settings.embeddingOff') },
+              { value: 'openai', label: t('settings.rerankOpenai') },
+              { value: 'dashscope', label: t('settings.rerankDashscope') },
+            ],
+            onChange: (value) => { if (!busy && rerankMode !== value) saveSettings({ rerankMode: value }) },
+          }),
+        ),
+        rerankMode !== 'off'
+          ? textSettingRow('rerankBaseUrl', t('settings.rerankBaseUrl'), t('settings.rerankBaseUrlHint'), status.rerankBaseUrl ?? '', rerankMode === 'dashscope' ? 'https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank' : 'http://127.0.0.1:8012/v1/rerank', 'url')
+          : null,
+        rerankMode !== 'off'
+          ? textSettingRow('rerankModel', t('settings.rerankModel'), t('settings.rerankModelHint'), status.rerankModel ?? '', rerankMode === 'dashscope' ? 'qwen3-rerank' : 'Qwen3-Reranker-0.6B')
+          : null,
+        rerankMode !== 'off'
+          ? secretSettingRow('rerankApiKey', status.rerankApiKeySet === true, t('settings.rerankApiKey'), t('settings.retrievalKeyHint'), rerankMode === 'dashscope' ? 'sk-...' : t('settings.keyOptionalPlaceholder'))
+          : null,
+        h('div', { className: 'fm-setting-msg' }, t('settings.retrievalKeyHint')),
+      )
       const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
@@ -7954,6 +8385,7 @@ function translateWith(dict, key, params) {
         ),
         budgetRow,
         subagentModeRow,
+        retrievalSection,
         globalHabitsSection,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
@@ -7987,7 +8419,6 @@ function translateWith(dict, key, params) {
             ['fm-set-language', 'globe', 'settings.language'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
             ['fm-set-habits', 'flow', 'settings.habits'],
-            ['fm-set-project', 'book', 'settings.projectSettings'],
             ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
           ]).map(([id, icon, labelKey]) => h('button', {
             key: id,
@@ -8050,7 +8481,6 @@ function translateWith(dict, key, params) {
               h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
               h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
             ),
-            globalProjectsCard,
             tidyCopyCard,
           ]
           : h('div', { className: 'fm-settings-masonry' }, ...settingsMain, ...settingsSide),
@@ -11675,6 +12105,9 @@ function translateWith(dict, key, params) {
     function MemoryHeaderButton(props) {
       useAutoUpdateCheck()
       const [tr, uiLocale] = usePluginT(props?.t)
+      const [globalUi] = useGlobalUiPrefs()
+      const headerLiquid = globalUi?.bot?.liquid === true
+      const headerBotColor = typeof globalUi?.bot?.color === 'string' && globalUi.bot.color !== '' ? globalUi.bot.color : 'auto'
       const open = props?.open
       const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
       const useSessionsHook = typeof props?.useSessions === 'function' ? props.useSessions : noSessions
@@ -12043,7 +12476,12 @@ function translateWith(dict, key, params) {
           key: statusDisplay === 'kaomoji' ? 'kaomoji-face' : `link-face-${activeLinkFace.id}`,
           className: `fm-hbtn-face${linkActive ? (linkExiting ? ` is-exit is-exit-${linkSide}` : ' is-in') : ''}`,
           'data-state': botState,
-        }, h(BotFace, { state: botState, size: 24, variant: 'header' }))
+        }, h(BotFace, {
+          state: botState,
+          size: 24,
+          variant: statusDisplay === 'status' ? 'header-bar' : 'header',
+          appearance: statusDisplay === 'status' ? { liquid: headerLiquid, color: headerBotColor } : undefined,
+        }))
         : null
       const buttonLabelKey = linkActive ? `face:${activeLinkFace.id}` : `${statusDisplay}:text`
 
@@ -12262,6 +12700,8 @@ function translateWith(dict, key, params) {
           'data-phase': buttonPhase,
           'data-label': buttonLabel,
           'data-link-exit': linkExiting ? linkSide : 'none',
+          'data-liquid-fill': statusDisplay === 'status' && hasBotFace && headerLiquid ? 'true' : 'false',
+          'data-botcolor': statusDisplay === 'status' ? headerBotColor : undefined,
           onClick: toggleMenu,
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),
@@ -12271,6 +12711,10 @@ function translateWith(dict, key, params) {
             : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel),
         ),
         h('span', { className: 'fm-hbtn-chevron', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
+        h('span', { className: 'fm-hbtn-liquid', 'aria-hidden': 'true' },
+          h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-a' }),
+          h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-b' }),
+        ),
         ),
         Portal !== null && popup !== null ? h(Portal, null, popup) : popup,
         menuNode !== null ? (Portal !== null ? h(Portal, null, menuNode) : menuNode) : null,

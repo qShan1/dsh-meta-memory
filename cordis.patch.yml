@@ -21,3 +21,15 @@
         autoEvolve: false
         # 可选：记忆维护上限（字符）；超过时记为记忆债务，满足触发条件后提示整理；0 表示不限制（默认关闭）。
         memoryLimitChars: 0
+        # 可选语义检索：auto 自动探测本机 Ollama 嵌入模型；ollama 手动本机；openai 兼容千问等 /v1 接口；off 只用 BM25 关键词。
+        embeddingMode: auto
+        ollamaUrl: http://127.0.0.1:11434
+        embeddingBaseUrl: ''
+        embeddingModel: ''
+        embeddingApiKey: ''
+        # 可选重排：off 默认关闭；openai 可接本地 llama.cpp 等 /rerank 接口；dashscope 可接云端 qwen3-rerank（无需部署）。
+        rerankMode: off
+        rerankBaseUrl: ''
+        rerankModel: ''
+        rerankApiKey: ''
+        rerankTopN: 10

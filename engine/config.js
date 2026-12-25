@@ -10,14 +10,35 @@ export const DEFAULTS = Object.freeze({
   autoEvolve: false,
   memoryLimitChars: 0,
   subagentMode: 'readonly',
+  embeddingMode: 'auto',
+  ollamaUrl: 'http://127.0.0.1:11434',
+  embeddingBaseUrl: '',
+  embeddingModel: '',
+  embeddingApiKey: '',
+  rerankMode: 'off',
+  rerankBaseUrl: '',
+  rerankModel: '',
+  rerankApiKey: '',
+  rerankTopN: 10,
 })
 
 const TYPES = {
   enabled: 'boolean', inject: 'boolean', maxInjectChars: 'number', tools: 'boolean',
   httpApi: 'boolean', autoHabits: 'boolean', autoEvolve: 'boolean', memoryLimitChars: 'number',
   subagentMode: 'enum',
+  embeddingMode: 'enum', ollamaUrl: 'string', embeddingBaseUrl: 'string', embeddingModel: 'string',
+  embeddingApiKey: 'string', rerankMode: 'enum', rerankBaseUrl: 'string', rerankModel: 'string',
+  rerankApiKey: 'string', rerankTopN: 'number',
 }
-const ENUMS = { subagentMode: ['readonly', 'off', 'inherit'] }
+const ENUMS = {
+  subagentMode: ['readonly', 'off', 'inherit'],
+  embeddingMode: ['auto', 'ollama', 'openai', 'off'],
+  rerankMode: ['off', 'openai', 'dashscope'],
+}
+const STRING_LIMITS = {
+  ollamaUrl: 500, embeddingBaseUrl: 500, embeddingModel: 160, embeddingApiKey: 500,
+  rerankBaseUrl: 500, rerankModel: 160, rerankApiKey: 500,
+}
 
 const VOLATILE_WRITE = Symbol.for('cosmokit.volatile.write')
 
@@ -41,6 +62,8 @@ function normalizeValue(key, value, warn) {
   }
   if (key === 'maxInjectChars') return Math.max(200, Math.min(4000, Math.round(value)))
   if (key === 'memoryLimitChars') return Math.max(0, Math.min(100000, Math.round(value)))
+  if (key === 'rerankTopN') return Math.max(3, Math.min(20, Math.round(value)))
+  if (TYPES[key] === 'string') return value.trim().slice(0, STRING_LIMITS[key] ?? 300)
   return value
 }
 
@@ -87,7 +110,19 @@ export function resolveLiveConfig(raw, options = {}) {
 }
 
 /** 给设置面板/接口返回当前生效的插件配置。 */
+function envKeyPresent(...names) {
+  return names.some((name) => typeof process !== 'undefined' && typeof process.env?.[name] === 'string' && process.env[name].trim() !== '')
+}
+
 export function configSnapshot(config) {
+  const embeddingBase = typeof config.embeddingBaseUrl === 'string' ? config.embeddingBaseUrl : ''
+  const rerankBase = typeof config.rerankBaseUrl === 'string' ? config.rerankBaseUrl : ''
+  const embeddingKeySet = (typeof config.embeddingApiKey === 'string' && config.embeddingApiKey !== '')
+    || envKeyPresent('META_MEMORY_EMBED_KEY')
+    || (/aliyuncs\.com/i.test(embeddingBase) && envKeyPresent('DASHSCOPE_API_KEY'))
+  const rerankKeySet = (typeof config.rerankApiKey === 'string' && config.rerankApiKey !== '')
+    || envKeyPresent('META_MEMORY_RERANK_KEY')
+    || ((config.rerankMode === 'dashscope' || /aliyuncs\.com/i.test(rerankBase)) && envKeyPresent('DASHSCOPE_API_KEY'))
   return {
     enabled: config.enabled !== false,
     inject: config.inject === true,
@@ -97,5 +132,15 @@ export function configSnapshot(config) {
     autoEvolve: config.autoEvolve === true,
     memoryLimitChars: Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0,
     subagentMode: normalizeSubagentMode(config.subagentMode),
+    embeddingMode: ['auto', 'ollama', 'openai', 'off'].includes(config.embeddingMode) ? config.embeddingMode : DEFAULTS.embeddingMode,
+    ollamaUrl: typeof config.ollamaUrl === 'string' && config.ollamaUrl !== '' ? config.ollamaUrl : DEFAULTS.ollamaUrl,
+    embeddingBaseUrl: typeof config.embeddingBaseUrl === 'string' ? config.embeddingBaseUrl : '',
+    embeddingModel: typeof config.embeddingModel === 'string' ? config.embeddingModel : '',
+    embeddingApiKeySet: embeddingKeySet,
+    rerankMode: ['off', 'openai', 'dashscope'].includes(config.rerankMode) ? config.rerankMode : 'off',
+    rerankBaseUrl: typeof config.rerankBaseUrl === 'string' ? config.rerankBaseUrl : '',
+    rerankModel: typeof config.rerankModel === 'string' ? config.rerankModel : '',
+    rerankApiKeySet: rerankKeySet,
+    rerankTopN: Number.isFinite(config.rerankTopN) ? Math.max(3, Math.min(20, Math.round(config.rerankTopN))) : 10,
   }
 }

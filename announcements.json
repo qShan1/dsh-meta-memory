@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.20",
+      "date": "2026-12-25",
+      "version": "1.2.20",
+      "title": {
+        "zh": "元记忆 1.2.20 已发布",
+        "en": "Meta Memory 1.2.20 released"
+      },
+      "body": {
+        "zh": "记忆检索增强与体验打磨：搜索新增可选语义召回与重排。默认仍只走本地 BM25 关键词检索；可在全局设置「检索增强」里选择自动探测本机 Ollama、手动 Ollama、千问等 OpenAI 兼容接口或关闭，重排可选本地/兼容 /rerank 或云端 qwen3-rerank，未配置或失败会自动退回词面检索。API Key 只在本地保存，不会回显。小脸液态效果改为贴底流动的融化过渡，状态按钮恢复圆角长条；新增更多造型、眼型与深黑配色，背景小机器人可前后景漂浮互动；小脸定制独立整栏，三张预览可点击切换；全局设置不再重复展示项目记忆卡片，公告栏默认只显示前 3 条，历史列表默认部分加载。",
+        "en": "Better memory retrieval and polish: search now supports optional semantic recall and reranking. By default it still uses local BM25 keyword search; in Global Settings > Retrieval you can enable auto-detected local Ollama, manual Ollama, an OpenAI-compatible endpoint such as Qwen, or turn it off, and optionally rerank via a local/compatible /rerank endpoint or cloud qwen3-rerank; missing config or failures fall back to lexical search. API keys stay local and are never echoed. The liquid face now melts and flows along the bottom, the status button returns to a rounded pill, and more shapes, eye styles and deep black colors are available; floating background bots gained depth and interaction; the face studio takes a full row with clickable previews; global settings no longer repeats the project memory card, announcements show the first 3 items, and history loads partially by default."
+      }
+    },
+    {
       "id": "1.2.19",
       "date": "2026-12-25",
       "version": "1.2.19",

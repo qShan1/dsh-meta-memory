@@ -5,6 +5,7 @@
 import { clearMemoryCache, readMemory } from './store.js'
 import { Bm25Index, idfOf, tokenizeForSearch } from './bm25.js'
 import { parseBoundaryMeta } from './boundaries.js'
+import { rerankOrder, semanticCandidates } from './semantic.js'
 
 const indexCache = new WeakMap()
 const resultCache = new WeakMap()
@@ -256,6 +257,155 @@ export function searchMemory(root, query, top = 5) {
   if (cache.size >= MAX_RESULTS) cache.delete(cache.keys().next().value)
   cache.set(cacheKey, { items, explanation })
   return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: items.slice(), explanation }
+}
+
+function semanticOnlyItem(doc, queryText, normalized, anchors, similarity) {
+  const section = doc.section
+  return {
+    title: section.title,
+    score: Number((similarity * 100).toFixed(2)),
+    excerpt: excerpt(doc, anchors),
+    lines: section.lines,
+    kind: doc.kind,
+    appliesTo: doc.appliesTo,
+    reason: `语义命中（相似度 ${similarity.toFixed(2)}）`,
+    matchedTerms: [],
+    titleMatched: [],
+    bodyMatched: [],
+    phraseMatch: '',
+    identifierMatched: false,
+    retrieval: 'semantic',
+    semanticScore: Number(similarity.toFixed(4)),
+  }
+}
+
+/**
+ * 混合检索：BM25 词面召回 + 可选 embedding 语义召回，RRF（k=60）融合，可选重排。
+ * 任何语义步骤失败、未配置或标识符查询时自动保持原有 BM25 结果。
+ */
+export async function searchMemoryHybrid(root, query, top = 5, rawConfig = {}) {
+  const limit = Number.isInteger(top) && top > 0 ? Math.min(top, 20) : 5
+  const lexical = searchMemory(root, query, 20)
+  const lexicalView = { ...lexical, items: lexical.items.slice(0, limit) }
+  const queryText = String(query ?? '').trim()
+  const base = {
+    exists: lexicalView.exists,
+    revision: lexicalView.revision,
+    total: lexicalView.total,
+    items: lexicalView.items,
+    explanation: {
+      ...lexicalView.explanation,
+      retrieval: { mode: 'lexical', semantic: { status: 'disabled' }, rerank: { status: 'disabled' } },
+    },
+  }
+  if (queryText === '' || lexical.total === 0 || !lexical.exists) return base
+  if (rawConfig?.embeddingMode === 'off') return base
+  if (Array.isArray(lexical.explanation?.identifiers) && lexical.explanation.identifiers.length > 0) {
+    base.explanation.retrieval.semantic = { status: 'skipped_identifier' }
+    return base
+  }
+  const semantic = await semanticCandidates(root, queryText, rawConfig)
+  if (semantic.status !== 'used') {
+    base.explanation.retrieval.semantic = {
+      status: semantic.status,
+      provider: semantic.provider,
+      model: semantic.model ?? '',
+      error: semantic.error ?? '',
+    }
+    return base
+  }
+  const K = 60
+  const normalized = normalizeSearch(queryText)
+  const memory = readMemory(root)
+  const docs = indexCache.get(memory)?.docs ?? buildIndex(memory).docs
+  const docByTitle = new Map(docs.map((doc) => [doc.section.title, doc]))
+  const lexTop = [...lexical.items].sort((a, b) => b.score - a.score)
+  const terms = Array.isArray(lexical.explanation?.queryTerms) ? lexical.explanation.queryTerms : []
+  const idf = new Map(terms.map((term) => [term, idfOf(indexCache.get(memory).bm25.stats, term)]))
+  const anchors = [...new Set([normalized, ...terms.slice().sort((a, b) => (idf.get(b) ?? 0) - (idf.get(a) ?? 0))])]
+  const fused = new Map()
+  const add = (title, score, extra) => {
+    const current = fused.get(title) ?? { title, rrf: 0 }
+    current.rrf += score
+    if (extra !== undefined) current.extra = { ...(current.extra ?? {}), ...extra }
+    fused.set(title, current)
+  }
+  for (let i = 0; i < lexTop.length; i += 1) add(lexTop[i].title, 1 / (K + i + 1), { lexical: lexTop[i], lexicalRank: i + 1 })
+  for (let i = 0; i < semantic.candidates.length; i += 1) {
+    const candidate = semantic.candidates[i]
+    add(candidate.title, 1 / (K + i + 1), { semanticRank: i + 1, semanticScore: candidate.score })
+  }
+  const merged = [...fused.values()].map((entry) => {
+    const lexicalItem = entry.extra?.lexical
+    const sim = entry.extra?.semanticScore
+    if (lexicalItem !== undefined) {
+      const semanticText = sim !== undefined ? `语义相似度 ${sim.toFixed(2)}` : ''
+      return {
+        ...lexicalItem,
+        score: Number((entry.rrf * 1000).toFixed(2)),
+        reason: [lexicalItem.reason, semanticText, 'RRF 融合'].filter((part) => typeof part === 'string' && part !== '').join('；'),
+        retrieval: sim !== undefined ? 'both' : 'lexical',
+        ...(sim !== undefined ? { semanticScore: Number(sim.toFixed(4)), lexicalScore: lexicalItem.score } : {}),
+      }
+    }
+    const doc = docByTitle.get(entry.title)
+    if (doc === undefined) return null
+    const item = semanticOnlyItem(doc, queryText, normalized, anchors, sim ?? 0)
+    return { ...item, score: Number((entry.rrf * 1000).toFixed(2)) }
+  }).filter((item) => item !== null).sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
+  const rerank = await rerankOrder(queryText, merged.slice(0, rawConfig?.rerankTopN ?? 10).map((item) => {
+    const doc = docByTitle.get(item.title)
+    return { title: item.title, text: doc?.cleanBody ?? doc?.section?.body ?? item.excerpt ?? '' }
+  }), rawConfig)
+  let ranked = merged
+  if (rerank.status === 'used' && rerank.results.length > 0) {
+    const maxIndex = Math.max(...rerank.results.map((row) => row.index), -1)
+    const scoreByIndex = new Map(rerank.results.map((row) => [row.index, row.score]))
+    ranked = merged.slice(0, maxIndex + 1).map((item, index) => {
+      const rerankScore = scoreByIndex.get(index)
+      return rerankScore === undefined ? item : {
+        ...item,
+        score: Number((rerankScore * 100).toFixed(2)),
+        reason: `${item.reason}；重排 ${rerankScore.toFixed(2)}`,
+        rerankScore: Number(rerankScore.toFixed(4)),
+      }
+    }).sort((a, b) => {
+      const ra = a.rerankScore
+      const rb = b.rerankScore
+      if (ra !== undefined && rb !== undefined) return rb - ra
+      if (ra !== undefined) return -1
+      if (rb !== undefined) return 1
+      return b.score - a.score
+    })
+  }
+  return {
+    exists: lexical.exists,
+    revision: lexical.revision,
+    total: lexical.total,
+    items: ranked.slice(0, limit),
+    explanation: {
+      ...lexical.explanation,
+      reason: lexical.explanation.reason === 'no_term_match' && ranked.length > 0 ? 'semantic_match' : lexical.explanation.reason,
+      retrieval: {
+        mode: 'hybrid',
+        rrfK: K,
+        semantic: {
+          status: 'used',
+          provider: semantic.provider,
+          model: semantic.model,
+          cached: semantic.cached === true,
+          candidates: semantic.candidates.length,
+          topSimilarity: semantic.candidates[0]?.score ?? 0,
+        },
+        rerank: {
+          status: rerank.status,
+          mode: rerank.mode ?? 'off',
+          model: rerank.model ?? '',
+          ...(rerank.error ? { error: rerank.error } : {}),
+        },
+      },
+    },
+  }
 }
 
 /** 显式丢弃快照并重建派生索引（来源仍是 Markdown，可随时重建）。 */

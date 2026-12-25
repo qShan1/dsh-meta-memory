@@ -661,7 +661,7 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
   }).tree
   const hubJson = JSON.stringify(hubTree)
   assert.ok(hubJson.includes('settings.prefsNoProject'), '总控设置页没有项目路径时不读写全局偏好')
-  assert.ok(hubJson.includes('settings.projectSettingsNoProject'), '总控设置页提示项目设置需进入具体项目修改')
+  assert.equal(hubJson.includes('settings.projectSettingsNoProject'), false, '全局设置不再重复渲染项目记忆清单，项目入口统一收在总览')
   assert.equal(hubJson.includes('fm-swatches'), false, '总控设置页不显示按项目的界面偏好控件')
   assert.equal(json.includes('settings.updates'), false, '公告栏只在全局设置显示，不混入项目设置')
   assert.ok(hubJson.includes('settings.updates'), '全局设置提供公告栏')
@@ -1517,11 +1517,13 @@ test('小脸定制：造型、眼型、配色、节奏、位置与行为可保�
   assert.equal(stageFace.props['data-eyes'], 'capsule')
   assert.equal(stageFace.props['data-botcolor'], 'auto')
   assert.equal(stageFace.props['data-tempo'], 'standard')
-  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-option').length === 7, '造型与眼型共 7 个可视化选项')
-  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-color').length === 7, '配色提供跟随强调色与 6 个固定色')
+  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-option').length === 13, '造型与眼型共 13 个可视化选项（7 造型 + 6 眼型）')
+  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-color').length === 13, '配色提供跟随强调色与 12 个固定色（含曜黑）')
   assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-placement').length === 4, '出现位置提供总览/项目页、目录水印、空状态与背景飘浮四处开关')
-  assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-stage-liquid' && JSON.stringify(n).includes('settings.botLiquid')), '预览台提供液态膨胀开关')
-  assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-stage-state').length === 3, '预览台提供空闲/写入/成功三个状态缩略预览')
+  assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-stage-liquid' && JSON.stringify(n).includes('settings.botLiquid')), '预览台提供液态融化开关')
+  const stageStates = nodes.filter((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-stage-state'))
+  assert.equal(stageStates.length, 3, '预览台提供空闲/写入/成功三个可点击的状态缩略预览')
+  assert.ok(stageStates.every((n) => n.props?.type === 'button' && typeof n.props?.onClick === 'function'), '三个状态小脸是可点击按钮，支持临时切换表情')
   assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 4, '行为区提供跟随、待机动画、点击互动、闲时打盹四项开关')
   for (const label of ['settings.botFollow', 'settings.botAnimate', 'settings.botPoke', 'settings.botNap']) {
     assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === label), `行为开关 ${label} 存在`)
@@ -2008,21 +2010,20 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.ok(textOf(embeddedHabits[0]).includes('settings.autoHabits'), '分组内保留跨项目全局用户习惯开关')
   assert.equal(textOf(settingsMain[0]).includes('settings.habits'), false, '主栏不单独放全局用户习惯卡片')
   assert.equal(find(settingsMain[0], (node) => node.props?.id === 'fm-set-project').length + find(settingsSide[0], (node) => node.props?.id === 'fm-set-project').length, 0, '项目记忆卡片不再挤在两栏内')
-  const globalProjects = find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-project')
-  assert.equal(globalProjects.length, 1, '项目记忆单独作为整栏大卡片')
-  assert.ok(JSON.stringify(globalProjects[0]).includes('fm-global-projects') && (JSON.stringify(globalProjects[0]).includes('fm-global-project-grid') || JSON.stringify(globalProjects[0]).includes('fm-global-projects-empty')), '项目记忆卡片以大卡片或空态整栏呈现')
+  assert.equal(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-project').length, 0, '全局设置不再重复放项目记忆卡片，项目入口统一在元记忆总览')
+  assert.equal(find(settingsExpandedTree, (node) => node.props?.className?.includes('fm-global-projects')).length, 0, '不再渲染重复的全局项目记忆清单')
   const tidyCards = find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-tidy')
-  assert.equal(tidyCards.length, 1, '记忆维护单独成整栏并紧跟项目记忆之后')
+  assert.equal(tidyCards.length, 1, '记忆维护单独成整栏')
   assert.ok(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-bot')[0].props.className.includes('fm-bot-studio-card'), '小脸定制独占整栏')
 
-  // 全局设置吸顶分区导航：七个分区可一键滚动定位
+  // 全局设置吸顶分区导航：六个分区可一键滚动定位
   const setNav = find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-nav')
   assert.equal(setNav.length, 1, '全局设置提供吸顶分区导航')
   assert.equal(setNav[0].props['aria-label'], 'settings.sectionNav')
   const setNavLinks = find(setNav[0], (node) => node.props?.className === 'fm-set-nav-link')
-  assert.equal(setNavLinks.length, 7, '分区导航覆盖外观、小脸定制、语言、插件、习惯、项目记忆与整理提示词')
+  assert.equal(setNavLinks.length, 6, '分区导航覆盖外观、语言、插件、习惯、小脸定制与整理提示词')
   assert.ok(setNavLinks.every((link) => typeof link.props.onClick === 'function'), '导航项可点击滚动到对应分区')
-  for (const id of ['fm-set-appearance', 'fm-set-bot', 'fm-set-language', 'fm-set-plugin', 'fm-set-habits', 'fm-set-project', 'fm-set-tidy']) {
+  for (const id of ['fm-set-appearance', 'fm-set-bot', 'fm-set-language', 'fm-set-plugin', 'fm-set-habits', 'fm-set-tidy']) {
     assert.ok(find(settingsExpandedTree, (node) => node.props?.id === id).length >= 1, `分区导航目标 #${id} 存在`)
   }
   assert.ok(source.includes('.fm-set-nav{position:sticky;top:8px'), '设置分区导航吸顶显示')

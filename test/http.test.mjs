@@ -11,6 +11,8 @@ import { API_PREFIX, ROUTES } from '../plugins/http.js'
 import { MEMORY_FILE, readMemory, saveMemory } from '../engine/store.js'
 import { CURRENT_VERSION, REGISTRY_LATEST_URL, ANNOUNCEMENTS_URL } from '../engine/updates.js'
 
+const retrievalDefaults = { embeddingMode: 'auto', ollamaUrl: 'http://127.0.0.1:11434', embeddingBaseUrl: '', embeddingModel: '', embeddingApiKeySet: false, rerankMode: 'off', rerankBaseUrl: '', rerankModel: '', rerankApiKeySet: false, rerankTopN: 10 }
+
 function setup() {
   const root = mkdtempSync(join(tmpdir(), 'dfm-http-'))
   const workspace = join(root, 'ws')
@@ -61,7 +63,7 @@ test('overview：返回单文件概览、接手区与待整理提示', async () 
     assert.equal(res.json.handoffTitle, '接手')
     assert.equal(res.json.hasProjectFiles, false)
     assert.deepEqual(res.json.review, { count: 0, issues: [], conflicts: [], conflictCount: 0 })
-    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' })
+    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly', ...retrievalDefaults })
     assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.deepEqual(res.json.projectHabits, { enabled: false, exists: false, chars: 0 })
     assert.equal(res.json.rules.global.scope, 'global')
@@ -147,7 +149,7 @@ test('总控目录：未建立任何项目时不把 profile 当项目；活跃�
     assert.equal(empty.json.ok, true)
     assert.equal(empty.json.scope, 'hub')
     assert.deepEqual(empty.json.projects, [], '没有活跃/最近项目时总控为空，不能把 DSH profile 列为项目')
-    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' })
+    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly', ...retrievalDefaults })
     assert.equal(empty.json.habits.enabled, false)
 
     host.services.agents.list = () => [{ session: { id: 's2', header: { cwd: s.workspace } } }]
@@ -334,6 +336,30 @@ test('设置接口：POST 白名单校验并调用 ctx.settings.update；无设�
     const unlimited = await callRoute(route, { method: 'POST', body: { memoryLimitChars: 0 } })
     assert.equal(unlimited.status, 200)
     assert.equal(unlimited.json.status.memoryLimitChars, 0)
+
+    const badEmbed = await callRoute(route, { method: 'POST', body: { embeddingMode: 'cloud' } })
+    assert.equal(badEmbed.status, 400)
+    const badRerank = await callRoute(route, { method: 'POST', body: { rerankMode: 'local' } })
+    assert.equal(badRerank.status, 400)
+    const secretSaved = await callRoute(route, {
+      method: 'POST',
+      body: {
+        embeddingMode: 'openai', embeddingBaseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        embeddingModel: 'text-embedding-v4', embeddingApiKey: 'sk-embed-secret',
+        rerankMode: 'dashscope', rerankModel: 'qwen3-rerank', rerankApiKey: 'sk-rerank-secret', rerankTopN: 8,
+      },
+    })
+    assert.equal(secretSaved.status, 200)
+    assert.equal(secretSaved.json.status.embeddingMode, 'openai')
+    assert.equal(secretSaved.json.status.embeddingApiKeySet, true)
+    assert.equal(secretSaved.json.status.rerankApiKeySet, true)
+    assert.equal(secretSaved.json.status.rerankTopN, 8)
+    assert.equal(JSON.stringify(secretSaved.json).includes('sk-embed-secret'), false, '响应不能回显 embedding key')
+    assert.equal(JSON.stringify(secretSaved.json).includes('sk-rerank-secret'), false, '响应不能回显 rerank key')
+    assert.equal('embeddingApiKey' in secretSaved.json.applied, false)
+    const lastPatch = host.settingsUpdates.at(-1).patch
+    assert.equal(lastPatch.embeddingApiKey, 'sk-embed-secret')
+    assert.equal(lastPatch.rerankApiKey, 'sk-rerank-secret')
 
     const guest = await callRoute(route, { method: 'POST', body: { inject: true }, peer: { principal: { kind: 'guest' } } })
     assert.equal(guest.status, 403)

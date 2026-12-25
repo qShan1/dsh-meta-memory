@@ -73,6 +73,79 @@ const FIELD_SPECS = [
     volatile: true,
     description: '子智能体记忆策略：readonly 只读（默认）/ off 关闭 / inherit 继承主会话',
   },
+  {
+    key: 'embeddingMode',
+    type: 'string',
+    default: 'auto',
+    volatile: true,
+    description: '语义召回来源：auto 自动探测本机 Ollama / ollama / openai（OpenAI 兼容接口，如千问）/ off',
+  },
+  {
+    key: 'ollamaUrl',
+    type: 'string',
+    default: 'http://127.0.0.1:11434',
+    volatile: true,
+    description: '本机 Ollama 地址（embeddingMode 为 auto 或 ollama 时使用）',
+  },
+  {
+    key: 'embeddingBaseUrl',
+    type: 'string',
+    default: '',
+    volatile: true,
+    description: 'OpenAI 兼容 embedding 接口地址，例如千问 compatible-mode/v1',
+  },
+  {
+    key: 'embeddingModel',
+    type: 'string',
+    default: '',
+    volatile: true,
+    description: 'embedding 模型名；Ollama 留空时自动挑选本机嵌入模型，openai 时必须填写',
+  },
+  {
+    key: 'embeddingApiKey',
+    type: 'string',
+    default: '',
+    volatile: true,
+    description: 'embedding 接口 API Key；留空时可读环境变量 META_MEMORY_EMBED_KEY 或 DASHSCOPE_API_KEY',
+  },
+  {
+    key: 'rerankMode',
+    type: 'string',
+    default: 'off',
+    volatile: true,
+    description: '重排模式：off 关闭（默认）/ openai（OpenAI 风格 /rerank 接口，可接本地 llama.cpp）/ dashscope（千问 qwen3-rerank）',
+  },
+  {
+    key: 'rerankBaseUrl',
+    type: 'string',
+    default: '',
+    volatile: true,
+    description: '重排接口地址；dashscope 留空时使用官方文本重排地址',
+  },
+  {
+    key: 'rerankModel',
+    type: 'string',
+    default: '',
+    volatile: true,
+    description: '重排模型名，例如 qwen3-rerank 或本地 Qwen3-Reranker-0.6B',
+  },
+  {
+    key: 'rerankApiKey',
+    type: 'string',
+    default: '',
+    volatile: true,
+    description: '重排接口 API Key；留空时可读环境变量 META_MEMORY_RERANK_KEY 或 DASHSCOPE_API_KEY',
+  },
+  {
+    key: 'rerankTopN',
+    type: 'number',
+    default: 10,
+    min: 3,
+    max: 20,
+    step: 1,
+    volatile: true,
+    description: '送入重排的候选条目数（3–20）',
+  },
 ]
 
 function snapshot(value) {
@@ -95,7 +168,8 @@ function normalized(spec, value) {
     if (typeof value !== 'number' || !Number.isFinite(value)) return spec.default
     return Math.max(spec.min, Math.min(spec.max, Math.round(value)))
   }
-  return value === undefined ? spec.default : value
+  if (typeof value !== 'string') return spec.default
+  return value.trim().slice(0, 500)
 }
 
 function fieldMeta(spec) {

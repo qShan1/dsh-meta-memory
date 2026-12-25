@@ -44,6 +44,9 @@
         return () => clearTimeout(timer)
       }, [tidyCopied])
       const flashTimerRef = useRef(null)
+      const stageTimerRef = useRef(null)
+      const [stageState, setStageState] = useState('idle')
+      const [stageTick, setStageTick] = useState(0)
       const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       useEffect(() => {
@@ -54,7 +57,27 @@
           clearTimeout(flashTimerRef.current)
           flashTimerRef.current = null
         }
+        if (stageTimerRef.current !== null) {
+          clearTimeout(stageTimerRef.current)
+          stageTimerRef.current = null
+        }
       }, [])
+      const previewStageState = (next) => {
+        setStageState(next === 'writing' || next === 'success' ? next : 'idle')
+        setStageTick((value) => value + 1)
+        if (stageTimerRef.current !== null) {
+          clearTimeout(stageTimerRef.current)
+          stageTimerRef.current = null
+        }
+        if (typeof setTimeout !== 'function') return
+        stageTimerRef.current = setTimeout(() => {
+          stageTimerRef.current = null
+          setStageState('idle')
+        }, 3200)
+        if (stageTimerRef.current !== null && typeof stageTimerRef.current === 'object' && typeof stageTimerRef.current.unref === 'function') {
+          stageTimerRef.current.unref()
+        }
+      }
       const uiLocale = props.uiLocale === 'zh' || props.uiLocale === 'en' ? props.uiLocale : 'auto'
       const changeUiLocale = typeof props.onChangeUiLocale === 'function' ? props.onChangeUiLocale : () => {}
       const memoryStylePresets = [
@@ -129,6 +152,7 @@
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
       const botPrefs = globalUi.bot
+      const globalBotColor = typeof botPrefs?.color === 'string' && botPrefs.color !== '' ? botPrefs.color : 'auto'
       const setBotPrefs = (patch) => {
         updateGlobalUi({ bot: { ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
       }
@@ -137,11 +161,17 @@
         ['round', 'settings.botShapeRound'],
         ['wide', 'settings.botShapeWide'],
         ['outline', 'settings.botShapeOutline'],
+        ['pill', 'settings.botShapePill'],
+        ['squircle', 'settings.botShapeSquircle'],
+        ['tall', 'settings.botShapeTall'],
       ]
       const botEyeOptions = [
         ['capsule', 'settings.botEyesCapsule'],
         ['round', 'settings.botEyesRound'],
         ['wide', 'settings.botEyesWide'],
+        ['dot', 'settings.botEyesDot'],
+        ['tall', 'settings.botEyesTall'],
+        ['oval', 'settings.botEyesOval'],
       ]
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
@@ -151,6 +181,12 @@
         ['amber', 'settings.botColorAmber'],
         ['rose', 'settings.botColorRose'],
         ['ink', 'settings.botColorInk'],
+        ['obsidian', 'settings.botColorObsidian'],
+        ['emerald', 'settings.botColorEmerald'],
+        ['indigo', 'settings.botColorIndigo'],
+        ['crimson', 'settings.botColorCrimson'],
+        ['lime', 'settings.botColorLime'],
+        ['plum', 'settings.botColorPlum'],
       ]
       const botTempoOptions = [
         ['calm', 'settings.botTempoCalm'],
@@ -806,7 +842,13 @@
         : (globalStatusDisplay === 'status'
           ? h('span', { className: 'fm-status-linked-demo', 'aria-hidden': 'true' },
             h('span', { className: 'fm-status-demo-text' }, t('tab.memory')),
-            h('span', { className: 'fm-status-demo-face' }, h(BotFace, { state: 'idle', size: 22, variant: 'inline', follow: false })),
+            h('span', { className: 'fm-status-demo-face' }, h(BotFace, {
+              state: 'idle',
+              size: 22,
+              variant: 'header-bar',
+              follow: false,
+              appearance: { liquid: botPrefs.liquid === true, color: globalBotColor },
+            })),
             )
           : t('tab.memory'))
       const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
@@ -852,7 +894,15 @@
               }),
             ),
             h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
-              h('span', { className: 'fm-status-preview-pill' },
+              h('span', {
+                className: 'fm-status-preview-pill fm-hbtn-liquid-host',
+                'data-liquid-fill': globalStatusDisplay === 'status' && botPrefs.liquid === true ? 'true' : 'false',
+                'data-botcolor': globalStatusDisplay === 'status' ? globalBotColor : undefined,
+              },
+                h('span', { className: 'fm-hbtn-liquid', 'aria-hidden': 'true' },
+                  h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-a' }),
+                  h('i', { className: 'fm-hbtn-liquid-drop fm-hbtn-liquid-drop-b' }),
+                ),
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
                   h('span', {
@@ -907,7 +957,7 @@
                     if (face) face.dispatchEvent(new Event('pointerdown', { bubbles: true }))
                   },
                 },
-                  h(BotFace, { state: 'idle', size: 96, variant: 'preview' }),
+                  h(BotFace, { key: `stage-${stageState}-${stageTick}`, state: stageState, size: 96, variant: 'preview' }),
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
@@ -928,12 +978,16 @@
                       onClick: () => setBotPrefs({ liquid: botPrefs.liquid !== true }),
                     }),
                   ),
-                  h('div', { className: 'fm-bot-stage-states', 'aria-hidden': 'true' },
-                    ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('span', {
+                  h('div', { className: 'fm-bot-stage-states' },
+                    ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('button', {
                       key: `stage-${state}`,
-                      className: 'fm-bot-stage-state',
+                      type: 'button',
+                      className: `fm-bot-stage-state${stageState === state ? ' is-active' : ''}`,
+                      'aria-pressed': stageState === state ? 'true' : 'false',
+                      'aria-label': t('settings.botStagePreviewState', { state: t(labelKey) }),
                       title: t(labelKey),
-                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false }))),
+                      onClick: () => previewStageState(state),
+                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { liquid: false } }))),
                   ),
                 ),
               ),
@@ -1072,61 +1126,7 @@
             ),
           )
         : null
-      const globalProjectList = Array.isArray(props.projects) ? props.projects.filter((item) => item && typeof item.workspace === 'string' && item.workspace !== '') : []
-      const globalProjectsCard = globalMode
-        ? h('div', { className: 'fm-card fm-anim fm-global-projects', id: 'fm-set-project', key: 'globalProjects' },
-            h('div', { className: 'fm-card-head' },
-              h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
-                h('p', { className: 'fm-card-sub' }, t('settings.globalProjectsHint')),
-              ),
-              h('span', { className: 'fm-badge' }, t('settings.globalProjectsCount', { count: globalProjectList.length })),
-            ),
-            globalProjectList.length > 0
-              ? h('div', { className: 'fm-global-project-grid' },
-                ...globalProjectList.map((project) => {
-                  const path = project.workspace
-                  const name = typeof project.name === 'string' && project.name !== ''
-                    ? project.name
-                    : (path.split(/[\\/]/).filter(Boolean).pop() || path)
-                  const exists = project.exists === true
-                  const entries = Number.isFinite(Number(project.entries))
-                    ? Number(project.entries)
-                    : (Number.isFinite(Number(project.tree?.entries)) ? Number(project.tree.entries) : 0)
-                  const chars = Number.isFinite(Number(project.chars))
-                    ? Number(project.chars)
-                    : (Number.isFinite(Number(project.tree?.chars)) ? Number(project.tree.chars) : 0)
-                  const state = project.projectSettings?.enabled === false ? 'disabled' : (project.state ?? (exists ? 'ready' : 'missing'))
-                  return h('button', {
-                    key: path,
-                    type: 'button',
-                    className: 'fm-global-project-card',
-                    title: path,
-                    onClick: () => { if (typeof props.onOpenProject === 'function') props.onOpenProject(path) },
-                  },
-                  h('span', { className: 'fm-gpc-icon', 'data-state': state, 'aria-hidden': 'true' }, h(Icon, { name: 'book', size: 16 })),
-                  h('span', { className: 'fm-gpc-main' },
-                    h('span', { className: 'fm-gpc-name' }, name),
-                    h('span', { className: 'fm-gpc-path' }, path),
-                  ),
-                  h('span', { className: 'fm-gpc-meta' },
-                    exists
-                      ? t('settings.globalProjectMeta', { entries: entries > 0 ? entries : 0, chars })
-                      : t('settings.globalProjectMissing'),
-                  ),
-                  h('span', { className: 'fm-gpc-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
-                  )
-                }),
-              )
-              : h('div', { className: 'fm-global-projects-empty' },
-                h('span', { className: 'fm-gpc-empty-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'book', size: 20 })),
-                h('div', null,
-                  h('div', { className: 'fm-empty-title' }, t('settings.globalProjectsEmpty')),
-                  h('div', { className: 'fm-empty-hint' }, t('settings.projectSettingsNoProject')),
-                ),
-              ),
-          )
-        : null
+      // 全局项目清单已在「元记忆总览」完整展示，设置页不再重复放一份项目网格。
       // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
       const globalHabitsSection = globalMode
         ? h('div', { className: 'fm-set-subsection', id: 'fm-set-habits', key: 'globalHabits' },
@@ -1146,6 +1146,101 @@
             h(HabitsManager, { t, scope: 'global', onChanged: props.onHabitsChanged }),
           )
         : null
+      const embeddingMode = ['auto', 'ollama', 'openai', 'off'].includes(status.embeddingMode) ? status.embeddingMode : 'auto'
+      const rerankMode = ['off', 'openai', 'dashscope'].includes(status.rerankMode) ? status.rerankMode : 'off'
+      const textSettingRow = (key, label, hint, value, placeholder, type = 'text') => row(key, label, hint, h('input', {
+        key: `${key}-${value ?? ''}`,
+        type,
+        className: 'fm-input fm-retrieval-input',
+        defaultValue: typeof value === 'string' ? value : '',
+        placeholder: placeholder || '',
+        disabled: busy,
+        'aria-label': label,
+        onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+        onBlur: (event) => {
+          if (busy) return
+          const next = String(event?.target?.value ?? '').trim()
+          if (next !== (value ?? '')) saveSettings({ [key]: next })
+        },
+      }))
+      const secretSettingRow = (key, isSet, label, hint, placeholder) => row(key, label, hint, h('input', {
+        key: `${key}-${isSet ? 'set' : 'empty'}`,
+        type: 'password',
+        autoComplete: 'off',
+        className: 'fm-input fm-retrieval-input',
+        defaultValue: '',
+        placeholder: isSet ? t('settings.keySaved') : placeholder,
+        disabled: busy,
+        'aria-label': label,
+        onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+        onBlur: (event) => {
+          if (busy) return
+          const next = String(event?.target?.value ?? '').trim()
+          if (next !== '') saveSettings({ [key]: next })
+        },
+      }))
+      const retrievalSection = h('div', { className: 'fm-set-subsection', id: 'fm-set-retrieval', key: 'retrieval' },
+        h('div', { className: 'fm-set-group fm-set-group-row' },
+          h('span', { className: 'fm-set-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.retrieval')),
+          h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.retrievalOff') : t('settings.retrievalHybrid')),
+        ),
+        h('div', { className: 'fm-set-group-hint' }, t('settings.retrievalHint')),
+        h('div', { className: 'fm-set-row fm-set-row-col', key: 'embeddingMode' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('settings.embeddingMode')),
+            h('div', { className: 'fm-set-hint' }, t('settings.embeddingModeHint')),
+          ),
+          h(SettingSegmented, {
+            label: t('settings.embeddingMode'),
+            value: embeddingMode,
+            options: [
+              { value: 'auto', label: t('settings.embeddingAuto') },
+              { value: 'ollama', label: t('settings.embeddingOllama') },
+              { value: 'openai', label: t('settings.embeddingOpenai') },
+              { value: 'off', label: t('settings.embeddingOff') },
+            ],
+            onChange: (value) => { if (!busy && embeddingMode !== value) saveSettings({ embeddingMode: value }) },
+          }),
+        ),
+        embeddingMode === 'auto' || embeddingMode === 'ollama'
+          ? textSettingRow('ollamaUrl', t('settings.ollamaUrl'), t('settings.ollamaUrlHint'), status.ollamaUrl ?? 'http://127.0.0.1:11434', 'http://127.0.0.1:11434', 'url')
+          : null,
+        embeddingMode === 'openai'
+          ? textSettingRow('embeddingBaseUrl', t('settings.embeddingBaseUrl'), t('settings.embeddingBaseUrlHint'), status.embeddingBaseUrl ?? '', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'url')
+          : null,
+        embeddingMode !== 'off'
+          ? textSettingRow('embeddingModel', t('settings.embeddingModel'), t('settings.embeddingModelHint'), status.embeddingModel ?? '', embeddingMode === 'openai' ? 'text-embedding-v4' : t('settings.modelAutoPlaceholder'))
+          : null,
+        embeddingMode === 'openai'
+          ? secretSettingRow('embeddingApiKey', status.embeddingApiKeySet === true, t('settings.embeddingApiKey'), t('settings.retrievalKeyHint'), 'sk-...')
+          : null,
+        h('div', { className: 'fm-set-row fm-set-row-col', key: 'rerankMode' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('settings.rerankMode')),
+            h('div', { className: 'fm-set-hint' }, t('settings.rerankModeHint')),
+          ),
+          h(SettingSegmented, {
+            label: t('settings.rerankMode'),
+            value: rerankMode,
+            options: [
+              { value: 'off', label: t('settings.embeddingOff') },
+              { value: 'openai', label: t('settings.rerankOpenai') },
+              { value: 'dashscope', label: t('settings.rerankDashscope') },
+            ],
+            onChange: (value) => { if (!busy && rerankMode !== value) saveSettings({ rerankMode: value }) },
+          }),
+        ),
+        rerankMode !== 'off'
+          ? textSettingRow('rerankBaseUrl', t('settings.rerankBaseUrl'), t('settings.rerankBaseUrlHint'), status.rerankBaseUrl ?? '', rerankMode === 'dashscope' ? 'https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank' : 'http://127.0.0.1:8012/v1/rerank', 'url')
+          : null,
+        rerankMode !== 'off'
+          ? textSettingRow('rerankModel', t('settings.rerankModel'), t('settings.rerankModelHint'), status.rerankModel ?? '', rerankMode === 'dashscope' ? 'qwen3-rerank' : 'Qwen3-Reranker-0.6B')
+          : null,
+        rerankMode !== 'off'
+          ? secretSettingRow('rerankApiKey', status.rerankApiKeySet === true, t('settings.rerankApiKey'), t('settings.retrievalKeyHint'), rerankMode === 'dashscope' ? 'sk-...' : t('settings.keyOptionalPlaceholder'))
+          : null,
+        h('div', { className: 'fm-setting-msg' }, t('settings.retrievalKeyHint')),
+      )
       const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
@@ -1163,6 +1258,7 @@
         ),
         budgetRow,
         subagentModeRow,
+        retrievalSection,
         globalHabitsSection,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
@@ -1196,7 +1292,6 @@
             ['fm-set-language', 'globe', 'settings.language'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
             ['fm-set-habits', 'flow', 'settings.habits'],
-            ['fm-set-project', 'book', 'settings.projectSettings'],
             ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
           ]).map(([id, icon, labelKey]) => h('button', {
             key: id,
@@ -1259,7 +1354,6 @@
               h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
               h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
             ),
-            globalProjectsCard,
             tidyCopyCard,
           ]
           : h('div', { className: 'fm-settings-masonry' }, ...settingsMain, ...settingsSide),
