@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.24'
+    const PLUGIN_VERSION = '1.2.25'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -174,6 +174,195 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     const BOT_FACE_THOUGHTS = ['curious', 'relieved', 'smug', 'thinking']
     const BOT_FACE_MICRO_REACTIONS = ['blink', 'wink', 'nod']
 
+    // === 聊天气泡：跟随小脸的独立气泡；状态短句 + 性格预设语料 + 可选 DSH 模型短句 ===
+    const BOT_FACE_BUBBLE_VARIANTS = new Set(['hero', 'preview', 'header', 'header-bar'])
+    const BOT_FACE_BUBBLE_MOODS = ['warm', 'gentle', 'lively', 'cool', 'aloof', 'silent']
+    const BOT_FACE_BUBBLE_TEMPO = {
+      warm: [11000, 19000],
+      gentle: [16000, 28000],
+      lively: [13000, 23000],
+      cool: [28000, 46000],
+      aloof: [38000, 62000],
+      silent: [0, 0],
+    }
+    const BOT_FACE_BUBBLE_COPY = {
+      zh: {
+        state: {
+          writing: ['记下来啦…', '让我理一理…', '马上写好！'],
+          saving: ['已记录！', '收好啦～', '记下了！'],
+          success: ['已记录！', '搞定！', '又存好一条～'],
+          failed: ['呜…没记成。', '哎呀，写失败了。'],
+          error: ['哎呀，出错了…', '脑子卡了一下。'],
+          loading: ['开机中…', '等我一下下～'],
+          refreshing: ['我看看最新状态…', '马上就好～'],
+          searching: ['我翻翻记忆…', '找找看～'],
+          noResults: ['诶？没找到呢。', '翻了一遍，没有。'],
+          reading: ['让我看看…', '在读你的记忆～'],
+          attention: ['这里好像要整理啦！', '有个小提醒哦～'],
+          missing: ['这里还没有记忆，要建一个吗？', '还没有记忆呢。'],
+          empty: ['空空的，等第一条记忆～', '还没有内容哦。'],
+          disabled: ['我先睡一会儿…', '关掉啦，我打个盹。'],
+          open: ['我在！', '来啦来啦～'],
+        },
+        mood: {
+          warm: ['我爱你，主人！', '今天也最最喜欢你！', '你回来啦，我等你好久了！', '有我在，什么都不怕！', '抱抱！充电完成！'],
+          gentle: ['早上好呀～', '慢慢来，我陪着你。', '别太累啦，记得喝水。', '我一直都在哦。', '今天也辛苦了～'],
+          lively: ['早上好！', '我又出现了！', '今天也一起加油吧！', '嘿嘿，被发现了！', '戳我干嘛呀～', '出发出发！'],
+          cool: ['嗯。', '在。', '知道了。', '有事说事。', '还行。'],
+          aloof: ['……', '哼。', '无事勿扰。', '别老盯着我看。', '随便你。'],
+          silent: ['嗯。', '……', '好。', '记。'],
+        },
+        poke: ['戳我干嘛呀～', '嘿嘿，被发现了！', '再戳要头晕啦！', '晕了晕了…', '我在呢！'],
+      },
+      en: {
+        state: {
+          writing: ['Writing it down…', 'Let me sort this out…', 'Almost there!'],
+          saving: ['Noted!', 'Saved it safely~', 'Got it!'],
+          success: ['Noted!', 'Done!', 'One more saved~'],
+          failed: ['Oh no, save failed.', 'That did not stick…'],
+          error: ['Oops, something broke…', 'My brain hiccuped.'],
+          loading: ['Booting up…', 'One moment~'],
+          refreshing: ['Checking the latest…', 'Almost done~'],
+          searching: ['Looking through memories…', 'Let me find it~'],
+          noResults: ['Hmm, nothing found.', 'I looked everywhere.'],
+          reading: ['Let me read this…', 'Reading your memory~'],
+          attention: ['This needs some tidying!', 'A little reminder~'],
+          missing: ['No memories here yet.', 'Want to start one?'],
+          empty: ['So empty, waiting for the first one~', 'Nothing here yet.'],
+          disabled: ['I will take a nap…', 'Disabled, dozing off.'],
+          open: ['I am here!', 'Coming right up~'],
+        },
+        mood: {
+          warm: ['I love you, master!', 'You are my favorite!', 'You are back, I missed you!', 'I have got you!', 'Hug! Recharged!'],
+          gentle: ['Good morning~', 'Take your time, I am here.', 'Do not overwork, okay?', 'I am always here.', 'You did well today~'],
+          lively: ['Good morning!', 'I am back again!', 'Let us go, go, go!', 'Hehe, you found me!', 'Why poke me~', 'Off we go!'],
+          cool: ['Mm.', 'Here.', 'Got it.', 'Make it quick.', 'Fine.'],
+          aloof: ['…', 'Hmph.', 'Do not disturb.', 'Stop staring.', 'Whatever.'],
+          silent: ['Mm.', '…', 'Okay.', 'Noted.'],
+        },
+        poke: ['Why poke me~', 'Hehe, you found me!', 'One more poke and I get dizzy!', 'Dizzy…', 'I am here!'],
+      },
+    }
+    const BOT_FACE_BUBBLE_AI_TTL_MS = 5 * 60 * 1000
+    const BOT_FACE_BUBBLE_AI_FAIL_MS = 45 * 1000
+    const botFaceBubbleAiCache = new Map()
+    const botFaceBubbleAiInflight = new Map()
+    const botFaceBubbleAiFailUntil = new Map()
+    let botFaceBubbleLastAt = -99999
+    let botFaceBubbleLastLine = ''
+
+    function botFaceBubbleLang() {
+      const pref = typeof readUiLocalePref === 'function' ? readUiLocalePref() : 'auto'
+      if (pref === 'zh' || pref === 'en') return pref
+      try {
+        const lang = String(document?.documentElement?.lang || (typeof navigator !== 'undefined' ? navigator.language : '') || 'zh').toLowerCase()
+        return lang.startsWith('en') ? 'en' : 'zh'
+      } catch { return 'zh' }
+    }
+
+    function botFaceNormalizeMood(value) {
+      return BOT_FACE_BUBBLE_MOODS.includes(value) ? value : 'lively'
+    }
+
+    function botFaceNormalizeBubbleModel(value) {
+      if (typeof value !== 'string' || value.trim() === '' || value === 'preset') return 'preset'
+      if (value === 'follow') return 'follow'
+      const cut = value.indexOf('|')
+      if (cut > 0 && cut < value.length - 1) return value.trim()
+      return 'preset'
+    }
+
+    function botFaceBubbleCopy() {
+      return BOT_FACE_BUBBLE_COPY[botFaceBubbleLang()] || BOT_FACE_BUBBLE_COPY.zh
+    }
+
+    function botFaceBubblePick(lines) {
+      if (!Array.isArray(lines) || lines.length === 0) return ''
+      if (lines.length === 1) return lines[0]
+      let next = lines[Math.floor(Math.random() * lines.length)]
+      for (let attempt = 0; attempt < 4 && next === botFaceBubbleLastLine; attempt += 1) {
+        next = lines[Math.floor(Math.random() * lines.length)]
+      }
+      botFaceBubbleLastLine = next
+      return next
+    }
+
+    function botFaceBubbleTone(state) {
+      if (state === 'failed' || state === 'error') return 'error'
+      if (state === 'success' || state === 'saving') return 'success'
+      return 'soft'
+    }
+
+    function botFaceBubbleModelKey(modelPref, mood, lang) {
+      return `${modelPref}|${mood}|${lang}`
+    }
+
+    function botFaceBubbleModelActive(modelPref) {
+      return typeof modelPref === 'string' && modelPref !== '' && modelPref !== 'preset'
+    }
+
+    function botFaceBubbleTakeAiLine(modelPref, mood, lang) {
+      const key = botFaceBubbleModelKey(modelPref, mood, lang)
+      const entry = botFaceBubbleAiCache.get(key)
+      if (!entry) return ''
+      if (Date.now() > entry.expiresAt || !Array.isArray(entry.lines) || entry.lines.length === 0) {
+        botFaceBubbleAiCache.delete(key)
+        return ''
+      }
+      return entry.lines.shift() || ''
+    }
+
+    function botFaceBubbleFetchAi(modelPref, mood, state, lang, avoid) {
+      if (!botFaceBubbleModelActive(modelPref) || typeof request !== 'function') return Promise.resolve('')
+      const key = botFaceBubbleModelKey(modelPref, mood, lang)
+      const existing = botFaceBubbleAiInflight.get(key)
+      if (existing) return existing
+      if (Date.now() < (botFaceBubbleAiFailUntil.get(key) ?? 0)) return Promise.resolve('')
+      let provider = ''
+      let model = ''
+      if (modelPref !== 'follow') {
+        const cut = modelPref.indexOf('|')
+        provider = modelPref.slice(0, cut)
+        model = modelPref.slice(cut + 1)
+      }
+      const payload = {
+        state: typeof state === 'string' ? state : 'idle',
+        mood,
+        lang,
+        provider,
+        model,
+        avoid: Array.isArray(avoid) ? avoid.slice(0, 6) : [],
+      }
+      const task = request(`${API}/bubble-line`, 14000, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).then((data) => {
+        const text = typeof data?.text === 'string' ? data.text.trim() : ''
+        if (text === '') return ''
+        const prev = botFaceBubbleAiCache.get(key)
+        const lines = prev && prev.expiresAt > Date.now() && Array.isArray(prev.lines) ? prev.lines : []
+        if (!lines.includes(text)) lines.push(text)
+        botFaceBubbleAiCache.set(key, { lines: lines.slice(-4), expiresAt: Date.now() + BOT_FACE_BUBBLE_AI_TTL_MS })
+        botFaceBubbleAiFailUntil.delete(key)
+        return text
+      }).catch(() => {
+        botFaceBubbleAiFailUntil.set(key, Date.now() + BOT_FACE_BUBBLE_AI_FAIL_MS)
+        return ''
+      }).finally(() => {
+        botFaceBubbleAiInflight.delete(key)
+      })
+      botFaceBubbleAiInflight.set(key, task)
+      return task
+    }
+
+    function botFaceBubbleClaim(force = false) {
+      const now = botFaceNow()
+      if (!force && now - botFaceBubbleLastAt < 5200) return false
+      botFaceBubbleLastAt = now
+      return true
+    }
+
     function botFaceNow() {
       return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()
     }
@@ -252,6 +441,10 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       liquid: false,
       react: true,
       finish: 'soft',
+      detail: true,
+      bubble: true,
+      bubbleMood: 'lively',
+      bubbleModel: 'preset',
     }
 
     function botFaceDefaultPrefs() {
@@ -275,6 +468,10 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         liquid: value.liquid === true,
         react: value.react !== false,
         finish: value.finish === 'flat' ? 'flat' : 'soft',
+        detail: value.detail !== false,
+        bubble: value.bubble !== false,
+        bubbleMood: botFaceNormalizeMood(value.bubbleMood),
+        bubbleModel: botFaceNormalizeBubbleModel(value.bubbleModel),
       }
     }
 
@@ -316,14 +513,146 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const nap = appearance.nap !== false && animate && (state === 'idle' || state === 'empty' || state === 'missing' || state === 'reading' || state === 'attention' || state === 'noResults')
       const smart = animate && props?.smart !== false && BOT_FACE_SMART_VARIANTS.has(variant)
       const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
+      const bubbleEnabled = appearance.bubble !== false && props?.bubble !== false && BOT_FACE_BUBBLE_VARIANTS.has(variant)
+      const faceDetail = appearance.detail !== false
+      const bubblePortal = props?.bubblePortal || null
+      const bubbleMood = appearance.bubbleMood
+      const bubbleModelPref = appearance.bubbleModel
+      const bubbleLang = botFaceBubbleLang()
       const info = BOT_FACE_STATE_MAP[state] || BOT_FACE_STATE_MAP.idle
       const infoRef = useRef(info)
       infoRef.current = info
       const hostRef = useRef(null)
       const faceRef = useRef(null)
       const prevStateRef = useRef(null)
+      const prevBubbleStateRef = useRef(null)
+      const prevBubbleMoodRef = useRef(bubbleMood)
       const sleepingRef = useRef(false)
+      const wakeFaceRef = useRef(null)
       const pokeRef = useRef({ times: [], timer: null })
+      const [bubble, setBubble] = useState(null)
+      const [bubblePos, setBubblePos] = useState(null)
+      const readBubblePos = () => {
+        const rect = hostRef.current && typeof hostRef.current.getBoundingClientRect === 'function'
+          ? hostRef.current.getBoundingClientRect()
+          : null
+        if (rect && rect.width > 0 && rect.height > 0) {
+          return { left: Math.round(rect.left - 8), top: Math.round(rect.top + rect.height / 2 + 3) }
+        }
+        return null
+      }
+      const bubbleTimersRef = useRef({ hide: null, exit: null, talk: null })
+      const bubbleIdRef = useRef(0)
+      const bubbleRef = useRef(null)
+      bubbleRef.current = bubble
+      const bubbleHoverRef = useRef(false)
+      const bubbleHideAtRef = useRef(0)
+      const bubbleRemainingRef = useRef(0)
+      const bubbleConfigRef = useRef({ enabled: bubbleEnabled, mood: bubbleMood, model: bubbleModelPref, lang: bubbleLang })
+      bubbleConfigRef.current = { enabled: bubbleEnabled, mood: bubbleMood, model: bubbleModelPref, lang: bubbleLang }
+
+      const armBubbleTimer = (fn, ms) => {
+        if (typeof setTimeout !== 'function') return null
+        const timer = setTimeout(fn, ms)
+        if (timer !== null && typeof timer === 'object' && typeof timer.unref === 'function') timer.unref()
+        return timer
+      }
+      const clearBubbleTimers = () => {
+        const timers = bubbleTimersRef.current
+        for (const key of ['hide', 'exit', 'talk']) {
+          if (timers[key] !== null) clearTimeout(timers[key])
+          timers[key] = null
+        }
+      }
+      const startBubbleExit = (id) => {
+        const timers = bubbleTimersRef.current
+        if (timers.hide !== null) {
+          clearTimeout(timers.hide)
+          timers.hide = null
+        }
+        if (timers.exit !== null) {
+          clearTimeout(timers.exit)
+          timers.exit = null
+        }
+        bubbleHideAtRef.current = 0
+        setBubble((prev) => (prev && prev.id === id ? { ...prev, exiting: true } : prev))
+        timers.exit = armBubbleTimer(() => {
+          timers.exit = null
+          bubbleHoverRef.current = false
+          bubbleRemainingRef.current = 0
+          setBubble((prev) => (prev && prev.id === id ? null : prev))
+        }, 230)
+      }
+      const scheduleBubbleExit = (id, ms) => {
+        const timers = bubbleTimersRef.current
+        if (timers.hide !== null) {
+          clearTimeout(timers.hide)
+          timers.hide = null
+        }
+        const delay = Math.max(250, ms)
+        bubbleHideAtRef.current = Date.now() + delay
+        timers.hide = armBubbleTimer(() => {
+          timers.hide = null
+          bubbleHideAtRef.current = 0
+          if (bubbleHoverRef.current) return
+          startBubbleExit(id)
+        }, delay)
+      }
+      const holdBubble = () => {
+        bubbleHoverRef.current = true
+        const timers = bubbleTimersRef.current
+        if (timers.hide !== null) {
+          clearTimeout(timers.hide)
+          timers.hide = null
+        }
+        const current = bubbleRef.current
+        if (current && !current.exiting) {
+          const left = bubbleHideAtRef.current > 0 ? bubbleHideAtRef.current - Date.now() : bubbleRemainingRef.current
+          bubbleRemainingRef.current = Math.max(600, left)
+        }
+        bubbleHideAtRef.current = 0
+      }
+      const releaseBubble = () => {
+        bubbleHoverRef.current = false
+        const current = bubbleRef.current
+        if (!current || current.exiting) return
+        scheduleBubbleExit(current.id, Math.max(600, bubbleRemainingRef.current || 1600))
+      }
+      const showBubble = (text, options = {}) => {
+        const value = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : ''
+        if (value === '') return 0
+        const keepHover = bubbleHoverRef.current && bubbleRef.current !== null && !bubbleRef.current.exiting
+        clearBubbleTimers()
+        bubbleIdRef.current += 1
+        const id = bubbleIdRef.current
+        const tone = ['success', 'error', 'cute', 'ai'].includes(options.tone) ? options.tone : 'soft'
+        const duration = Number.isFinite(options.duration) ? options.duration : 3200
+        const source = typeof options.source === 'string' ? options.source : 'preset'
+        botFaceBubbleLastAt = botFaceNow()
+        bubbleTimersRef.current.talk = null
+        bubbleHoverRef.current = keepHover
+        const visibleMs = Math.max(1500, duration - 230)
+        bubbleRemainingRef.current = visibleMs
+        bubbleHideAtRef.current = 0
+        if (bubblePortal) {
+          const nextPos = readBubblePos()
+          if (nextPos) setBubblePos(nextPos)
+        }
+        setBubble({ id, text: value, tone, source, mood: bubbleConfigRef.current.mood, exiting: false })
+        const timers = bubbleTimersRef.current
+        if (!keepHover) scheduleBubbleExit(id, visibleMs)
+        const face = faceRef.current
+        if (face && typeof face.talk === 'function') {
+          try { face.talk(0.34, { wide: 0.3, round: 0.5 }) } catch { /* 嘴型驱动失败不影响气泡 */ }
+          timers.talk = armBubbleTimer(() => {
+            timers.talk = null
+            try { faceRef.current?.talk(0) } catch { /* 忽略 */ }
+          }, 560)
+        }
+        return id
+      }
+      const showBubbleRef = useRef(showBubble)
+      showBubbleRef.current = showBubble
 
       useEffect(() => {
         const host = hostRef.current
@@ -332,7 +661,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         try {
           face = BbotFaceLib.createFace(host, {
             expression: infoRef.current.expression,
-            pupils: false,
+            pupils: faceDetail,
+            mouth: faceDetail,
             track: follow,
             blink: animate,
             idle: animate,
@@ -345,12 +675,13 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           faceRef.current = null
           try { face.destroy() } catch { /* 宿主销毁阶段忽略 */ }
         }
-      }, [follow, animate])
+      }, [follow, animate, faceDetail])
 
       useEffect(() => () => {
         const pokeState = pokeRef.current
         if (pokeState.timer !== null) clearTimeout(pokeState.timer)
         pokeState.timer = null
+        clearBubbleTimers()
       }, [])
 
       useEffect(() => {
@@ -479,6 +810,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           }, wait + 20)
           if (napTimer !== null && typeof napTimer === 'object' && typeof napTimer.unref === 'function') napTimer.unref()
         }
+        wakeFaceRef.current = wake
         if (smart || nap) botFaceBindActivity()
         if (nap && typeof setTimeout === 'function') {
           botFaceWakeWatchers.add(wake)
@@ -486,6 +818,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         }
         return () => {
           disposed = true
+          wakeFaceRef.current = null
           clearTimers()
           if (ambientTimer !== null) clearTimeout(ambientTimer)
           if (napTimer !== null) clearTimeout(napTimer)
@@ -494,7 +827,97 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           try { face.talk(0) } catch { /* 忽略 */ }
           sleepingRef.current = false
         }
-      }, [state, react, nap, animate, follow, smart])
+      }, [state, react, nap, animate, follow, smart, faceDetail])
+
+      // 状态变化时立刻说对应短句；首次挂载给一句问候/状态反应，静默性格不主动开口。
+      useEffect(() => {
+        if (!bubbleEnabled) {
+          prevBubbleStateRef.current = null
+          return undefined
+        }
+        const prev = prevBubbleStateRef.current
+        prevBubbleStateRef.current = state
+        const moodChanged = prevBubbleMoodRef.current !== bubbleMood
+        prevBubbleMoodRef.current = bubbleMood
+        if (typeof window === 'undefined' || typeof setTimeout !== 'function') return undefined
+        const config = bubbleConfigRef.current
+        const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
+        const moodLines = copy.mood[config.mood] || copy.mood.lively
+        const stateLines = copy.state[state]
+        let timer = null
+        const speak = () => {
+          if (!bubbleConfigRef.current.enabled) return
+          if (state !== 'idle') {
+            const line = botFaceBubblePick(stateLines || moodLines)
+            if (line === '') return
+            showBubbleRef.current(line, {
+              tone: botFaceBubbleTone(state),
+              duration: state === 'success' || state === 'saving' ? 3200 : 2800,
+              source: 'state',
+            })
+            return
+          }
+          if (config.mood === 'silent') return
+          const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang)
+          const line = ai || botFaceBubblePick(moodLines)
+          if (line === '') return
+          showBubbleRef.current(line, { tone: ai ? 'ai' : 'soft', duration: 3600, source: ai ? 'ai' : 'preset' })
+        }
+        if (prev === null) timer = armBubbleTimer(speak, state === 'idle' ? 1100 + Math.random() * 600 : 620)
+        else if (prev !== state && state !== 'idle') timer = armBubbleTimer(speak, 60)
+        else if (moodChanged && state === 'idle' && bubbleMood !== 'silent') timer = armBubbleTimer(speak, 220)
+        return () => { if (timer !== null) clearTimeout(timer) }
+      }, [state, bubbleEnabled, bubbleMood, bubbleModelPref, bubbleLang, smart])
+
+      // 空闲时偶尔主动冒泡：按性格控制频率；有 DSH 模型时后台预取一句，失败自动退回预设语料。
+      useEffect(() => {
+        if (!bubbleEnabled || !smart || !animate || bubbleMood === 'silent' || !BOT_FACE_IDLE_STATES.has(state)) return undefined
+        if (typeof window === 'undefined' || typeof setTimeout !== 'function') return undefined
+        let cancelled = false
+        let timer = null
+        let ticks = 0
+        const host = hostRef.current
+        const delayRange = BOT_FACE_BUBBLE_TEMPO[bubbleMood] || BOT_FACE_BUBBLE_TEMPO.lively
+        const schedule = (ms) => { timer = armBubbleTimer(tick, ms) }
+        const prefetch = () => {
+          const config = bubbleConfigRef.current
+          if (!botFaceBubbleModelActive(config.model)) return
+          const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
+          const avoid = [...(copy.mood[config.mood] || []), botFaceBubbleLastLine].filter(Boolean).slice(0, 6)
+          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid)
+        }
+        const tick = () => {
+          timer = null
+          if (cancelled) return
+          if (!botFaceCanAnimate(host) || (typeof document !== 'undefined' && document.hidden)) {
+            schedule(4500)
+            return
+          }
+          // 打盹时被自己的冒泡念头叫醒：先蹭一下活动时间并唤回当前表情，再开口。
+          if (sleepingRef.current) {
+            try { botFaceTouchActivity() } catch { /* 忽略 */ }
+            if (sleepingRef.current) {
+              try { wakeFaceRef.current?.() } catch { /* 忽略 */ }
+            }
+          }
+          ticks += 1
+          if (botFaceBubbleClaim(false)) {
+            const config = bubbleConfigRef.current
+            const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
+            const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang)
+            const line = ai || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively)
+            if (line !== '') showBubbleRef.current(line, { tone: ai ? 'ai' : 'soft', duration: 3600, source: ai ? 'ai' : 'preset' })
+          }
+          if (ticks % 2 === 1) prefetch()
+          schedule(delayRange[0] + Math.random() * Math.max(1, delayRange[1] - delayRange[0]))
+        }
+        const firstDelay = (variant === 'header' || variant === 'header-bar' ? 9000 : 6000) + Math.random() * 4000
+        schedule(firstDelay)
+        return () => {
+          cancelled = true
+          if (timer !== null) clearTimeout(timer)
+        }
+      }, [state, bubbleEnabled, bubbleMood, bubbleModelPref, bubbleLang, animate, smart, variant])
 
       const onPoke = (event) => {
         const face = faceRef.current
@@ -515,11 +938,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           const now = botFaceNow()
           pokeState.times = pokeState.times.filter((at) => now - at < 2400)
           pokeState.times.push(now)
+          const pokeCount = pokeState.times.length
           if (pokeState.timer !== null) {
             clearTimeout(pokeState.timer)
             pokeState.timer = null
           }
-          if (pokeState.times.length >= 3) {
+          if (pokeCount >= 3) {
             // 连续戳三次：晕一下，过会儿自己恢复当前状态的表情。
             pokeState.times = []
             try { face.setExpression('dizzy') } catch { /* 忽略 */ }
@@ -543,13 +967,23 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           if (hasDir && botFaceCanAnimate(host)) {
             try { face.look(dx, 0, 520) } catch { /* 忽略 */ }
           }
+          if (bubbleConfigRef.current.enabled) {
+            const config = bubbleConfigRef.current
+            const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
+            const lines = copy.poke
+            if (pokeCount >= 3) {
+              showBubbleRef.current(botFaceBubblePick(lines.slice(2, 4)), { tone: 'cute', duration: 3000, source: 'poke' })
+            } else if (config.mood !== 'silent') {
+              showBubbleRef.current(botFaceBubblePick(lines), { tone: 'cute', duration: 3000, source: 'poke' })
+            }
+          }
         }
         if (typeof props?.onClick === 'function') props.onClick(event)
       }
 
       const stateSkin = state === 'failed' || state === 'error'
         ? 'var(--dsw-alias-state-error-primary, #cf222e)'
-        : (state === 'disabled' ? 'var(--dsw-alias-label-tertiary, #8b949e)' : 'var(--fm-face-color, var(--fm-accent))')
+        : (state === 'disabled' ? 'var(--dsw-alias-label-tertiary, #8b949e)' : 'var(--fm-face-color, var(--fm-accent, var(--fm-hbtn-accent, #4f6bed)))')
       const style = {
         width: size,
         height: size,
@@ -558,7 +992,27 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         '--face-ring': 'transparent',
       }
       if (customColor) style['--fm-face-color'] = customColor
-      return h('span', {
+      const onBubbleClick = (event) => {
+        event?.preventDefault?.()
+        event?.stopPropagation?.()
+        const config = bubbleConfigRef.current
+        if (!config.enabled) return
+        const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
+        const pool = state !== 'idle' && Array.isArray(copy.state[state])
+          ? copy.state[state]
+          : (copy.mood[config.mood] || copy.poke)
+        const local = botFaceBubblePick(pool.length > 0 ? pool : copy.poke)
+        const id = showBubbleRef.current(local, { tone: 'cute', duration: 3800, source: 'click' })
+        if (config.mood !== 'silent' && botFaceBubbleModelActive(config.model) && id !== 0) {
+          const avoid = [...pool, local].filter(Boolean).slice(0, 6)
+          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid).then((ai) => {
+            if (ai && bubbleConfigRef.current.enabled && bubbleIdRef.current === id) {
+              showBubbleRef.current(ai, { tone: 'ai', duration: 4200, source: 'ai' })
+            }
+          })
+        }
+      }
+      const hostNode = h('span', {
         ref: hostRef,
         className: `fm-bot-face fm-face-host${typeof props?.className === 'string' && props.className !== '' ? ` ${props.className}` : ''}`,
         style,
@@ -573,6 +1027,44 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         'data-react': react ? 'on' : 'off',
         onClick: onPoke,
       })
+      useEffect(() => {
+        if (bubbleEnabled) return
+        bubbleHoverRef.current = false
+        bubbleHideAtRef.current = 0
+        bubbleRemainingRef.current = 0
+        clearBubbleTimers()
+        setBubble(null)
+      }, [bubbleEnabled])
+
+      // 关闭气泡时也保留统一的 wrapper 结构，避免内部小脸宿主被销毁重建。
+      const portalPos = bubblePortal ? (bubblePos || readBubblePos()) : null
+      const bubbleNode = bubbleEnabled && bubble
+        ? h('span', {
+          key: `bubble-${bubble.id}`,
+          className: `fm-bot-bubble${bubblePortal ? ' fm-bot-bubble-portal' : ''}${bubble.exiting ? ' is-out' : ''}`,
+          'data-bot-bubble': '1',
+          'data-tone': bubble.tone,
+          'data-mood': bubble.mood,
+          'data-source': bubble.source,
+          role: 'status',
+          'aria-live': 'polite',
+          style: bubblePortal && portalPos
+            ? { position: 'fixed', left: `${portalPos.left}px`, top: `${portalPos.top}px`, translate: '-100% -50%' }
+            : undefined,
+          onClick: onBubbleClick,
+          onPointerEnter: holdBubble,
+          onPointerLeave: releaseBubble,
+          onPointerDown: (event) => { event?.stopPropagation?.() },
+        }, h('span', { className: 'fm-bot-bubble-text' }, bubble.text))
+        : null
+      return h('span', {
+        className: `fm-bot-wrap${bubbleEnabled ? '' : ' is-bubble-off'}`,
+        'data-bot-variant': variant,
+        'data-bubble-on': bubbleEnabled ? 'on' : 'off',
+        'data-bubble-mood': bubbleMood,
+      }, hostNode, bubblePortal
+        ? (bubbleNode && portalPos ? h(bubblePortal, null, bubbleNode) : null)
+        : bubbleNode)
     }        const DICT_ZH = {
       'tab.memory': '元记忆',
       'tab.overview': '概览',
@@ -590,7 +1082,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'hub.statReady': '正常',
       'hub.statAttention': '需整理',
       'hub.statMissing': '未启用',
-      'hub.statBudget': '注入预算',
+      'hub.statBudget': '记忆预算',
       'hub.issuePrefix': '待整理：',
       'hub.projectEntries': '{count} 条',
       'hub.projectChars': '{count} 字符',
@@ -645,7 +1137,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'status.injectOff': '注入已关',
       'status.toolsOn': '工具已开',
       'status.toolsOff': '工具已关',
-      'status.budget': '注入预算 ≤ {count} 字符',
+      'status.budget': '记忆预算 ≤ {count} 字符',
       'state.missing': '未启用',
       'state.empty': '空记忆',
       'state.ready': '可正常使用',
@@ -724,7 +1216,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.flow': '记忆流',
       'overview.flowHint': '按分类连成一条流，点节点进入对应目录。',
       'overview.flowAria': '记忆流：分类之间的流动连接',
-      'handoff.injectNote': '这里是记忆文件中的原始接手区全文；新会话实际注入的是按预算截取后的片段，可在概览的「本地注入预览」中核对（预算 ≤ {count} 字符）。',
+      'handoff.injectNote': '这里是记忆文件中的原始接手区全文；新会话实际注入的是按记忆预算截取后的片段，可在概览的「本地注入预览」中核对（记忆预算 ≤ {count} 字符，插件说明不计入）。',
       'cat.all': '全部',
       'cat.progress': '进展与接手',
       'cat.design': '方案与决策',
@@ -776,7 +1268,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'announce.timeline': '公告版本时间轴',
       'announce.jumpTo': '跳转到 v{version}',
       'announce.latestTag': '最新',
-      'settings.subtitle': '界面偏好（默认页、密度、动效、强调色）按当前项目保存；外观模式与背景光晕全局生效；元记忆界面语言独立设置，不改变 DSH 全局语言；插件开关与注入预算保存到 DSH 配置。',
+      'settings.subtitle': '界面偏好（默认页、密度、动效、强调色）按当前项目保存；外观模式与背景光晕全局生效；元记忆界面语言独立设置，不改变 DSH 全局语言；插件开关与记忆注入预算保存到 DSH 配置。',
       'settings.sectionNav': '设置分区导航',
       'settings.language': '元记忆界面语言',
       'settings.languageHint': '只改变元记忆菜单和面板的语言，不会改动 DSH 其它界面；默认跟随 DSH。',
@@ -885,8 +1377,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.glowHint': '开启后标题与页面背景带柔和的强调色光晕；关闭后更接近纯色界面。',
             'settings.autoRefresh': '回到页面时自动刷新',
       'settings.autoRefreshHint': '切回 DSH 时静默检查记忆变化，不轮询。',
-      'settings.plugin': '插件设置',
-      'settings.pluginHint': '以下开关和预算写入 DSH 插件配置并立即生效；插件总开关仍在 DSH 插件设置里修改。',
+      'settings.plugin': '基础设置',
+      'settings.pluginHint': '插件的基础行为会写入 DSH 插件配置并立即生效；插件总开关仍在 DSH 插件设置里修改。',
       'settings.saving': '保存中…',
       'settings.enabled': '插件总开关',
       'settings.enabledHint': '插件总开关只能在 DSH 插件设置中修改；其余项修改后无需重载。',
@@ -894,8 +1386,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.injectHint': '向新会话注入接手区和元记忆用法提示；关闭后不占上下文。',
       'settings.tools': '智能体工具',
       'settings.toolsHint': '允许智能体检索、读写项目记忆；关闭后工具调用会返回停用提示。',
-      'settings.budget': '注入预算',
-      'settings.budgetHint': '200–4000 字符；越大注入越完整，建议 400–800。回车或失焦保存。',
+      'settings.budget': '记忆注入预算',
+      'settings.budgetHint': '200–4000 字符，默认 1000；只限制注入的记忆内容（接手区、条目标题、用户习惯），记忆用法等插件说明固定附带、不占预算。越大越完整，建议 800–1200。回车或失焦保存。',
       'settings.charsUnit': '字符',
       'settings.on': '已开启',
       'settings.off': '已关闭',
@@ -903,15 +1395,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.habitsHint': '跨项目生效的用户习惯，默认关闭；只通过注入指令与工具工作，不运行后台任务。',
       'settings.autoHabits': '自动累积全局用户习惯',
       'settings.autoHabitsHint': '开启后注入跨项目用户习惯，并允许用 meta_memory_habit（scope:"global"）记录用户明确表达的稳定偏好或纠正。',
-      'settings.projectHabits': '习惯与记忆维护',
-      'settings.projectHabitsHint': '仅当前项目生效，默认关闭；项目习惯保存在 .projectmemory/habits/USER_HABITS.md，与项目记忆、全局习惯分开。',
-      'settings.projectAutoHabits': '自动累积本项目用户习惯',
-      'settings.projectAutoHabitsHint': '开启后注入本项目用户习惯，并允许用 meta_memory_habit（scope:"project"）记录用户明确表达的稳定协作偏好或纠正。',
+      'settings.projectHabits': '项目级用户习惯',
+      'settings.projectHabitsHint': '仅当前项目生效，默认关闭；项目级用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与项目记忆、全局用户习惯分开。',
+      'settings.projectAutoHabits': '自动累积项目级用户习惯',
+      'settings.projectAutoHabitsHint': '开启后注入项目级用户习惯，并允许用 meta_memory_habit（scope:"project"）记录用户明确表达的稳定协作偏好或纠正。',
       'settings.projectAutoEvolve': '会话中自动更新项目记忆',
       'settings.projectAutoEvolveHint': '开启后在会话中写入时先查重并就地更新，必要时提示维护；不是后台任务。',
       'settings.projectMemoryLimit': '项目记忆维护上限',
       'settings.projectMemoryLimitHint': '当前项目记忆总字符超过此值时记为记忆债务；满足维护触发条件后会提示整理；0 表示不限制（默认关闭）。',
-      'settings.projectHabitsPathHint': '项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，跟随项目、与全局用户习惯分开。',
+      'settings.projectHabitsPathHint': '项目级用户习惯保存在 .projectmemory/habits/USER_HABITS.md，跟随项目、与全局用户习惯分开。',
       'settings.autoEvolve': '会话中自动更新记忆',
       'settings.autoEvolveHint': '开启后在会话中写入时先查重并就地更新，必要时提示维护；不是后台任务。',
       'settings.memoryLimit': '记忆维护上限',
@@ -925,36 +1417,50 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.subagentDescReadonly': '注入只读提示，可查可读，禁止写入与修改设置。',
       'settings.subagentDescOff': '不注入，子智能体也不能调用元记忆工具。',
       'settings.subagentDescInherit': '和主会话一致，可读写；仅在了解并发风险时使用。',
-      'settings.retrieval': '检索增强',
-      'settings.retrievalOff': '仅词面',
+      'settings.retrieval': '检索增强（RAG）',
+      'settings.retrievalOff': '仅关键词',
       'settings.retrievalHybrid': '混合检索',
-      'settings.retrievalHint': '默认只用 BM25 关键词检索，离线可用；语义召回会在本机自动探测 Ollama 嵌入模型，或调用你配置的 OpenAI 兼容接口，结果用 RRF 融合。未配置或调用失败自动退回词面检索。',
-            'settings.embeddingApiKey': 'Embedding API Key',
+      'settings.retrievalHint': '可选增强：语义召回让你换个说法也能搜到相关内容，重排把最相关的条目排前面。默认只用关键词检索，离线可用；未配置或调用失败会自动退回关键词检索，不影响正常使用。',
+      'settings.embeddingTitle': '语义召回（Embedding）',
+      'settings.embeddingDesc': '把记忆条目转成向量，用相近意思搜索也能找到；可选本机部署或 OpenAI 兼容云端 API。',
+      'settings.embeddingApiKey': 'Embedding API Key',
       'settings.rerankApiKey': '重排 API Key',
       'settings.keySaved': '已设置（留空保持当前 Key）',
-      'settings.modelAutoPlaceholder': '自动选择本机嵌入模型',
+      'settings.modelAutoPlaceholder': '留空自动选择嵌入模型',
       'settings.keyOptionalPlaceholder': '本地接口可留空',
-      'settings.retrievalKeyHint': 'API Key 不在这里回显：可在 DSH 插件设置里填写，或使用环境变量 META_MEMORY_EMBED_KEY / META_MEMORY_RERANK_KEY / DASHSCOPE_API_KEY；Key 只保存在本机配置，不写入项目记忆和日志。',
+      'settings.retrievalKeyHint': 'API Key 不会回显：也可用环境变量 META_MEMORY_EMBED_KEY / META_MEMORY_RERANK_KEY / DASHSCOPE_API_KEY。Key 只保存在本机配置，不写入项目记忆和日志。',
       'settings.embeddingMode': '语义召回来源',
-      'settings.embeddingModeHint': '自动探测本机 Ollama（默认）；也可手动选本机 Ollama、OpenAI 兼容接口（如千问），或关闭只用关键词。',
-      'settings.embeddingAuto': '自动',
-      'settings.embeddingOllama': '本机 Ollama',
-      'settings.embeddingOpenai': '千问/兼容 API',
+      'settings.embeddingModeHint': '默认本机部署；也可用 OpenAI 兼容云端 API（千问、OpenAI、硅基流动等），或关闭只用关键词。',
+      'settings.embeddingLocal': '本机部署',
+      'settings.embeddingOpenai': 'OpenAI 兼容 API',
       'settings.embeddingOff': '关闭',
-      'settings.ollamaUrl': '本机 Ollama 地址',
-      'settings.ollamaUrlHint': '默认 http://127.0.0.1:11434；只在本机访问，不对外发送记忆内容。',
+      'settings.retrievalOffDesc': '语义召回已关闭，只用关键词检索；随时可以重新开启。',
+      'settings.ollamaUrl': '本机服务地址',
+      'settings.ollamaUrlHint': '默认 http://127.0.0.1:11434；兼容 Ollama，也兼容 LM Studio、vLLM、llama.cpp、Xinference 等本地 OpenAI 兼容服务，会自动识别。',
       'settings.embeddingBaseUrl': 'Embedding 接口地址',
-      'settings.embeddingBaseUrlHint': 'OpenAI 兼容接口的 /v1 基址，例如千问 compatible-mode/v1。',
+      'settings.embeddingBaseUrlHint': 'OpenAI 兼容接口的 /v1 基址，支持千问、OpenAI、硅基流动等。',
       'settings.embeddingModel': 'Embedding 模型',
-      'settings.embeddingModelHint': 'Ollama 留空时自动挑选本机嵌入模型；千问/兼容接口需要填写模型名。',
-      'settings.rerankMode': '重排（可选）',
-      'settings.rerankModeHint': '默认关闭。开启后对前若干条候选做精排；本地需提供 /rerank 接口（如 llama.cpp），千问可用云端 qwen3-rerank，无需本地部署。失败时保留 RRF 顺序。',
-      'settings.rerankOpenai': '本地/兼容 /rerank',
-      'settings.rerankDashscope': '千问 qwen3-rerank',
+      'settings.embeddingModelHint': '本机留空会自动挑选嵌入模型；云端需填模型名，可点「获取可用模型」查询。',
+      'settings.retrievalFillQwen': '填入千问官方地址',
+      'settings.retrievalDocsEmbedding': '官方接口说明 ↗',
+      'settings.retrievalDocsRerank': '官方重排文档 ↗',
+      'settings.retrievalDocsApiKey': '获取 API Key ↗',
+      'settings.retrievalFetchModels': '获取可用模型',
+      'settings.retrievalFetching': '获取中…',
+      'settings.retrievalPickModel': '可用模型',
+      'settings.retrievalPickPlaceholder': '从列表选择模型',
+      'settings.rerankTitle': '重排（Rerank，可选）',
+      'settings.rerankDesc': '对初步搜到的候选重新打分排序，提高前排准确度；默认关闭，失败时保持原顺序。',
+      'settings.rerankMode': '重排方式',
+      'settings.rerankModeHint': '推荐云端千问：填 API Key 即可，无需本地部署（常用模型 qwen3-rerank）。本地或第三方服务提供 /rerank 接口时选兼容 /rerank。',
+      'settings.rerankOpenai': '兼容 /rerank',
+      'settings.rerankDashscope': '云端千问',
+      'settings.rerankDashscopeDesc': '官方云端接口，模型通常填 qwen3-rerank；无需本地部署，填好 API Key 即可使用。',
+      'settings.rerankOpenaiDesc': '适用于 llama.cpp、LM Studio、vLLM 或第三方重排服务；填完整 /rerank 地址与模型名。',
       'settings.rerankBaseUrl': '重排接口地址',
-      'settings.rerankBaseUrlHint': '兼容接口填 /v1/rerank 完整地址；千问留空使用官方地址。',
+      'settings.rerankBaseUrlHint': '云端千问可留空自动使用官方地址；兼容 /rerank 需填完整请求地址（如 http://127.0.0.1:8012/v1/rerank）。',
       'settings.rerankModel': '重排模型',
-      'settings.rerankModelHint': '兼容接口示例 Qwen3-Reranker-0.6B；千问云端填 qwen3-rerank。',
+      'settings.rerankModelHint': '云端通常填 qwen3-rerank；兼容服务示例 Qwen3-Reranker-0.6B。可点「获取可用模型」查询。',
       'settings.tidyPrompt': '记忆维护',
       'settings.tidyPromptHint': '一个入口完成记忆维护：智能体先判断问题，再选择蒸馏、整理、分类、合并、清理或提炼，执行后复查并汇报。只生成指令，不自动执行。',
       'settings.tidyFlowJudge': '判断',
@@ -1079,6 +1585,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBehaviorHint': '控制它在页面上的存在感；关闭待机动画后，其余行为开关会进入休眠。',
       'settings.botAnimate': '待机动画',
       'settings.botAnimateHint': '自动眨眼、待机小动作和目光游移；关闭后小脸保持静止。',
+      'settings.botDetail': '细节表情',
+      'settings.botDetailHint': '显示瞳孔和嘴型，会跟着状态和说话动起来；关闭后只保留简洁的双眼。',
       'settings.botPoke': '点击互动',
       'settings.botPokeHint': '点一下会弹一下并看向点击方向。',
       'settings.botNap': '闲时打盹',
@@ -1089,6 +1597,27 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botInHero': '总览与项目页',
       'settings.botInWatermark': '项目目录水印',
       'settings.botInEmpty': '空状态与提示',
+      'settings.botBubble': '聊天气泡',
+      'settings.botBubbleHint': '在小脸旁弹出跟随气泡：状态变化时说短句，空闲时按性格偶尔主动搭话。',
+      'settings.botBubbleOn': '已开启，小脸会说话',
+      'settings.botBubbleOff': '已关闭，只保留表情',
+      'settings.botBubbleMood': '气泡性格',
+      'settings.botBubbleMoodHint': '决定它平时主动说话的语气与频率；沉默只在状态变化时冒极短的一句。',
+      'settings.botMoodWarm': '热情',
+      'settings.botMoodGentle': '温柔',
+      'settings.botMoodLively': '活泼',
+      'settings.botMoodCool': '冷淡',
+      'settings.botMoodAloof': '高冷',
+      'settings.botMoodSilent': '沉默',
+      'settings.botBubbleModel': '短句模型',
+      'settings.botBubbleModelHint': '默认只用本地预设语料，不调用模型；也可改用 DSH 已配置的模型，失败会静默退回预设。',
+      'settings.botBubbleModelFollow': '跟随 DSH 当前模型',
+      'settings.botBubbleModelPreset': '本地预设语料（默认）',
+      'settings.botBubbleModelPresetStatus': '当前只用本地预设语料，不调用模型',
+      'settings.botBubbleModelLoading': '正在读取 DSH 模型…',
+      'settings.botBubbleModelCurrent': 'DSH 当前模型：{model}',
+      'settings.botBubbleModelReady': '已读取到 DSH 模型列表',
+      'settings.botBubbleModelUnavailable': '未读取到 DSH 模型，会只用预设语料',
       'settings.botReset': '恢复默认',
       'settings.prefsScope': '项目级界面偏好保存在：',
       'settings.prefsNoProject': '界面密度、强调色、默认页等偏好按项目保存，请进入具体项目后在「项目设置」页修改；右上角状态按钮显示方式为全局设置。',
@@ -1327,12 +1856,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.hitPreview': '命中摘要',
       'overview.hitBoth': '命中标题与摘要',
       'overview.injectPreview': '本地注入预览',
-      'overview.injectPreviewHint': '只读预览新会话实际注入给智能体的文本片段（按预算截取，不记录、不发送）；记忆文件里的完整接手区原文请到「接手区」标签页查看。',
+      'overview.injectPreviewHint': '只读预览新会话实际注入的完整文本（不记录、不发送）；记忆预算只限制接手区、条目标题与用户习惯，用法/维护等插件说明固定附带、不占预算。记忆文件里的完整接手区原文请到「接手区」标签页查看。',
       'overview.injectToggle': '展开预览',
       'overview.injectHide': '收起预览',
       'overview.injectChars': '{chars} / {budget} 字符',
-      'overview.injectPercent': '预算占用 {percent}%',
-      'overview.injectBudget': '注入预算占用',
+      'overview.injectPercent': '记忆预算占用 {percent}%',
+      'overview.injectBudget': '记忆预算占用',
+      'overview.injectFixedChars': '插件说明 {chars} 字符 · 不占预算',
+      'overview.injectFixedHint': '插件说明固定附带，不占用记忆预算',
+      'overview.injectNotBudgeted': '不计预算',
       'overview.injectCopy': '复制注入预览文本',
       'overview.injectRefresh': '重新生成注入预览',
       'overview.injectEntries': '{count} 条记忆',
@@ -1345,7 +1877,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.injectPartChars': '{chars} 字符',
       'common.listSep': '、',
       'overview.injectPart.header': '标题',
-      'overview.injectPart.rules': '规则与用法',
+      'overview.injectPart.rules': '记忆用法',
       'overview.injectPart.maintenance': '维护提示',
       'overview.injectPart.hygiene': '写入卫生',
       'overview.injectPart.habits_instruction': '习惯指令',
@@ -1365,7 +1897,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.injectLoading': '读取中…',
       'habits.manager': '管理全局用户习惯',
       'habits.managerHint': '可直接查看、编辑或清空跨项目生效的全局用户习惯；保存前会检查敏感信息与字符上限。',
-      'habits.projectManager': '管理本项目用户习惯',
+      'habits.projectManager': '管理项目级用户习惯',
       'habits.projectManagerHint': '可直接查看、编辑或清空当前项目的用户习惯；保存前会检查敏感信息与字符上限。',
       'habits.manage': '查看与编辑',
       'habits.collapse': '收起',
@@ -1403,7 +1935,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'hub.statReady': 'Ready',
       'hub.statAttention': 'Needs tidy',
       'hub.statMissing': 'Not active',
-      'hub.statBudget': 'Inject budget',
+      'hub.statBudget': 'Memory budget',
       'hub.issuePrefix': 'To tidy: ',
       'hub.projectEntries': '{count} entries',
       'hub.projectChars': '{count} chars',
@@ -1458,7 +1990,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'status.injectOff': 'Injection off',
       'status.toolsOn': 'Tools on',
       'status.toolsOff': 'Tools off',
-      'status.budget': 'Inject ≤ {count} chars',
+      'status.budget': 'Memory ≤ {count} chars',
       'state.missing': 'Not active',
       'state.empty': 'Empty',
       'state.ready': 'Ready to use',
@@ -1537,7 +2069,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.flow': 'Memory flow',
       'overview.flowHint': 'Categories linked as one stream; click a node to open its directory.',
       'overview.flowAria': 'Memory flow: links between categories',
-      'handoff.injectNote': 'This is the full original handoff section stored in the memory file; new conversations inject a budget-trimmed excerpt (≤ {count} chars), which you can verify in Overview → Local injection preview.',
+      'handoff.injectNote': 'This is the full original handoff section stored in the memory file; new conversations inject a budget-trimmed excerpt (memory budget ≤ {count} chars; plugin notes do not count), which you can verify in Overview → Local injection preview.',
       'cat.all': 'All',
       'cat.progress': 'Progress & handoff',
       'cat.design': 'Design & decisions',
@@ -1589,7 +2121,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'announce.timeline': 'Announcement version timeline',
       'announce.jumpTo': 'Jump to v{version}',
       'announce.latestTag': 'Latest',
-      'settings.subtitle': 'Interface preferences (default tab, density, motion, accent) are saved per project; appearance mode and background glow apply globally. Meta Memory language is independent and never changes DSH; plugin switches and budget save to DSH config.',
+      'settings.subtitle': 'Interface preferences (default tab, density, motion, accent) are saved per project; appearance mode and background glow apply globally. Meta Memory language is independent and never changes DSH; plugin switches and memory injection budget save to DSH config.',
       'settings.sectionNav': 'Settings section navigation',
       'settings.language': 'Meta Memory language',
       'settings.languageHint': 'Only changes the language of Meta Memory menus and panel, never DSH itself; defaults to following DSH.',
@@ -1698,8 +2230,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.glowHint': 'Adds a soft accent glow behind the header and page; turn off for flatter surfaces.',
             'settings.autoRefresh': 'Refresh when returning to the page',
       'settings.autoRefreshHint': 'Silently check for changes when returning to DSH; no polling.',
-      'settings.plugin': 'Plugin settings',
-      'settings.pluginHint': 'These switches and the budget are written to DSH plugin config and apply immediately; the master switch stays in DSH plugin settings.',
+      'settings.plugin': 'Basics',
+      'settings.pluginHint': 'Basic plugin behavior is written to DSH plugin config and applied immediately; the master switch stays in DSH plugin settings.',
       'settings.saving': 'Saving…',
       'settings.enabled': 'Master switch',
       'settings.enabledHint': 'The master switch only lives in DSH plugin settings; everything else applies without reloading.',
@@ -1707,8 +2239,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.injectHint': 'Injects the handoff and Meta Memory usage hints into new conversations; off uses no context.',
       'settings.tools': 'Agent tools',
       'settings.toolsHint': 'Lets the agent search and read/write project memory; when off, tool calls return a disabled notice.',
-      'settings.budget': 'Injection budget',
-      'settings.budgetHint': '200–4000 chars; larger injects more, recommended 400–800. Press Enter or blur to save.',
+      'settings.budget': 'Memory injection budget',
+      'settings.budgetHint': '200–4000 chars, default 1000; limits only injected memory content (handoff, title index, user habits). Plugin notes such as memory usage are always attached and do not consume this budget. Larger sends more; 800–1200 is recommended. Press Enter or blur to save.',
       'settings.charsUnit': 'chars',
       'settings.on': 'On',
       'settings.off': 'Off',
@@ -1716,15 +2248,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.habitsHint': 'Cross-project user habits, off by default; driven only by injected instructions and tools, with no background tasks.',
       'settings.autoHabits': 'Auto-accumulate global user habits',
       'settings.autoHabitsHint': 'Includes cross-project user habits and lets the agent record user-stated stable preferences or corrections via meta_memory_habit (scope:"global").',
-      'settings.projectHabits': 'Habits & memory maintenance',
-      'settings.projectHabitsHint': 'Applies only to this project and is off by default; project habits live in .projectmemory/habits/USER_HABITS.md, separate from project memory and global habits.',
-      'settings.projectAutoHabits': 'Auto-accumulate this project\'s user habits',
-      'settings.projectAutoHabitsHint': 'Includes this project\'s user habits and lets the agent record user-stated collaboration preferences or corrections via meta_memory_habit (scope:"project").',
+      'settings.projectHabits': 'Project-level user habits',
+      'settings.projectHabitsHint': 'Applies only to this project and is off by default; project-level user habits live in .projectmemory/habits/USER_HABITS.md, separate from project memory and global user habits.',
+      'settings.projectAutoHabits': 'Auto-accumulate project-level user habits',
+      'settings.projectAutoHabitsHint': 'Includes project-level user habits and lets the agent record user-stated collaboration preferences or corrections via meta_memory_habit (scope:"project").',
       'settings.projectAutoEvolve': 'Update project memory during chat',
       'settings.projectAutoEvolveHint': 'Checks duplicates and updates memory in place during chat, prompting maintenance when needed; not a background task.',
       'settings.projectMemoryLimit': 'Project memory maintenance limit',
       'settings.projectMemoryLimitHint': 'When this project\'s total memory chars exceed this value it counts as memory debt; maintenance is prompted once trigger conditions are met; 0 means no limit (off by default).',
-      'settings.projectHabitsPathHint': 'Project user habits are saved in .projectmemory/habits/USER_HABITS.md; they follow this project and stay separate from global user habits.',
+      'settings.projectHabitsPathHint': 'Project-level user habits are saved in .projectmemory/habits/USER_HABITS.md; they follow this project and stay separate from global user habits.',
       'settings.autoEvolve': 'Update memory during chat',
       'settings.autoEvolveHint': 'Checks duplicates and updates memory in place during chat, prompting maintenance when needed; not a background task.',
       'settings.memoryLimit': 'Memory maintenance limit',
@@ -1738,36 +2270,50 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.subagentDescReadonly': 'Injects read-only guidance; can search and read, writes and settings changes are blocked.',
       'settings.subagentDescOff': 'No injection, and subagents cannot call Meta Memory tools.',
       'settings.subagentDescInherit': 'Same as the main session, including writes; use only if you understand concurrency risks.',
-      'settings.retrieval': 'Retrieval',
-      'settings.retrievalOff': 'Lexical only',
+      'settings.retrieval': 'Retrieval (RAG)',
+      'settings.retrievalOff': 'Keywords only',
       'settings.retrievalHybrid': 'Hybrid search',
-      'settings.retrievalHint': 'Defaults to local BM25 keyword search. Semantic recall auto-detects a local Ollama embedding model or calls your OpenAI-compatible endpoint and fuses results with RRF; failures fall back to lexical search.',
-            'settings.embeddingApiKey': 'Embedding API key',
+      'settings.retrievalHint': 'Optional boost: semantic recall finds related entries even with different wording, and rerank puts the most relevant first. Keyword search works offline; missing config or failures fall back to keyword search automatically.',
+      'settings.embeddingTitle': 'Semantic recall (Embedding)',
+      'settings.embeddingDesc': 'Turns memory entries into vectors so similar meaning is still found; choose local deployment or an OpenAI-compatible cloud API.',
+      'settings.embeddingApiKey': 'Embedding API key',
       'settings.rerankApiKey': 'Rerank API key',
       'settings.keySaved': 'Set (leave blank to keep current key)',
-      'settings.modelAutoPlaceholder': 'Auto-pick local embedding model',
+      'settings.modelAutoPlaceholder': 'Leave empty to auto-pick an embedding model',
       'settings.keyOptionalPlaceholder': 'Optional for local endpoint',
-      'settings.retrievalKeyHint': 'API keys are never echoed here: set them in DSH plugin settings or use META_MEMORY_EMBED_KEY / META_MEMORY_RERANK_KEY / DASHSCOPE_API_KEY. Keys stay in local config, never in project memory or logs.',
+      'settings.retrievalKeyHint': 'API keys are never echoed: you can also use META_MEMORY_EMBED_KEY / META_MEMORY_RERANK_KEY / DASHSCOPE_API_KEY. Keys stay in local config, never in project memory or logs.',
       'settings.embeddingMode': 'Semantic recall source',
-      'settings.embeddingModeHint': 'Auto-detects local Ollama by default; or choose local Ollama, an OpenAI-compatible endpoint (such as Qwen), or turn it off for lexical search only.',
-      'settings.embeddingAuto': 'Auto',
-      'settings.embeddingOllama': 'Local Ollama',
-      'settings.embeddingOpenai': 'Qwen / compatible API',
+      'settings.embeddingModeHint': 'Local deployment by default; or an OpenAI-compatible cloud API (Qwen, OpenAI, SiliconFlow, etc.), or off for keyword search only.',
+      'settings.embeddingLocal': 'Local deployment',
+      'settings.embeddingOpenai': 'OpenAI-compatible API',
       'settings.embeddingOff': 'Off',
-      'settings.ollamaUrl': 'Local Ollama URL',
-      'settings.ollamaUrlHint': 'Defaults to http://127.0.0.1:11434; only accessed locally, no memory content leaves the machine.',
+      'settings.retrievalOffDesc': 'Semantic recall is off; keyword search only. You can turn it back on anytime.',
+      'settings.ollamaUrl': 'Local service URL',
+      'settings.ollamaUrlHint': 'Defaults to http://127.0.0.1:11434; supports Ollama as well as OpenAI-compatible local servers such as LM Studio, vLLM, llama.cpp and Xinference, detected automatically.',
       'settings.embeddingBaseUrl': 'Embedding endpoint',
-      'settings.embeddingBaseUrlHint': 'Base URL of an OpenAI-compatible /v1 endpoint, e.g. Qwen compatible-mode/v1.',
+      'settings.embeddingBaseUrlHint': 'OpenAI-compatible /v1 base URL, e.g. Qwen, OpenAI or SiliconFlow.',
       'settings.embeddingModel': 'Embedding model',
-      'settings.embeddingModelHint': 'Leave empty for Ollama to auto-pick an embedding model; required for Qwen/compatible endpoints.',
-      'settings.rerankMode': 'Rerank (optional)',
-      'settings.rerankModeHint': 'Off by default. Reranks the top candidates; local mode needs a /rerank endpoint (e.g. llama.cpp), Qwen uses cloud qwen3-rerank without local deployment. Keeps RRF order on failure.',
-      'settings.rerankOpenai': 'Local / compatible /rerank',
-      'settings.rerankDashscope': 'Qwen qwen3-rerank',
+      'settings.embeddingModelHint': 'Local mode auto-picks an embedding model when blank; cloud mode needs a model name — click "Fetch models" to choose.',
+      'settings.retrievalFillQwen': 'Fill Qwen official URL',
+      'settings.retrievalDocsEmbedding': 'API docs ↗',
+      'settings.retrievalDocsRerank': 'Rerank docs ↗',
+      'settings.retrievalDocsApiKey': 'Get API key ↗',
+      'settings.retrievalFetchModels': 'Fetch models',
+      'settings.retrievalFetching': 'Fetching…',
+      'settings.retrievalPickModel': 'Available models',
+      'settings.retrievalPickPlaceholder': 'Pick a model from the list',
+      'settings.rerankTitle': 'Rerank (optional)',
+      'settings.rerankDesc': 'Rescores initial candidates to improve ordering; off by default, and keeps the original order on failure.',
+      'settings.rerankMode': 'Rerank method',
+      'settings.rerankModeHint': 'Recommended: cloud Qwen — just add an API key, no local deployment needed (common model: qwen3-rerank). Choose compatible /rerank for local or third-party /rerank services.',
+      'settings.rerankOpenai': 'Compatible /rerank',
+      'settings.rerankDashscope': 'Cloud Qwen',
+      'settings.rerankDashscopeDesc': 'Official cloud endpoint; model is usually qwen3-rerank. No local deployment required — just fill in the API key.',
+      'settings.rerankOpenaiDesc': 'For llama.cpp, LM Studio, vLLM or third-party rerank services; fill the full /rerank URL and model name.',
       'settings.rerankBaseUrl': 'Rerank endpoint',
-      'settings.rerankBaseUrlHint': 'Full /v1/rerank URL for compatible endpoints; leave empty for Qwen official endpoint.',
+      'settings.rerankBaseUrlHint': 'Leave blank for cloud Qwen to use the official endpoint; compatible /rerank needs the full URL (e.g. http://127.0.0.1:8012/v1/rerank).',
       'settings.rerankModel': 'Rerank model',
-      'settings.rerankModelHint': 'Compatible example: Qwen3-Reranker-0.6B; Qwen cloud: qwen3-rerank.',
+      'settings.rerankModelHint': 'Cloud usually uses qwen3-rerank; compatible example: Qwen3-Reranker-0.6B. Click "Fetch models" to query.',
       'settings.tidyPrompt': 'Memory maintenance',
       'settings.tidyPromptHint': 'One entry for a full pass: the agent diagnoses memory, chooses distill, organize, classify, merge, clean or refine, then verifies and reports. Generates a prompt only; never runs by itself.',
       'settings.tidyFlowJudge': 'Diagnose',
@@ -1892,6 +2438,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBehaviorHint': 'Controls how present it feels; turning idle animation off puts the other behavior switches to sleep.',
       'settings.botAnimate': 'Idle animation',
       'settings.botAnimateHint': 'Automatic blinking, idle motions and wandering gaze; off keeps the face still.',
+      'settings.botDetail': 'Detailed expressions',
+      'settings.botDetailHint': 'Shows pupils and a mouth that react to state and speech; off keeps the minimal two eyes.',
       'settings.botPoke': 'Click reaction',
       'settings.botPokeHint': 'Click to make it bounce and glance toward the click.',
       'settings.botNap': 'Doze when idle',
@@ -1902,6 +2450,27 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botInHero': 'Overview & project hero',
       'settings.botInWatermark': 'Directory watermark',
       'settings.botInEmpty': 'Empty states & hints',
+      'settings.botBubble': 'Speech bubble',
+      'settings.botBubbleHint': 'Pops a bubble beside the face: short status lines plus occasional chatter based on its mood.',
+      'settings.botBubbleOn': 'On — the face talks',
+      'settings.botBubbleOff': 'Off — expressions only',
+      'settings.botBubbleMood': 'Bubble personality',
+      'settings.botBubbleMoodHint': 'Controls the tone and frequency of chatter; Silent only says a very short line on state changes.',
+      'settings.botMoodWarm': 'Warm',
+      'settings.botMoodGentle': 'Gentle',
+      'settings.botMoodLively': 'Lively',
+      'settings.botMoodCool': 'Cool',
+      'settings.botMoodAloof': 'Aloof',
+      'settings.botMoodSilent': 'Silent',
+      'settings.botBubbleModel': 'Line model',
+      'settings.botBubbleModelHint': 'Uses local preset lines by default with no model calls; you can optionally pick a model configured in DSH, with quiet fallback to presets.',
+      'settings.botBubbleModelFollow': 'Follow current DSH model',
+      'settings.botBubbleModelPreset': 'Local preset lines (default)',
+      'settings.botBubbleModelPresetStatus': 'Using local preset lines only — no model calls',
+      'settings.botBubbleModelLoading': 'Reading DSH models…',
+      'settings.botBubbleModelCurrent': 'Current DSH model: {model}',
+      'settings.botBubbleModelReady': 'DSH models loaded',
+      'settings.botBubbleModelUnavailable': 'No DSH model found; preset lines will be used',
       'settings.botReset': 'Reset',
       'settings.prefsScope': 'Per-project UI preferences are saved at:',
       'settings.prefsNoProject': 'Density, accent, default tab and motion are saved per project; open a project and change them on its Project settings tab. The header button display is a global setting.',
@@ -2140,12 +2709,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.hitPreview': 'Summary match',
       'overview.hitBoth': 'Title & summary match',
       'overview.injectPreview': 'Injection preview',
-      'overview.injectPreviewHint': 'Read-only preview of the exact text injected into new conversations for the chat agent (trimmed to budget, never recorded or sent); open the Handoff tab for the full original section in the memory file.',
+      'overview.injectPreviewHint': 'Read-only preview of the exact text injected into new conversations (never recorded or sent); the memory budget limits only handoff, title index, and user habits, while plugin notes such as usage or maintenance are always attached and do not count. Open the Handoff tab for the full original section in the memory file.',
       'overview.injectToggle': 'Show preview',
       'overview.injectHide': 'Hide preview',
       'overview.injectChars': '{chars} / {budget} chars',
-      'overview.injectPercent': '{percent}% of budget used',
-      'overview.injectBudget': 'Injection budget usage',
+      'overview.injectPercent': '{percent}% of memory budget used',
+      'overview.injectBudget': 'Memory budget usage',
+      'overview.injectFixedChars': 'Plugin notes {chars} chars · not budgeted',
+      'overview.injectFixedHint': 'Plugin notes are always attached and do not consume the memory budget',
+      'overview.injectNotBudgeted': 'not budgeted',
       'overview.injectCopy': 'Copy injection preview text',
       'overview.injectRefresh': 'Regenerate injection preview',
       'overview.injectEntries': '{count} entries',
@@ -2155,7 +2727,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.injectDropped': 'Cut: {parts}',
       'common.listSep': ', ',
       'overview.injectPart.header': 'Header',
-      'overview.injectPart.rules': 'Rules & usage',
+      'overview.injectPart.rules': 'Memory usage',
       'overview.injectPart.maintenance': 'Maintenance cue',
       'overview.injectPart.hygiene': 'Write hygiene',
       'overview.injectPart.habits_instruction': 'Habit rules',
@@ -2178,7 +2750,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.injectLoading': 'Loading…',
       'habits.manager': 'Manage global user habits',
       'habits.managerHint': 'View, edit or clear cross-project global user habits directly; secrets and size limits are checked before saving.',
-      'habits.projectManager': 'Manage this project\'s user habits',
+      'habits.projectManager': 'Manage project-level user habits',
       'habits.projectManagerHint': 'View, edit or clear user habits for this project directly; secrets and size limits are checked before saving.',
       'habits.manage': 'View & edit',
       'habits.collapse': 'Collapse',
@@ -3238,14 +3810,13 @@ function translateWith(dict, key, params) {
 .fm-root ::-webkit-scrollbar-thumb{border-radius:999px;border:2px solid transparent;background:color-mix(in srgb,var(--dsw-alias-label-tertiary,#8b949e) 28%,transparent);background-clip:padding-box}
 .fm-root ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--dsw-alias-label-tertiary,#8b949e) 46%,transparent);background-clip:padding-box}
 .fm-wrap{max-width:1060px;padding:0 26px}
-.fm-hero{padding:19px 20px;border-radius:20px;gap:14px;overflow:hidden;isolation:isolate;margin-bottom:14px;
+.fm-hero{padding:19px 20px;border-radius:20px;gap:14px;overflow:visible;isolation:isolate;margin-bottom:14px;
   background:radial-gradient(120% 160% at 100% 0%,var(--fm-accent-soft),transparent 46%),linear-gradient(135deg,var(--dsw-alias-bg-layer-1,#fff),var(--dsw-alias-bg-layer-2,#f6f8fa) 88%);
   border-color:color-mix(in srgb,var(--fm-accent) 18%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));
   box-shadow:0 1px 2px rgba(0,0,0,.025),0 22px 48px -36px rgba(0,0,0,.46)}
 .fm-hero::before{content:'';position:absolute;inset:0 0 auto 0;height:2px;pointer-events:none;
   background:linear-gradient(90deg,transparent,var(--fm-accent) 22%,transparent 72%);opacity:.58}
-.fm-hero::after{content:'';position:absolute;right:-52px;top:-74px;width:190px;height:190px;border-radius:50%;pointer-events:none;z-index:-1;
-  background:radial-gradient(circle,var(--fm-accent-soft),transparent 68%)}
+.fm-hero::after{display:none}
 .fm-hero-icon{width:46px;height:46px;border-radius:14px;background:linear-gradient(145deg,var(--fm-accent-soft),var(--dsw-alias-bg-layer-1,#fff) 78%);
   box-shadow:0 8px 20px -12px var(--fm-accent),inset 0 1px 0 rgba(255,255,255,.2);
   transition:transform .26s var(--fm-spring),border-color .2s ease}
@@ -3571,8 +4142,6 @@ function translateWith(dict, key, params) {
 .fm-bot-face{display:block;flex:none;overflow:visible;color:var(--fm-face-color,var(--fm-accent))}
 .fm-bot-face.fm-face-host{line-height:0}
 .fm-face-host .bwface{display:block;width:100%;height:100%;overflow:visible}
-.fm-bot-face .fm-bot-body-shape{fill:currentColor}
-.fm-bot-face .fm-bot-gloss{fill:rgba(255,255,255,.16)}
 .fm-bot-face[data-botcolor="blue"]{--fm-face-color:#5574f2}
 .fm-bot-face[data-botcolor="violet"]{--fm-face-color:#806ef0}
 .fm-bot-face[data-botcolor="teal"]{--fm-face-color:#19a394}
@@ -3591,16 +4160,53 @@ function translateWith(dict, key, params) {
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="amber"]{--fm-face-color:#e8b45e}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="rose"]{--fm-face-color:#f081a6}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="ink"]{--fm-face-color:#a7b2c3}
-.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="obsidian"] .fm-bot-liquid{fill:#6b7dab;stroke:rgba(205,220,255,.32);stroke-width:.8}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="obsidian"]{--fm-face-color:#30343f;filter:drop-shadow(0 0 .7px rgba(255,255,255,.72)) drop-shadow(0 0 5px rgba(160,190,255,.3))}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="emerald"]{--fm-face-color:#49c99c}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="indigo"]{--fm-face-color:#8e9cff}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="crimson"]{--fm-face-color:#ff7b93}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="lime"]{--fm-face-color:#9bd26a}
 .fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="plum"]{--fm-face-color:#c68cf0}
-.fm-bot-face[data-shape="outline"] .fm-bot-body-shape{fill:none;stroke:currentColor;stroke-width:5.2;stroke-linejoin:round}
-.fm-bot-face .fm-bot-eye-solid{fill:currentColor}
 .fm-bot-face[data-variant="hero"],.fm-bot-face[data-variant="preview"],.fm-bot-face[data-variant="empty"]{cursor:pointer}
+/* 聊天气泡：独立跟随小脸；向上（主视觉/预览）或向下（右上角按钮）弹出，带小尾巴与进出场动画 */
+.fm-bot-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0}
+.fm-bot-bubble{--fm-bubble-bg:var(--dsw-alias-bg-layer-1,#fff);--fm-bubble-border:var(--fm-accent-line,rgba(79,107,237,.38));position:absolute;z-index:40;display:inline-flex;align-items:center;justify-content:center;max-width:236px;padding:5px 11px;border-radius:12px;border:1px solid var(--fm-bubble-border);background:var(--fm-bubble-bg);color:var(--dsw-alias-label-primary,#1f2328);font-size:12px;font-weight:600;line-height:1.35;letter-spacing:.1px;white-space:nowrap;box-shadow:0 10px 24px -14px rgba(0,0,0,.42),0 2px 6px -4px rgba(0,0,0,.14);cursor:pointer;user-select:none;-webkit-user-select:none;transform-origin:18% 100%;animation:fm-bubble-in .34s var(--fm-spring-pop,cubic-bezier(.34,1.56,.64,1)) both;transition:border-color .18s ease,box-shadow .18s ease}
+.fm-bot-bubble:hover{border-color:var(--fm-accent);box-shadow:0 12px 26px -14px rgba(0,0,0,.48),0 0 0 3px var(--fm-accent-soft)}
+.fm-bot-bubble.is-out{animation:fm-bubble-out .23s ease-in both;pointer-events:none}
+.fm-bot-bubble::after{content:'';position:absolute;width:8px;height:8px;background:var(--fm-bubble-bg);border-right:1px solid var(--fm-bubble-border);border-bottom:1px solid var(--fm-bubble-border);border-radius:0 0 2px 0;transform:rotate(45deg)}
+.fm-bot-bubble[data-mood="warm"]{--fm-bubble-bg:color-mix(in srgb,#ff708d 9%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#ff708d 50%,transparent)}
+.fm-bot-bubble[data-mood="gentle"]{--fm-bubble-bg:color-mix(in srgb,#58b7a6 8%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#58b7a6 48%,transparent)}
+.fm-bot-bubble[data-mood="lively"]{--fm-bubble-bg:color-mix(in srgb,#e8a23a 8%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#e8a23a 48%,transparent)}
+.fm-bot-bubble[data-mood="cool"]{--fm-bubble-bg:color-mix(in srgb,#7d8fb3 7%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#7d8fb3 46%,transparent)}
+.fm-bot-bubble[data-mood="aloof"]{--fm-bubble-bg:color-mix(in srgb,#9a7be0 8%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#9a7be0 46%,transparent)}
+.fm-bot-bubble[data-mood="silent"]{--fm-bubble-bg:color-mix(in srgb,#98a2b3 5%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#98a2b3 42%,transparent)}
+.fm-bot-bubble[data-tone="success"]{--fm-bubble-bg:color-mix(in srgb,var(--fm-fresh,#2f9d78) 10%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,var(--fm-fresh,#2f9d78) 55%,transparent)}
+.fm-bot-bubble[data-tone="error"]{--fm-bubble-bg:color-mix(in srgb,var(--dsw-alias-state-error-primary,#cf222e) 9%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,var(--dsw-alias-state-error-primary,#cf222e) 50%,transparent)}
+.fm-bot-bubble[data-tone="ai"]{box-shadow:0 10px 24px -14px rgba(0,0,0,.42),0 0 0 2px var(--fm-accent-soft)}
+.fm-bot-bubble-text{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble{left:0;bottom:calc(100% + 6px);transform-origin:18% 100%}
+.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble::after{left:19px;bottom:-5px}
+.fm-bot-wrap[data-bot-variant="preview"] .fm-bot-bubble{left:0;right:0;margin:0 auto;width:max-content;bottom:calc(100% + 7px);max-width:168px;padding:4px 10px;font-size:11.5px;white-space:normal;text-align:center;transform-origin:50% 100%}
+.fm-bot-wrap[data-bot-variant="preview"] .fm-bot-bubble::after{left:50%;bottom:-5px;margin-left:-4px}
+.fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble,
+.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble{left:50%;right:auto;top:calc(100% + 9px);bottom:auto;width:max-content;max-width:200px;translate:-50% 0;transform-origin:50% 0;animation-name:fm-bubble-in-down}
+.fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble.is-out,
+.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble.is-out{animation-name:fm-bubble-out-down}
+.fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble::after,
+.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble::after{left:50%;right:auto;top:-5px;margin-left:-4px;border-right:0;border-bottom:0;border-left:1px solid var(--fm-bubble-border);border-top:1px solid var(--fm-bubble-border);border-radius:2px 0 0 0}
+/* 右上角状态按钮：气泡相对小脸本体居中，宽度不够时自动向两侧展开，尾巴始终指向小脸 */
+.fm-hbtn-wrap .fm-bot-wrap .fm-bot-bubble{left:50%;right:auto;top:calc(100% + 9px);bottom:auto;width:max-content;max-width:200px;translate:-50% 0;transform-origin:50% 0;animation-name:fm-bubble-in-down}
+.fm-hbtn-wrap .fm-bot-wrap .fm-bot-bubble.is-out{animation-name:fm-bubble-out-down}
+.fm-hbtn-wrap .fm-bot-wrap .fm-bot-bubble::after{left:50%;right:auto;top:-5px;margin-left:-4px;border-right:0;border-bottom:0;border-left:1px solid var(--fm-bubble-border);border-top:1px solid var(--fm-bubble-border);border-radius:2px 0 0 0}
+@keyframes fm-bubble-in{from{opacity:0;transform:translateY(5px) scale(.72)}60%{opacity:1;transform:translateY(0) scale(1.04)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes fm-bubble-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(-4px) scale(.86)}}
+@keyframes fm-bubble-in-down{from{opacity:0;transform:translateY(-5px) scale(.74)}60%{opacity:1;transform:translateY(0) scale(1.04)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes fm-bubble-out-down{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(-4px) scale(.88)}}
+/* 右上角按钮气泡走文档 Portal：不受顶栏裁剪，浮在小脸左侧朝右说话，不挡下拉菜单 */
+.fm-bot-bubble.fm-bot-bubble-portal{position:fixed;z-index:1300;width:max-content;max-width:200px;padding:6px 12px;transform-origin:100% 50%;animation-name:fm-bubble-in-side}
+.fm-bot-bubble.fm-bot-bubble-portal.is-out{animation-name:fm-bubble-out-side}
+.fm-bot-bubble.fm-bot-bubble-portal::after{left:auto;right:-6px;top:50%;bottom:auto;width:9px;height:9px;margin-top:-5px;border-left:0;border-bottom:0;border-right:1px solid var(--fm-bubble-border);border-top:1px solid var(--fm-bubble-border);border-radius:0 2px 0 0;background:var(--fm-bubble-bg)}
+@keyframes fm-bubble-in-side{from{opacity:0;transform:translateX(8px) scale(.78)}60%{opacity:1;transform:translateX(-1px) scale(1.04)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes fm-bubble-out-side{from{opacity:1;transform:translateX(0) scale(1)}to{opacity:0;transform:translateX(6px) scale(.88)}}
 .fm-bot-face[data-state="failed"],.fm-bot-face[data-state="error"]{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-bot-face[data-state="disabled"]{color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-bot-face[data-state="missing"]{color:color-mix(in srgb,var(--fm-face-color,var(--fm-accent)) 72%,var(--dsw-alias-label-tertiary,#8b949e))}
@@ -3653,13 +4259,6 @@ function translateWith(dict, key, params) {
 .fm-bot-field-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
 .fm-bot-field-label{font-size:12px;font-weight:650;color:var(--dsw-alias-label-primary,#1f2328);flex:none}
 .fm-bot-field-hint{font-size:11px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e);text-align:right}
-.fm-bot-options{display:flex;flex-wrap:wrap;gap:7px}
-.fm-bot-option{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 11px 0 8px;border-radius:11px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.09));background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;transition:transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),border-color .2s ease,background-color .2s ease,color .2s ease,box-shadow .2s ease}
-.fm-bot-option:hover{transform:translateY(-1px);border-color:var(--fm-accent-line);color:var(--dsw-alias-label-primary,#1f2328)}
-.fm-bot-option:active{transform:scale(.97)}
-.fm-bot-option[aria-checked="true"]{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--dsw-alias-label-primary,#1f2328);box-shadow:inset 0 0 0 1px var(--fm-accent-line)}
-.fm-bot-option-face{display:grid;place-items:center;width:26px;height:26px;flex:none}
-.fm-bot-option-face .fm-bot-face{width:24px;height:24px}
 .fm-bot-colors{display:flex;flex-wrap:wrap;gap:7px}
 .fm-bot-color{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.09));background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;transition:transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),border-color .2s ease,background-color .2s ease,color .2s ease}
 .fm-bot-color:hover{transform:translateY(-1px);border-color:var(--fm-accent-line);color:var(--dsw-alias-label-primary,#1f2328)}
@@ -3695,9 +4294,30 @@ function translateWith(dict, key, params) {
 .fm-bot-placement[aria-checked="true"] .fm-bot-placement-mark{background:var(--fm-accent);border-color:var(--fm-accent);color:#fff;transform:scale(1.04)}
 .fm-root[data-theme="dark"] .fm-bot-placement-mark{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.04)}
 .fm-root[data-theme="dark"] .fm-bot-placement[aria-checked="true"] .fm-bot-placement-mark{background:var(--fm-accent);border-color:var(--fm-accent);color:#fff}
-.fm-bot-option:focus-visible,.fm-bot-color:focus-visible,.fm-bot-placement:focus-visible,.fm-bot-reset:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
-.fm-root[data-motion-buttons="off"] .fm-bot-option,.fm-root[data-motion-buttons="off"] .fm-bot-color,.fm-root[data-motion-buttons="off"] .fm-bot-behavior-item,.fm-root[data-motion-buttons="off"] .fm-bot-placement,.fm-root[data-motion-buttons="off"] .fm-bot-stage-face,.fm-root[data-motion-buttons="off"] .fm-bot-placement-mark,.fm-root[data-motion-buttons="off"] .fm-empty-bot{transition:none!important}
-.fm-root[data-motion-buttons="off"] .fm-bot-option:hover,.fm-root[data-motion-buttons="off"] .fm-bot-color:hover,.fm-root[data-motion-buttons="off"] .fm-bot-behavior-item:hover,.fm-root[data-motion-buttons="off"] .fm-bot-placement:hover,.fm-root[data-motion-buttons="off"] .fm-bot-stage-face:hover,.fm-root[data-motion-buttons="off"] .fm-empty:hover .fm-empty-bot{transform:none!important}
+.fm-bot-bubble-switch{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 11px;border-radius:11px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.09));background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-bot-bubble-state{font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-bot-mood-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.fm-bot-mood{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:11px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.09));background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;text-align:left;transition:transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),border-color .2s ease,background-color .2s ease,color .2s ease}
+.fm-bot-mood:hover:not(:disabled){transform:translateY(-1px);border-color:var(--fm-accent-line);color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-mood:active:not(:disabled){transform:scale(.97)}
+.fm-bot-mood[aria-checked="true"]{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-mood:disabled{opacity:.5;cursor:default}
+.fm-bot-mood-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--fm-accent)}
+.fm-bot-mood-dot[data-mood="warm"]{background:#f45d74}
+.fm-bot-mood-dot[data-mood="gentle"]{background:#e59ab6}
+.fm-bot-mood-dot[data-mood="lively"]{background:#f0aa38}
+.fm-bot-mood-dot[data-mood="cool"]{background:#5f8fbf}
+.fm-bot-mood-dot[data-mood="aloof"]{background:#7c6bd6}
+.fm-bot-mood-dot[data-mood="silent"]{background:#98a2b3}
+.fm-bot-model-box{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fm-bot-model-box .fm-select-wrap{display:flex;width:100%;min-width:0}
+.fm-bot-model-box .fm-select{width:100%;height:34px;padding:0 10px;border-radius:10px;font-size:12px;cursor:pointer}
+.fm-bot-model-box .fm-select-menu{width:100%;max-height:250px;overflow:auto}
+.fm-bot-model-status{font-size:11px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e);word-break:break-word}
+.fm-bot-model-status[data-ok="true"]{color:color-mix(in srgb,var(--fm-fresh,#2f9d78) 82%,var(--dsw-alias-label-secondary,#57606a))}
+.fm-bot-color:focus-visible,.fm-bot-placement:focus-visible,.fm-bot-mood:focus-visible,.fm-bot-reset:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-root[data-motion-buttons="off"] .fm-bot-color,.fm-root[data-motion-buttons="off"] .fm-bot-behavior-item,.fm-root[data-motion-buttons="off"] .fm-bot-placement,.fm-root[data-motion-buttons="off"] .fm-bot-stage-face,.fm-root[data-motion-buttons="off"] .fm-bot-placement-mark,.fm-root[data-motion-buttons="off"] .fm-empty-bot{transition:none!important}
+.fm-root[data-motion-buttons="off"] .fm-bot-color:hover,.fm-root[data-motion-buttons="off"] .fm-bot-behavior-item:hover,.fm-root[data-motion-buttons="off"] .fm-bot-placement:hover,.fm-root[data-motion-buttons="off"] .fm-bot-stage-face:hover,.fm-root[data-motion-buttons="off"] .fm-empty:hover .fm-empty-bot{transform:none!important}
 .fm-root[data-motion-cards="off"] .fm-empty-bot{animation:none!important}
 @media (max-width:980px){
   .fm-bot-studio{grid-template-columns:1fr}
@@ -4647,30 +5267,9 @@ function translateWith(dict, key, params) {
 }
 
 /* 小脸液态：静态双层水波 + CSS 上升/平移过渡，不再逐帧拼 SVG path */
-.fm-bot-liquid-wrap{transform:translateY(102px);opacity:0;pointer-events:none;transition:transform .72s cubic-bezier(.32,.72,.3,1),opacity .36s ease .14s;will-change:transform,opacity}
-.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-wrap{transform:translateY(0);opacity:1;transition:transform .92s cubic-bezier(.24,.84,.3,1),opacity .26s ease}
-.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-flow{will-change:transform}
-.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-flow-front{animation:fm-bot-liquid-flow 6.6s linear infinite}
-.fm-bot-face[data-liquid-pool="on"] .fm-bot-liquid-flow-back{animation:fm-bot-liquid-flow-rev 9.4s linear infinite}
-.fm-bot-liquid-back{opacity:.42}
-@keyframes fm-bot-liquid-flow{from{transform:translateX(0)}to{transform:translateX(-100px)}}
-@keyframes fm-bot-liquid-flow-rev{from{transform:translateX(-100px)}to{transform:translateX(0)}}
-.fm-bot-face:not([data-variant="header-bar"]) .fm-bot-body-shape{transform-box:fill-box;transform-origin:50% 100%;transition:opacity .5s ease,transform .82s cubic-bezier(.3,.75,.3,1)}
-.fm-bot-face:not([data-variant="header-bar"]) .fm-bot-gloss{transition:opacity .32s ease}
-.fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-body-shape{opacity:0;transform:translateY(8%) scale(.94,.44)}
-.fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-gloss{opacity:0}
-.fm-bot-face[data-shape="outline"][data-liquid-pool="on"] .fm-bot-eye-solid{opacity:0}
-.fm-bot-facedraw{border-radius:32%;transform-origin:50% 60%;animation:fm-facedraw 4.2s ease-in-out infinite}
-@keyframes fm-facedraw{0%,100%{transform:scale(1,1)}45%{transform:scale(1.01,.985)}70%{transform:scale(.995,1.012)}}
 /* 头部小脸（联动按钮中间的长圆角框） */
 .fm-bot-face[data-variant="header-bar"]{width:56px;height:28px;overflow:visible}
-.fm-bot-face[data-variant="header-bar"] .fm-bot-body-shape{fill:var(--fm-face-color,var(--fm-hbtn-accent,var(--fm-accent)))}
-.fm-bot-face[data-variant="header-bar"][data-shape="outline"] .fm-bot-body-shape{fill:none;stroke:var(--fm-face-color,var(--fm-hbtn-accent,var(--fm-accent)));stroke-width:5.2}
-.fm-bot-face[data-variant="header-bar"] .fm-bot-gloss{opacity:.35;transition:opacity .3s ease}
-.fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:var(--fm-hbtn-accent,var(--fm-accent))}
-.fm-root[data-theme="dark"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:#fff}
 .fm-hbtn[data-botcolor] .fm-bot-face[data-variant="header-bar"]{--fm-face-color:initial}
-.fm-hbtn[data-botcolor] .fm-bot-face[data-variant="header-bar"] .fm-bot-body-shape{fill:var(--fm-face-color,var(--fm-hbtn-accent))}
 .fm-hbtn[data-botcolor="blue"]{--fm-face-color:#5574f2}
 .fm-hbtn[data-botcolor="violet"]{--fm-face-color:#806ef0}
 .fm-hbtn[data-botcolor="teal"]{--fm-face-color:#19a394}
@@ -4696,12 +5295,6 @@ function translateWith(dict, key, params) {
 .fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="lime"]{--fm-face-color:#9bd26a}
 .fm-root[data-theme="dark"] .fm-hbtn[data-botcolor="plum"]{--fm-face-color:#c68cf0}
 .fm-hbtn[data-botcolor] .fm-hbtn-dot,.fm-status-preview-pill[data-botcolor] .fm-hbtn-dot{background:var(--fm-face-color,var(--dsw-alias-state-business-primary,#4f6bed))}
-.fm-bot-face[data-variant="header-bar"][data-liquid="on"] .fm-bot-body-shape{opacity:0;transform-box:fill-box;transform-origin:center bottom;animation:fm-hdr-body-melt .72s cubic-bezier(.3,.8,.3,1) both}
-.fm-bot-face[data-variant="header-bar"][data-liquid="on"] .fm-bot-gloss{opacity:0;animation:fm-hdr-gloss-melt .45s ease both}
-@keyframes fm-hdr-body-melt{0%{opacity:1;transform:scale(1,1) translateY(0)}45%{opacity:.72;transform:scale(1.02,.76) translateY(10px)}100%{opacity:0;transform:scale(.94,.42) translateY(24px)}}
-@keyframes fm-hdr-gloss-melt{0%{opacity:.35}100%{opacity:0}}
-.fm-bot-face[data-bot-anim="off"][data-variant="header-bar"][data-liquid="on"] .fm-bot-body-shape,
-.fm-bot-face[data-bot-anim="off"][data-variant="header-bar"][data-liquid="on"] .fm-bot-gloss{animation:none;opacity:0}
 .fm-bot-face[data-variant="header-bar"][data-state="success"]{animation:fm-hdr-bounce 1.5s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
 @keyframes fm-hdr-bounce{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-3px) scale(1.05,.96)}60%{transform:translateY(0) scale(.98,1.04)}100%{transform:translateY(0) scale(1)}}
 
@@ -4720,14 +5313,12 @@ function translateWith(dict, key, params) {
 @keyframes fm-hbtn-wave-spin-rev{from{rotate:0deg}to{rotate:-360deg}}
 .fm-hbtn[data-liquid-fill="true"]{color:#fff;border-color:transparent}
 .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-label,.fm-hbtn[data-liquid-fill="true"] .fm-hbtn-chevron{color:#fff}
-.fm-hbtn[data-liquid-fill="true"] .fm-bot-face[data-variant="header-bar"] .fm-bot-eye-solid{fill:#fff}
 .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-dot{opacity:0;transform:scale(.4);transition:opacity .3s ease,transform .3s ease}
 
 /* 状态联动预览 pill：文字常显，小脸跳出时中间槽位动态拉长，跳走后收回 */
 .fm-status-preview-pill{position:relative;overflow:visible;isolation:isolate}
 .fm-status-preview-pill>*{position:relative;z-index:1}
 .fm-status-preview-pill .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
-.fm-status-preview-pill .fm-bot-face[data-variant="header-bar"] .fm-bot-body-shape{fill:var(--fm-face-color,var(--fm-accent))}
 .fm-status-demo-face .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
 
 /* 小脸定制预览台：底部三枚小脸可点击临时切换表情，3.2 秒后自动回落 */
@@ -4747,25 +5338,15 @@ function translateWith(dict, key, params) {
 .fm-root[data-motion="reduced"] .fm-status-demo-face{display:none}
 .fm-root[data-motion="reduced"] .fm-hbtn-face.is-in,.fm-root[data-motion="reduced"] .fm-hbtn-face.is-exit{animation:none!important}
 .fm-root[data-motion="reduced"] .fm-hbtn-face-slot,.fm-root[data-motion="reduced"] .fm-hbtn-label-text{transition:none!important}
-.fm-root[data-motion="reduced"] .fm-bot-liquid-flow,.fm-root[data-motion="reduced"] .fm-bot-facedraw{animation:none!important}
-.fm-root[data-motion="reduced"] .fm-bot-liquid-wrap{transition:none!important}
-.fm-root[data-motion="reduced"] .fm-bot-face[data-liquid-pool="on"]:not([data-variant="header-bar"]) .fm-bot-body-shape{transform:none}
 .fm-root[data-motion="reduced"] .fm-hbtn-liquid{display:none!important}
-.fm-root[data-motion-cards="off"] .fm-hbtn-wave,.fm-root[data-motion-cards="off"] .fm-bot-liquid-flow,.fm-root[data-motion-cards="off"] .fm-bot-liquid-wrap{animation:none!important}
+.fm-root[data-motion-cards="off"] .fm-hbtn-wave{animation:none!important}
 .fm-root[data-motion-cards="off"] .fm-hbtn-wave{translate:-50% -50%;scale:1.24;rotate:0deg}
-.fm-root[data-motion-cards="off"] .fm-bot-liquid-wrap{transition:none!important}
 
 /* 设置页：小脸定制独占整栏，内部控件双列铺开 */
 .fm-bot-studio-card{margin-bottom:12px}
 .fm-bot-studio{grid-template-columns:minmax(220px,250px) minmax(0,1fr);gap:18px}
 .fm-bot-stage{gap:12px;min-height:268px;padding:20px 16px 18px}
 .fm-bot-stage-info{gap:11px}
-.fm-bot-stage-liquid{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:260px;padding:8px 10px;border-radius:12px;
-  border:1px solid var(--fm-accent-line);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 72%,var(--fm-accent-soft))}
-.fm-bot-stage-liquid-info{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left}
-.fm-bot-stage-liquid-label{font-size:11.5px;font-weight:700;color:var(--dsw-alias-label-primary,#1f2328)}
-.fm-bot-stage-liquid-hint{font-size:10.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8b949e)}
-.fm-bot-stage-liquid .fm-switch{flex:none}
 
 /* 记忆维护卡片的状态徽章与迁移提示 */
 .fm-tidy-badge[data-on="true"]{background:var(--fm-fresh-soft);color:#237a58;border-color:rgba(47,157,120,.28)}
@@ -4789,10 +5370,6 @@ function translateWith(dict, key, params) {
 /* 状态联动常态更紧凑：默认只是文字按钮，小脸出现时才拉长 */
 .fm-hbtn[data-display="status"][data-face-on="false"]{padding:0 8px;gap:6px}
 /* Grok Bot 式扁平实心身体 + 实心白眼睛；线稿仍保持描边 + 同色眼睛 */
-.fm-bot-face .fm-bot-eye-solid{fill:#fff}
-.fm-bot-face[data-shape="outline"] .fm-bot-eye-solid{fill:currentColor}
-.fm-bot-face[data-finish="flat"] .fm-bot-gloss{display:none}
-.fm-bot-face[data-finish="soft"] .fm-bot-gloss{fill:rgba(255,255,255,.13)}
 /* 动画小脸上的 filter 会在每帧重新栅格化，改为纯色块 + 界面自身阴影 */
 .fm-bot-face[data-botcolor="obsidian"],.fm-root[data-theme="dark"] .fm-bot-face[data-botcolor="obsidian"]{filter:none}
 .fm-bot-stage-face .fm-bot-face{filter:none}
@@ -4840,6 +5417,9 @@ function translateWith(dict, key, params) {
 .fm-inject-meter-seg.is-empty{background:transparent}
 .fm-inject-legend{display:flex;flex-wrap:wrap;gap:5px 10px;font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-inject-legend-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.fm-inject-legend-item.is-fixed{opacity:.82}
+.fm-inject-legend-tag{display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:999px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-tertiary,#8b949e);font-size:9.5px;line-height:1}
+.fm-inject-fixed-note{font-size:10.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8b949e);font-variant-numeric:tabular-nums}
 .fm-inject-legend-dot{width:7px;height:7px;border-radius:2px;flex:none}
 .fm-inject-legend-item.is-cut{color:var(--dsw-alias-state-warning-primary,#b26a00);font-weight:600}
 .fm-inject-pre-wrap{position:relative}
@@ -4850,6 +5430,49 @@ function translateWith(dict, key, params) {
 .fm-inject-expand:hover{background:var(--fm-accent-soft)}
 .fm-inject-expand svg{transition:transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
 .fm-inject-expand[data-open="true"] svg{transform:rotate(180deg)}
+/* === 小脸气泡与工作室布局打磨 === */
+/* 给总览英雄卡的圆脸气泡预留头顶空间，气泡不再压住卡片上边框 */
+.fm-hero{padding-top:36px}
+.fm-root[data-density="compact"] .fm-hero{padding-top:36px}
+/* 小脸定制：左侧预览卡按内容高度收缩并在桌面端随滚动吸附，避免整列被拉成大片空白 */
+@media (min-width:981px){
+  .fm-bot-studio{align-items:start}
+  .fm-bot-stage{position:sticky;top:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .fm-bot-bubble{animation:none!important;transition:none!important}
+}
+.fm-root[data-motion="reduced"] .fm-bot-bubble{animation:none!important;transition:none!important}
+/* === 设置页整块布局与检索增强（RAG）=== */
+.fm-settings-stack{display:flex;flex-direction:column;gap:12px;margin-bottom:12px}
+.fm-settings-stack>.fm-card{margin-bottom:0}
+.fm-retrieval-card .fm-card-head{margin-bottom:10px}
+.fm-retrieval-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin-top:8px}
+.fm-retrieval-group{min-width:0;padding:12px 13px;border-radius:13px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:linear-gradient(160deg,var(--dsw-alias-bg-layer-1,#fff),color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 52%,var(--dsw-alias-bg-layer-1,#fff)))}
+.fm-retrieval-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fm-retrieval-group-title{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;font-weight:650;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-retrieval-group-title .fm-icon{color:var(--fm-accent);flex:none}
+.fm-retrieval-desc{margin:6px 0 2px;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-retrieval-note{margin:2px 0 4px;padding:7px 9px;border-radius:9px;background:var(--fm-accent-soft,rgba(85,116,242,.08));color:var(--dsw-alias-label-secondary,#57606a);font-size:11.5px;line-height:1.55}
+.fm-retrieval-group .fm-set-row{padding:9px 0}
+.fm-retrieval-control{display:flex;flex-direction:column;gap:7px;min-width:0}
+.fm-retrieval-model-row{display:flex;align-items:center;gap:7px;min-width:0}
+.fm-retrieval-model-row .fm-retrieval-input{flex:1 1 auto;min-width:0;width:100%}
+.fm-retrieval-fetch{flex:none;min-height:31px;height:31px;padding:0 10px;font-size:11.5px;white-space:nowrap}
+.fm-retrieval-extra{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;min-width:0}
+.fm-retrieval-link,.fm-retrieval-link-btn{display:inline-flex;align-items:center;gap:3px;border:0;padding:0;background:transparent;color:var(--fm-accent);font:inherit;font-size:11px;font-weight:600;line-height:1.4;text-decoration:none;cursor:pointer;white-space:nowrap}
+.fm-retrieval-link:hover,.fm-retrieval-link-btn:hover{text-decoration:underline}
+.fm-retrieval-link-btn:disabled{opacity:.5;cursor:not-allowed}
+.fm-retrieval-picked{display:flex;align-items:center;gap:8px;min-width:0}
+.fm-retrieval-picked-label{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
+.fm-retrieval-select{position:relative;display:flex;flex:1 1 auto;min-width:0}
+.fm-retrieval-select .fm-select-wrap{display:flex;width:100%;min-width:0}
+.fm-retrieval-select .fm-select{width:100%;max-width:none;min-width:0;height:30px;font-size:11.5px}
+.fm-retrieval-select .fm-select-menu{width:100%;max-width:100%;max-height:220px;overflow:auto}
+.fm-retrieval-fetch-msg{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-retrieval-fetch-msg.is-error{color:var(--dsw-alias-state-error-primary,#cf222e)}
+@media (max-width:980px){.fm-retrieval-groups{grid-template-columns:minmax(0,1fr)}}
+
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -6980,6 +7603,31 @@ function translateWith(dict, key, params) {
       const [stageState, setStageState] = useState('idle')
       const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
+      const [bubbleModels, setBubbleModels] = useState({ providers: [], current: null, available: false, loading: true })
+      const [retrievalModels, setRetrievalModels] = useState({
+        embedding: { loading: false, ok: true, models: [], message: '' },
+        rerank: { loading: false, ok: true, models: [], message: '' },
+      })
+      useEffect(() => {
+        if (!globalMode) return undefined
+        let cancelled = false
+        if (typeof request !== 'function' || typeof API !== 'string') {
+          setBubbleModels({ providers: [], current: null, available: false, loading: false })
+          return undefined
+        }
+        request(`${API}/bubble-models`, 8000).then((data) => {
+          if (cancelled) return
+          setBubbleModels({
+            providers: Array.isArray(data?.providers) ? data.providers : [],
+            current: data?.current && typeof data.current === 'object' ? data.current : null,
+            available: data?.available === true,
+            loading: false,
+          })
+        }).catch(() => {
+          if (!cancelled) setBubbleModels({ providers: [], current: null, available: false, loading: false })
+        })
+        return () => { cancelled = true }
+      }, [globalMode])
       useEffect(() => {
         setActiveSection(globalMode ? 'fm-set-bot' : 'fm-set-project')
       }, [globalMode, props.workspace])
@@ -7081,10 +7729,10 @@ function translateWith(dict, key, params) {
         }),
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
-      const botPrefs = globalUi.bot
+      const botPrefs = { ...botFaceDefaultPrefs(), ...(globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : {}) }
       const globalBotColor = typeof botPrefs?.color === 'string' && botPrefs.color !== '' ? botPrefs.color : 'auto'
       const setBotPrefs = (patch) => {
-        updateGlobalUi({ bot: { ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
+        updateGlobalUi({ bot: { ...botFaceDefaultPrefs(), ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
       }
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
@@ -7105,6 +7753,7 @@ function translateWith(dict, key, params) {
         ['follow', 'settings.botFollow', 'settings.botFollowHint'],
         ['react', 'settings.botReact', 'settings.botReactHint'],
         ['animate', 'settings.botAnimate', 'settings.botAnimateHint'],
+        ['detail', 'settings.botDetail', 'settings.botDetailHint'],
         ['poke', 'settings.botPoke', 'settings.botPokeHint'],
         ['nap', 'settings.botNap', 'settings.botNapHint'],
       ]
@@ -7112,6 +7761,38 @@ function translateWith(dict, key, params) {
         ['inHero', 'settings.botInHero'],
         ['inWatermark', 'settings.botInWatermark'],
         ['inEmpty', 'settings.botInEmpty'],
+      ]
+      const botMoodOptions = [
+        ['warm', 'settings.botMoodWarm'],
+        ['gentle', 'settings.botMoodGentle'],
+        ['lively', 'settings.botMoodLively'],
+        ['cool', 'settings.botMoodCool'],
+        ['aloof', 'settings.botMoodAloof'],
+        ['silent', 'settings.botMoodSilent'],
+      ]
+      const bubbleOn = botPrefs.bubble !== false
+      const bubbleMoodValue = botFaceNormalizeMood(botPrefs.bubbleMood)
+      const bubbleModelValue = botFaceNormalizeBubbleModel(botPrefs.bubbleModel)
+      const bubbleModelProviders = Array.isArray(bubbleModels.providers) ? bubbleModels.providers : []
+      const bubbleModelListed = bubbleModelValue === 'follow' || bubbleModelValue === 'preset' || bubbleModelProviders.some((provider) => Array.isArray(provider?.models) && provider.models.some((model) => `${provider.id}|${model.id}` === bubbleModelValue))
+      const bubbleModelCurrent = bubbleModels.current && bubbleModels.current.provider && bubbleModels.current.model
+        ? `${bubbleModels.current.provider} / ${bubbleModels.current.model}`
+        : ''
+      const bubbleModelStatus = bubbleModelValue === 'preset'
+        ? t('settings.botBubbleModelPresetStatus')
+        : (bubbleModels.loading
+          ? t('settings.botBubbleModelLoading')
+          : (bubbleModels.available || bubbleModelProviders.length > 0
+            ? (bubbleModelCurrent !== '' ? t('settings.botBubbleModelCurrent', { model: bubbleModelCurrent }) : t('settings.botBubbleModelReady'))
+            : t('settings.botBubbleModelUnavailable')))
+      const bubbleModelOptions = [
+        ['preset', t('settings.botBubbleModelPreset')],
+        ['follow', t('settings.botBubbleModelFollow')],
+        ...bubbleModelProviders.flatMap((provider) => (Array.isArray(provider?.models) ? provider.models : []).map((model) => [
+          `${provider.id}|${model.id}`,
+          `${model.name || model.id} · ${provider.name || provider.id}`,
+        ])),
+        ...(!bubbleModelListed ? [[bubbleModelValue, bubbleModelValue]] : []),
       ]
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
@@ -7135,8 +7816,8 @@ function translateWith(dict, key, params) {
         ['motionLoading', 'settings.motionLoading'],
         ['motionToast', 'settings.motionToast'],
       ]
-      const budget = Number.isFinite(status.maxInjectChars) ? status.maxInjectChars : 600
-      const budgetPresets = [400, 600, 800, 1200, 2000]
+      const budget = Number.isFinite(status.maxInjectChars) ? status.maxInjectChars : 1000
+      const budgetPresets = [400, 800, 1000, 1500, 2000]
       const projectMemoryLimit = Number.isFinite(projectSettings.memoryLimitChars) ? projectSettings.memoryLimitChars : 0
       const memoryLimitPresets = [0, 4000, 8000, 16000]
       const scenePresets = [
@@ -7790,6 +8471,7 @@ function translateWith(dict, key, params) {
                       variant: 'header-bar',
                       follow: false,
                       appearance: { animate: false, color: globalBotColor },
+                      bubble: false,
                     }),
                   )
                   : null,
@@ -7943,6 +8625,56 @@ function translateWith(dict, key, params) {
                   ),
                   true,
                 ),
+                botField('settings.botBubble', 'settings.botBubbleHint',
+                  h('div', { className: 'fm-bot-bubble-switch' },
+                    h('button', {
+                      type: 'button',
+                      role: 'switch',
+                      className: 'fm-switch',
+                      'aria-checked': bubbleOn ? 'true' : 'false',
+                      'aria-label': t('settings.botBubble'),
+                      onClick: () => setBotPrefs({ bubble: !bubbleOn }),
+                    }),
+                    h('span', { className: 'fm-bot-bubble-state' }, t(bubbleOn ? 'settings.botBubbleOn' : 'settings.botBubbleOff')),
+                  ),
+                  true,
+                ),
+                botField('settings.botBubbleMood', 'settings.botBubbleMoodHint',
+                  h('div', {
+                    className: 'fm-bot-mood-grid',
+                    role: 'radiogroup',
+                    'aria-label': t('settings.botBubbleMood'),
+                    'data-disabled': bubbleOn ? 'false' : 'true',
+                  },
+                  ...botMoodOptions.map(([value, labelKey]) => h('button', {
+                    key: `mood-${value}`,
+                    type: 'button',
+                    role: 'radio',
+                    className: 'fm-bot-mood',
+                    'aria-checked': bubbleMoodValue === value ? 'true' : 'false',
+                    'aria-label': t(labelKey),
+                    disabled: !bubbleOn || undefined,
+                    onClick: () => { if (bubbleMoodValue !== value) setBotPrefs({ bubbleMood: value }) },
+                  },
+                  h('span', { className: 'fm-bot-mood-dot', 'data-mood': value, 'aria-hidden': 'true' }),
+                  h('span', null, t(labelKey)),
+                  )),
+                  ),
+                  true,
+                ),
+                botField('settings.botBubbleModel', 'settings.botBubbleModelHint',
+                  h('div', { className: 'fm-bot-model-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-model',
+                      label: t('settings.botBubbleModel'),
+                      value: bubbleModelValue,
+                      options: bubbleModelOptions,
+                      onChange: (next) => setBotPrefs({ bubbleModel: botFaceNormalizeBubbleModel(next) }),
+                    }),
+                    h('span', { className: 'fm-bot-model-status', 'data-ok': bubbleModelValue === 'preset' ? 'true' : (bubbleModels.available ? 'true' : 'false') }, bubbleModelStatus),
+                  ),
+                  true,
+                ),
               ),
             ),
           )
@@ -7995,15 +8727,16 @@ function translateWith(dict, key, params) {
             ),
           )
         : null
-      // 全局项目清单已在「元记忆总览」完整展示，设置页不再重复放一份项目网格。
-      // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
-      const globalHabitsSection = globalMode
-        ? h('div', { className: 'fm-set-subsection', id: 'fm-set-habits', key: 'globalHabits' },
-            h('div', { className: 'fm-set-group fm-set-group-row' },
-              h('span', { className: 'fm-set-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.habits')),
+      // 全局用户习惯独立成整块卡片；插件基础、检索增强与习惯分成各自完整、可继续扩展的区块。
+      const globalHabitsCard = globalMode
+        ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits')),
+                h('p', { className: 'fm-card-sub' }, t('settings.habitsHint')),
+              ),
               h('span', { className: 'fm-badge' }, habitState),
             ),
-            h('div', { className: 'fm-set-group-hint' }, t('settings.habitsHint')),
             toggleRow('autoHabits', t('settings.autoHabits'), t('settings.autoHabitsHint'),
               on(status.autoHabits),
               (value) => saveSettings({ autoHabits: value }),
@@ -8015,8 +8748,68 @@ function translateWith(dict, key, params) {
             h(HabitsManager, { t, scope: 'global', onChanged: props.onHabitsChanged }),
           )
         : null
-      const embeddingMode = ['auto', 'ollama', 'openai', 'off'].includes(status.embeddingMode) ? status.embeddingMode : 'auto'
+      const rawEmbeddingMode = ['local', 'openai', 'off', 'auto', 'ollama'].includes(status.embeddingMode) ? status.embeddingMode : 'local'
+      const embeddingMode = rawEmbeddingMode === 'auto' || rawEmbeddingMode === 'ollama' ? 'local' : rawEmbeddingMode
       const rerankMode = ['off', 'openai', 'dashscope'].includes(status.rerankMode) ? status.rerankMode : 'off'
+      const retrievalLinks = {
+        embedDocs: 'https://help.aliyun.com/zh/model-studio/embedding-interfaces-compatible-with-openai',
+        apiKeyDocs: 'https://help.aliyun.com/zh/model-studio/get-api-key',
+        rerankDocs: 'https://help.aliyun.com/zh/model-studio/text-rerank-api',
+        qwenEmbedUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        qwenRerankUrl: 'https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank',
+      }
+      const readDomInput = (id) => {
+        try {
+          const el = typeof document !== 'undefined' ? document.getElementById(id) : null
+          return el && typeof el.value === 'string' ? el.value.trim() : ''
+        } catch { return '' }
+      }
+      const fillOfficialUrl = (key, inputId, value) => {
+        if (busy) return
+        try {
+          const el = typeof document !== 'undefined' ? document.getElementById(inputId) : null
+          if (el) el.value = value
+        } catch { /* DOM 不可用时仍保存配置 */ }
+        saveSettings({ [key]: value })
+      }
+      const fetchRetrievalModels = async (target) => {
+        if (typeof request !== 'function' || typeof API !== 'string') return
+        const state = retrievalModels[target]
+        if (state?.loading) return
+        const source = target === 'rerank' ? rerankMode : embeddingMode
+        const baseId = target === 'rerank'
+          ? 'fm-retrieval-rerank-base'
+          : (embeddingMode === 'local' ? 'fm-retrieval-ollama-url' : (embeddingMode === 'openai' ? 'fm-retrieval-embedding-base' : ''))
+        const keyId = target === 'rerank' ? 'fm-retrieval-rerank-key' : 'fm-retrieval-embedding-key'
+        setRetrievalModels((prev) => ({ ...prev, [target]: { loading: true, ok: true, models: [], message: '' } }))
+        try {
+          const data = await request(`${API}/retrieval-models`, 12000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              target,
+              source,
+              baseUrl: baseId === '' ? '' : readDomInput(baseId),
+              apiKey: keyId === '' ? '' : readDomInput(keyId),
+            }),
+          })
+          const models = Array.isArray(data?.models) ? data.models.filter((name) => typeof name === 'string' && name.trim() !== '') : []
+          setRetrievalModels((prev) => ({
+            ...prev,
+            [target]: {
+              loading: false,
+              ok: data?.ok !== false,
+              models,
+              message: typeof data?.message === 'string' ? data.message : (data?.ok === false ? t('error.network') : ''),
+            },
+          }))
+        } catch (error) {
+          setRetrievalModels((prev) => ({
+            ...prev,
+            [target]: { loading: false, ok: false, models: [], message: error?.message || t('error.network') },
+          }))
+        }
+      }
       const fieldSettingRow = (key, label, hint, control) => h('div', { className: 'fm-set-row fm-set-row-col fm-set-field-row', key },
         h('div', { className: 'fm-set-info' },
           h('div', { className: 'fm-set-label' }, label),
@@ -8024,98 +8817,218 @@ function translateWith(dict, key, params) {
         ),
         control,
       )
-      const textSettingRow = (key, label, hint, value, placeholder, type = 'text') => fieldSettingRow(key, label, hint, h('input', {
-        key: `${key}-${value ?? ''}`,
-        type,
-        className: 'fm-input fm-retrieval-input',
-        defaultValue: typeof value === 'string' ? value : '',
-        placeholder: placeholder || '',
-        disabled: busy,
-        'aria-label': label,
-        onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
-        onBlur: (event) => {
-          if (busy) return
-          const next = String(event?.target?.value ?? '').trim()
-          if (next !== (value ?? '')) saveSettings({ [key]: next })
-        },
-      }))
-      const secretSettingRow = (key, isSet, label, hint, placeholder) => fieldSettingRow(key, label, hint, h('input', {
-        key: `${key}-${isSet ? 'set' : 'empty'}`,
-        type: 'password',
-        autoComplete: 'off',
-        className: 'fm-input fm-retrieval-input',
-        defaultValue: '',
-        placeholder: isSet ? t('settings.keySaved') : placeholder,
-        disabled: busy,
-        'aria-label': label,
-        onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
-        onBlur: (event) => {
-          if (busy) return
-          const next = String(event?.target?.value ?? '').trim()
-          if (next !== '') saveSettings({ [key]: next })
-        },
-      }))
-      const retrievalSection = h('div', { className: 'fm-set-subsection', id: 'fm-set-retrieval', key: 'retrieval' },
-        h('div', { className: 'fm-set-group fm-set-group-row' },
-          h('span', { className: 'fm-set-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.retrieval')),
-          h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.retrievalOff') : t('settings.retrievalHybrid')),
-        ),
-        h('div', { className: 'fm-set-group-hint' }, t('settings.retrievalHint')),
-        h('div', { className: 'fm-set-row fm-set-row-col', key: 'embeddingMode' },
-          h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('settings.embeddingMode')),
-            h('div', { className: 'fm-set-hint' }, t('settings.embeddingModeHint')),
+      const textSettingRow = (key, label, hint, value, placeholder, type = 'text', extra = null, inputId = '') => {
+        const input = h('input', {
+          id: inputId || undefined,
+          key: `${key}-${value ?? ''}`,
+          type,
+          className: 'fm-input fm-retrieval-input',
+          defaultValue: typeof value === 'string' ? value : '',
+          placeholder: placeholder || '',
+          disabled: busy,
+          'aria-label': label,
+          onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+          onBlur: (event) => {
+            if (busy) return
+            const next = String(event?.target?.value ?? '').trim()
+            if (next !== (value ?? '')) saveSettings({ [key]: next })
+          },
+        })
+        return fieldSettingRow(key, label, hint, extra
+          ? h('div', { className: 'fm-retrieval-control' }, input, h('div', { className: 'fm-retrieval-extra' }, ...(Array.isArray(extra) ? extra : [extra])))
+          : input)
+      }
+      const secretSettingRow = (key, isSet, label, hint, placeholder, extra = null, inputId = '') => {
+        const input = h('input', {
+          id: inputId || undefined,
+          key: `${key}-${isSet ? 'set' : 'empty'}`,
+          type: 'password',
+          autoComplete: 'off',
+          className: 'fm-input fm-retrieval-input',
+          defaultValue: '',
+          placeholder: isSet ? t('settings.keySaved') : placeholder,
+          disabled: busy,
+          'aria-label': label,
+          onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+          onBlur: (event) => {
+            if (busy) return
+            const next = String(event?.target?.value ?? '').trim()
+            if (next !== '') saveSettings({ [key]: next })
+          },
+        })
+        return fieldSettingRow(key, label, hint, extra
+          ? h('div', { className: 'fm-retrieval-control' }, input, h('div', { className: 'fm-retrieval-extra' }, ...(Array.isArray(extra) ? extra : [extra])))
+          : input)
+      }
+      const modelSettingRow = (target, key, label, hint, value, placeholder) => {
+        const state = retrievalModels[target] ?? { loading: false, ok: true, models: [], message: '' }
+        const current = typeof value === 'string' ? value : ''
+        const models = Array.isArray(state.models) ? state.models : []
+        const modelOptions = [
+          ['', t('settings.retrievalPickPlaceholder')],
+          ...models.map((name) => [name, name]),
+          ...(current !== '' && !models.includes(current) ? [[current, current]] : []),
+        ]
+        return fieldSettingRow(key, label, hint, h('div', { className: 'fm-retrieval-control' },
+          h('div', { className: 'fm-retrieval-model-row' },
+            h('input', {
+              id: `fm-retrieval-${target}-model`,
+              key: `${key}-${value ?? ''}`,
+              type: 'text',
+              className: 'fm-input fm-retrieval-input',
+              defaultValue: current,
+              placeholder: placeholder || '',
+              disabled: busy,
+              'aria-label': label,
+              onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+              onBlur: (event) => {
+                if (busy) return
+                const next = String(event?.target?.value ?? '').trim()
+                if (next !== current) saveSettings({ [key]: next })
+              },
+            }),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost fm-retrieval-fetch',
+              disabled: state.loading === true,
+              onMouseDown: (event) => { event?.preventDefault?.() }, // 保留输入框焦点，避免失焦保存阻塞点击
+              onClick: () => { void fetchRetrievalModels(target) },
+            }, state.loading === true ? t('settings.retrievalFetching') : t('settings.retrievalFetchModels')),
           ),
-          h(SettingSegmented, {
-            label: t('settings.embeddingMode'),
-            value: embeddingMode,
-            options: [
-              { value: 'auto', label: t('settings.embeddingAuto') },
-              { value: 'ollama', label: t('settings.embeddingOllama') },
-              { value: 'openai', label: t('settings.embeddingOpenai') },
-              { value: 'off', label: t('settings.embeddingOff') },
-            ],
-            onChange: (value) => { if (!busy && embeddingMode !== value) saveSettings({ embeddingMode: value }) },
-          }),
-        ),
-        embeddingMode === 'auto' || embeddingMode === 'ollama'
-          ? textSettingRow('ollamaUrl', t('settings.ollamaUrl'), t('settings.ollamaUrlHint'), status.ollamaUrl ?? 'http://127.0.0.1:11434', 'http://127.0.0.1:11434', 'url')
-          : null,
-        embeddingMode === 'openai'
-          ? textSettingRow('embeddingBaseUrl', t('settings.embeddingBaseUrl'), t('settings.embeddingBaseUrlHint'), status.embeddingBaseUrl ?? '', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'url')
-          : null,
-        embeddingMode !== 'off'
-          ? textSettingRow('embeddingModel', t('settings.embeddingModel'), t('settings.embeddingModelHint'), status.embeddingModel ?? '', embeddingMode === 'openai' ? 'text-embedding-v4' : t('settings.modelAutoPlaceholder'))
-          : null,
-        embeddingMode === 'openai'
-          ? secretSettingRow('embeddingApiKey', status.embeddingApiKeySet === true, t('settings.embeddingApiKey'), t('settings.retrievalKeyHint'), 'sk-...')
-          : null,
-        h('div', { className: 'fm-set-row fm-set-row-col', key: 'rerankMode' },
-          h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('settings.rerankMode')),
-            h('div', { className: 'fm-set-hint' }, t('settings.rerankModeHint')),
+          models.length > 0
+            ? h('div', { className: 'fm-retrieval-picked' },
+                h('span', { className: 'fm-retrieval-picked-label' }, `${t('settings.retrievalPickModel')} · ${models.length}`),
+                h('div', { className: 'fm-retrieval-select' },
+                  h(SelectMenu, {
+                    id: `retrieval-${target}-model-picker`,
+                    label: t('settings.retrievalPickModel'),
+                    value: current,
+                    options: modelOptions,
+                    onChange: (next) => { if (!busy && typeof next === 'string' && next !== '' && next !== current) saveSettings({ [key]: next }) },
+                  }),
+                ),
+              )
+            : null,
+          state.message !== ''
+            ? h('div', { className: `fm-retrieval-fetch-msg${state.ok === false ? ' is-error' : ''}`, 'aria-live': 'polite' }, state.message)
+            : null,
+        ))
+      }
+      const externalLink = (href, label, key) => h('a', {
+        key,
+        className: 'fm-retrieval-link',
+        href,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      }, label)
+      const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval' },
+        h('div', { className: 'fm-card-head' },
+          h('div', null,
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.retrieval')),
+            h('p', { className: 'fm-card-sub' }, t('settings.retrievalHint')),
           ),
-          h(SettingSegmented, {
-            label: t('settings.rerankMode'),
-            value: rerankMode,
-            options: [
-              { value: 'off', label: t('settings.embeddingOff') },
-              { value: 'openai', label: t('settings.rerankOpenai') },
-              { value: 'dashscope', label: t('settings.rerankDashscope') },
-            ],
-            onChange: (value) => { if (!busy && rerankMode !== value) saveSettings({ rerankMode: value }) },
-          }),
         ),
-        rerankMode !== 'off'
-          ? textSettingRow('rerankBaseUrl', t('settings.rerankBaseUrl'), t('settings.rerankBaseUrlHint'), status.rerankBaseUrl ?? '', rerankMode === 'dashscope' ? 'https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank' : 'http://127.0.0.1:8012/v1/rerank', 'url')
-          : null,
-        rerankMode !== 'off'
-          ? textSettingRow('rerankModel', t('settings.rerankModel'), t('settings.rerankModelHint'), status.rerankModel ?? '', rerankMode === 'dashscope' ? 'qwen3-rerank' : 'Qwen3-Reranker-0.6B')
-          : null,
-        rerankMode !== 'off'
-          ? secretSettingRow('rerankApiKey', status.rerankApiKeySet === true, t('settings.rerankApiKey'), t('settings.retrievalKeyHint'), rerankMode === 'dashscope' ? 'sk-...' : t('settings.keyOptionalPlaceholder'))
-          : null,
-        h('div', { className: 'fm-setting-msg' }, t('settings.retrievalKeyHint')),
+        h('div', { className: 'fm-retrieval-groups' },
+          h('section', { className: 'fm-retrieval-group', key: 'embedding' },
+            h('div', { className: 'fm-retrieval-group-head' },
+              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.embeddingTitle')),
+              h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.embeddingOff') : t('settings.retrievalHybrid')),
+            ),
+            h('p', { className: 'fm-retrieval-desc' }, t('settings.embeddingDesc')),
+            h('div', { className: 'fm-set-row fm-set-row-col', key: 'embeddingMode' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.embeddingMode')),
+                h('div', { className: 'fm-set-hint' }, t('settings.embeddingModeHint')),
+              ),
+              h(SettingSegmented, {
+                label: t('settings.embeddingMode'),
+                value: embeddingMode,
+                options: [
+                  { value: 'local', label: t('settings.embeddingLocal') },
+                  { value: 'openai', label: t('settings.embeddingOpenai') },
+                  { value: 'off', label: t('settings.embeddingOff') },
+                ],
+                onChange: (value) => {
+                  if (busy || embeddingMode === value) return
+                  setRetrievalModels((prev) => ({ ...prev, embedding: { loading: false, ok: true, models: [], message: '' } }))
+                  saveSettings({ embeddingMode: value })
+                },
+              }),
+            ),
+            embeddingMode === 'local'
+              ? textSettingRow('ollamaUrl', t('settings.ollamaUrl'), t('settings.ollamaUrlHint'), status.ollamaUrl ?? 'http://127.0.0.1:11434', 'http://127.0.0.1:11434', 'url', null, 'fm-retrieval-ollama-url')
+              : null,
+            embeddingMode === 'openai'
+              ? textSettingRow('embeddingBaseUrl', t('settings.embeddingBaseUrl'), t('settings.embeddingBaseUrlHint'), status.embeddingBaseUrl ?? '', retrievalLinks.qwenEmbedUrl, 'url', [
+                  h('button', {
+                    key: 'fill-embed',
+                    type: 'button',
+                    className: 'fm-retrieval-link-btn',
+                    onMouseDown: (event) => { event?.preventDefault?.() },
+                    onClick: () => fillOfficialUrl('embeddingBaseUrl', 'fm-retrieval-embedding-base', retrievalLinks.qwenEmbedUrl),
+                  }, t('settings.retrievalFillQwen')),
+                  externalLink(retrievalLinks.embedDocs, t('settings.retrievalDocsEmbedding'), 'embed-docs'),
+                ], 'fm-retrieval-embedding-base')
+              : null,
+            embeddingMode !== 'off'
+              ? modelSettingRow('embedding', 'embeddingModel', t('settings.embeddingModel'), t('settings.embeddingModelHint'), status.embeddingModel ?? '', embeddingMode === 'openai' ? 'text-embedding-v4' : t('settings.modelAutoPlaceholder'))
+              : null,
+            embeddingMode === 'openai'
+              ? secretSettingRow('embeddingApiKey', status.embeddingApiKeySet === true, t('settings.embeddingApiKey'), t('settings.retrievalKeyHint'), 'sk-...', [externalLink(retrievalLinks.apiKeyDocs, t('settings.retrievalDocsApiKey'), 'embed-key-docs')], 'fm-retrieval-embedding-key')
+              : null,
+            embeddingMode === 'off'
+              ? h('p', { className: 'fm-retrieval-note' }, t('settings.retrievalOffDesc'))
+              : null,
+          ),
+          h('section', { className: 'fm-retrieval-group', key: 'rerank' },
+            h('div', { className: 'fm-retrieval-group-head' },
+              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'sliders', size: 13 }), t('settings.rerankTitle')),
+              h('span', { className: 'fm-badge' }, rerankMode === 'off' ? t('settings.embeddingOff') : (rerankMode === 'dashscope' ? t('settings.rerankDashscope') : t('settings.rerankOpenai'))),
+            ),
+            h('p', { className: 'fm-retrieval-desc' }, t('settings.rerankDesc')),
+            h('div', { className: 'fm-set-row fm-set-row-col', key: 'rerankMode' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.rerankMode')),
+                h('div', { className: 'fm-set-hint' }, t('settings.rerankModeHint')),
+              ),
+              h(SettingSegmented, {
+                label: t('settings.rerankMode'),
+                value: rerankMode,
+                options: [
+                  { value: 'off', label: t('settings.embeddingOff') },
+                  { value: 'dashscope', label: t('settings.rerankDashscope') },
+                  { value: 'openai', label: t('settings.rerankOpenai') },
+                ],
+                onChange: (value) => {
+                  if (busy || rerankMode === value) return
+                  setRetrievalModels((prev) => ({ ...prev, rerank: { loading: false, ok: true, models: [], message: '' } }))
+                  saveSettings({ rerankMode: value })
+                },
+              }),
+            ),
+            rerankMode === 'dashscope'
+              ? h('p', { className: 'fm-retrieval-note' }, t('settings.rerankDashscopeDesc'))
+              : (rerankMode === 'openai' ? h('p', { className: 'fm-retrieval-note' }, t('settings.rerankOpenaiDesc')) : null),
+            rerankMode !== 'off'
+              ? textSettingRow('rerankBaseUrl', t('settings.rerankBaseUrl'), t('settings.rerankBaseUrlHint'), status.rerankBaseUrl ?? '', rerankMode === 'dashscope' ? retrievalLinks.qwenRerankUrl : 'http://127.0.0.1:8012/v1/rerank', 'url', rerankMode === 'dashscope' ? [
+                  h('button', {
+                    key: 'fill-rerank',
+                    type: 'button',
+                    className: 'fm-retrieval-link-btn',
+                    onMouseDown: (event) => { event?.preventDefault?.() },
+                    onClick: () => fillOfficialUrl('rerankBaseUrl', 'fm-retrieval-rerank-base', retrievalLinks.qwenRerankUrl),
+                  }, t('settings.retrievalFillQwen')),
+                  externalLink(retrievalLinks.rerankDocs, t('settings.retrievalDocsRerank'), 'rerank-docs'),
+                ] : [externalLink(retrievalLinks.rerankDocs, t('settings.retrievalDocsRerank'), 'rerank-docs-compatible')], 'fm-retrieval-rerank-base')
+              : null,
+            rerankMode !== 'off'
+              ? modelSettingRow('rerank', 'rerankModel', t('settings.rerankModel'), t('settings.rerankModelHint'), status.rerankModel ?? '', rerankMode === 'dashscope' ? 'qwen3-rerank' : 'Qwen3-Reranker-0.6B')
+              : null,
+            rerankMode !== 'off'
+              ? secretSettingRow('rerankApiKey', status.rerankApiKeySet === true, t('settings.rerankApiKey'), t('settings.retrievalKeyHint'), rerankMode === 'dashscope' ? 'sk-...' : t('settings.keyOptionalPlaceholder'), [externalLink(retrievalLinks.apiKeyDocs, t('settings.retrievalDocsApiKey'), 'rerank-key-docs')], 'fm-retrieval-rerank-key')
+              : null,
+          ),
+        ),
       )
       const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
         h('div', { className: 'fm-card-head' },
@@ -8134,8 +9047,6 @@ function translateWith(dict, key, params) {
         ),
         budgetRow,
         subagentModeRow,
-        retrievalSection,
-        globalHabitsSection,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
       const scrollToSettingsSection = (id, event) => {
@@ -8167,6 +9078,7 @@ function translateWith(dict, key, params) {
             ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
             ['fm-set-language', 'globe', 'settings.language'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
+            ['fm-set-retrieval', 'flow', 'settings.retrieval'],
             ['fm-set-habits', 'flow', 'settings.habits'],
             ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
           ]).map(([id, icon, labelKey]) => h('button', {
@@ -8186,10 +9098,11 @@ function translateWith(dict, key, params) {
             ...([
               ['fm-set-project', 'book', 'settings.projectSettings'],
               ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
-              ['fm-set-plugin', 'shield', 'settings.plugin'],
               ['fm-set-language', 'globe', 'settings.language'],
               ['fm-set-appearance', 'sliders', 'settings.appearance'],
               ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+              ['fm-set-plugin', 'shield', 'settings.plugin'],
+              ['fm-set-retrieval', 'flow', 'settings.retrieval'],
             ]).map(([id, icon, labelKey]) => h('button', {
               key: id,
               type: 'button',
@@ -8201,10 +9114,10 @@ function translateWith(dict, key, params) {
           )
           : null)
       const settingsMain = globalMode
-        ? [globalAppearanceCard, languageCard]
-        : [projectSettingsCard, projectHabitsCard, pluginCard]
+        ? [globalAppearanceCard]
+        : [projectSettingsCard, projectHabitsCard]
       const settingsSide = globalMode
-        ? [pluginCard]
+        ? [languageCard]
         : [languageCard, appearanceCard, tidyCopyCard, projectCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
@@ -8230,9 +9143,13 @@ function translateWith(dict, key, params) {
               h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
               h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
             ),
+            h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, retrievalCard, globalHabitsCard),
             tidyCopyCard,
           ]
-          : h('div', { className: 'fm-settings-masonry' }, ...settingsMain, ...settingsSide),
+          : [
+            h('div', { className: 'fm-settings-masonry', key: 'projectMasonry' }, ...settingsMain, ...settingsSide),
+            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, pluginCard, retrievalCard),
+          ],
         settingsActions,
         starCard,
         supportCard,
@@ -9249,22 +10166,26 @@ function translateWith(dict, key, params) {
         const text = typeof data.text === 'string' ? data.text : ''
         const chars = Number.isFinite(data.chars) ? data.chars : text.length
         const budget = Number.isFinite(data.budget) ? data.budget : 0
+        const memoryUsed = Number.isFinite(data.memoryUsed) ? data.memoryUsed : chars
+        const instructionChars = Number.isFinite(data.instructionChars) ? data.instructionChars : Math.max(0, chars - memoryUsed)
         const entries = Number.isFinite(data.entries) ? data.entries : 0
-        const percent = budget > 0 ? Math.min(100, Math.round((chars / budget) * 100)) : 0
-        const meterWarn = data.truncated === true || (budget > 0 && chars >= budget)
-        const remaining = budget > 0 ? Math.max(0, budget - chars) : 0
-        return { chars, budget, entries, percent, meterWarn, remaining }
+        const percent = budget > 0 ? Math.min(100, Math.round((memoryUsed / budget) * 100)) : 0
+        const meterWarn = data.truncated === true || (budget > 0 && memoryUsed >= budget)
+        const remaining = budget > 0 ? Math.max(0, budget - memoryUsed) : 0
+        return { chars, memoryUsed, instructionChars, budget, entries, percent, meterWarn, remaining }
       })()
-      const partColors = { header: '#8b98ad', rules: '#5574f2', handoff: '#19a394', titles: '#d3932b', hygiene: '#dd5f88' }
+      const partColors = { header: '#8b98ad', rules: '#5574f2', handoff: '#19a394', titles: '#d3932b', habits: '#7b6ad6', hygiene: '#dd5f88', habits_instruction: '#b07ad6', maintenance: '#c07a3e' }
       const rawParts = data !== null && Array.isArray(data.parts)
         ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
         : []
       const meterParts = rawParts.map((part) => {
         const visibleChars = Number.isFinite(part.visibleChars) ? part.visibleChars : part.chars
-        return { ...part, visibleChars, cut: Math.max(0, part.chars - visibleChars) }
+        return { ...part, visibleChars, cut: Math.max(0, part.chars - visibleChars), budgeted: part.budgeted !== false }
       })
-      const cutParts = meterParts.filter((part) => part.truncated === true)
-      const meterBase = Math.max(1, budgetSummary !== null && budgetSummary.budget > 0 ? budgetSummary.budget : (budgetSummary?.chars ?? 1))
+      const budgetParts = meterParts.filter((part) => part.budgeted !== false)
+      const fixedParts = meterParts.filter((part) => part.budgeted === false)
+      const cutParts = budgetParts.filter((part) => part.truncated === true)
+      const meterBase = Math.max(1, budgetSummary !== null && budgetSummary.budget > 0 ? budgetSummary.budget : (budgetSummary?.memoryUsed ?? 1))
       const keepToggleVisible = useCallback(() => {
         // 展开/收起或异步内容撑高卡片后，宿主滚动容器可能改变视口位置；把按钮拉回视野，避免它看起来凭空消失。
         const node = toggleRef.current
@@ -9385,9 +10306,12 @@ function translateWith(dict, key, params) {
             h(Icon, { name: 'send', size: 12 }),
             t('overview.injectBudget'),
           ),
+          budgetSummary !== null && budgetSummary.instructionChars > 0
+            ? h('span', { className: 'fm-inject-fixed-note' }, t('overview.injectFixedChars', { chars: budgetSummary.instructionChars }))
+            : null,
           budgetSummary !== null
             ? h('span', { className: 'fm-inject-budget-num' }, budgetSummary.budget > 0
-              ? t('overview.injectChars', { chars: budgetSummary.chars, budget: budgetSummary.budget })
+              ? t('overview.injectChars', { chars: budgetSummary.memoryUsed, budget: budgetSummary.budget })
               : t('overview.injectEntries', { count: budgetSummary.entries }))
             : null,
           budgetSummary !== null && budgetSummary.budget > 0
@@ -9401,30 +10325,34 @@ function translateWith(dict, key, params) {
             'aria-label': t('overview.injectBudget'),
             'aria-valuemin': 0,
             'aria-valuemax': budgetSummary.budget,
-            'aria-valuenow': Math.min(budgetSummary.chars, budgetSummary.budget),
+            'aria-valuenow': Math.min(budgetSummary.memoryUsed, budgetSummary.budget),
             title: t('overview.injectPercent', { percent: budgetSummary.percent }),
           },
-          ...(meterParts.length > 0
-            ? meterParts.map((part) => h('span', {
+          ...(budgetParts.length > 0
+            ? budgetParts.map((part) => h('span', {
               key: part.id,
               className: 'fm-inject-meter-seg',
               'data-part': part.id,
               style: { flexGrow: Math.max(0.01, part.visibleChars / meterBase), background: partColors[part.id] || undefined },
             }))
-            : [h('span', { key: 'all', className: 'fm-inject-meter-seg', 'data-part': 'all', style: { flexGrow: Math.max(0.01, budgetSummary.chars / meterBase) } })]),
+            : [h('span', { key: 'all', className: 'fm-inject-meter-seg', 'data-part': 'all', style: { flexGrow: Math.max(0.01, budgetSummary.memoryUsed / meterBase) } })]),
           )
           : null,
         budgetSummary !== null && meterParts.length > 0
-          ? h('div', { className: 'fm-inject-legend' }, ...meterParts.map((part) => {
+          ? h('div', { className: 'fm-inject-legend' }, ...[...budgetParts, ...fixedParts].map((part) => {
             const label = t(`overview.injectPart.${part.id}`)
+            const fixed = part.budgeted === false
             return h('span', {
               key: part.id,
-              className: `fm-inject-legend-item${part.truncated === true ? ' is-cut' : ''}`,
-              title: part.truncated === true ? t('overview.injectPart.truncated', { chars: part.cut }) : label,
+              className: `fm-inject-legend-item${part.truncated === true ? ' is-cut' : ''}${fixed ? ' is-fixed' : ''}`,
+              title: fixed
+                ? t('overview.injectFixedHint')
+                : (part.truncated === true ? t('overview.injectPart.truncated', { chars: part.cut }) : label),
             },
             h('span', { className: 'fm-inject-legend-dot', 'aria-hidden': 'true', style: { background: partColors[part.id] || 'var(--fm-accent)' } }),
             label,
-            h('span', null, part.truncated === true ? `${part.visibleChars}/${part.chars}` : t('overview.injectPartChars', { chars: part.visibleChars })),
+            h('span', { className: 'fm-inject-legend-count' }, part.truncated === true ? `${part.visibleChars}/${part.chars}` : t('overview.injectPartChars', { chars: part.visibleChars })),
+            fixed ? h('span', { className: 'fm-inject-legend-tag' }, t('overview.injectNotBudgeted')) : null,
             )
           }))
           : null,
@@ -12272,6 +13200,7 @@ function translateWith(dict, key, params) {
           state: botState,
           size: 24,
           variant: statusDisplay === 'status' ? 'header-bar' : 'header',
+          bubblePortal: Portal || undefined,
           appearance: statusDisplay === 'status' ? { color: headerBotColor } : undefined,
         }))
         : null

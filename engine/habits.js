@@ -21,7 +21,7 @@ export function habitsPath(root = habitsRoot()) {
   return join(root, USER_HABITS_FILE)
 }
 
-/** 项目用户习惯单独放在 .projectmemory/habits/ 子目录，避免被快照当成记忆分片读取。 */
+/** 项目级用户习惯单独放在 .projectmemory/habits/ 子目录，避免被快照当成记忆分片读取。 */
 export function projectHabitsRoot(projectRoot) {
   const value = typeof projectRoot === 'string' ? projectRoot.trim() : ''
   return value === '' ? '' : join(value, SHARD_DIR, PROJECT_HABITS_DIR)
@@ -106,7 +106,7 @@ export async function saveHabits(root, input, options = {}) {
 /** 保存当前项目的用户习惯；文件写入 .projectmemory/habits/USER_HABITS.md，锁沿用项目根。 */
 export async function saveProjectHabits(projectRoot, input) {
   const root = projectHabitsRoot(projectRoot)
-  if (root === '') return { ok: false, message: '缺少项目目录，无法保存项目用户习惯。', mode: input?.mode ?? 'upsert' }
+  if (root === '') return { ok: false, message: '缺少项目目录，无法保存项目级用户习惯。', mode: input?.mode ?? 'upsert' }
   return saveHabits(root, input, { lockRoot: projectRoot })
 }
 

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { createServer } from 'node:http'
 import { searchMemory } from '../engine/search.js'
 import { searchMemoryHybrid } from '../engine/search.js'
-import { clearSemanticCache, semanticConfigOf } from '../engine/semantic.js'
+import { clearSemanticCache, semanticConfigOf, listEmbeddingModels, listRerankModels } from '../engine/semantic.js'
 import { parseSettingsPatch, describeSettingsChanges } from '../engine/settings.js'
 
 function makeMemory() {
@@ -216,6 +216,58 @@ test('检索配置校验与 API Key 不进入变更说明', () => {
   assert.match(text, /未设置 → 已设置/)
   assert.equal(text.includes('sk-secret'), false)
   const cfg = semanticConfigOf({ embeddingMode: 'auto', ollamaUrl: 'http://127.0.0.1:11434/' })
-  assert.equal(cfg.provider, 'auto')
+  assert.equal(cfg.provider, 'local', '旧 auto 配置兼容归入本机部署')
+  assert.equal(semanticConfigOf({ embeddingMode: 'ollama' }).provider, 'local', '旧 ollama 配置兼容归入本机部署')
+  assert.equal(semanticConfigOf({}).provider, 'local', '默认本机部署')
   assert.equal(cfg.ollamaUrl, 'http://127.0.0.1:11434')
+})
+
+test('本机部署兼容 OpenAI 风格本地服务：获取模型列表、语义召回与重排模型列表', async () => {
+  clearSemanticCache()
+  const root = makeMemory()
+  const server = createServer((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => { body += chunk })
+    req.on('end', () => {
+      const url = req.url || ''
+      const send = (payload, code = 200) => {
+        res.writeHead(code, { 'content-type': 'application/json' })
+        res.end(JSON.stringify(payload))
+      }
+      if (url === '/v1/models') return send({ data: [{ id: 'chat-model' }, { id: 'bge-m3' }] })
+      if (url === '/v1/embeddings') {
+        const data = JSON.parse(body || '{}')
+        const input = Array.isArray(data.input) ? data.input : [data.input]
+        return send({ data: input.map((text, index) => ({ index, embedding: vectorFor(text) })) })
+      }
+      if (url.startsWith('/api/v1/models')) {
+        return send({ output: { models: [{ model: 'qwen-plus' }, { model: 'qwen3-rerank' }] } })
+      }
+      send({ error: 'not found' }, 404)
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${server.address().port}`
+  try {
+    const listed = await listEmbeddingModels({ embeddingMode: 'local', ollamaUrl: base, embeddingModel: '' })
+    assert.equal(listed.ok, true)
+    assert.equal(listed.api, 'openai')
+    assert.equal(listed.models[0], 'bge-m3', '嵌入模型排在前面')
+    const hybrid = await searchMemoryHybrid(root, '登录卡住', 5, { embeddingMode: 'local', ollamaUrl: base, embeddingModel: '' })
+    assert.equal(hybrid.items[0].title, '认证')
+    assert.equal(hybrid.items[0].retrieval, 'semantic')
+    assert.equal(hybrid.explanation.retrieval.mode, 'hybrid')
+    const rerank = await listRerankModels({
+      rerankMode: 'dashscope',
+      rerankBaseUrl: `${base}/api/v1/services/rerank/text-rerank/text-rerank`,
+      rerankApiKey: 'test-key',
+    })
+    assert.equal(rerank.ok, true)
+    assert.equal(rerank.source, 'remote')
+    assert.deepEqual(rerank.models, ['qwen3-rerank'])
+  } finally {
+    clearSemanticCache()
+    server.close()
+    rmSync(root, { recursive: true, force: true })
+  }
 })

@@ -232,7 +232,7 @@ export function apply({ ctx, config, log }) {
     description:
       '查看或修改元记忆插件的全局设置，并查看跨项目用户习惯。'
       + 'action:"get" 读取；action:"update" 修改可改字段（inject、tools、maxInjectChars、autoHabits、autoEvolve、memoryLimitChars、subagentMode、embeddingMode、ollamaUrl、embeddingBaseUrl、embeddingModel、embeddingApiKey、rerankMode、rerankBaseUrl、rerankModel、rerankApiKey、rerankTopN），至少一项；maxInjectChars 为 200–4000 整数，memoryLimitChars 为 0–100000 整数（0 表示不限制），subagentMode 为 readonly/off/inherit（默认 readonly）。'
-      + '检索增强默认 embeddingMode:"auto"（自动探测本机 Ollama），可设 ollama/openai/off；rerankMode 默认 off，可设 openai（兼容 /rerank）或 dashscope（云端 qwen3-rerank），rerankTopN 为 3–20 整数（默认 10）。API Key 也可用环境变量 META_MEMORY_EMBED_KEY / META_MEMORY_RERANK_KEY / DASHSCOPE_API_KEY；snapshot 只返回是否已设置，不回显明文。'
+      + '检索增强默认 embeddingMode:"local"（本机部署，自动识别 Ollama 与 LM Studio/vLLM/llama.cpp/Xinference 等 OpenAI 兼容本地服务），可设 local/openai/off；rerankMode 默认 off，可设 openai（兼容 /rerank）或 dashscope（云端 qwen3-rerank），rerankTopN 为 3–20 整数（默认 10）。API Key 也可用环境变量 META_MEMORY_EMBED_KEY / META_MEMORY_RERANK_KEY / DASHSCOPE_API_KEY；snapshot 只返回是否已设置，不回显明文。'
       + '项目级的场景、记忆语言、记忆写法、补充说明、写入时机、新鲜度与项目维护选项在面板「项目设置」中修改。'
       + '注意：每次调用（包括 get 和 update）都会先通过 DSH 用户确认卡片申请许可（选项为“允许一次”/“拒绝”）；只有用户选择“允许一次”才会执行。用户拒绝、关闭、取消或没有确认界面时调用失败，不会读取或修改设置，且每次都要重新确认、不会记住授权。'
       + '调用前先在回复里说明目的和准备修改的字段；被拒绝后不要重试或假装成功。普通记忆工具不需要这层确认。enabled 与 httpApi 只读，需到 DSH 插件设置中修改并重载。',
@@ -240,15 +240,15 @@ export function apply({ ctx, config, log }) {
       action: { type: 'string', enum: ['get', 'update'], description: 'get（默认）查看当前设置与用户习惯；update 修改下面提供的设置字段。' },
       inject: { type: 'boolean', description: 'update 可选：是否注入项目记忆提示。' },
       tools: { type: 'boolean', description: 'update 可选：是否启用智能体记忆工具。' },
-      maxInjectChars: { type: 'integer', description: 'update 可选：注入预算，200–4000 字符。' },
+      maxInjectChars: { type: 'integer', description: 'update 可选：记忆注入预算（仅限制记忆内容，插件说明不计入），200–4000 字符。' },
       autoHabits: { type: 'boolean', description: 'update 可选：是否开启自动累积跨项目用户习惯。' },
       autoEvolve: { type: 'boolean', description: 'update 可选：是否开启会话中自动更新记忆提示（非后台任务）。' },
       memoryLimitChars: { type: 'integer', description: 'update 可选：记忆瘦身上限（0–100000 字符）；0 表示不限制并关闭瘦身提示（默认 0）。' },
       subagentMode: { type: 'string', enum: ['readonly', 'off', 'inherit'], description: 'update 可选：子智能体记忆策略；默认 readonly 只读。' },
-      embeddingMode: { type: 'string', enum: ['auto', 'ollama', 'openai', 'off'], description: 'update 可选：语义召回来源。auto 自动探测本机 Ollama（默认）；ollama 本机；openai 兼容千问等接口；off 只用 BM25。' },
-      ollamaUrl: { type: 'string', description: 'update 可选：本机 Ollama 地址，默认 http://127.0.0.1:11434。' },
+      embeddingMode: { type: 'string', enum: ['local', 'openai', 'off'], description: 'update 可选：语义召回来源。local 本机部署（默认，兼容 Ollama 与 OpenAI 兼容本地服务）；openai 云端/第三方兼容接口（如千问）；off 只用 BM25。' },
+      ollamaUrl: { type: 'string', description: 'update 可选：本机服务地址，默认 http://127.0.0.1:11434；兼容 Ollama 与 OpenAI 兼容本地服务。' },
       embeddingBaseUrl: { type: 'string', description: 'update 可选：OpenAI 兼容 embedding 接口基址（/v1）。' },
-      embeddingModel: { type: 'string', description: 'update 可选：embedding 模型名；Ollama 留空自动挑选。' },
+      embeddingModel: { type: 'string', description: 'update 可选：embedding 模型名；本机部署留空自动挑选，云端兼容接口建议填写。' },
       embeddingApiKey: { type: 'string', description: 'update 可选：embedding 接口 API Key；可用环境变量替代，返回值不会回显。' },
       rerankMode: { type: 'string', enum: ['off', 'openai', 'dashscope'], description: 'update 可选：重排模式，默认 off；dashscope 为云端 qwen3-rerank。' },
       rerankBaseUrl: { type: 'string', description: 'update 可选：兼容 /rerank 完整地址；千问留空用官方地址。' },

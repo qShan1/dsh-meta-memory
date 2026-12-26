@@ -34,7 +34,7 @@ const EDITABLE = {
   rerankTopN: 'rerankTopN',
 }
 const SUBAGENT_MODES = ['readonly', 'off', 'inherit']
-const EMBEDDING_MODES = ['auto', 'ollama', 'openai', 'off']
+const EMBEDDING_MODES = ['local', 'openai', 'off', 'auto', 'ollama']
 const RERANK_MODES = ['off', 'openai', 'dashscope']
 
 const LABELS_ZH = {
@@ -48,7 +48,7 @@ const LABELS_ZH = {
   subagentMode: '子智能体记忆策略',
   httpApi: '面板接口',
   embeddingMode: '语义召回来源',
-  ollamaUrl: '本机 Ollama 地址',
+  ollamaUrl: '本机服务地址',
   embeddingBaseUrl: 'Embedding 接口地址',
   embeddingModel: 'Embedding 模型',
   embeddingApiKey: 'Embedding API Key',
@@ -70,7 +70,7 @@ const LABELS_EN = {
   subagentMode: 'subagent memory policy',
   httpApi: 'panel API',
   embeddingMode: 'semantic recall source',
-  ollamaUrl: 'local Ollama URL',
+  ollamaUrl: 'local service URL',
   embeddingBaseUrl: 'embedding endpoint',
   embeddingModel: 'embedding model',
   embeddingApiKey: 'embedding API key',
@@ -107,8 +107,8 @@ export function parseSettingsPatch(input) {
       if (!SUBAGENT_MODES.includes(value)) return { error: 'subagentMode 只能是 readonly / off / inherit。' }
       patch[key] = value
     } else if (kind === 'embedMode') {
-      if (!EMBEDDING_MODES.includes(value)) return { error: 'embeddingMode 只能是 auto / ollama / openai / off。' }
-      patch[key] = value
+      if (!EMBEDDING_MODES.includes(value)) return { error: 'embeddingMode 只能是 local / openai / off。' }
+      patch[key] = value === 'auto' || value === 'ollama' ? 'local' : value
     } else if (kind === 'rerankMode') {
       if (!RERANK_MODES.includes(value)) return { error: 'rerankMode 只能是 off / openai / dashscope。' }
       patch[key] = value
@@ -319,7 +319,7 @@ function settingsSummary(settings) {
     `- memoryLimitChars（记忆维护上限，超过即记为记忆债务；0=不限制，默认 0；可改）: ${settings.memoryLimitChars === 0 ? '0（不限制）' : settings.memoryLimitChars}`,
     `- subagentMode（子智能体记忆策略 readonly/off/inherit，默认 readonly；可改）: ${settings.subagentMode}`,
     `- httpApi（面板接口；只读，修改需在 DSH 插件设置中操作并重载）: ${mark(settings.httpApi)}`,
-    '说明：项目级的记忆场景、记忆语言、记忆写法（极简/简/穴居人/标准/详细）、补充说明、写入时机与新鲜度/维护选项保存在项目内的 .projectmemory/settings.json；场景决定通常关注什么重点，写法决定记忆正文的详略与压缩方式，两者独立组合，只影响后续写入的提示，不限制思考、回答或工具使用，也不自动改写已有记忆。通常优先记录事实/决策/偏好/约束/任务等长期有用信息，可按需要补充其他长期信息，不写代码、文档、规则、过程汇报或一次性内容；写入时可用类型与适用条件标注，读取时先判断是否适用。自动更新是会话中的写入与维护提示，不是后台任务；维护元数据保存在 .projectmemory/maintenance.json，不是记忆事实源。项目用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与全局用户习惯分开。元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
+    '说明：项目级的记忆场景、记忆语言、记忆写法（极简/简/穴居人/标准/详细）、补充说明、写入时机与新鲜度/维护选项保存在项目内的 .projectmemory/settings.json；场景决定通常关注什么重点，写法决定记忆正文的详略与压缩方式，两者独立组合，只影响后续写入的提示，不限制思考、回答或工具使用，也不自动改写已有记忆。通常优先记录事实/决策/偏好/约束/任务等长期有用信息，可按需要补充其他长期信息，不写代码、文档、规则、过程汇报或一次性内容；写入时可用类型与适用条件标注，读取时先判断是否适用。自动更新是会话中的写入与维护提示，不是后台任务；维护元数据保存在 .projectmemory/maintenance.json，不是记忆事实源。项目级用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与全局用户习惯分开。元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
   ].join('\n')
 }
 

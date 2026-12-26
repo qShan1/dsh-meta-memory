@@ -8,7 +8,7 @@
         enabled: true
         # 注入：只注入一段很短的提示（用法 + 接手区 + 其余标题）；项目里没有 PROJECT_MEMORY.md 时不注入。
         inject: true
-        maxInjectChars: 600
+        maxInjectChars: 1000
         # 模型工具：meta_memory_search / list / read / update / habit；设置工具 meta_memory_settings 每次调用先发用户确认卡，需选“允许一次”。
         tools: true
         # 子智能体记忆策略：readonly（默认，只读）/ off（不注入且禁用工具）/ inherit（与主会话一致）。
@@ -21,8 +21,8 @@
         autoEvolve: false
         # 可选：记忆维护上限（字符）；超过时记为记忆债务，满足触发条件后提示整理；0 表示不限制（默认关闭）。
         memoryLimitChars: 0
-        # 可选语义检索：auto 自动探测本机 Ollama 嵌入模型；ollama 手动本机；openai 兼容千问等 /v1 接口；off 只用 BM25 关键词。
-        embeddingMode: auto
+        # 可选语义检索：local 本机部署（兼容 Ollama 与 OpenAI 风格本地服务）；openai 兼容云端 /v1 接口（如千问）；off 只用 BM25 关键词。
+        embeddingMode: local
         ollamaUrl: http://127.0.0.1:11434
         embeddingBaseUrl: ''
         embeddingModel: ''

@@ -266,22 +266,26 @@
         const text = typeof data.text === 'string' ? data.text : ''
         const chars = Number.isFinite(data.chars) ? data.chars : text.length
         const budget = Number.isFinite(data.budget) ? data.budget : 0
+        const memoryUsed = Number.isFinite(data.memoryUsed) ? data.memoryUsed : chars
+        const instructionChars = Number.isFinite(data.instructionChars) ? data.instructionChars : Math.max(0, chars - memoryUsed)
         const entries = Number.isFinite(data.entries) ? data.entries : 0
-        const percent = budget > 0 ? Math.min(100, Math.round((chars / budget) * 100)) : 0
-        const meterWarn = data.truncated === true || (budget > 0 && chars >= budget)
-        const remaining = budget > 0 ? Math.max(0, budget - chars) : 0
-        return { chars, budget, entries, percent, meterWarn, remaining }
+        const percent = budget > 0 ? Math.min(100, Math.round((memoryUsed / budget) * 100)) : 0
+        const meterWarn = data.truncated === true || (budget > 0 && memoryUsed >= budget)
+        const remaining = budget > 0 ? Math.max(0, budget - memoryUsed) : 0
+        return { chars, memoryUsed, instructionChars, budget, entries, percent, meterWarn, remaining }
       })()
-      const partColors = { header: '#8b98ad', rules: '#5574f2', handoff: '#19a394', titles: '#d3932b', hygiene: '#dd5f88' }
+      const partColors = { header: '#8b98ad', rules: '#5574f2', handoff: '#19a394', titles: '#d3932b', habits: '#7b6ad6', hygiene: '#dd5f88', habits_instruction: '#b07ad6', maintenance: '#c07a3e' }
       const rawParts = data !== null && Array.isArray(data.parts)
         ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
         : []
       const meterParts = rawParts.map((part) => {
         const visibleChars = Number.isFinite(part.visibleChars) ? part.visibleChars : part.chars
-        return { ...part, visibleChars, cut: Math.max(0, part.chars - visibleChars) }
+        return { ...part, visibleChars, cut: Math.max(0, part.chars - visibleChars), budgeted: part.budgeted !== false }
       })
-      const cutParts = meterParts.filter((part) => part.truncated === true)
-      const meterBase = Math.max(1, budgetSummary !== null && budgetSummary.budget > 0 ? budgetSummary.budget : (budgetSummary?.chars ?? 1))
+      const budgetParts = meterParts.filter((part) => part.budgeted !== false)
+      const fixedParts = meterParts.filter((part) => part.budgeted === false)
+      const cutParts = budgetParts.filter((part) => part.truncated === true)
+      const meterBase = Math.max(1, budgetSummary !== null && budgetSummary.budget > 0 ? budgetSummary.budget : (budgetSummary?.memoryUsed ?? 1))
       const keepToggleVisible = useCallback(() => {
         // 展开/收起或异步内容撑高卡片后，宿主滚动容器可能改变视口位置；把按钮拉回视野，避免它看起来凭空消失。
         const node = toggleRef.current
@@ -402,9 +406,12 @@
             h(Icon, { name: 'send', size: 12 }),
             t('overview.injectBudget'),
           ),
+          budgetSummary !== null && budgetSummary.instructionChars > 0
+            ? h('span', { className: 'fm-inject-fixed-note' }, t('overview.injectFixedChars', { chars: budgetSummary.instructionChars }))
+            : null,
           budgetSummary !== null
             ? h('span', { className: 'fm-inject-budget-num' }, budgetSummary.budget > 0
-              ? t('overview.injectChars', { chars: budgetSummary.chars, budget: budgetSummary.budget })
+              ? t('overview.injectChars', { chars: budgetSummary.memoryUsed, budget: budgetSummary.budget })
               : t('overview.injectEntries', { count: budgetSummary.entries }))
             : null,
           budgetSummary !== null && budgetSummary.budget > 0
@@ -418,30 +425,34 @@
             'aria-label': t('overview.injectBudget'),
             'aria-valuemin': 0,
             'aria-valuemax': budgetSummary.budget,
-            'aria-valuenow': Math.min(budgetSummary.chars, budgetSummary.budget),
+            'aria-valuenow': Math.min(budgetSummary.memoryUsed, budgetSummary.budget),
             title: t('overview.injectPercent', { percent: budgetSummary.percent }),
           },
-          ...(meterParts.length > 0
-            ? meterParts.map((part) => h('span', {
+          ...(budgetParts.length > 0
+            ? budgetParts.map((part) => h('span', {
               key: part.id,
               className: 'fm-inject-meter-seg',
               'data-part': part.id,
               style: { flexGrow: Math.max(0.01, part.visibleChars / meterBase), background: partColors[part.id] || undefined },
             }))
-            : [h('span', { key: 'all', className: 'fm-inject-meter-seg', 'data-part': 'all', style: { flexGrow: Math.max(0.01, budgetSummary.chars / meterBase) } })]),
+            : [h('span', { key: 'all', className: 'fm-inject-meter-seg', 'data-part': 'all', style: { flexGrow: Math.max(0.01, budgetSummary.memoryUsed / meterBase) } })]),
           )
           : null,
         budgetSummary !== null && meterParts.length > 0
-          ? h('div', { className: 'fm-inject-legend' }, ...meterParts.map((part) => {
+          ? h('div', { className: 'fm-inject-legend' }, ...[...budgetParts, ...fixedParts].map((part) => {
             const label = t(`overview.injectPart.${part.id}`)
+            const fixed = part.budgeted === false
             return h('span', {
               key: part.id,
-              className: `fm-inject-legend-item${part.truncated === true ? ' is-cut' : ''}`,
-              title: part.truncated === true ? t('overview.injectPart.truncated', { chars: part.cut }) : label,
+              className: `fm-inject-legend-item${part.truncated === true ? ' is-cut' : ''}${fixed ? ' is-fixed' : ''}`,
+              title: fixed
+                ? t('overview.injectFixedHint')
+                : (part.truncated === true ? t('overview.injectPart.truncated', { chars: part.cut }) : label),
             },
             h('span', { className: 'fm-inject-legend-dot', 'aria-hidden': 'true', style: { background: partColors[part.id] || 'var(--fm-accent)' } }),
             label,
-            h('span', null, part.truncated === true ? `${part.visibleChars}/${part.chars}` : t('overview.injectPartChars', { chars: part.visibleChars })),
+            h('span', { className: 'fm-inject-legend-count' }, part.truncated === true ? `${part.visibleChars}/${part.chars}` : t('overview.injectPartChars', { chars: part.visibleChars })),
+            fixed ? h('span', { className: 'fm-inject-legend-tag' }, t('overview.injectNotBudgeted')) : null,
             )
           }))
           : null,

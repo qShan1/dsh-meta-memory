@@ -11,7 +11,7 @@ import { API_PREFIX, ROUTES } from '../plugins/http.js'
 import { MEMORY_FILE, readMemory, saveMemory } from '../engine/store.js'
 import { CURRENT_VERSION, REGISTRY_LATEST_URL, ANNOUNCEMENTS_URL } from '../engine/updates.js'
 
-const retrievalDefaults = { embeddingMode: 'auto', ollamaUrl: 'http://127.0.0.1:11434', embeddingBaseUrl: '', embeddingModel: '', embeddingApiKeySet: false, rerankMode: 'off', rerankBaseUrl: '', rerankModel: '', rerankApiKeySet: false, rerankTopN: 10 }
+const retrievalDefaults = { embeddingMode: 'local', ollamaUrl: 'http://127.0.0.1:11434', embeddingBaseUrl: '', embeddingModel: '', embeddingApiKeySet: false, rerankMode: 'off', rerankBaseUrl: '', rerankModel: '', rerankApiKeySet: false, rerankTopN: 10 }
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), 'dfm-http-'))
@@ -63,7 +63,7 @@ test('overview：返回单文件概览、接手区与待整理提示', async () 
     assert.equal(res.json.handoffTitle, '接手')
     assert.equal(res.json.hasProjectFiles, false)
     assert.deepEqual(res.json.review, { count: 0, issues: [], conflicts: [], conflictCount: 0 })
-    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly', ...retrievalDefaults })
+    assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 1000, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly', ...retrievalDefaults })
     assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.deepEqual(res.json.projectHabits, { enabled: false, exists: false, chars: 0 })
     assert.equal(res.json.rules.global.scope, 'global')
@@ -149,7 +149,7 @@ test('总控目录：未建立任何项目时不把 profile 当项目；活跃�
     assert.equal(empty.json.ok, true)
     assert.equal(empty.json.scope, 'hub')
     assert.deepEqual(empty.json.projects, [], '没有活跃/最近项目时总控为空，不能把 DSH profile 列为项目')
-    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly', ...retrievalDefaults })
+    assert.deepEqual(empty.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 1000, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly', ...retrievalDefaults })
     assert.equal(empty.json.habits.enabled, false)
 
     host.services.agents.list = () => [{ session: { id: 's2', header: { cwd: s.workspace } } }]
@@ -216,7 +216,7 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：不提供检索路由，搜索只走 AI 工具 meta_memory_search；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/conflict-resolve', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/memory-delete', '/overview', '/project-settings', '/rules', '/section', '/settings', '/update', '/update-install', '/workspace-hide'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/bubble-line', '/bubble-models', '/conflict-resolve', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/memory-delete', '/overview', '/project-settings', '/retrieval-models', '/rules', '/section', '/settings', '/update', '/update-install', '/workspace-hide'])
   assert.equal(ROUTES.includes('/search'), false)
   assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
 })

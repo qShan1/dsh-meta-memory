@@ -466,7 +466,7 @@ test('样式：官方主题令牌；状态用静态符号表示，不保留持�
   for (const forbidden of ['__removed__']) {
     assert.equal(css.includes(forbidden), false, `不应保留持续循环装饰动画 ${forbidden}`)
   }
-  for (const marker of ['@keyframes fm-ambient-halo', '@keyframes fm-ambient-glow', '.fm-bot-face .fm-bot-body-shape', '.fm-tree-watermark']) {
+  for (const marker of ['@keyframes fm-ambient-halo', '@keyframes fm-ambient-glow', '.fm-face-host .bwface', '.fm-tree-watermark']) {
     assert.ok(css.includes(marker), `应包含动态小脸与受控的轻呼吸样式 ${marker}`)
   }
   assert.match(css, /prefers-reduced-motion:reduce\)\{[^}]*fm-hero-icon::after/, '减少动效偏好下应关闭呼吸感')
@@ -1425,7 +1425,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
     },
   })
   const json = JSON.stringify(tree)
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft' }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: true, bubble: true, bubbleMood: 'lively', bubbleModel: 'preset' }
   assert.ok(json.includes('fm-status-card'), '全局设置包含外观与动效卡片')
   assert.ok(json.includes('fm-status-preview-pill'), '提供状态按钮预览')
   assert.ok(json.includes('settings.statusDisplayText'))
@@ -1506,7 +1506,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
       },
     },
   })
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft' }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: true, bubble: true, bubbleMood: 'lively', bubbleModel: 'preset' }
 
   // 1) 定制控件、实时预览与保存
   const { store, localStorage } = makeStorage()
@@ -1528,8 +1528,8 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   const stageStates = nodes.filter((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-stage-state'))
   assert.equal(stageStates.length, 3, '预览台提供空闲/写入/成功三个可点击的状态缩略预览')
   assert.ok(stageStates.every((n) => n.props?.type === 'button' && typeof n.props?.onClick === 'function'), '三个状态小脸是可点击按钮，支持临时切换表情')
-  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 5, '行为区提供跟随、状态反应、待机动画、点击互动、闲时打盹五项开关')
-  for (const label of ['settings.botFollow', 'settings.botReact', 'settings.botAnimate', 'settings.botPoke', 'settings.botNap']) {
+  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 6, '行为区提供跟随、状态反应、待机动画、细节表情、点击互动、闲时打盹六项开关')
+  for (const label of ['settings.botFollow', 'settings.botReact', 'settings.botAnimate', 'settings.botDetail', 'settings.botPoke', 'settings.botNap']) {
     assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === label), `行为开关 ${label} 存在`)
   }
   assert.equal(stageFace.props['data-bot-anim'], 'on', '默认开启待机动画')
@@ -1549,7 +1549,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
     statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true,
-    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, react: true, finish: 'soft' },
+    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, react: true, finish: 'soft', detail: true, bubble: true, bubbleMood: 'lively', bubbleModel: 'preset' },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
   assert.ok(resetButton, '小脸定制提供恢复默认按钮')
@@ -1586,7 +1586,8 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   const emptyNodes = collect(emptyTree)
   const emptyBot = emptyNodes.find((n) => n.props?.className === 'fm-empty-bot')
   assert.ok(emptyBot, '空状态改用动态小脸')
-  assert.equal(emptyBot.children[0].props['data-state'], 'empty', '空目录使用空状态小脸')
+  assert.ok(emptyNodes.find((n) => n.props?.className === 'fm-empty-bot').children[0].props.className.includes('fm-bot-wrap'), '空状态小脸保留稳定外层容器')
+  assert.ok(emptyNodes.some((n) => n.props?.['data-bot-face'] === '1' && n.props?.['data-state'] === 'empty'), '空目录使用空状态小脸')
   assert.ok(emptyNodes.some((n) => n.props?.className === 'fm-empty-icon fm-empty-icon-fallback'), '关闭空状态小脸时保留线性图标回退')
   assert.equal(emptyTree.props['data-bot-empty'], 'on')
   const hiddenStore = makeStorage({
@@ -1893,7 +1894,9 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.equal(find(idleKaomojiButton, (node) => node.props?.className === 'fm-hbtn-label-in').length, 0, '小脸模式不再整块上滑')
   assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('BbotFaceLib.createFace') && source.includes('expression: infoRef.current.expression'), '小脸统一复用内置小脸模块的表情、反应与眼动')
   assert.ok(source.includes("writing: { expression: 'focus' }") && source.includes("success: { expression: 'joy', reaction: 'bounce' }") && source.includes("open: { expression: 'curious', reaction: 'pop' }"), '记忆状态映射到内置小脸的表情与一次性反应')
-  assert.ok(source.includes('pupils: false') && source.includes('blink: animate') && source.includes('idle: animate') && source.includes('track: follow'), '小脸表情细节与开关由内置小脸模块参数驱动')
+  assert.ok(source.includes('pupils: faceDetail') && source.includes('mouth: faceDetail') && source.includes('blink: animate') && source.includes('idle: animate') && source.includes('track: follow'), '小脸表情细节与开关由内置小脸模块参数驱动')
+  assert.ok(source.includes('onPointerEnter: holdBubble') && source.includes('onPointerLeave: releaseBubble') && source.includes('bubbleHoverRef'), '悬停聊天气泡时暂停自动消失，移出后按剩余时间重新计时')
+  assert.ok(source.includes('rect.left - 8') && source.includes('fm-bot-bubble-portal::after') && source.includes('right:-6px;top:50%'), '右上角 Portal 气泡贴近小脸并带朝向小脸的小尖角')
   assert.ok(source.includes("className: 'fm-onboard-close'") && source.includes('onPointerDown: (event) => { event?.stopPropagation?.(); dismiss() }'), '引导气泡提供可点击的关闭按钮并阻止外部 pointerdown 拦截')
   assert.ok(source.includes("'data-face-on': hasBotFace ? 'true' : 'false'") && source.includes('className: \'fm-hbtn-face-slot\''), '状态联动按钮常态显示文字，小脸出现时才展开槽位')
   assert.ok(source.includes('.fm-set-row.fm-set-row-col.fm-set-field-row>.fm-input{display:block;width:100%'), '检索增强等长输入项纵向排布，输入框独占整行')
@@ -2098,18 +2101,26 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.ok(JSON.stringify(settingsExpandedTree).includes('settings.announcementsHide'))
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className === 'fm-announce-list').length, 1, '展开时公告列表可滚动')
 
-  // 全局设置：小脸定制独占整栏，主/右栏保留外观、语言与插件设置；项目记忆与记忆维护各自独立整栏并在导航顺序中置后
+  // 全局设置：外观与语言保留双栏；基础设置、检索增强与全局用户习惯独立成整块卡片，不再塞进右栏
   const settingsMain = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-col fm-settings-col-main')
   const settingsSide = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-col fm-settings-col-side')
   assert.equal(settingsMain.length, 1)
   assert.equal(settingsSide.length, 1)
-  const pluginCard = find(settingsSide[0], (node) => node.props?.id === 'fm-set-plugin')
-  assert.equal(pluginCard.length, 1, '插件设置卡片放在右栏，平衡两栏高度')
-  const embeddedHabits = find(pluginCard[0], (node) => node.props?.id === 'fm-set-habits')
-  assert.equal(embeddedHabits.length, 1, '全局用户习惯作为分组位于插件设置卡片内')
-  assert.ok(textOf(embeddedHabits[0]).includes('settings.habits'), '分组保留全局用户习惯标题')
-  assert.ok(textOf(embeddedHabits[0]).includes('settings.autoHabits'), '分组内保留跨项目全局用户习惯开关')
-  assert.equal(textOf(settingsMain[0]).includes('settings.habits'), false, '主栏不单独放全局用户习惯卡片')
+  const settingsStack = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-stack')
+  assert.equal(settingsStack.length, 1, '基础设置、检索增强和全局用户习惯共用整块堆叠区')
+  const pluginCard = find(settingsStack[0], (node) => node.props?.id === 'fm-set-plugin')
+  const retrievalCard = find(settingsStack[0], (node) => node.props?.id === 'fm-set-retrieval')
+  const embeddedHabits = find(settingsStack[0], (node) => node.props?.id === 'fm-set-habits')
+  assert.equal(pluginCard.length, 1, '插件基础设置占整块，不在窄右栏')
+  assert.equal(retrievalCard.length, 1, 'RAG 检索增强独立成整块卡片')
+  assert.equal(embeddedHabits.length, 1, '全局用户习惯独立成整块卡片，不再挤在插件设置内部')
+  assert.ok(textOf(pluginCard[0]).includes('settings.plugin'), '基础设置保留标题')
+  assert.equal(textOf(pluginCard[0]).includes('settings.retrieval'), false, '基础设置不混入检索增强')
+  assert.ok(textOf(retrievalCard[0]).includes('settings.embeddingTitle') && textOf(retrievalCard[0]).includes('settings.rerankTitle'), '检索增强分语义召回与重排两组')
+  assert.equal(find(retrievalCard[0], (node) => node.props?.className === 'fm-retrieval-group').length, 2, 'RAG 两组独立说明与配置')
+  assert.equal(find(settingsSide[0], (node) => node.props?.id === 'fm-set-plugin').length, 0, '插件设置不再放在右栏')
+  assert.ok(textOf(embeddedHabits[0]).includes('settings.habits'), '整块卡片保留全局用户习惯标题')
+  assert.ok(textOf(embeddedHabits[0]).includes('settings.autoHabits'), '全局用户习惯保留跨项目开关')
   assert.equal(find(settingsMain[0], (node) => node.props?.id === 'fm-set-project').length + find(settingsSide[0], (node) => node.props?.id === 'fm-set-project').length, 0, '项目记忆卡片不再挤在两栏内')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-project').length, 0, '全局设置不再重复放项目记忆卡片，项目入口统一在元记忆总览')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className?.includes('fm-global-projects')).length, 0, '不再渲染重复的全局项目记忆清单')
@@ -2117,14 +2128,14 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.equal(tidyCards.length, 1, '记忆维护单独成整栏')
   assert.ok(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-bot')[0].props.className.includes('fm-bot-studio-card'), '小脸定制独占整栏')
 
-  // 全局设置吸顶分区导航：六个分区可一键滚动定位
+  // 全局设置吸顶分区导航：七个分区可一键滚动定位
   const setNav = find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-nav')
   assert.equal(setNav.length, 1, '全局设置提供吸顶分区导航')
   assert.equal(setNav[0].props['aria-label'], 'settings.sectionNav')
   const setNavLinks = find(setNav[0], (node) => node.props?.className === 'fm-set-nav-link')
-  assert.equal(setNavLinks.length, 6, '分区导航覆盖外观、语言、插件、习惯、小脸定制与整理提示词')
+  assert.equal(setNavLinks.length, 7, '分区导航覆盖外观、语言、基础设置、检索增强、习惯、小脸定制与整理提示词')
   assert.ok(setNavLinks.every((link) => typeof link.props.onClick === 'function'), '导航项可点击滚动到对应分区')
-  for (const id of ['fm-set-appearance', 'fm-set-bot', 'fm-set-language', 'fm-set-plugin', 'fm-set-habits', 'fm-set-tidy']) {
+  for (const id of ['fm-set-appearance', 'fm-set-bot', 'fm-set-language', 'fm-set-plugin', 'fm-set-retrieval', 'fm-set-habits', 'fm-set-tidy']) {
     assert.ok(find(settingsExpandedTree, (node) => node.props?.id === id).length >= 1, `分区导航目标 #${id} 存在`)
   }
   assert.ok(source.includes('.fm-set-nav{position:sticky;top:8px'), '设置分区导航吸顶显示')
@@ -2195,7 +2206,7 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   assert.ok(source.includes("const TAB_IDS = ['overview', 'handoff', 'tree', 'history', 'settings']"), '历史标签加入标签栏')
   assert.ok(source.includes('--fm-tab-width') && source.includes('--fm-seg-index') && source.includes('--fm-seg-count'), '标签指示条与分段滑块使用可复用内联变量')
   assert.ok(source.includes('.fm-status-copy-stack') && source.includes('.fm-status-preview-sub.is-on'), '外观预览说明交叉淡入避免高度跳动')
-  assert.ok(source.includes('.fm-bot-face .fm-bot-body-shape{fill:currentColor}') && source.includes('.fm-bot-face .fm-bot-gloss{fill:rgba(255,255,255,.16)}'), '动态小脸由单色身体和截空眼睛构成')
+  assert.ok(source.includes('.fm-face-host .bwface') && !source.includes('.fm-bot-body-shape') && !source.includes('.fm-bot-liquid-wrap'), '旧自研小脸样式已清理，只保留内置小脸宿主样式')
   assert.ok(source.includes('const changed = bodyText !== savedText'), '习惯编辑器基于安全文本判断修改状态')
 
   // 概览：分类之间加入流式轨迹，底部留白有轻量流线，标签与目录分工明确

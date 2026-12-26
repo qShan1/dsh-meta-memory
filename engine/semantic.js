@@ -4,6 +4,7 @@
 
 import { readMemory } from './store.js'
 import { parseBoundaryMeta } from './boundaries.js'
+import { normalizeEmbeddingMode } from './config.js'
 
 const PROBE_TTL_MS = 60_000
 const EMBED_CACHE_LIMIT = 4
@@ -41,7 +42,7 @@ function envKey(...names) {
 
 /** 从全局配置读出语义检索参数；只读，不修改配置。 */
 export function semanticConfigOf(config = {}) {
-  const provider = ['auto', 'ollama', 'openai', 'off'].includes(config?.embeddingMode) ? config.embeddingMode : 'auto'
+  const provider = normalizeEmbeddingMode(config?.embeddingMode)
   const rerankMode = ['off', 'openai', 'dashscope'].includes(config?.rerankMode) ? config.rerankMode : 'off'
   const ollamaUrl = baseUrlOf(config?.ollamaUrl, 'http://127.0.0.1:11434')
   const embeddingBaseUrl = baseUrlOf(config?.embeddingBaseUrl)
@@ -100,37 +101,101 @@ function boundCache(cache, limit) {
   while (cache.size > limit) cache.delete(cache.keys().next().value)
 }
 
-function probeOllama(cfg) {
+function modelsUrlOf(base) {
+  const clean = String(base ?? '').replace(/\/+$/, '')
+  if (clean.endsWith('/v1')) return `${clean}/models`
+  if (/\/v1\/[^/]+(?:\/[^/]+)?$/.test(clean)) return clean.replace(/\/v1\/.*$/, '/v1/models')
+  return `${clean}/v1/models`
+}
+
+function modelNamesOf(data) {
+  const rows = Array.isArray(data?.models) ? data.models : (Array.isArray(data?.data) ? data.data : [])
+  return [...new Set(rows.map((item) => {
+    if (typeof item === 'string') return item.trim()
+    if (typeof item?.id === 'string') return item.id.trim()
+    if (typeof item?.name === 'string') return item.name.trim()
+    if (typeof item?.model === 'string') return item.model.trim()
+    return ''
+  }).filter(Boolean))]
+}
+
+function authHeaders(apiKey) {
+  return apiKey === '' ? {} : { authorization: `Bearer ${apiKey}` }
+}
+
+/** 探测本机部署服务：兼容 Ollama /api/tags，也兼容 OpenAI 风格 /v1/models（LM Studio、vLLM、llama.cpp、Xinference 等）。 */
+async function fetchLocalModelInfo(base, timeoutMs = PROBE_TIMEOUT_MS) {
+  const clean = baseUrlOf(base)
+  if (clean === '') throw new Error('未配置本机服务地址')
+  const looksOpenAi = /\/v1(?:\/|$)/.test(clean)
+  const tryOllama = async () => {
+    if (looksOpenAi) throw new Error('地址指向 OpenAI 兼容接口')
+    const data = await requestJson(`${clean}/api/tags`, { method: 'GET' }, timeoutMs)
+    const models = modelNamesOf(data)
+    if (models.length === 0) throw new Error('Ollama 没有已安装的模型')
+    return models
+  }
+  const tryOpenAi = async () => {
+    const data = await requestJson(modelsUrlOf(clean), { method: 'GET' }, timeoutMs)
+    const models = modelNamesOf(data)
+    if (models.length === 0) throw new Error('兼容接口没有返回模型列表')
+    return models
+  }
+  if (looksOpenAi) {
+    try {
+      return { api: 'openai', models: await tryOpenAi() }
+    } catch (error) {
+      throw new Error(`OpenAI 兼容本机服务不可用：${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  let ollamaError = ''
+  try {
+    return { api: 'ollama', models: await tryOllama() }
+  } catch (error) {
+    ollamaError = error instanceof Error ? error.message : String(error)
+  }
+  try {
+    return { api: 'openai', models: await tryOpenAi() }
+  } catch (error) {
+    const openaiError = error instanceof Error ? error.message : String(error)
+    throw new Error(`本机服务未响应（Ollama: ${ollamaError}；OpenAI 兼容: ${openaiError}）`)
+  }
+}
+
+function probeLocal(cfg) {
   const key = cfg.ollamaUrl
   const now = Date.now()
   const cached = probeCache.get(key)
   if (cached !== undefined && now - cached.at < PROBE_TTL_MS) {
     if (cached.error !== '') throw new Error(cached.error)
-    return cached.model
+    return cached.info
   }
   return (async () => {
     try {
-      const data = await requestJson(`${cfg.ollamaUrl}/api/tags`, { method: 'GET' }, PROBE_TIMEOUT_MS)
-      const names = (Array.isArray(data?.models) ? data.models : [])
-        .map((item) => (typeof item?.name === 'string' ? item.name : (typeof item?.model === 'string' ? item.model : '')))
-        .filter(Boolean)
-      if (names.length === 0) throw new Error('本机 Ollama 没有已安装的模型')
-      const picked = cfg.embeddingModel !== ''
-        ? (names.includes(cfg.embeddingModel) ? cfg.embeddingModel : '')
-        : (names.find((name) => EMBED_MODEL_HINT.test(name)) ?? '')
-      if (picked === '') throw new Error(cfg.embeddingModel !== '' ? `本机 Ollama 未安装模型 ${cfg.embeddingModel}` : '本机 Ollama 没有可用的嵌入模型')
+      const info = await fetchLocalModelInfo(cfg.ollamaUrl, PROBE_TIMEOUT_MS)
       probeCache.delete(key)
-      probeCache.set(key, { at: now, model: picked, error: '' })
+      probeCache.set(key, { at: now, info, error: '' })
       boundCache(probeCache, PROBE_CACHE_LIMIT)
-      return picked
+      return info
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       probeCache.delete(key)
-      probeCache.set(key, { at: now, model: '', error: message })
+      probeCache.set(key, { at: now, info: null, error: message })
       boundCache(probeCache, PROBE_CACHE_LIMIT)
       throw new Error(message)
     }
   })()
+}
+
+function pickLocalModel(cfg, info) {
+  const models = info.models
+  if (cfg.embeddingModel !== '') {
+    if (info.api === 'ollama' && !models.includes(cfg.embeddingModel)) throw new Error(`本机 Ollama 未安装模型 ${cfg.embeddingModel}`)
+    return cfg.embeddingModel
+  }
+  const picked = models.find((name) => EMBED_MODEL_HINT.test(name)) ?? (info.api === 'openai' ? models[0] : '')
+  if (picked === undefined || picked === '') throw new Error(info.api === 'ollama' ? '本机 Ollama 没有可用的嵌入模型' : '本机服务没有可用模型')
+  return picked
 }
 
 async function embedOllama(cfg, model, texts) {
@@ -165,12 +230,33 @@ async function resolveEmbedder(cfg) {
     if (cfg.embeddingBaseUrl === '' || cfg.embeddingModel === '') throw new Error('未配置 embeddingBaseUrl 或 embeddingModel')
     return { provider: 'openai', model: cfg.embeddingModel, embed: (texts) => embedOpenAI(cfg, texts) }
   }
-  if (cfg.provider === 'ollama') {
-    const model = cfg.embeddingModel !== '' ? cfg.embeddingModel : await probeOllama({ ...cfg, embeddingModel: '' })
+  // 明确填了模型且地址不像 /v1：直接按 Ollama 调用，省一次 /api/tags 探测；若服务实际是 OpenAI 兼容则自动回退。
+  if (cfg.embeddingModel !== '' && !/\/v1(?:\/|$)/.test(cfg.ollamaUrl)) {
+    const model = cfg.embeddingModel
+    return {
+      provider: 'ollama',
+      model,
+      embed: async (texts) => {
+        try {
+          return await embedOllama(cfg, model, texts)
+        } catch {
+          return embedOpenAI({ ...cfg, embeddingBaseUrl: cfg.ollamaUrl, embeddingModel: model }, texts)
+        }
+      },
+    }
+  }
+  // 地址直接给了 /v1：按 OpenAI 兼容本机服务处理（LM Studio、vLLM、llama.cpp、Xinference 等）。
+  if (/\/v1(?:\/|$)/.test(cfg.ollamaUrl) && cfg.embeddingModel !== '') {
+    const model = cfg.embeddingModel
+    return { provider: 'openai', model, embed: (texts) => embedOpenAI({ ...cfg, embeddingBaseUrl: cfg.ollamaUrl, embeddingModel: model }, texts) }
+  }
+  const info = await probeLocal(cfg)
+  const model = pickLocalModel(cfg, info)
+  if (info.api === 'ollama') {
     return { provider: 'ollama', model, embed: (texts) => embedOllama(cfg, model, texts) }
   }
-  const model = await probeOllama(cfg)
-  return { provider: 'ollama', model, embed: (texts) => embedOllama(cfg, model, texts) }
+  const localOpenAi = { ...cfg, embeddingBaseUrl: cfg.ollamaUrl, embeddingModel: model }
+  return { provider: 'openai', model, embed: (texts) => embedOpenAI(localOpenAi, texts) }
 }
 
 async function embedAll(embed, texts) {
@@ -218,7 +304,7 @@ export async function semanticCandidates(root, query, rawConfig = {}) {
   if (cfg.provider === 'off') return { status: 'disabled', provider: 'off', model: '', candidates: [] }
   const memory = readMemory(root)
   if (!memory.exists || memory.sections.length === 0) {
-    return { status: cfg.provider === 'auto' ? 'unavailable' : 'fallback', provider: cfg.provider, model: '', candidates: [], error: memory.exists ? '没有可检索的条目' : '还没有记忆文件' }
+    return { status: cfg.provider === 'local' ? 'unavailable' : 'fallback', provider: cfg.provider, model: '', candidates: [], error: memory.exists ? '没有可检索的条目' : '还没有记忆文件' }
   }
   let embedder
   try {
@@ -304,6 +390,104 @@ export async function rerankOrder(query, documents, rawConfig = {}) {
     return { ...result, mode: cfg.rerankMode, model: cfg.rerankModel }
   } catch (error) {
     return { status: 'fallback', mode: cfg.rerankMode, model: cfg.rerankModel, error: error instanceof Error ? error.message : String(error), results: [] }
+  }
+}
+
+function knownEmbeddingModels(base) {
+  return /aliyuncs\.com|dashscope/i.test(base) ? ['text-embedding-v4', 'text-embedding-v3', 'text-embedding-v2'] : []
+}
+
+function rankEmbeddingModels(models) {
+  return [...models].sort((a, b) => Number(EMBED_MODEL_HINT.test(b)) - Number(EMBED_MODEL_HINT.test(a)) || a.localeCompare(b))
+}
+
+/** 获取语义召回可用模型：本机自动识别 Ollama / OpenAI 兼容服务；云端按 /models 列表查询，百炼接口失败时给出官方常用模型。 */
+export async function listEmbeddingModels(rawConfig = {}) {
+  const cfg = semanticConfigOf(rawConfig)
+  if (cfg.provider === 'off') {
+    return { ok: false, target: 'embedding', code: 'EMBEDDING_OFF', message: '语义召回已关闭，先选择本机部署或兼容 API。' }
+  }
+  if (cfg.provider === 'openai') {
+    if (cfg.embeddingBaseUrl === '') {
+      return { ok: false, target: 'embedding', code: 'BAD_REQUEST', message: '先填写 Embedding 接口地址，再获取可用模型。' }
+    }
+    const fallback = knownEmbeddingModels(cfg.embeddingBaseUrl)
+    try {
+      const data = await requestJson(modelsUrlOf(cfg.embeddingBaseUrl), {
+        method: 'GET',
+        headers: authHeaders(cfg.embeddingApiKey),
+      }, 5000)
+      const models = rankEmbeddingModels(modelNamesOf(data)).slice(0, 200)
+      if (models.length === 0) throw new Error('接口返回了空模型列表')
+      return { ok: true, target: 'embedding', api: 'openai', source: 'remote', models, message: `已获取 ${models.length} 个模型，可在下方下拉框选择。` }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      if (fallback.length > 0) {
+        return { ok: true, target: 'embedding', api: 'openai', source: 'preset', models: fallback, message: `接口未返回模型列表（${message}），已列出百炼官方常用模型。` }
+      }
+      return { ok: false, target: 'embedding', code: 'FETCH_FAILED', message: `获取模型失败：${message}。可检查地址与 Key，或手动填写模型名。` }
+    }
+  }
+  try {
+    const info = await fetchLocalModelInfo(cfg.ollamaUrl, 4500)
+    const models = rankEmbeddingModels(info.models).slice(0, 200)
+    const label = info.api === 'ollama' ? 'Ollama' : 'OpenAI 兼容本机服务'
+    return { ok: true, target: 'embedding', api: info.api, source: 'remote', models, message: `已连接${label}，发现 ${models.length} 个模型。` }
+  } catch (error) {
+    return {
+      ok: false,
+      target: 'embedding',
+      code: 'FETCH_FAILED',
+      message: `获取本机模型失败：${error instanceof Error ? error.message : String(error)}`,
+    }
+  }
+}
+
+/** 获取重排可用模型：千问云端优先查模型列表并回退常用模型；兼容 /rerank 服务尝试其 /models 接口。 */
+export async function listRerankModels(rawConfig = {}) {
+  const cfg = semanticConfigOf(rawConfig)
+  if (cfg.rerankMode === 'off') {
+    return { ok: false, target: 'rerank', code: 'RERANK_OFF', message: '重排已关闭，先选择兼容 /rerank 或云端千问。' }
+  }
+  if (cfg.rerankMode === 'dashscope') {
+    const known = ['qwen3-rerank']
+    let origin = 'https://dashscope.aliyuncs.com'
+    try {
+      const parsed = new URL(cfg.rerankBaseUrl || origin)
+      origin = `${parsed.protocol}//${parsed.host}`
+    } catch { /* 地址不合法时仍尝试官方域名 */ }
+    try {
+      const data = await requestJson(`${origin}/api/v1/models?page_size=100`, {
+        method: 'GET',
+        headers: authHeaders(cfg.rerankApiKey),
+      }, 5000)
+      const rows = Array.isArray(data?.output?.models) ? data.output.models : (Array.isArray(data?.data) ? data.data : [])
+      const models = [...new Set(rows.map((item) => (typeof item === 'string' ? item : (item?.model || item?.id || ''))).filter(Boolean))]
+        .filter((name) => /rerank/i.test(name))
+      if (models.length > 0) {
+        return { ok: true, target: 'rerank', api: 'dashscope', source: 'remote', models: models.slice(0, 50), message: `已获取 ${models.length} 个重排模型。` }
+      }
+    } catch { /* 模型列表接口失败时给官方常用模型 */ }
+    return { ok: true, target: 'rerank', api: 'dashscope', source: 'preset', models: known, message: '远端列表未返回重排模型，已列出官方常用模型 qwen3-rerank。' }
+  }
+  if (cfg.rerankBaseUrl === '') {
+    return { ok: false, target: 'rerank', code: 'BAD_REQUEST', message: '先填写重排接口地址，再获取可用模型。' }
+  }
+  try {
+    const data = await requestJson(modelsUrlOf(cfg.rerankBaseUrl), {
+      method: 'GET',
+      headers: authHeaders(cfg.rerankApiKey),
+    }, 5000)
+    const models = modelNamesOf(data).slice(0, 200)
+    if (models.length === 0) throw new Error('服务返回了空模型列表')
+    return { ok: true, target: 'rerank', api: 'openai', source: 'remote', models, message: `发现 ${models.length} 个模型，可在下方下拉框选择。` }
+  } catch (error) {
+    return {
+      ok: false,
+      target: 'rerank',
+      code: 'FETCH_FAILED',
+      message: `该服务没有可用的模型列表（${error instanceof Error ? error.message : String(error)}），请手动填写重排模型名，例如 Qwen3-Reranker-0.6B。`,
+    }
   }
 }
 

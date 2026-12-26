@@ -137,7 +137,7 @@ try {
     && afterMigrate.sections.some((section) => section.title === '旧主题')
     && !readFileSync(join(legacyWs, MEMORY_FILE), 'utf8').includes('旧内容'))
   const config = resolveConfig({})
-  check('配置冒烟：默认注入预算 600', config.maxInjectChars === 600)
+  check('配置冒烟：默认注入预算 1000', config.maxInjectChars === 1000)
 } catch (error) {
   check('引擎冒烟', false, error instanceof Error ? error.message : String(error))
 } finally {

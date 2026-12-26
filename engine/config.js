@@ -3,14 +3,14 @@
 export const DEFAULTS = Object.freeze({
   enabled: true,
   inject: true,
-  maxInjectChars: 600,
+  maxInjectChars: 1000,
   tools: true,
   httpApi: true,
   autoHabits: false,
   autoEvolve: false,
   memoryLimitChars: 0,
   subagentMode: 'readonly',
-  embeddingMode: 'auto',
+  embeddingMode: 'local',
   ollamaUrl: 'http://127.0.0.1:11434',
   embeddingBaseUrl: '',
   embeddingModel: '',
@@ -32,8 +32,15 @@ const TYPES = {
 }
 const ENUMS = {
   subagentMode: ['readonly', 'off', 'inherit'],
-  embeddingMode: ['auto', 'ollama', 'openai', 'off'],
+  embeddingMode: ['local', 'openai', 'off', 'auto', 'ollama'],
   rerankMode: ['off', 'openai', 'dashscope'],
+}
+const EMBEDDING_MODES = ['local', 'auto', 'ollama', 'openai', 'off']
+
+/** 旧版 auto / ollama 统一归入「本机部署」，保持旧配置可读。 */
+export function normalizeEmbeddingMode(value) {
+  if (value === 'off' || value === 'openai') return value
+  return EMBEDDING_MODES.includes(value) ? 'local' : DEFAULTS.embeddingMode
 }
 const STRING_LIMITS = {
   ollamaUrl: 500, embeddingBaseUrl: 500, embeddingModel: 160, embeddingApiKey: 500,
@@ -61,6 +68,7 @@ function normalizeValue(key, value, warn) {
     return undefined
   }
   if (key === 'maxInjectChars') return Math.max(200, Math.min(4000, Math.round(value)))
+  if (key === 'embeddingMode') return normalizeEmbeddingMode(value)
   if (key === 'memoryLimitChars') return Math.max(0, Math.min(100000, Math.round(value)))
   if (key === 'rerankTopN') return Math.max(3, Math.min(20, Math.round(value)))
   if (TYPES[key] === 'string') return value.trim().slice(0, STRING_LIMITS[key] ?? 300)
@@ -132,7 +140,7 @@ export function configSnapshot(config) {
     autoEvolve: config.autoEvolve === true,
     memoryLimitChars: Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0,
     subagentMode: normalizeSubagentMode(config.subagentMode),
-    embeddingMode: ['auto', 'ollama', 'openai', 'off'].includes(config.embeddingMode) ? config.embeddingMode : DEFAULTS.embeddingMode,
+    embeddingMode: normalizeEmbeddingMode(config.embeddingMode),
     ollamaUrl: typeof config.ollamaUrl === 'string' && config.ollamaUrl !== '' ? config.ollamaUrl : DEFAULTS.ollamaUrl,
     embeddingBaseUrl: typeof config.embeddingBaseUrl === 'string' ? config.embeddingBaseUrl : '',
     embeddingModel: typeof config.embeddingModel === 'string' ? config.embeddingModel : '',

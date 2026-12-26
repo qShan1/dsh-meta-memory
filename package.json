@@ -1,6 +1,6 @@
 {
   "name": "dsh-meta-memory",
-  "version": "1.2.24",
+  "version": "1.2.25",
   "private": false,
   "type": "module",
   "description": "DeepSeek Harness 的项目级长期记忆插件：本地 Markdown 记忆、短提示注入、智能体工具与可视化管理面板。",

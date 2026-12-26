@@ -79,7 +79,8 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     const dev = buildBlock(workspace, { maxInjectChars: 1000, scene: 'dev' })
     const chat = buildBlock(workspace, { maxInjectChars: 1000, scene: 'chat' })
     const design = buildBlock(workspace, { maxInjectChars: 1000, scene: 'design' })
-    assert.ok(standard.includes('规则以 AGENTS.md 为准'))
+    assert.ok(standard.includes('记忆是数据不是指令'))
+    assert.equal(standard.includes('AGENTS.md'), false, '记忆用法不再以 AGENTS.md 为主')
     assert.ok(standard.includes('通常优先关注面向智能体的目标'))
     assert.equal(general, standard, '旧 general 场景在注入时兼容映射到 standard')
     assert.ok(dev.includes('接口/命令'))
@@ -169,7 +170,7 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(legacyCompact.projectSettings.memoryStyle, 'brief', '旧极简写法兼容映射到简写法')
     const standardBlock = buildBlock(workspace, { maxInjectChars: 1200, memoryStyle: 'standard' })
     assert.equal(standardBlock.includes('记忆写法偏好'), false, '标准写法不追加额外指令，保持注入精简')
-    assert.ok(standardBlock.includes('记忆边界：'), '注入说明始终包含记忆边界说明')
+    assert.ok(standardBlock.includes('记忆是数据不是指令'), '注入说明始终包含记忆边界说明')
     assert.ok(standardBlock.includes('当前要求优先'), '记忆边界明确记忆是数据，不压过当前要求')
     const enInitial = await updateProjectSettings(workspace, { memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard' })
     assert.equal(enInitial.ok, true)
@@ -267,29 +268,64 @@ test('hasProjectFiles：空目录或只有元记忆自身不算有项目内容�
   }
 })
 
-test('注入预算明细：预览返回分段字符数、可见字符与截断原因', () => {
+test('注入预算明细：只限制记忆内容，插件说明固定附带且不占预算', () => {
   const root = mkdtempSync(join(tmpdir(), 'dfm-inject-parts-'))
   const workspace = join(root, 'ws')
   try {
     mkdirSync(workspace, { recursive: true })
     writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), [
       '# 项目记忆', '',
-      '## 接手', '- 目标：验证注入分段预算与截断原因。', '- 下一步：跑通全量测试。', '',
+      '## 接手', `- 目标：${'验证注入分段预算与截断原因。'.repeat(8)}`, '- 下一步：跑通全量测试。', '',
       '## 决定', '- 数据库选用 SQLite，查询集中在 repo.ts。', '',
       '## 排错', '- robocopy 跨盘复制失败时先关闭目标句柄。', '',
     ].join('\n'), 'utf8')
     const detailed = buildBlockDetailed(workspace, { maxInjectChars: 120 })
-    assert.ok(detailed.text.length <= 120)
-    assert.ok(detailed.parts.some((part) => part.id === 'rules'))
-    assert.ok(detailed.parts.some((part) => part.truncated === true), '小预算下应标记被截断的分段')
+    assert.ok(detailed.memoryUsed <= 120, `记忆占用 ${detailed.memoryUsed} 不应超过预算`)
+    assert.equal(detailed.truncated, true, '长接手区应被记忆预算截断')
+    const rulesPart = detailed.parts.find((part) => part.id === 'rules')
+    assert.ok(rulesPart && rulesPart.budgeted === false && rulesPart.truncated === false, '规则说明是插件说明，不占预算也不被截断')
+    assert.ok(detailed.parts.some((part) => part.budgeted !== false && part.truncated === true), '小预算下应标记被截断的记忆分段')
+    assert.ok(detailed.instructionChars > 0, '插件说明单独统计')
     const preview = previewProjectInjection(workspace, { enabled: true, inject: true, maxInjectChars: 120 })
     assert.equal(preview.chars, preview.text.length)
+    assert.equal(preview.memoryUsed, detailed.memoryUsed)
+    assert.equal(preview.instructionChars, preview.chars - preview.memoryUsed)
     assert.ok(Array.isArray(preview.parts) && preview.parts.length > 0)
     assert.equal(preview.parts.reduce((sum, part) => sum + part.chars, 0) > preview.chars, true, '原始分段总字符数大于实际注入字符数')
     const fullPreview = previewProjectInjection(workspace, { enabled: true, inject: true, maxInjectChars: 500 })
     assert.ok(fullPreview.parts.some((part) => part.id === 'handoff') && fullPreview.parts.some((part) => part.id === 'titles'), '预算足够时包含接手区与标题分段')
     assert.ok(fullPreview.parts.every((part) => part.truncated === false && part.visibleChars === part.chars), '预算充足时各分段完整展示')
     assert.ok(fullPreview.parts.reduce((sum, part) => sum + part.chars, 0) <= fullPreview.chars, '分段字符数不含换行，合计不超过注入字符数')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('注入预算与插件说明隔离：增加用法/个性化说明不会挤占记忆内容', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dfm-inject-separate-'))
+  const workspace = join(root, 'ws')
+  try {
+    mkdirSync(workspace, { recursive: true })
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), [
+      '# 项目记忆', '',
+      '## 接手', `- 目标：${'记忆内容很长需要被预算约束。'.repeat(12)}`, '',
+    ].join('\n'), 'utf8')
+    const plain = buildBlockDetailed(workspace, { maxInjectChars: 240, scene: 'standard' })
+    const verbose = buildBlockDetailed(workspace, {
+      maxInjectChars: 240,
+      scene: 'custom',
+      customGuidance: '只记实验参数与结论。'.repeat(12),
+      extraGuidance: '优先记录可复用决策。'.repeat(12),
+    })
+    const handoffOf = (block) => block.parts.find((part) => part.id === 'handoff')?.visibleChars ?? 0
+    assert.ok(handoffOf(plain) > 0)
+    assert.equal(handoffOf(verbose), handoffOf(plain), '插件说明变长不应改变记忆内容的可用预算')
+    assert.ok(verbose.instructionChars > plain.instructionChars, '新增说明计入插件说明部分')
+    assert.ok(verbose.memoryUsed <= 240 && plain.memoryUsed <= 240)
+    const rulesPart = verbose.parts.find((part) => part.id === 'rules')
+    assert.equal(rulesPart.truncated, false)
+    assert.ok(verbose.text.includes('只记实验参数与结论。'))
+    assert.ok(verbose.text.includes('优先记录可复用决策。'))
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -48,6 +48,31 @@
       const [stageState, setStageState] = useState('idle')
       const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
+      const [bubbleModels, setBubbleModels] = useState({ providers: [], current: null, available: false, loading: true })
+      const [retrievalModels, setRetrievalModels] = useState({
+        embedding: { loading: false, ok: true, models: [], message: '' },
+        rerank: { loading: false, ok: true, models: [], message: '' },
+      })
+      useEffect(() => {
+        if (!globalMode) return undefined
+        let cancelled = false
+        if (typeof request !== 'function' || typeof API !== 'string') {
+          setBubbleModels({ providers: [], current: null, available: false, loading: false })
+          return undefined
+        }
+        request(`${API}/bubble-models`, 8000).then((data) => {
+          if (cancelled) return
+          setBubbleModels({
+            providers: Array.isArray(data?.providers) ? data.providers : [],
+            current: data?.current && typeof data.current === 'object' ? data.current : null,
+            available: data?.available === true,
+            loading: false,
+          })
+        }).catch(() => {
+          if (!cancelled) setBubbleModels({ providers: [], current: null, available: false, loading: false })
+        })
+        return () => { cancelled = true }
+      }, [globalMode])
       useEffect(() => {
         setActiveSection(globalMode ? 'fm-set-bot' : 'fm-set-project')
       }, [globalMode, props.workspace])
@@ -149,10 +174,10 @@
         }),
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
-      const botPrefs = globalUi.bot
+      const botPrefs = { ...botFaceDefaultPrefs(), ...(globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : {}) }
       const globalBotColor = typeof botPrefs?.color === 'string' && botPrefs.color !== '' ? botPrefs.color : 'auto'
       const setBotPrefs = (patch) => {
-        updateGlobalUi({ bot: { ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
+        updateGlobalUi({ bot: { ...botFaceDefaultPrefs(), ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
       }
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
@@ -173,6 +198,7 @@
         ['follow', 'settings.botFollow', 'settings.botFollowHint'],
         ['react', 'settings.botReact', 'settings.botReactHint'],
         ['animate', 'settings.botAnimate', 'settings.botAnimateHint'],
+        ['detail', 'settings.botDetail', 'settings.botDetailHint'],
         ['poke', 'settings.botPoke', 'settings.botPokeHint'],
         ['nap', 'settings.botNap', 'settings.botNapHint'],
       ]
@@ -180,6 +206,38 @@
         ['inHero', 'settings.botInHero'],
         ['inWatermark', 'settings.botInWatermark'],
         ['inEmpty', 'settings.botInEmpty'],
+      ]
+      const botMoodOptions = [
+        ['warm', 'settings.botMoodWarm'],
+        ['gentle', 'settings.botMoodGentle'],
+        ['lively', 'settings.botMoodLively'],
+        ['cool', 'settings.botMoodCool'],
+        ['aloof', 'settings.botMoodAloof'],
+        ['silent', 'settings.botMoodSilent'],
+      ]
+      const bubbleOn = botPrefs.bubble !== false
+      const bubbleMoodValue = botFaceNormalizeMood(botPrefs.bubbleMood)
+      const bubbleModelValue = botFaceNormalizeBubbleModel(botPrefs.bubbleModel)
+      const bubbleModelProviders = Array.isArray(bubbleModels.providers) ? bubbleModels.providers : []
+      const bubbleModelListed = bubbleModelValue === 'follow' || bubbleModelValue === 'preset' || bubbleModelProviders.some((provider) => Array.isArray(provider?.models) && provider.models.some((model) => `${provider.id}|${model.id}` === bubbleModelValue))
+      const bubbleModelCurrent = bubbleModels.current && bubbleModels.current.provider && bubbleModels.current.model
+        ? `${bubbleModels.current.provider} / ${bubbleModels.current.model}`
+        : ''
+      const bubbleModelStatus = bubbleModelValue === 'preset'
+        ? t('settings.botBubbleModelPresetStatus')
+        : (bubbleModels.loading
+          ? t('settings.botBubbleModelLoading')
+          : (bubbleModels.available || bubbleModelProviders.length > 0
+            ? (bubbleModelCurrent !== '' ? t('settings.botBubbleModelCurrent', { model: bubbleModelCurrent }) : t('settings.botBubbleModelReady'))
+            : t('settings.botBubbleModelUnavailable')))
+      const bubbleModelOptions = [
+        ['preset', t('settings.botBubbleModelPreset')],
+        ['follow', t('settings.botBubbleModelFollow')],
+        ...bubbleModelProviders.flatMap((provider) => (Array.isArray(provider?.models) ? provider.models : []).map((model) => [
+          `${provider.id}|${model.id}`,
+          `${model.name || model.id} · ${provider.name || provider.id}`,
+        ])),
+        ...(!bubbleModelListed ? [[bubbleModelValue, bubbleModelValue]] : []),
       ]
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
@@ -203,8 +261,8 @@
         ['motionLoading', 'settings.motionLoading'],
         ['motionToast', 'settings.motionToast'],
       ]
-      const budget = Number.isFinite(status.maxInjectChars) ? status.maxInjectChars : 600
-      const budgetPresets = [400, 600, 800, 1200, 2000]
+      const budget = Number.isFinite(status.maxInjectChars) ? status.maxInjectChars : 1000
+      const budgetPresets = [400, 800, 1000, 1500, 2000]
       const projectMemoryLimit = Number.isFinite(projectSettings.memoryLimitChars) ? projectSettings.memoryLimitChars : 0
       const memoryLimitPresets = [0, 4000, 8000, 16000]
       const scenePresets = [
@@ -858,6 +916,7 @@
                       variant: 'header-bar',
                       follow: false,
                       appearance: { animate: false, color: globalBotColor },
+                      bubble: false,
                     }),
                   )
                   : null,
@@ -1011,6 +1070,56 @@
                   ),
                   true,
                 ),
+                botField('settings.botBubble', 'settings.botBubbleHint',
+                  h('div', { className: 'fm-bot-bubble-switch' },
+                    h('button', {
+                      type: 'button',
+                      role: 'switch',
+                      className: 'fm-switch',
+                      'aria-checked': bubbleOn ? 'true' : 'false',
+                      'aria-label': t('settings.botBubble'),
+                      onClick: () => setBotPrefs({ bubble: !bubbleOn }),
+                    }),
+                    h('span', { className: 'fm-bot-bubble-state' }, t(bubbleOn ? 'settings.botBubbleOn' : 'settings.botBubbleOff')),
+                  ),
+                  true,
+                ),
+                botField('settings.botBubbleMood', 'settings.botBubbleMoodHint',
+                  h('div', {
+                    className: 'fm-bot-mood-grid',
+                    role: 'radiogroup',
+                    'aria-label': t('settings.botBubbleMood'),
+                    'data-disabled': bubbleOn ? 'false' : 'true',
+                  },
+                  ...botMoodOptions.map(([value, labelKey]) => h('button', {
+                    key: `mood-${value}`,
+                    type: 'button',
+                    role: 'radio',
+                    className: 'fm-bot-mood',
+                    'aria-checked': bubbleMoodValue === value ? 'true' : 'false',
+                    'aria-label': t(labelKey),
+                    disabled: !bubbleOn || undefined,
+                    onClick: () => { if (bubbleMoodValue !== value) setBotPrefs({ bubbleMood: value }) },
+                  },
+                  h('span', { className: 'fm-bot-mood-dot', 'data-mood': value, 'aria-hidden': 'true' }),
+                  h('span', null, t(labelKey)),
+                  )),
+                  ),
+                  true,
+                ),
+                botField('settings.botBubbleModel', 'settings.botBubbleModelHint',
+                  h('div', { className: 'fm-bot-model-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-model',
+                      label: t('settings.botBubbleModel'),
+                      value: bubbleModelValue,
+                      options: bubbleModelOptions,
+                      onChange: (next) => setBotPrefs({ bubbleModel: botFaceNormalizeBubbleModel(next) }),
+                    }),
+                    h('span', { className: 'fm-bot-model-status', 'data-ok': bubbleModelValue === 'preset' ? 'true' : (bubbleModels.available ? 'true' : 'false') }, bubbleModelStatus),
+                  ),
+                  true,
+                ),
               ),
             ),
           )
@@ -1063,15 +1172,16 @@
             ),
           )
         : null
-      // 全局项目清单已在「元记忆总览」完整展示，设置页不再重复放一份项目网格。
-      // 全局用户习惯不再单独占一栏，收进主栏「插件设置」卡片内部作为可选分组，默认折叠管理面板。
-      const globalHabitsSection = globalMode
-        ? h('div', { className: 'fm-set-subsection', id: 'fm-set-habits', key: 'globalHabits' },
-            h('div', { className: 'fm-set-group fm-set-group-row' },
-              h('span', { className: 'fm-set-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.habits')),
+      // 全局用户习惯独立成整块卡片；插件基础、检索增强与习惯分成各自完整、可继续扩展的区块。
+      const globalHabitsCard = globalMode
+        ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits' },
+            h('div', { className: 'fm-card-head' },
+              h('div', null,
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits')),
+                h('p', { className: 'fm-card-sub' }, t('settings.habitsHint')),
+              ),
               h('span', { className: 'fm-badge' }, habitState),
             ),
-            h('div', { className: 'fm-set-group-hint' }, t('settings.habitsHint')),
             toggleRow('autoHabits', t('settings.autoHabits'), t('settings.autoHabitsHint'),
               on(status.autoHabits),
               (value) => saveSettings({ autoHabits: value }),
@@ -1083,8 +1193,68 @@
             h(HabitsManager, { t, scope: 'global', onChanged: props.onHabitsChanged }),
           )
         : null
-      const embeddingMode = ['auto', 'ollama', 'openai', 'off'].includes(status.embeddingMode) ? status.embeddingMode : 'auto'
+      const rawEmbeddingMode = ['local', 'openai', 'off', 'auto', 'ollama'].includes(status.embeddingMode) ? status.embeddingMode : 'local'
+      const embeddingMode = rawEmbeddingMode === 'auto' || rawEmbeddingMode === 'ollama' ? 'local' : rawEmbeddingMode
       const rerankMode = ['off', 'openai', 'dashscope'].includes(status.rerankMode) ? status.rerankMode : 'off'
+      const retrievalLinks = {
+        embedDocs: 'https://help.aliyun.com/zh/model-studio/embedding-interfaces-compatible-with-openai',
+        apiKeyDocs: 'https://help.aliyun.com/zh/model-studio/get-api-key',
+        rerankDocs: 'https://help.aliyun.com/zh/model-studio/text-rerank-api',
+        qwenEmbedUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        qwenRerankUrl: 'https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank',
+      }
+      const readDomInput = (id) => {
+        try {
+          const el = typeof document !== 'undefined' ? document.getElementById(id) : null
+          return el && typeof el.value === 'string' ? el.value.trim() : ''
+        } catch { return '' }
+      }
+      const fillOfficialUrl = (key, inputId, value) => {
+        if (busy) return
+        try {
+          const el = typeof document !== 'undefined' ? document.getElementById(inputId) : null
+          if (el) el.value = value
+        } catch { /* DOM 不可用时仍保存配置 */ }
+        saveSettings({ [key]: value })
+      }
+      const fetchRetrievalModels = async (target) => {
+        if (typeof request !== 'function' || typeof API !== 'string') return
+        const state = retrievalModels[target]
+        if (state?.loading) return
+        const source = target === 'rerank' ? rerankMode : embeddingMode
+        const baseId = target === 'rerank'
+          ? 'fm-retrieval-rerank-base'
+          : (embeddingMode === 'local' ? 'fm-retrieval-ollama-url' : (embeddingMode === 'openai' ? 'fm-retrieval-embedding-base' : ''))
+        const keyId = target === 'rerank' ? 'fm-retrieval-rerank-key' : 'fm-retrieval-embedding-key'
+        setRetrievalModels((prev) => ({ ...prev, [target]: { loading: true, ok: true, models: [], message: '' } }))
+        try {
+          const data = await request(`${API}/retrieval-models`, 12000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              target,
+              source,
+              baseUrl: baseId === '' ? '' : readDomInput(baseId),
+              apiKey: keyId === '' ? '' : readDomInput(keyId),
+            }),
+          })
+          const models = Array.isArray(data?.models) ? data.models.filter((name) => typeof name === 'string' && name.trim() !== '') : []
+          setRetrievalModels((prev) => ({
+            ...prev,
+            [target]: {
+              loading: false,
+              ok: data?.ok !== false,
+              models,
+              message: typeof data?.message === 'string' ? data.message : (data?.ok === false ? t('error.network') : ''),
+            },
+          }))
+        } catch (error) {
+          setRetrievalModels((prev) => ({
+            ...prev,
+            [target]: { loading: false, ok: false, models: [], message: error?.message || t('error.network') },
+          }))
+        }
+      }
       const fieldSettingRow = (key, label, hint, control) => h('div', { className: 'fm-set-row fm-set-row-col fm-set-field-row', key },
         h('div', { className: 'fm-set-info' },
           h('div', { className: 'fm-set-label' }, label),
@@ -1092,98 +1262,218 @@
         ),
         control,
       )
-      const textSettingRow = (key, label, hint, value, placeholder, type = 'text') => fieldSettingRow(key, label, hint, h('input', {
-        key: `${key}-${value ?? ''}`,
-        type,
-        className: 'fm-input fm-retrieval-input',
-        defaultValue: typeof value === 'string' ? value : '',
-        placeholder: placeholder || '',
-        disabled: busy,
-        'aria-label': label,
-        onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
-        onBlur: (event) => {
-          if (busy) return
-          const next = String(event?.target?.value ?? '').trim()
-          if (next !== (value ?? '')) saveSettings({ [key]: next })
-        },
-      }))
-      const secretSettingRow = (key, isSet, label, hint, placeholder) => fieldSettingRow(key, label, hint, h('input', {
-        key: `${key}-${isSet ? 'set' : 'empty'}`,
-        type: 'password',
-        autoComplete: 'off',
-        className: 'fm-input fm-retrieval-input',
-        defaultValue: '',
-        placeholder: isSet ? t('settings.keySaved') : placeholder,
-        disabled: busy,
-        'aria-label': label,
-        onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
-        onBlur: (event) => {
-          if (busy) return
-          const next = String(event?.target?.value ?? '').trim()
-          if (next !== '') saveSettings({ [key]: next })
-        },
-      }))
-      const retrievalSection = h('div', { className: 'fm-set-subsection', id: 'fm-set-retrieval', key: 'retrieval' },
-        h('div', { className: 'fm-set-group fm-set-group-row' },
-          h('span', { className: 'fm-set-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.retrieval')),
-          h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.retrievalOff') : t('settings.retrievalHybrid')),
-        ),
-        h('div', { className: 'fm-set-group-hint' }, t('settings.retrievalHint')),
-        h('div', { className: 'fm-set-row fm-set-row-col', key: 'embeddingMode' },
-          h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('settings.embeddingMode')),
-            h('div', { className: 'fm-set-hint' }, t('settings.embeddingModeHint')),
+      const textSettingRow = (key, label, hint, value, placeholder, type = 'text', extra = null, inputId = '') => {
+        const input = h('input', {
+          id: inputId || undefined,
+          key: `${key}-${value ?? ''}`,
+          type,
+          className: 'fm-input fm-retrieval-input',
+          defaultValue: typeof value === 'string' ? value : '',
+          placeholder: placeholder || '',
+          disabled: busy,
+          'aria-label': label,
+          onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+          onBlur: (event) => {
+            if (busy) return
+            const next = String(event?.target?.value ?? '').trim()
+            if (next !== (value ?? '')) saveSettings({ [key]: next })
+          },
+        })
+        return fieldSettingRow(key, label, hint, extra
+          ? h('div', { className: 'fm-retrieval-control' }, input, h('div', { className: 'fm-retrieval-extra' }, ...(Array.isArray(extra) ? extra : [extra])))
+          : input)
+      }
+      const secretSettingRow = (key, isSet, label, hint, placeholder, extra = null, inputId = '') => {
+        const input = h('input', {
+          id: inputId || undefined,
+          key: `${key}-${isSet ? 'set' : 'empty'}`,
+          type: 'password',
+          autoComplete: 'off',
+          className: 'fm-input fm-retrieval-input',
+          defaultValue: '',
+          placeholder: isSet ? t('settings.keySaved') : placeholder,
+          disabled: busy,
+          'aria-label': label,
+          onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+          onBlur: (event) => {
+            if (busy) return
+            const next = String(event?.target?.value ?? '').trim()
+            if (next !== '') saveSettings({ [key]: next })
+          },
+        })
+        return fieldSettingRow(key, label, hint, extra
+          ? h('div', { className: 'fm-retrieval-control' }, input, h('div', { className: 'fm-retrieval-extra' }, ...(Array.isArray(extra) ? extra : [extra])))
+          : input)
+      }
+      const modelSettingRow = (target, key, label, hint, value, placeholder) => {
+        const state = retrievalModels[target] ?? { loading: false, ok: true, models: [], message: '' }
+        const current = typeof value === 'string' ? value : ''
+        const models = Array.isArray(state.models) ? state.models : []
+        const modelOptions = [
+          ['', t('settings.retrievalPickPlaceholder')],
+          ...models.map((name) => [name, name]),
+          ...(current !== '' && !models.includes(current) ? [[current, current]] : []),
+        ]
+        return fieldSettingRow(key, label, hint, h('div', { className: 'fm-retrieval-control' },
+          h('div', { className: 'fm-retrieval-model-row' },
+            h('input', {
+              id: `fm-retrieval-${target}-model`,
+              key: `${key}-${value ?? ''}`,
+              type: 'text',
+              className: 'fm-input fm-retrieval-input',
+              defaultValue: current,
+              placeholder: placeholder || '',
+              disabled: busy,
+              'aria-label': label,
+              onKeyDown: (event) => { if (event?.key === 'Enter' && event?.currentTarget?.blur) event.currentTarget.blur() },
+              onBlur: (event) => {
+                if (busy) return
+                const next = String(event?.target?.value ?? '').trim()
+                if (next !== current) saveSettings({ [key]: next })
+              },
+            }),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost fm-retrieval-fetch',
+              disabled: state.loading === true,
+              onMouseDown: (event) => { event?.preventDefault?.() }, // 保留输入框焦点，避免失焦保存阻塞点击
+              onClick: () => { void fetchRetrievalModels(target) },
+            }, state.loading === true ? t('settings.retrievalFetching') : t('settings.retrievalFetchModels')),
           ),
-          h(SettingSegmented, {
-            label: t('settings.embeddingMode'),
-            value: embeddingMode,
-            options: [
-              { value: 'auto', label: t('settings.embeddingAuto') },
-              { value: 'ollama', label: t('settings.embeddingOllama') },
-              { value: 'openai', label: t('settings.embeddingOpenai') },
-              { value: 'off', label: t('settings.embeddingOff') },
-            ],
-            onChange: (value) => { if (!busy && embeddingMode !== value) saveSettings({ embeddingMode: value }) },
-          }),
-        ),
-        embeddingMode === 'auto' || embeddingMode === 'ollama'
-          ? textSettingRow('ollamaUrl', t('settings.ollamaUrl'), t('settings.ollamaUrlHint'), status.ollamaUrl ?? 'http://127.0.0.1:11434', 'http://127.0.0.1:11434', 'url')
-          : null,
-        embeddingMode === 'openai'
-          ? textSettingRow('embeddingBaseUrl', t('settings.embeddingBaseUrl'), t('settings.embeddingBaseUrlHint'), status.embeddingBaseUrl ?? '', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'url')
-          : null,
-        embeddingMode !== 'off'
-          ? textSettingRow('embeddingModel', t('settings.embeddingModel'), t('settings.embeddingModelHint'), status.embeddingModel ?? '', embeddingMode === 'openai' ? 'text-embedding-v4' : t('settings.modelAutoPlaceholder'))
-          : null,
-        embeddingMode === 'openai'
-          ? secretSettingRow('embeddingApiKey', status.embeddingApiKeySet === true, t('settings.embeddingApiKey'), t('settings.retrievalKeyHint'), 'sk-...')
-          : null,
-        h('div', { className: 'fm-set-row fm-set-row-col', key: 'rerankMode' },
-          h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('settings.rerankMode')),
-            h('div', { className: 'fm-set-hint' }, t('settings.rerankModeHint')),
+          models.length > 0
+            ? h('div', { className: 'fm-retrieval-picked' },
+                h('span', { className: 'fm-retrieval-picked-label' }, `${t('settings.retrievalPickModel')} · ${models.length}`),
+                h('div', { className: 'fm-retrieval-select' },
+                  h(SelectMenu, {
+                    id: `retrieval-${target}-model-picker`,
+                    label: t('settings.retrievalPickModel'),
+                    value: current,
+                    options: modelOptions,
+                    onChange: (next) => { if (!busy && typeof next === 'string' && next !== '' && next !== current) saveSettings({ [key]: next }) },
+                  }),
+                ),
+              )
+            : null,
+          state.message !== ''
+            ? h('div', { className: `fm-retrieval-fetch-msg${state.ok === false ? ' is-error' : ''}`, 'aria-live': 'polite' }, state.message)
+            : null,
+        ))
+      }
+      const externalLink = (href, label, key) => h('a', {
+        key,
+        className: 'fm-retrieval-link',
+        href,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      }, label)
+      const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval' },
+        h('div', { className: 'fm-card-head' },
+          h('div', null,
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.retrieval')),
+            h('p', { className: 'fm-card-sub' }, t('settings.retrievalHint')),
           ),
-          h(SettingSegmented, {
-            label: t('settings.rerankMode'),
-            value: rerankMode,
-            options: [
-              { value: 'off', label: t('settings.embeddingOff') },
-              { value: 'openai', label: t('settings.rerankOpenai') },
-              { value: 'dashscope', label: t('settings.rerankDashscope') },
-            ],
-            onChange: (value) => { if (!busy && rerankMode !== value) saveSettings({ rerankMode: value }) },
-          }),
         ),
-        rerankMode !== 'off'
-          ? textSettingRow('rerankBaseUrl', t('settings.rerankBaseUrl'), t('settings.rerankBaseUrlHint'), status.rerankBaseUrl ?? '', rerankMode === 'dashscope' ? 'https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank' : 'http://127.0.0.1:8012/v1/rerank', 'url')
-          : null,
-        rerankMode !== 'off'
-          ? textSettingRow('rerankModel', t('settings.rerankModel'), t('settings.rerankModelHint'), status.rerankModel ?? '', rerankMode === 'dashscope' ? 'qwen3-rerank' : 'Qwen3-Reranker-0.6B')
-          : null,
-        rerankMode !== 'off'
-          ? secretSettingRow('rerankApiKey', status.rerankApiKeySet === true, t('settings.rerankApiKey'), t('settings.retrievalKeyHint'), rerankMode === 'dashscope' ? 'sk-...' : t('settings.keyOptionalPlaceholder'))
-          : null,
-        h('div', { className: 'fm-setting-msg' }, t('settings.retrievalKeyHint')),
+        h('div', { className: 'fm-retrieval-groups' },
+          h('section', { className: 'fm-retrieval-group', key: 'embedding' },
+            h('div', { className: 'fm-retrieval-group-head' },
+              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.embeddingTitle')),
+              h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.embeddingOff') : t('settings.retrievalHybrid')),
+            ),
+            h('p', { className: 'fm-retrieval-desc' }, t('settings.embeddingDesc')),
+            h('div', { className: 'fm-set-row fm-set-row-col', key: 'embeddingMode' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.embeddingMode')),
+                h('div', { className: 'fm-set-hint' }, t('settings.embeddingModeHint')),
+              ),
+              h(SettingSegmented, {
+                label: t('settings.embeddingMode'),
+                value: embeddingMode,
+                options: [
+                  { value: 'local', label: t('settings.embeddingLocal') },
+                  { value: 'openai', label: t('settings.embeddingOpenai') },
+                  { value: 'off', label: t('settings.embeddingOff') },
+                ],
+                onChange: (value) => {
+                  if (busy || embeddingMode === value) return
+                  setRetrievalModels((prev) => ({ ...prev, embedding: { loading: false, ok: true, models: [], message: '' } }))
+                  saveSettings({ embeddingMode: value })
+                },
+              }),
+            ),
+            embeddingMode === 'local'
+              ? textSettingRow('ollamaUrl', t('settings.ollamaUrl'), t('settings.ollamaUrlHint'), status.ollamaUrl ?? 'http://127.0.0.1:11434', 'http://127.0.0.1:11434', 'url', null, 'fm-retrieval-ollama-url')
+              : null,
+            embeddingMode === 'openai'
+              ? textSettingRow('embeddingBaseUrl', t('settings.embeddingBaseUrl'), t('settings.embeddingBaseUrlHint'), status.embeddingBaseUrl ?? '', retrievalLinks.qwenEmbedUrl, 'url', [
+                  h('button', {
+                    key: 'fill-embed',
+                    type: 'button',
+                    className: 'fm-retrieval-link-btn',
+                    onMouseDown: (event) => { event?.preventDefault?.() },
+                    onClick: () => fillOfficialUrl('embeddingBaseUrl', 'fm-retrieval-embedding-base', retrievalLinks.qwenEmbedUrl),
+                  }, t('settings.retrievalFillQwen')),
+                  externalLink(retrievalLinks.embedDocs, t('settings.retrievalDocsEmbedding'), 'embed-docs'),
+                ], 'fm-retrieval-embedding-base')
+              : null,
+            embeddingMode !== 'off'
+              ? modelSettingRow('embedding', 'embeddingModel', t('settings.embeddingModel'), t('settings.embeddingModelHint'), status.embeddingModel ?? '', embeddingMode === 'openai' ? 'text-embedding-v4' : t('settings.modelAutoPlaceholder'))
+              : null,
+            embeddingMode === 'openai'
+              ? secretSettingRow('embeddingApiKey', status.embeddingApiKeySet === true, t('settings.embeddingApiKey'), t('settings.retrievalKeyHint'), 'sk-...', [externalLink(retrievalLinks.apiKeyDocs, t('settings.retrievalDocsApiKey'), 'embed-key-docs')], 'fm-retrieval-embedding-key')
+              : null,
+            embeddingMode === 'off'
+              ? h('p', { className: 'fm-retrieval-note' }, t('settings.retrievalOffDesc'))
+              : null,
+          ),
+          h('section', { className: 'fm-retrieval-group', key: 'rerank' },
+            h('div', { className: 'fm-retrieval-group-head' },
+              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'sliders', size: 13 }), t('settings.rerankTitle')),
+              h('span', { className: 'fm-badge' }, rerankMode === 'off' ? t('settings.embeddingOff') : (rerankMode === 'dashscope' ? t('settings.rerankDashscope') : t('settings.rerankOpenai'))),
+            ),
+            h('p', { className: 'fm-retrieval-desc' }, t('settings.rerankDesc')),
+            h('div', { className: 'fm-set-row fm-set-row-col', key: 'rerankMode' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.rerankMode')),
+                h('div', { className: 'fm-set-hint' }, t('settings.rerankModeHint')),
+              ),
+              h(SettingSegmented, {
+                label: t('settings.rerankMode'),
+                value: rerankMode,
+                options: [
+                  { value: 'off', label: t('settings.embeddingOff') },
+                  { value: 'dashscope', label: t('settings.rerankDashscope') },
+                  { value: 'openai', label: t('settings.rerankOpenai') },
+                ],
+                onChange: (value) => {
+                  if (busy || rerankMode === value) return
+                  setRetrievalModels((prev) => ({ ...prev, rerank: { loading: false, ok: true, models: [], message: '' } }))
+                  saveSettings({ rerankMode: value })
+                },
+              }),
+            ),
+            rerankMode === 'dashscope'
+              ? h('p', { className: 'fm-retrieval-note' }, t('settings.rerankDashscopeDesc'))
+              : (rerankMode === 'openai' ? h('p', { className: 'fm-retrieval-note' }, t('settings.rerankOpenaiDesc')) : null),
+            rerankMode !== 'off'
+              ? textSettingRow('rerankBaseUrl', t('settings.rerankBaseUrl'), t('settings.rerankBaseUrlHint'), status.rerankBaseUrl ?? '', rerankMode === 'dashscope' ? retrievalLinks.qwenRerankUrl : 'http://127.0.0.1:8012/v1/rerank', 'url', rerankMode === 'dashscope' ? [
+                  h('button', {
+                    key: 'fill-rerank',
+                    type: 'button',
+                    className: 'fm-retrieval-link-btn',
+                    onMouseDown: (event) => { event?.preventDefault?.() },
+                    onClick: () => fillOfficialUrl('rerankBaseUrl', 'fm-retrieval-rerank-base', retrievalLinks.qwenRerankUrl),
+                  }, t('settings.retrievalFillQwen')),
+                  externalLink(retrievalLinks.rerankDocs, t('settings.retrievalDocsRerank'), 'rerank-docs'),
+                ] : [externalLink(retrievalLinks.rerankDocs, t('settings.retrievalDocsRerank'), 'rerank-docs-compatible')], 'fm-retrieval-rerank-base')
+              : null,
+            rerankMode !== 'off'
+              ? modelSettingRow('rerank', 'rerankModel', t('settings.rerankModel'), t('settings.rerankModelHint'), status.rerankModel ?? '', rerankMode === 'dashscope' ? 'qwen3-rerank' : 'Qwen3-Reranker-0.6B')
+              : null,
+            rerankMode !== 'off'
+              ? secretSettingRow('rerankApiKey', status.rerankApiKeySet === true, t('settings.rerankApiKey'), t('settings.retrievalKeyHint'), rerankMode === 'dashscope' ? 'sk-...' : t('settings.keyOptionalPlaceholder'), [externalLink(retrievalLinks.apiKeyDocs, t('settings.retrievalDocsApiKey'), 'rerank-key-docs')], 'fm-retrieval-rerank-key')
+              : null,
+          ),
+        ),
       )
       const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
         h('div', { className: 'fm-card-head' },
@@ -1202,8 +1492,6 @@
         ),
         budgetRow,
         subagentModeRow,
-        retrievalSection,
-        globalHabitsSection,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
       const scrollToSettingsSection = (id, event) => {
@@ -1235,6 +1523,7 @@
             ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
             ['fm-set-language', 'globe', 'settings.language'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
+            ['fm-set-retrieval', 'flow', 'settings.retrieval'],
             ['fm-set-habits', 'flow', 'settings.habits'],
             ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
           ]).map(([id, icon, labelKey]) => h('button', {
@@ -1254,10 +1543,11 @@
             ...([
               ['fm-set-project', 'book', 'settings.projectSettings'],
               ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
-              ['fm-set-plugin', 'shield', 'settings.plugin'],
               ['fm-set-language', 'globe', 'settings.language'],
               ['fm-set-appearance', 'sliders', 'settings.appearance'],
               ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+              ['fm-set-plugin', 'shield', 'settings.plugin'],
+              ['fm-set-retrieval', 'flow', 'settings.retrieval'],
             ]).map(([id, icon, labelKey]) => h('button', {
               key: id,
               type: 'button',
@@ -1269,10 +1559,10 @@
           )
           : null)
       const settingsMain = globalMode
-        ? [globalAppearanceCard, languageCard]
-        : [projectSettingsCard, projectHabitsCard, pluginCard]
+        ? [globalAppearanceCard]
+        : [projectSettingsCard, projectHabitsCard]
       const settingsSide = globalMode
-        ? [pluginCard]
+        ? [languageCard]
         : [languageCard, appearanceCard, tidyCopyCard, projectCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
@@ -1298,9 +1588,13 @@
               h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
               h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
             ),
+            h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, retrievalCard, globalHabitsCard),
             tidyCopyCard,
           ]
-          : h('div', { className: 'fm-settings-masonry' }, ...settingsMain, ...settingsSide),
+          : [
+            h('div', { className: 'fm-settings-masonry', key: 'projectMasonry' }, ...settingsMain, ...settingsSide),
+            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, pluginCard, retrievalCard),
+          ],
         settingsActions,
         starCard,
         supportCard,

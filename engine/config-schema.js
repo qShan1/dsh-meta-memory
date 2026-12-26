@@ -21,12 +21,12 @@ const FIELD_SPECS = [
   {
     key: 'maxInjectChars',
     type: 'number',
-    default: 600,
+    default: 1000,
     min: 200,
     max: 4000,
     step: 50,
     volatile: true,
-    description: '单次注入的字符预算（200–4000）',
+    description: '记忆注入的字符预算（仅限制接手区、条目标题与用户习惯等记忆内容；插件说明不计入；200–4000）',
   },
   {
     key: 'tools',
@@ -76,16 +76,16 @@ const FIELD_SPECS = [
   {
     key: 'embeddingMode',
     type: 'string',
-    default: 'auto',
+    default: 'local',
     volatile: true,
-    description: '语义召回来源：auto 自动探测本机 Ollama / ollama / openai（OpenAI 兼容接口，如千问）/ off',
+    description: '语义召回来源：local 本机部署（兼容 Ollama 与 OpenAI 风格本地服务）/ openai（OpenAI 兼容云端接口，如千问）/ off',
   },
   {
     key: 'ollamaUrl',
     type: 'string',
     default: 'http://127.0.0.1:11434',
     volatile: true,
-    description: '本机 Ollama 地址（embeddingMode 为 auto 或 ollama 时使用）',
+    description: '本机部署服务地址（embeddingMode 为 local 时使用；兼容 Ollama 与 OpenAI 风格本地服务）',
   },
   {
     key: 'embeddingBaseUrl',
@@ -99,7 +99,7 @@ const FIELD_SPECS = [
     type: 'string',
     default: '',
     volatile: true,
-    description: 'embedding 模型名；Ollama 留空时自动挑选本机嵌入模型，openai 时必须填写',
+    description: 'embedding 模型名；本机部署留空时自动挑选嵌入模型，openai 时建议填写或点「获取可用模型」选择',
   },
   {
     key: 'embeddingApiKey',

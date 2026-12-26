@@ -69,7 +69,7 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 六个工具 + 十六条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 六个工具 + 二十一条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
@@ -81,7 +81,7 @@ test('注册：一段注入 + 六个工具 + 十六条路由，不注册直写�
     assert.equal(s.host.tools.has('meta_memory_health'), false, '不再提供健康检查工具')
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
     assert.deepEqual([...s.host.routes.keys()].sort(), [
-      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/conflict-resolve', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/habits', '/dsh-meta-memory/api/history', '/dsh-meta-memory/api/history-clear', '/dsh-meta-memory/api/history-restore', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/injection-preview', '/dsh-meta-memory/api/memory-delete', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/rules', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update', '/dsh-meta-memory/api/update-install', '/dsh-meta-memory/api/workspace-hide',
+      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/bubble-line', '/dsh-meta-memory/api/bubble-models', '/dsh-meta-memory/api/conflict-resolve', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/habits', '/dsh-meta-memory/api/history', '/dsh-meta-memory/api/history-clear', '/dsh-meta-memory/api/history-restore', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/injection-preview', '/dsh-meta-memory/api/memory-delete', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/retrieval-models', '/dsh-meta-memory/api/rules', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update', '/dsh-meta-memory/api/update-install', '/dsh-meta-memory/api/workspace-hide',
     ])
     assert.equal(s.host.guards.length, 0, '不再拦截直接编辑文件，避免与时间线等插件冲突')
     for (const route of s.host.routes.values()) {
@@ -118,7 +118,7 @@ test('工具定义符合官方契约：name/description/parameters/output.schema
   } finally { s.cleanup() }
 })
 
-test('注入：单段包含用法与接手区，按会话冻结，受预算约束', () => {
+test('注入：单段包含用法与接手区，按会话冻结', () => {
   const s = setup()
   try {
     plugin.apply(s.host.ctx, { maxInjectChars: 400 })
@@ -133,7 +133,7 @@ test('注入：单段包含用法与接手区，按会话冻结，受预算约�
     assert.ok(first.includes('PROJECT_MEMORY.md'))
     assert.ok(first.includes('完成导出模块'))
     assert.ok(first.includes('「决定」'), '短预算内应列出其余条目标题')
-    assert.ok(first.length <= 400)
+    assert.ok(first.includes('当前要求优先'), '插件说明固定附带，不受记忆预算截断')
     writeFileSync(join(s.workspace, MEMORY_FILE), MEM.replace('完成导出模块', '已改内容'), 'utf8')
     assert.equal(section.text({ session }), first, '同一会话应冻结')
     assert.equal(section.text({}), '', '没有 session 时不注入')
@@ -300,18 +300,23 @@ test('配置关闭：inject 关闭时不注入内容；httpApi 关闭时不注�
 test('实时配置：volatile 配置引用变更后，注入/工具/预算立即生效，无需重载', async () => {
   const s = setup()
   try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), `# 项目记忆\n\n## 接手\n- 目标　完成导出模块。\n- 详情　${'甲'.repeat(300)}\n\n## 决定\n- 用 SQLite。\n`, 'utf8')
     const resolved = plugin.Config['~standard'].validate({ maxInjectChars: 600 }).value
     const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(host.ctx, resolved)
     const session = { id: 'live-1', header: { cwd: s.workspace } }
     const section = host.sections[0]
     assert.ok(section.text({ session }).includes('完成导出模块'))
+    assert.ok(section.text({ session }).includes('甲'.repeat(300)), '600 预算能容纳完整接手区长文本')
     const WRITE = Symbol.for('cosmokit.volatile.write')
     resolved.inject[WRITE](false)
     assert.equal(section.text({ session }), '', '关闭注入应实时生效')
     resolved.inject[WRITE](true)
     resolved.maxInjectChars[WRITE](240)
-    assert.ok(section.text({ session }).length <= 240, '预算变更应实时生效')
+    const tighter = section.text({ session })
+    assert.ok(tighter.includes('完成导出模块'), '收紧预算仍保留接手区开头')
+    assert.equal(tighter.includes('甲'.repeat(300)), false, '记忆预算变更应实时截断记忆内容')
+    assert.ok(tighter.includes('当前要求优先'), '插件说明仍固定附带')
     resolved.tools[WRITE](false)
     const exec = { agent: { session: { id: 's', header: { cwd: s.workspace } } } }
     const off = await host.tools.get('meta_memory_read').execute({}, exec)
@@ -381,7 +386,6 @@ test('用户习惯与自动更新：默认关闭不注入；开启后工具写�
     assert.ok(injected.includes('偏好：回复直接给结论'))
     assert.ok(injected.includes('写入净化'), '自动更新改为写入时就地净化')
     assert.ok(injected.includes('事实确实重复时就地合并更新') && injected.includes('相似但不同的结论保留并区分适用条件') && injected.includes('不并列旧说法'), '写入净化要求只在重复时合并并保留相似但不同的适用条件')
-    assert.ok(injected.length <= 1200)
     const cleared = await tool.execute({ mode: 'delete' }, exec)
     assert.equal(cleared.ok, true)
     assert.equal(existsSync(join(home, 'USER_HABITS.md')), false)
@@ -413,7 +417,7 @@ test('项目级用户习惯与自动更新：默认关闭且独立于全局；�
     assert.equal(saved.projectSettings.autoEvolve, true)
     assert.equal(saved.projectSettings.memoryLimitChars, 10)
     const injectedOff = host.sections[0].text({ session })
-    assert.ok(injectedOff.includes('本项目用户习惯已开'))
+    assert.ok(injectedOff.includes('项目级用户习惯已开'))
     assert.ok(injectedOff.includes('写入净化'))
     assert.ok(injectedOff.includes('记忆维护（本次）'), '超上限在首次会话注入维护提示')
     assert.ok(injectedOff.includes('超过字符上限（'))
@@ -426,12 +430,11 @@ test('项目级用户习惯与自动更新：默认关闭且独立于全局；�
     assert.equal(readMemory(s.workspace).sections.length, 2, '项目习惯目录不污染记忆条目')
 
     const injected = host.sections[0].text({ session: { id: 'project-habit-after-write', header: { cwd: s.workspace } } })
-    assert.ok(injected.includes('本项目用户习惯已开'))
-    assert.ok(injected.includes('本项目用户习惯'))
+    assert.ok(injected.includes('项目级用户习惯已开'))
+    assert.ok(injected.includes('项目级用户习惯'))
     assert.ok(injected.includes('项目偏好：回答先给结论'))
     assert.ok(injected.includes('写入净化'))
     assert.equal(injected.includes('记忆维护（本次）'), false, '维护提示冷却期内不重复注入')
-    assert.ok(injected.length <= 1600)
 
     // 全局开关与项目开关互不替代：关掉项目后，global 的 autoHabits 不会把项目习惯打开。
     await updateProjectSettings(s.workspace, { autoHabits: false, autoEvolve: false, memoryLimitChars: 0 })
@@ -482,7 +485,6 @@ test('记忆债务触发维护：默认关闭不提示；仅设置上限且超�
     assert.ok(injected.includes('记忆维护（本次）'))
     assert.ok(injected.includes('超过字符上限（'))
     assert.ok(injected.includes('合并重复') && injected.includes('保留有效约束、决策与下一步'))
-    assert.ok(injected.length <= 1200)
     assert.equal(host.tools.has('meta_memory_health'), false)
 
     // 同一会话再次注入复用缓存；新会话在冷却期内不再重复提示。

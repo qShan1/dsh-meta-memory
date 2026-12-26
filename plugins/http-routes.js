@@ -15,13 +15,15 @@ import { currentVersion, readBundledAnnouncements, checkForUpdate, fetchRemoteAn
 import { installLatestUpdate } from '../engine/update-install.js'
 import { installUpdateInHost } from '../engine/host-update.js'
 import { knownWorkspaces } from '../engine/host.js'
+import { bubbleModelCatalog, generateBubbleLine } from './bubble.js'
+import { listEmbeddingModels, listRerankModels } from '../engine/semantic.js'
 import { queryRoutes } from './http-query-routes.js'
 import {
   hubPayload, failure, objectPayload, workspaceOrFailure, jsonBodyOrFailure,
   failedSave, sameWorkspace, habitsInfo,
 } from './http-shared.js'
 
-export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview', '/conflict-resolve'])
+export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
 
 /** 每个路由的 method 约束与处理函数；handler 返回 [status, payload]，SSE 返回 null。 */
 function endpoints(ctx, config, queries) {
@@ -119,6 +121,56 @@ function endpoints(ctx, config, queries) {
         current: currentVersion(),
         items: readBundledAnnouncements(),
       }],
+    },
+    '/bubble-models': {
+      methods: ['GET'],
+      run: async () => [200, await bubbleModelCatalog(ctx)],
+    },
+    '/bubble-line': {
+      methods: ['POST'],
+      run: async ({ req }) => {
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const result = await generateBubbleLine(ctx, objectPayload(body.value))
+        return [result.ok ? 200 : 502, result]
+      },
+    },
+    '/retrieval-models': {
+      methods: ['POST'],
+      run: async ({ req }) => {
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        const target = payload.target === 'rerank' ? 'rerank' : 'embedding'
+        const text = (value, max = 500) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+        const apiKeyInput = text(payload.apiKey)
+        const baseInput = text(payload.baseUrl)
+        if (baseInput !== '' && !/^https?:\/\//i.test(baseInput)) {
+          return [400, { ok: false, code: 'BAD_REQUEST', message: '接口地址必须以 http:// 或 https:// 开头。' }]
+        }
+        const raw = {
+          embeddingMode: config.embeddingMode,
+          ollamaUrl: config.ollamaUrl,
+          embeddingBaseUrl: config.embeddingBaseUrl,
+          embeddingModel: config.embeddingModel,
+          embeddingApiKey: apiKeyInput !== '' ? apiKeyInput : config.embeddingApiKey,
+          rerankMode: config.rerankMode,
+          rerankBaseUrl: config.rerankBaseUrl,
+          rerankModel: config.rerankModel,
+          rerankApiKey: apiKeyInput !== '' ? apiKeyInput : config.rerankApiKey,
+        }
+        if (target === 'embedding') {
+          if (['local', 'openai', 'off', 'auto', 'ollama'].includes(payload.source)) raw.embeddingMode = payload.source
+          if (baseInput !== '') {
+            if (payload.source === 'openai') raw.embeddingBaseUrl = baseInput
+            else if (payload.source === 'local' || payload.source === 'auto' || payload.source === 'ollama') raw.ollamaUrl = baseInput
+          }
+          return [200, await listEmbeddingModels(raw)]
+        }
+        if (['off', 'openai', 'dashscope'].includes(payload.source)) raw.rerankMode = payload.source
+        if (baseInput !== '') raw.rerankBaseUrl = baseInput
+        return [200, await listRerankModels(raw)]
+      },
     },
     '/update': {
       methods: ['GET'],

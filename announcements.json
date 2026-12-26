@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.25",
+      "date": "2026-12-26",
+      "version": "1.2.25",
+      "title": {
+        "zh": "元记忆 1.2.25 已发布",
+        "en": "Meta Memory 1.2.25 released"
+      },
+      "body": {
+        "zh": "小脸改为直接复用 MIT 开源的 @bwnd/bbot 表情引擎，移除背景飘浮，新增可开关的跟随式聊天气泡（六种性格、默认本地预设语料，可选跟随 DSH 已配置模型生成短句，悬停暂停消失）；状态联动默认保持紧凑文字，只在小脸跳出时短暂拉长。设置页重新分区为整块卡片，基础设置、检索增强（RAG）与全局用户习惯各自独立；RAG 补全说明、官方文档与 API Key 链接、填入千问官方地址和「获取可用模型」，本机部署兼容 Ollama 与 LM Studio、vLLM、llama.cpp 等 OpenAI 兼容本地服务，语义召回默认本机部署并在不可用时回退关键词，千问云端重排无需本地部署。默认记忆注入预算提升到 1000，且只限制接手区、条目标题与用户习惯等记忆内容，插件说明不再占预算；注入预览分开展示，项目习惯统一称「项目级用户习惯」。",
+        "en": "Bot face now fully reuses the MIT-licensed @bwnd/bbot expression engine, background floaters are removed, and a toggleable follow-along chat bubble is added (six personalities, local preset lines by default, optional short lines from a DSH-configured model, pauses on hover). Status-linked mode stays compact until a face briefly hops in. Settings is reorganized into full-width sections for basics, retrieval (RAG), and global user habits. RAG adds clearer descriptions, official docs and API-key links, a quick-fill DashScope URL button, and Fetch available models; local deployment supports Ollama plus OpenAI-compatible local services such as LM Studio, vLLM, and llama.cpp, semantic recall defaults to local with automatic keyword fallback, and Qwen cloud rerank needs no local deployment. The default memory injection budget rises to 1000 and limits only memory content (handoff, title index, user habits), so plugin notes no longer consume it; the injection preview separates the two, and project habits are renamed Project-level user habits."
+      }
+    },
+    {
       "id": "1.2.24",
       "date": "2026-12-25",
       "version": "1.2.24",

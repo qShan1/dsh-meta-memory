@@ -377,6 +377,7 @@
           state: botState,
           size: 24,
           variant: statusDisplay === 'status' ? 'header-bar' : 'header',
+          bubblePortal: Portal || undefined,
           appearance: statusDisplay === 'status' ? { color: headerBotColor } : undefined,
         }))
         : null

@@ -490,8 +490,9 @@ test('通用长记忆：接手区超长时待整理提示告警，注入截断�
     assert.match(issue.message, /汇报式数据/)
     assert.match(issue.message, /不要误删/)
 
-    const block = buildBlock(s.workspace, { maxInjectChars: 600 })
-    assert.ok(block.length <= 600)
+    const detailed = buildBlockDetailed(s.workspace, { maxInjectChars: 600 })
+    const block = detailed.text
+    assert.ok(detailed.memoryUsed <= 600, '记忆预算只约束记忆内容')
     assert.ok(block.includes('接手区超长'))
     assert.ok(block.includes('面向智能体'))
     assert.ok(block.includes('汇报/流水账少写'))
@@ -586,8 +587,9 @@ test('注入：其余条目过多时只按完整标题截断并加省略号', as
     for (let i = 1; i <= 12; i += 1) {
       await saveMemory(s.workspace, { title: `很长的主题名称第${i}号`, body: `- 主题 ${i}` })
     }
-    const block = buildBlock(s.workspace, { maxInjectChars: 400 })
-    assert.ok(block.length <= 400)
+    const detailed = buildBlockDetailed(s.workspace, { maxInjectChars: 400 })
+    const block = detailed.text
+    assert.ok(detailed.memoryUsed <= 400)
     const line = block.split('\n').find((item) => item.startsWith('其余条目：'))
     assert.ok(line)
     assert.ok(line.endsWith('…'), line)
@@ -597,7 +599,7 @@ test('注入：其余条目过多时只按完整标题截断并加省略号', as
   } finally { s.cleanup() }
 })
 
-test('注入：短预算压缩规则说明，接手区不再被说明文字挤没', async () => {
+test('注入：预算只限制记忆内容，插件规则说明固定附带、不被截断', async () => {
   const s = sandbox()
   try {
     await saveMemory(s.workspace, { title: '接手', body: '- 目标　验证短预算保留接手区。' })
@@ -605,10 +607,10 @@ test('注入：短预算压缩规则说明，接手区不再被说明文字挤�
       await saveMemory(s.workspace, { title: `很长的主题名称第${i}号`, body: `- 主题 ${i}` })
     }
     const detailed = buildBlockDetailed(s.workspace, { maxInjectChars: 400 })
-    assert.ok(detailed.text.length <= 400)
+    assert.ok(detailed.memoryUsed <= 400)
     assert.ok(detailed.text.includes('验证短预算保留接手区'), '短预算优先保留完整接手区正文')
     const rules = detailed.parts.find((part) => part.id === 'rules')
-    assert.ok(rules && rules.visibleChars <= 220, '短预算下规则说明让出预算')
+    assert.ok(rules && rules.truncated === false && rules.visibleChars === rules.chars, '规则说明属于插件说明，不占记忆预算')
     assert.ok(detailed.text.split('\n').some((line) => line.startsWith('其余条目：')), '其余条目标题仍保留')
   } finally { s.cleanup() }
 })
@@ -620,9 +622,9 @@ test('注入截断：emoji 预算截断不产生孤立代理且不超预算', as
     await saveMemory(s.workspace, { title: '接手', body: `- 目标　${'😀'.repeat(180)}` })
     await saveMemory(s.workspace, { title: '表情主题😀', body: '- 细节' })
     for (const budget of [200, 240, 281, 359, 559, 600]) {
-      const block = buildBlock(s.workspace, { maxInjectChars: budget })
-      assert.ok(block.length <= budget, `预算 ${budget}`)
-      assert.equal(lone.test(block), false, `预算 ${budget} 出现了孤立代理`)
+      const detailed = buildBlockDetailed(s.workspace, { maxInjectChars: budget })
+      assert.ok(detailed.memoryUsed <= budget, `预算 ${budget} 记忆占用 ${detailed.memoryUsed}`)
+      assert.equal(lone.test(detailed.text), false, `预算 ${budget} 出现了孤立代理`)
     }
   } finally { s.cleanup() }
 })
