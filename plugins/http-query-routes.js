@@ -2,7 +2,8 @@
 
 import { existsSync } from 'node:fs'
 import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, isHandoffTitle } from '../engine/store.js'
-import { parseBoundaryMeta } from '../engine/boundaries.js'
+import { parseBoundaryMeta, isReviewDue } from '../engine/boundaries.js'
+import { relatedEntries } from '../engine/search.js'
 import { reviewMemory } from '../engine/review.js'
 import { listHistory, readHistorySnapshot, diffMemorySections, HISTORY_LIMIT, pruneHistory } from '../engine/history.js'
 import { hasProjectFiles, readProjectSettings } from '../engine/project-settings.js'
@@ -45,9 +46,15 @@ export function queryRoutes(ctx, config) {
           totalLines: memory.totalLines,
           updatedAt: memory.updatedAt,
           sections: memory.sections.map((section) => {
-            const { kind, appliesTo } = parseBoundaryMeta(section.body)
+            const boundary = parseBoundaryMeta(section.body)
             return {
-              kind, appliesTo,
+              kind: boundary.kind,
+              appliesTo: boundary.appliesTo,
+              reviewAt: boundary.reviewAt,
+              reviewDue: isReviewDue(boundary.reviewAt),
+              supersededBy: boundary.supersededBy,
+              superseded: boundary.supersededBy !== '',
+              autoRecallMuted: projectSettings.autoRecallMutedTitles.includes(section.title),
               title: section.title,
               file: section.source,
               lines: section.lines,
@@ -76,6 +83,8 @@ export function queryRoutes(ctx, config) {
         const shown = requested || HANDOFF_TITLE
         return [404, { ok: false, code: 'NOT_FOUND', message: `没有找到「${shown}」`, revision: memory.revision }]
       }
+      const boundary = parseBoundaryMeta(found.body)
+      const handoff = isHandoffTitle(found.title)
       return [200, {
         ok: true,
         revision: memory.revision,
@@ -85,6 +94,13 @@ export function queryRoutes(ctx, config) {
         content: found.body,
         lines: found.lines,
         chars: found.chars,
+        kind: handoff ? '' : boundary.kind,
+        appliesTo: handoff ? '' : boundary.appliesTo,
+        reviewAt: handoff ? '' : boundary.reviewAt,
+        reviewDue: handoff ? false : isReviewDue(boundary.reviewAt),
+        supersededBy: handoff ? '' : boundary.supersededBy,
+        superseded: handoff ? false : boundary.supersededBy !== '',
+        related: handoff ? [] : relatedEntries(memory, found.title, 3),
       }]
     },
 

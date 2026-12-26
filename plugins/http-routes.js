@@ -3,6 +3,8 @@
 
 import { handleLearning, learningFor } from './learning.js'
 import { recallForTurn } from '../engine/recall.js'
+import { getRecallTrace } from '../engine/recall-trace.js'
+import { updateSectionMeta } from '../engine/section-meta.js'
 import { toolSearch } from '../engine/actions.js'
 import { restoreHistory, restoreHistoryEntry } from '../engine/store.js'
 import { resolveConflict } from '../engine/conflicts.js'
@@ -26,7 +28,7 @@ import {
   failedSave, sameWorkspace, habitsInfo,
 } from './http-shared.js'
 
-export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
+export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/section-meta', '/recall-latest', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
 
 /** 每个路由的 method 约束与处理函数；handler 返回 [status, payload]，SSE 返回 null。 */
 function endpoints(ctx, config, queries) {
@@ -52,7 +54,7 @@ function endpoints(ctx, config, queries) {
         if (input.previewRecall === true) {
           const settings = readProjectSettings(workspace.root)
           const active = !!(config.enabled && config.inject && settings.enabled && settings.autoRecall)
-          return [200, { ok: true, active, ...recallForTurn(workspace.root, input.query, config.maxInjectChars, settings.recallAliases) }]
+          return [200, { ok: true, active, ...recallForTurn(workspace.root, input.query, config.maxInjectChars, settings.recallAliases, { mutedTitles: settings.autoRecallMutedTitles }) }]
         }
         const result = toolSearch(workspace.root, input)
         return [result.ok ? 200 : 400, result]
@@ -64,6 +66,34 @@ function endpoints(ctx, config, queries) {
         const workspace = workspaceOrFailure(ctx, query)
         if (workspace.reply) return workspace.reply
         return queries['/section']({ root: workspace.root, query })
+      },
+    },
+    '/section-meta': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const outcome = await updateSectionMeta(workspace.root, objectPayload(body.value))
+        if (!outcome.ok) {
+          const status = outcome.code === 'REVISION_CONFLICT' ? 409 : outcome.code === 'NOT_FOUND' ? 404 : 400
+          return [status, outcome]
+        }
+        return [200, { ...outcome, workspace: workspace.root }]
+      },
+    },
+    '/recall-latest': {
+      methods: ['GET'],
+      run: ({ query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const sessionId = typeof query.get('session') === 'string' ? query.get('session').trim() : ''
+        if (sessionId === '') return [200, { ok: true, trace: null }]
+        if (sessionId.length > 200) return failure(400, 'INVALID_ARGUMENT', 'session 参数过长。')
+        const trace = getRecallTrace(sessionId)
+        if (trace && trace.workspace !== '' && trace.workspace !== workspace.root) return [200, { ok: true, trace: null }]
+        return [200, { ok: true, trace }]
       },
     },
     '/history': {

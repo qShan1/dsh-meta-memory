@@ -2,7 +2,7 @@
 import { isControlRequest, skipContext } from './user-intent.js'
 import { riskyContext } from './context-safety.js'
 import { isHandoffTitle, readMemory } from './store.js'
-import { parseBoundaryMeta } from './boundaries.js'
+import { parseBoundaryMeta, isReviewDue } from './boundaries.js'
 import { expandAliases } from './recall-aliases.js'
 import { conflictKey } from './facts.js'
 import { searchTurn } from './search.js'
@@ -51,12 +51,12 @@ function strongHit(item) {
   return words.length >= 2 || words.some((term) => term.length >= 4 || item.titleMatched.includes(term))
 }
 
-export function recallForTurn(root, input, budget = TURN_BUDGET, aliases = '') {
-  return recallFromMemory(readMemory(root), input, budget, aliases)
+export function recallForTurn(root, input, budget = TURN_BUDGET, aliases = '', options = {}) {
+  return recallFromMemory(readMemory(root), input, budget, aliases, options)
 }
 
 // Reuse one immutable snapshot for a suite and for pre-write regression checks.
-export function recallFromMemory(memory, input, budget = TURN_BUDGET, aliases = '') {
+export function recallFromMemory(memory, input, budget = TURN_BUDGET, aliases = '', options = {}) {
   const limit = Number.isInteger(budget) ? Math.max(0, Math.min(TURN_BUDGET, budget)) : TURN_BUDGET
   const out = { text: '', reason: 'weak', scope: '', items: [], limit, used: 0, skipped: 0 }
   const skip = (reason) => ({ ...out, reason })
@@ -64,6 +64,10 @@ export function recallFromMemory(memory, input, budget = TURN_BUDGET, aliases = 
   if (riskyContext(input)) return skip('sensitive')
   if (skipContext(input) || isControlRequest(input)) return skip('weak')
   if (!memory.exists || memory.unreadable) return skip('empty')
+  const muted = new Set((Array.isArray(options?.mutedTitles) ? options.mutedTitles : [])
+    .filter((title) => typeof title === 'string' && title.trim() !== '')
+    .map((title) => title.trim()))
+  const now = options?.now !== undefined && Number.isFinite(options.now) ? options.now : Date.now()
   const { scopes, byTitle, conflicts } = catalog(memory)
   const expanded = expandAliases(input, aliases, scopes)
   if (expanded.text.length > 1200) return skip('length')
@@ -92,7 +96,11 @@ export function recallFromMemory(memory, input, budget = TURN_BUDGET, aliases = 
   out.skipped = result.explanation.excluded || 0
   for (const item of result.items) {
     const row = byTitle.get(item.title)
-    if (!row || isHandoffTitle(item.title) || !strongHit(item)) continue
+    if (!row || isHandoffTitle(item.title)) continue
+    const boundary = parseBoundaryMeta(row.body)
+    // 用户排除自动召回、已标记替代或复查已到期的条目：手动搜索仍可见，但不自动注入。
+    if (muted.has(item.title) || boundary.supersededBy !== '' || isReviewDue(boundary.reviewAt, now)) { out.skipped++; continue }
+    if (!strongHit(item)) continue
     if (!out.scope && item.appliesTo) { withheld = true; out.skipped++; continue }
     if (conflicts.has(item.title)) { conflict = true; out.skipped++; continue }
     const source = [item.title, item.file, row.body].join('\n')
@@ -104,7 +112,7 @@ export function recallFromMemory(memory, input, budget = TURN_BUDGET, aliases = 
     const line = JSON.stringify(evidence).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e')
     const text = prefix + [...lines, line].join('\n') + suffix
     if (text.length > limit) { out.skipped++; out.reason = 'budget'; continue }
-    out.items.push({ ...evidence, file: item.file, matched: item.matchedTerms.slice(0, 6) })
+    out.items.push({ ...evidence, file: item.file, matched: item.matchedTerms.slice(0, 6), ...(boundary.kind ? { kind: boundary.kind } : {}) })
     lines.push(line)
     out.text = text
     out.used = text.length

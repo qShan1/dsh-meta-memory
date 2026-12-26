@@ -93,7 +93,7 @@ SOFTWARE.
 ## @bwnd/bbot
 
 - 仓库：https://github.com/bwndapp/bbot
-- 用途：`src/client/01-bbot-vendor.js` 原样内嵌 `@bwnd/bbot@0.6.1` 的 `dist/face.js`（仅将 ESM export 包进 `BbotFaceLib` IIFE），`src/client/02-bot-face.js` 直接复用它作为插件全部位置（含状态联动）的小脸实现，包括 30 种表情、9 种一次性反应、指针眼动、自动眨眼与弹簧过渡。
+- 用途：`src/client/01-bbot-vendor.js` 内嵌 `@bwnd/bbot@0.6.1` 的 `dist/face.js`，并做了最小调度补丁（页面隐藏时暂停共享 rAF；小脸进入/离开视口时加入/移出循环），ESM export 包进 `BbotFaceLib` IIFE；`src/client/02-bot-face.js` 直接复用它作为插件全部位置（含状态联动）的小脸实现，包括 30 种表情、9 种一次性反应、指针眼动、自动眨眼与弹簧过渡。
 - 许可证：MIT
 
 ```

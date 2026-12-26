@@ -68,10 +68,11 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(resolveConfig({}).scene, undefined)
     assert.equal(resolveConfig({ scene: 'dev' }).scene, undefined)
     assert.equal('scene' in Config['~standard'].validate({}).value, false, '全局配置 schema 不再提供 scene')
+    assert.equal('ragEnabled' in Config['~standard'].validate({}).value, true, '检索增强总开关必须在 DSH 配置 schema 中声明为 volatile 字段')
     assert.equal(settingsView(resolveConfig({})).scene, undefined)
     assert.ok(parseSettingsPatch({ scene: 'dev' }).error.includes('scene'), '全局设置工具不再接受 scene')
 
-    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.equal(existsSync(projectSettingsPath(workspace)), false, '读取默认项目设置不会创建文件')
 
     const standard = buildBlock(workspace, { maxInjectChars: 1000, scene: 'standard' })

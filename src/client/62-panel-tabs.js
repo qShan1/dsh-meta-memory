@@ -494,7 +494,7 @@
                     return h('button', {
                       key: `${section.title}-${index}`,
                       type: 'button',
-                      className: `fm-item${detail?.title === section.title ? ' on' : ''}`,
+                      className: `fm-item${detail?.title === section.title ? ' on' : ''}${section.superseded ? ' is-superseded' : (section.reviewDue ? ' is-review-due' : '')}`,
                       style: { '--fm-i': Math.min(index, 12) },
                       tabIndex: isCollapsed ? -1 : 0,
                       onClick: () => openSection(section.title),
@@ -505,7 +505,14 @@
                       ),
                       h('span', { className: 'fm-item-side' },
                         hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
-                        ageDays >= 14 ? h('span', { className: 'fm-item-age' }, t('overview.itemAge', { days: ageDays })) : null,
+                        section.superseded
+                          ? h('span', { className: 'fm-item-chip is-superseded', title: section.supersededBy ? `${t('detail.supersededBy')}: ${section.supersededBy}` : t('detail.supersededHint') }, t('detail.superseded'))
+                          : (section.reviewDue
+                            ? h('span', { className: 'fm-item-chip is-review', title: t('detail.reviewAtHint') }, t('detail.reviewDue'))
+                            : (section.autoRecallMuted
+                              ? h('span', { className: 'fm-item-chip is-muted', title: t('detail.autoRecallHint') }, t('detail.autoRecall'))
+                              : null)),
+                        ageDays >= 14 && !section.superseded && !section.reviewDue ? h('span', { className: 'fm-item-age' }, t('overview.itemAge', { days: ageDays })) : null,
                         h('span', { className: 'fm-badge' }, t('detail.lines', { count: section.lines })),
                         h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
                       ),
@@ -563,6 +570,125 @@
       )
     }
 
+    function DetailMetaEditor(c) {
+      const { detail, overview, sections, t, metaBusy, projectSettingsBusy, saveDetailMeta, setDetailAutoRecall, openSection } = c
+      const savedReviewAt = typeof detail.reviewAt === 'string' ? detail.reviewAt : ''
+      const savedSupersededBy = typeof detail.supersededBy === 'string' ? detail.supersededBy : ''
+      const [reviewAt, setReviewAt] = useState(savedReviewAt)
+      const [supersededBy, setSupersededBy] = useState(savedSupersededBy)
+      useEffect(() => {
+        setReviewAt(savedReviewAt)
+        setSupersededBy(savedSupersededBy)
+      }, [detail.title, detail.revision, savedReviewAt, savedSupersededBy])
+      const mutedTitles = Array.isArray(overview?.projectSettings?.autoRecallMutedTitles) ? overview.projectSettings.autoRecallMutedTitles : []
+      const muted = mutedTitles.includes(detail.title)
+      const dirty = reviewAt !== savedReviewAt || supersededBy !== savedSupersededBy
+      const choices = (Array.isArray(sections) ? sections : [])
+        .filter((item) => item && item.title !== detail.title && !/^(接手|handoff)$/i.test(item.title))
+      const related = Array.isArray(detail.related) ? detail.related : []
+      const tags = []
+      if (detail.appliesTo) tags.push(h('span', { key: 'tag-applies', className: 'fm-badge' }, detail.appliesTo))
+      if (detail.reviewAt) tags.push(h('span', { key: 'tag-review', className: `fm-badge${detail.reviewDue ? ' is-warn' : ''}` }, `${t('detail.reviewAt')} ${detail.reviewAt}`))
+      if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')}：${detail.supersededBy}`))
+      return h('div', { className: 'fm-detail-meta' },
+        h('div', { className: 'fm-detail-meta-head' },
+          h(Icon, { name: 'settings', size: 13 }),
+          h('span', { className: 'fm-set-label' }, t('detail.metaTitle')),
+        ),
+        tags.length > 0 ? h('div', { className: 'fm-meta fm-detail-tags' }, ...tags) : null,
+        h('div', { className: 'fm-detail-meta-grid' },
+          h('label', { className: 'fm-detail-field' },
+            h('span', { className: 'fm-set-label' }, t('detail.reviewAt')),
+            h('div', { className: 'fm-detail-date-row' },
+              h('input', {
+                type: 'date',
+                className: 'fm-input',
+                value: reviewAt,
+                disabled: metaBusy,
+                'aria-label': t('detail.reviewAt'),
+                onChange: (event) => setReviewAt(event.target.value),
+              }),
+              reviewAt !== '' ? h('button', {
+                type: 'button',
+                className: 'fm-btn ghost',
+                disabled: metaBusy,
+                onClick: () => setReviewAt(''),
+              }, t('detail.clear')) : null,
+            ),
+            h('span', { className: 'fm-set-hint' }, t('detail.reviewAtHint')),
+          ),
+          h('label', { className: 'fm-detail-field' },
+            h('span', { className: 'fm-set-label' }, t('detail.supersededBy')),
+            h('select', {
+              className: 'fm-select',
+              value: supersededBy,
+              disabled: metaBusy,
+              'aria-label': t('detail.supersededBy'),
+              onChange: (event) => setSupersededBy(event.target.value),
+            },
+              h('option', { value: '' }, t('detail.supersededNone')),
+              ...(!choices.some((item) => item.title === supersededBy) && supersededBy
+                ? [h('option', { key: 'superseded-current', value: supersededBy }, supersededBy)]
+                : []),
+              ...choices.map((item) => h('option', {
+                key: `superseded-${item.title}`,
+                value: item.title,
+                disabled: Boolean(item.supersededBy),
+              }, item.title)),
+            ),
+            h('span', { className: 'fm-set-hint' }, t('detail.supersededHint')),
+          ),
+        ),
+        !detail.kind ? h('div', { className: 'fm-set-hint' }, t('detail.metaKindHint')) : null,
+        h('div', { className: 'fm-detail-meta-actions' },
+          h('button', {
+            type: 'button',
+            className: 'fm-btn',
+            disabled: metaBusy || !dirty,
+            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, supersededBy }) },
+          }, metaBusy ? t('detail.saving') : t('detail.saveMeta')),
+        ),
+        h('div', { className: 'fm-set-row fm-detail-auto-recall' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('detail.autoRecall')),
+            h('div', { className: 'fm-set-hint' }, t('detail.autoRecallHint')),
+          ),
+          h('button', {
+            type: 'button',
+            role: 'switch',
+            className: 'fm-switch',
+            disabled: projectSettingsBusy,
+            'aria-label': t('detail.autoRecall'),
+            'aria-checked': String(!muted),
+            onClick: () => setDetailAutoRecall(muted),
+          }),
+        ),
+        h('div', { className: 'fm-related' },
+          h('div', { className: 'fm-detail-meta-head' },
+            h(Icon, { name: 'search', size: 13 }),
+            h('span', { className: 'fm-set-label' }, t('detail.related')),
+          ),
+          related.length === 0
+            ? h('div', { className: 'fm-set-hint' }, t('detail.relatedEmpty'))
+            : h('div', { className: 'fm-related-list' },
+              ...related.map((item, index) => h('button', {
+                key: `related-${index}-${item.title}`,
+                type: 'button',
+                className: 'fm-related-item',
+                onClick: () => openSection(item.title),
+              },
+                h('span', { className: 'fm-related-title' }, item.title),
+                item.excerpt ? h('span', { className: 'fm-related-excerpt' }, item.excerpt) : null,
+                h('span', { className: 'fm-related-meta' }, [
+                  item.appliesTo,
+                  typeof item.score === 'number' ? t('detail.relatedScore', { score: item.score }) : '',
+                ].filter(Boolean).join(' · ')),
+              )),
+            ),
+        ),
+      )
+    }
+
     function panelDetailCard(c) {
       const { detail, overview, t, closeDetail, handleCopy, copiedKey } = c
       const emptyState = panelEmptyState
@@ -570,8 +696,10 @@
       if (detail === null) {
         return h('div', { className: 'fm-card' }, emptyState('list', t('tab.tree'), t('outline.hint')))
       }
+      const handoff = /^(接手|handoff)$/i.test(detail.title)
       const locked = (overview?.projectSettings?.protectedTitles ?? []).some(name => name === detail.title ||
         (/^(接手|handoff)$/i.test(name) && /^(接手|handoff)$/i.test(detail.title)))
+      const muted = (overview?.projectSettings?.autoRecallMutedTitles ?? []).includes(detail.title)
       return h('div', { className: 'fm-card fm-detail fm-anim', key: `detail-${detail.title}` },
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), h('span', { className: 'fm-detail-title' }, detail.title)),
@@ -596,8 +724,12 @@
           h('span', null, t('detail.file') + ' ' + (detail.file || overview?.file || 'PROJECT_MEMORY.md')),
           h('span', null, t('detail.lines', { count: detail.lines })),
           h('span', null, t('detail.chars', { count: detail.chars })),
+          detail.superseded ? h('span', { className: 'fm-badge is-warn' }, t('detail.superseded')) : null,
+          !detail.superseded && detail.reviewDue ? h('span', { className: 'fm-badge is-warn' }, t('detail.reviewDue')) : null,
+          muted ? h('span', { className: 'fm-badge' }, t('detail.autoRecallOff')) : null,
         ),
         h('pre', { className: 'fm-pre' }, detail.content),
+        !handoff && detail.revision ? h(DetailMetaEditor, c) : null,
         detail.revision ? h('div', { className: 'fm-set-row' },
           h('div', { className: 'fm-set-info' },
             h('div', { className: 'fm-set-label' }, t('protection.title')),

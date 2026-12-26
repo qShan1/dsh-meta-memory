@@ -1,3 +1,146 @@
+    /** 真·双栏自适应瀑布流：逐张按当前两栏高度把下一张放进较短的一栏，并监听容器与卡片尺寸变化。 */
+    function BalancedSettingsMasonry({ cards, measureKey }) {
+      const rootRef = useRef(null)
+      const [sides, setSides] = useState(null)
+      const items = Array.isArray(cards) ? cards.filter(Boolean) : []
+      const itemsRef = useRef(items)
+      itemsRef.current = items
+      const sidesRef = useRef(sides)
+      sidesRef.current = sides
+      const timerRef = useRef(null)
+      const pendingRef = useRef(false)
+      const computeRef = useRef(() => {})
+
+      computeRef.current = () => {
+        const root = rootRef.current
+        if (!root || typeof root.getBoundingClientRect !== 'function') return
+        const count = itemsRef.current.length
+        let nodes = []
+        if (sidesRef.current === null) {
+          nodes = Array.from(root.children ?? []).filter((node) => node && node.classList && node.classList.contains('fm-masonry-item'))
+        } else {
+          const mapped = []
+          for (const node of root.querySelectorAll('.fm-masonry-item')) {
+            const index = Number(node.getAttribute('data-index'))
+            if (Number.isInteger(index) && index >= 0 && index < count) mapped.push([index, node])
+          }
+          mapped.sort((a, b) => a[0] - b[0])
+          nodes = mapped.map((pair) => pair[1])
+        }
+        if (count === 0 || nodes.length !== count) return
+        const rect = root.getBoundingClientRect()
+        const probeWidth = Number(rect.width) || 0
+        const narrow = probeWidth > 0 && probeWidth < 640
+        const heights = nodes.map((node) => {
+          const box = typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : null
+          return box && Number.isFinite(box.height) ? box.height : 0
+        })
+        let left = []
+        let right = []
+        if (narrow || count < 2) {
+          left = nodes.map((_, index) => index)
+        } else {
+          let leftHeight = 0
+          let rightHeight = 0
+          heights.forEach((height, index) => {
+            if (leftHeight <= rightHeight) {
+              left.push(index)
+              leftHeight += height + 12
+            } else {
+              right.push(index)
+              rightHeight += height + 12
+            }
+          })
+        }
+        const prev = sidesRef.current
+        const same = prev !== null
+          && prev.left.length === left.length
+          && prev.right.length === right.length
+          && prev.left.every((value, index) => value === left[index])
+          && prev.right.every((value, index) => value === right[index])
+        if (same) return
+        sidesRef.current = { left, right }
+        setSides({ left, right })
+      }
+
+      // 切换工作区或卡片数量变化时回到 probe 重新测量，避免沿用旧分栏。
+      useEffect(() => {
+        sidesRef.current = null
+        setSides(null)
+      }, [measureKey, items.length])
+
+      // probe 渲染完成后测量一次；真正双栏渲染后由 ResizeObserver 接管。
+      useEffect(() => {
+        if (sides !== null) return undefined
+        const run = () => computeRef.current()
+        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : setTimeout(run, 0)
+        return () => {
+          if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
+          else clearTimeout(raf)
+        }
+      }, [sides, measureKey, items.length])
+
+      useEffect(() => {
+        if (sides === null) return undefined
+        const root = rootRef.current
+        if (!root) return undefined
+        const schedule = (delay = 160) => {
+          if (timerRef.current !== null) clearTimeout(timerRef.current)
+          timerRef.current = setTimeout(() => {
+            timerRef.current = null
+            const active = typeof document !== 'undefined' ? document.activeElement : null
+            const editing = active && root.contains(active) && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || active.isContentEditable === true)
+            const hasOpenDetails = typeof root.querySelector === 'function' && root.querySelector('details[open]') !== null
+            // 输入中或用户正展开 details 时不搬动卡片，避免失焦或收起；结束后再重排。
+            if (editing || hasOpenDetails) {
+              pendingRef.current = true
+              return
+            }
+            pendingRef.current = false
+            computeRef.current()
+          }, delay)
+        }
+        const onFocusOut = () => { if (pendingRef.current) schedule(100) }
+        let observer = null
+        if (typeof ResizeObserver === 'function') {
+          observer = new ResizeObserver(() => schedule())
+          observer.observe(root)
+          for (const node of root.querySelectorAll('.fm-masonry-item')) observer.observe(node)
+        }
+        const onResize = () => schedule(100)
+        root.addEventListener('focusout', onFocusOut)
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('resize', onResize)
+        return () => {
+          if (timerRef.current !== null) {
+            clearTimeout(timerRef.current)
+            timerRef.current = null
+          }
+          if (observer) observer.disconnect()
+          root.removeEventListener('focusout', onFocusOut)
+          if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') window.removeEventListener('resize', onResize)
+        }
+      }, [sides, measureKey, items.length])
+
+      if (sides === null) {
+        return h('div', { className: 'fm-settings-masonry', 'data-probe': 'true', 'aria-hidden': 'true', ref: rootRef },
+          ...items.map((card, index) => h('div', { key: `probe-${index}`, className: 'fm-masonry-item', 'data-index': index }, card)),
+        )
+      }
+      const renderColumn = (key, indexes) => indexes.length === 0
+        ? null
+        : h('div', { key, className: 'fm-settings-masonry-col' },
+          ...indexes.map((index) => h('div', {
+            key: `item-${index}`,
+            className: 'fm-masonry-item',
+            'data-index': index,
+          }, items[index])),
+        )
+      return h('div', { className: 'fm-settings-masonry', 'data-balanced': 'true', ref: rootRef },
+        renderColumn('left', sides.left),
+        renderColumn('right', sides.right),
+      )
+    }
+
     /** 设置页：全局与项目各自以单页分区展示，仅小元定制内部使用标签栏。 */
     function SettingsView(props) {
       const t = props.t
@@ -45,6 +188,7 @@
         return () => clearTimeout(timer)
       }, [tidyCopied])
       const flashTimerRef = useRef(null)
+      const settingsRef = useRef(null)
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
       // 全局/项目设置保持 1.2.26 的单页分区布局，只在「小元定制」内部使用标签栏。
@@ -80,6 +224,66 @@
       useEffect(() => {
         setActiveSection(globalMode ? 'fm-set-bot' : 'fm-set-project')
         setBotTab('appearance')
+      }, [globalMode, props.workspace])
+      useEffect(() => {
+        const settings = settingsRef.current
+        if (!settings || typeof settings.querySelector !== 'function') return undefined
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        let raf = 0
+        const syncActive = () => {
+          raf = 0
+          const links = Array.from(settings.querySelectorAll('.fm-set-nav-link[data-target]'))
+          const ids = links.map((link) => link.getAttribute('data-target')).filter(Boolean)
+          if (ids.length === 0) return
+          let scroller = null
+          let parent = settings.parentElement
+          while (parent && parent !== document.body && parent !== document.documentElement) {
+            try {
+              const style = window.getComputedStyle(parent)
+              if (/(auto|scroll|overlay)/.test(String(style?.overflowY ?? '')) && parent.scrollHeight > parent.clientHeight + 4) {
+                scroller = parent
+                break
+              }
+            } catch { /* 读不到样式时继续向上查找 */ }
+            parent = parent.parentElement
+          }
+          const scrollerTop = scroller ? scroller.getBoundingClientRect().top : 0
+          const scrollerBottom = scroller ? scroller.getBoundingClientRect().bottom : (window.innerHeight || 800)
+          const threshold = scrollerTop + 88
+          let current = ids[0]
+          for (const id of ids) {
+            const section = settings.querySelector(`#${id}`)
+            if (!section || typeof section.getBoundingClientRect !== 'function') continue
+            const rect = section.getBoundingClientRect()
+            if (rect.top <= threshold) current = id
+          }
+          const atBottom = scroller
+            ? scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 6
+            : (window.scrollY || 0) + scrollerBottom >= (document.documentElement?.scrollHeight ?? document.body?.scrollHeight ?? 0) - 6
+          if (atBottom) {
+            for (let i = ids.length - 1; i >= 0; i -= 1) {
+              if (settings.querySelector(`#${ids[i]}`)) { current = ids[i]; break }
+            }
+          }
+          setActiveSection((prev) => (prev === current ? prev : current))
+        }
+        const onScroll = () => {
+          if (raf !== 0) return
+          raf = typeof window.requestAnimationFrame === 'function'
+            ? window.requestAnimationFrame(syncActive)
+            : setTimeout(syncActive, 24)
+        }
+        window.addEventListener('scroll', onScroll, true)
+        window.addEventListener('resize', onScroll)
+        onScroll()
+        return () => {
+          if (raf !== 0) {
+            if (typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(raf)
+            else clearTimeout(raf)
+          }
+          window.removeEventListener('scroll', onScroll, true)
+          window.removeEventListener('resize', onScroll)
+        }
       }, [globalMode, props.workspace])
       useEffect(() => () => {
         if (flashTimerRef.current !== null) {
@@ -1093,6 +1297,7 @@
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
                 'data-liquid-fill': 'false',
                 'data-botcolor': globalStatusDisplay === 'status' ? globalBotColor : undefined,
+                style: globalStatusDisplay === 'status' && /^#[0-9a-f]{6}$/i.test(globalBotColor) ? { '--fm-face-color': globalBotColor } : undefined,
               },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
@@ -1801,7 +2006,10 @@
         target: '_blank',
         rel: 'noopener noreferrer',
       }, label)
-      const ragEnabled = embeddingMode !== 'off' || rerankMode !== 'off'
+      // 总开关独立持久化：「语义召回来源」切到关闭时不应连带关掉整个检索增强设置页。
+      const ragEnabled = typeof status.ragEnabled === 'boolean'
+        ? status.ragEnabled
+        : (embeddingMode !== 'off' || rerankMode !== 'off')
       const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
@@ -1810,8 +2018,13 @@
           ),
         ),
         toggleRow('ragEnabled', t('settings.ragEnabled'), t('settings.ragEnabledHint'), ragEnabled, (value) => {
-          if (value) saveSettings({ embeddingMode: embeddingMode === 'off' ? 'local' : embeddingMode, rerankMode })
-          else saveSettings({ embeddingMode: 'off', rerankMode: 'off' })
+          if (value) {
+            const patch = { ragEnabled: true }
+            if (embeddingMode === 'off' && rerankMode === 'off') patch.embeddingMode = 'local'
+            saveSettings(patch)
+          } else {
+            saveSettings({ ragEnabled: false })
+          }
         }),
         !ragEnabled
           ? h('p', { className: 'fm-retrieval-note' }, t('settings.retrievalOffDesc'))
@@ -2033,12 +2246,9 @@
             }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
           )
           : null)
-      const settingsMain = globalMode
+      const projectSettingsCards = globalMode
         ? []
-        : [projectSettingsCard, projectHabitsCard]
-      const settingsSide = globalMode
-        ? []
-        : [languageCard, appearanceCard, tidyCopyCard, projectCard]
+        : [projectSettingsCard, projectHabitsCard, languageCard, appearanceCard, tidyCopyCard, projectCard].filter(Boolean)
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
           ? h('button', {
@@ -2053,7 +2263,7 @@
           onClick: () => { if (typeof props.onReset === 'function') props.onReset() },
         }, h(Icon, { name: 'refresh', size: 12 }), t('settings.reset')),
       )
-      return h('div', { className: 'fm-settings' },
+      return h('div', { className: 'fm-settings', ref: settingsRef },
         updatesCard,
         settingsNav,
         globalMode
@@ -2064,7 +2274,11 @@
             tidyCopyCard,
           ]
           : [
-            h('div', { className: 'fm-settings-masonry', key: 'projectMasonry' }, ...settingsMain, ...settingsSide),
+            h(BalancedSettingsMasonry, {
+              key: 'projectMasonry',
+              cards: projectSettingsCards,
+              measureKey: `${props.workspace ?? ''}:${projectSettingsCards.length}`,
+            }),
             h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, pluginCard, retrievalCard),
           ],
         settingsActions,

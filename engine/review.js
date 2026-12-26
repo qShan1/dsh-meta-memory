@@ -1,7 +1,7 @@
 // 待整理提示：只读计算，供面板显示「待整理」提示与复制整理提示词。
 // 不再叫健康检查、不打分、不注册给智能体的工具；结果不写文件、不自动修改记忆。
 
-import { isBoundaryMetaLine, parseBoundaryMeta } from './boundaries.js'
+import { isBoundaryMetaLine, isReviewDue, parseBoundaryMeta } from './boundaries.js'
 import { isHandoffTitle, MAX_BODY_CHARS, scanSecrets } from './store.js'
 
 export const LONG_TOTAL_CHARS = 16000
@@ -190,6 +190,21 @@ function computeReview(memory) {
       return `「${item.titles.join('」「')}」分别写了「${a}」和「${b}」`
     }).join('；')
     issues.push(issue('conflicting_values', '数值可能冲突', `发现 ${conflicts.length} 处结构相同但数值不同的内容：${detail}。确认是新结论就更新为当前值（同一条目里删掉旧说法），还是适用条件不同需要保留并区分，避免新旧数值并存。`))
+  }
+
+  const reviewDue = []
+  const superseded = []
+  for (const section of memory.sections) {
+    if (isHandoffTitle(section.title)) continue
+    const boundary = parseBoundaryMeta(section.body)
+    if (isReviewDue(boundary.reviewAt)) reviewDue.push(`「${section.title}」（${boundary.reviewAt}）`)
+    if (boundary.supersededBy !== '') superseded.push(`「${section.title}」→「${boundary.supersededBy}」`)
+  }
+  if (reviewDue.length > 0) {
+    issues.push(issue('review_due', '有到期未复查', `${reviewDue.slice(0, 4).join('、')} 已到复查日期；在条目详情里确认是否仍有效，更新内容或清除复查日期即可。到期条目默认不参与按问题自动召回，不会被自动删除。`))
+  }
+  if (superseded.length > 0) {
+    issues.push(issue('superseded', '有已被替代的条目', `${superseded.slice(0, 4).join('、')} 已标记为被其他条目替代；默认不参与按问题自动召回，确认新条目完整后可手动归档或删除旧条目（不会自动删除）。`))
   }
 
   const handoff = memory.sections.find((section) => isHandoffTitle(section.title))

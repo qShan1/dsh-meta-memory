@@ -10,8 +10,9 @@ import * as plugin from '../index.js'
 import { API_PREFIX, ROUTES } from '../plugins/http.js'
 import { MEMORY_FILE, readMemory, saveMemory } from '../engine/store.js'
 import { CURRENT_VERSION, REGISTRY_LATEST_URL, ANNOUNCEMENTS_URL } from '../engine/updates.js'
+import { clearRecallTraces, noteRecallTrace } from '../engine/recall-trace.js'
 
-const retrievalDefaults = { readOnlyTools: false, settingsTool: false, xiaoyuanTool: false, xiaoyuanOutfit: false, embeddingMode: 'local', ollamaUrl: 'http://127.0.0.1:11434', embeddingBaseUrl: '', embeddingModel: '', embeddingApiKeySet: false, rerankMode: 'off', rerankBaseUrl: '', rerankModel: '', rerankApiKeySet: false, rerankTopN: 10 }
+const retrievalDefaults = { readOnlyTools: false, settingsTool: false, xiaoyuanTool: false, xiaoyuanOutfit: false, ragEnabled: true, embeddingMode: 'local', ollamaUrl: 'http://127.0.0.1:11434', embeddingBaseUrl: '', embeddingModel: '', embeddingApiKeySet: false, rerankMode: 'off', rerankBaseUrl: '', rerankModel: '', rerankApiKeySet: false, rerankTopN: 10 }
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), 'dfm-http-'))
@@ -64,7 +65,7 @@ test('overview：返回单文件概览、接手区与待整理提示', async () 
     assert.equal(res.json.hasProjectFiles, false)
     assert.deepEqual(res.json.review, { count: 0, issues: [], conflicts: [], conflictCount: 0 })
     assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 1000, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly', ...retrievalDefaults })
-    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.deepEqual(res.json.projectHabits, { enabled: false, exists: false, chars: 0 })
     assert.equal(res.json.rules.global.scope, 'global')
     assert.ok(res.json.rules.global.path.endsWith('AGENTS.md'))
@@ -216,7 +217,7 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：提供本地全文检索；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/bubble-line', '/bubble-models', '/conflict-resolve', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/learning', '/memory-delete', '/overview', '/project-settings', '/retrieval-models', '/rules', '/search', '/section', '/settings', '/update', '/update-install', '/workspace-hide'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/bubble-line', '/bubble-models', '/conflict-resolve', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/learning', '/memory-delete', '/overview', '/project-settings', '/recall-latest', '/retrieval-models', '/rules', '/search', '/section', '/section-meta', '/settings', '/update', '/update-install', '/workspace-hide'])
   assert.equal(ROUTES.includes('/search'), true)
   assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
 })
@@ -361,6 +362,16 @@ test('设置接口：POST 白名单校验并调用 ctx.settings.update；无设�
     assert.equal(lastPatch.embeddingApiKey, 'sk-embed-secret')
     assert.equal(lastPatch.rerankApiKey, 'sk-rerank-secret')
 
+    const embedOff = await callRoute(route, { method: 'POST', body: { embeddingMode: 'off' } })
+    assert.equal(embedOff.status, 200)
+    assert.equal(embedOff.json.status.embeddingMode, 'off')
+    assert.equal(embedOff.json.status.ragEnabled, true, '关闭语义召回来源不应连带关闭检索增强总开关')
+    const ragOff = await callRoute(route, { method: 'POST', body: { ragEnabled: false } })
+    assert.equal(ragOff.status, 200)
+    assert.equal(ragOff.json.status.ragEnabled, false)
+    assert.deepEqual(ragOff.json.applied, { ragEnabled: false })
+    assert.deepEqual(host.settingsUpdates.at(-1).patch, { ragEnabled: false }, '总开关单独保存，不改写语义召回来源')
+
     const guest = await callRoute(route, { method: 'POST', body: { inject: true }, peer: { principal: { kind: 'guest' } } })
     assert.equal(guest.status, 403)
 
@@ -392,14 +403,14 @@ test('项目设置接口：只接受 POST，按项目保存校验后的 scene/cu
     assert.equal((await callRoute(route, { method: 'POST', body: {} })).status, 400)
 
     const before = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
-    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
 
     const ok = await callRoute(route, { method: 'POST', body: { scene: 'custom', customGuidance: '  只记 实验参数\n和结论  ' } })
     assert.equal(ok.status, 200)
     assert.equal(ok.json.ok, true)
-    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: true })
+    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: true })
     const stored = JSON.parse(readFileSync(join(s.workspace, '.projectmemory', 'settings.json'), 'utf8'))
-    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', protectedTitles: [], decayEnabled: true, tidyReminderDays: 10 })
+    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], decayEnabled: true, tidyReminderDays: 10 })
 
     const personalized = await callRoute(route, { method: 'POST', body: { memoryLanguage: 'en', memoryStyle: 'caveman', extraGuidance: '  只记英文结论  ', captureMode: 'explicit' } })
     assert.equal(personalized.status, 200)
@@ -768,6 +779,55 @@ test('项目维护接口：规则保存、隐藏与恢复项目、注入预览�
     else process.env.DSH_META_MEMORY_HOME = prevMetaHome
     if (prevDshHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevDshHome
+    s.cleanup()
+  }
+})
+
+test('条目元信息与本轮召回接口：保存复查日期、拒绝过期 revision、按工作区读取最近轨迹', async () => {
+  clearRecallTraces()
+  const s = setup()
+  try {
+    const host = boot(s)
+    const metaRoute = host.routes.get(`${API_PREFIX}/section-meta`)
+    assert.equal((await callRoute(metaRoute, { url: '/x' })).status, 405)
+
+    const overview = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    const saved = await callRoute(metaRoute, {
+      method: 'POST',
+      body: { title: '决定', reviewAt: '2026-12-25', expectedRevision: overview.json.revision },
+    })
+    assert.equal(saved.status, 200)
+    assert.equal(saved.json.ok, true)
+    assert.equal(saved.json.section.reviewAt, '2026-12-25')
+    assert.equal(saved.json.section.reviewDue, true)
+
+    const stale = await callRoute(metaRoute, { method: 'POST', body: { title: '决定', reviewAt: '', expectedRevision: 'stale' } })
+    assert.equal(stale.status, 409)
+    assert.equal(stale.json.code, 'REVISION_CONFLICT')
+
+    const missing = await callRoute(metaRoute, { method: 'POST', body: { title: '不存在', reviewAt: '2027-01-01' } })
+    assert.equal(missing.status, 404)
+    assert.equal(missing.json.code, 'NOT_FOUND')
+
+    noteRecallTrace('sess-1', s.workspace, {
+      reason: 'matched', used: 12,
+      items: [{ title: '决定', excerpt: '用 SQLite。', matched: ['SQLite'] }],
+    })
+    const traceRoute = host.routes.get(`${API_PREFIX}/recall-latest`)
+    const latest = await callRoute(traceRoute, { url: '/x?session=sess-1' })
+    assert.equal(latest.status, 200)
+    assert.equal(latest.json.trace.items[0].title, '决定')
+    const none = await callRoute(traceRoute, { url: '/x' })
+    assert.equal(none.status, 200)
+    assert.equal(none.json.trace, null)
+    const tooLong = await callRoute(traceRoute, { url: `/x?session=${'a'.repeat(201)}` })
+    assert.equal(tooLong.status, 400)
+    noteRecallTrace('sess-2', 'E:/not-this-workspace', { reason: 'matched', used: 12, items: [{ title: '决定', excerpt: '用 SQLite。', matched: ['SQLite'] }] })
+    const mismatched = await callRoute(traceRoute, { url: '/x?session=sess-2' })
+    assert.equal(mismatched.status, 200)
+    assert.equal(mismatched.json.trace, null, '不同工作区不返回其他项目的召回轨迹')
+  } finally {
+    clearRecallTraces()
     s.cleanup()
   }
 })

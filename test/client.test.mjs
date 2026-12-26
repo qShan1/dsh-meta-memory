@@ -1241,7 +1241,7 @@ test('总控筛选与排序：按名称/路径和状态筛选，支持排序与�
   assert.ok(selectWraps >= 2, '筛选与排序下拉框使用统一的自定义外壳与箭头')
   assert.ok(source.includes('.fm-select{-webkit-appearance:none;appearance:none;-moz-appearance:none;') && source.includes('.fm-select-wrap>.fm-icon'), '下拉框去掉原生外观并增加自定义箭头与过渡')
   assert.ok(source.includes('.fm-select-wrap:focus-within>.fm-icon'), '下拉框聚焦时箭头旋转提示')
-  assert.equal(source.includes("h('select'"), false, '筛选与排序不再使用原生 select 的方形系统弹层')
+  assert.equal(defaultJson.includes('"type":"select"'), false, '筛选与排序不再使用原生 select 的方形系统弹层')
   assert.ok(source.includes('function SelectMenu') && source.includes('fm-select-menu') && source.includes('fm-select-option'), '筛选与排序使用自定义圆角下拉菜单')
   assert.ok(source.includes('.fm-select-menu{') && source.includes('border-radius:13px') && source.includes('.fm-select-option{') && source.includes('border-radius:9px'), '自定义下拉浮层与选项采用圆角样式')
   // 展开第一个筛选下拉（SelectMenu#0）；第二个排序下拉是另一个实例。
@@ -2319,6 +2319,14 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   // 项目卡片与标签页指示条果冻反馈
   assert.ok(source.includes('.fm-projects-grid>.fm-project:active{transform:translateY(1px) scaleX(1.022) scaleY(.965)'), '项目卡片按下带果冻压扁反馈')
   assert.ok(source.includes('.fm-tab-ind{') && source.includes('transition:transform .32s cubic-bezier(.22,.86,.28,1.04),width .22s ease'), '标签页指示条恢复明显的弹性滑动过渡')
+
+  // 1.3.0 反馈修复：布局、状态联动与设置交互不能回归
+  assert.ok(source.includes('function BalancedSettingsMasonry'), '项目设置按实测卡片高度贪心平衡双栏，不再留大块空白')
+  assert.ok(source.includes("window.addEventListener('scroll', onScroll, true)"), '全局设置滚动时按实际滚动容器联动高亮分区导航')
+  assert.ok(source.includes("const ragEnabled = typeof status.ragEnabled === 'boolean'") && source.includes('saveSettings({ ragEnabled: false })'), '检索增强总开关独立持久化，关闭语义来源不连带总开关')
+  assert.ok(source.includes("globalStatusDisplay === 'status' ? globalBotColor : undefined") && source.includes("'--fm-face-color': globalBotColor"), '状态联动预览与头部按钮共用所选小元颜色')
+  assert.ok(source.includes('min-width:106px;gap:7px;padding:0 10px 0 11px') && source.includes('width:60px;min-width:60px;height:24px'), '状态联动预览胶囊与文字/动态小元模式保持等宽')
+  assert.ok(source.includes("selectConversationView(PANEL)"), '右上角打开项目记忆面板直接切到当前会话的元记忆视图')
 })
 
 test('记忆历史与用户习惯：历史标签页、差异回滚入口、习惯管理与稳定预览动效', () => {

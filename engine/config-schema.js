@@ -90,6 +90,13 @@ const FIELD_SPECS = [
     description: '子智能体记忆策略：readonly 只读（默认）/ off 关闭 / inherit 继承主会话',
   },
   {
+    key: 'ragEnabled',
+    type: 'boolean',
+    default: true,
+    volatile: true,
+    description: '启用增强检索总开关；关闭后使用纯关键词检索，但保留语义召回与重排配置',
+  },
+  {
     key: 'embeddingMode',
     type: 'string',
     default: 'local',

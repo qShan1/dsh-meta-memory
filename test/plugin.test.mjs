@@ -70,7 +70,7 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 七个工具 + 二十二条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 七个工具 + 二十五条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
@@ -82,7 +82,7 @@ test('注册：一段注入 + 七个工具 + 二十二条路由，不注册直�
     assert.equal(s.host.tools.has('meta_memory_health'), false, '不再提供健康检查工具')
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
     assert.deepEqual([...s.host.routes.keys()].sort(), [
-      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/bubble-line', '/dsh-meta-memory/api/bubble-models', '/dsh-meta-memory/api/conflict-resolve', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/habits', '/dsh-meta-memory/api/history', '/dsh-meta-memory/api/history-clear', '/dsh-meta-memory/api/history-restore', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/injection-preview', '/dsh-meta-memory/api/learning', '/dsh-meta-memory/api/memory-delete', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/retrieval-models', '/dsh-meta-memory/api/rules', '/dsh-meta-memory/api/search', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update', '/dsh-meta-memory/api/update-install', '/dsh-meta-memory/api/workspace-hide',
+      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/bubble-line', '/dsh-meta-memory/api/bubble-models', '/dsh-meta-memory/api/conflict-resolve', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/habits', '/dsh-meta-memory/api/history', '/dsh-meta-memory/api/history-clear', '/dsh-meta-memory/api/history-restore', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/injection-preview', '/dsh-meta-memory/api/learning', '/dsh-meta-memory/api/memory-delete', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/recall-latest', '/dsh-meta-memory/api/retrieval-models', '/dsh-meta-memory/api/rules', '/dsh-meta-memory/api/search', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/section-meta', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update', '/dsh-meta-memory/api/update-install', '/dsh-meta-memory/api/workspace-hide',
     ])
     assert.equal(s.host.guards.length, 0, '不再拦截直接编辑文件，避免与时间线等插件冲突')
     for (const route of s.host.routes.values()) {
@@ -641,7 +641,7 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     assert.equal(got.settings.autoEvolve, false)
     assert.equal(got.settings.memoryLimitChars, 0)
     assert.equal(got.settings.subagentMode, 'readonly')
-    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode'])
+    assert.deepEqual(got.editable, ['inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode', 'ragEnabled'])
     assert.equal(got.habits.enabled, true)
     assert.equal(got.habits.exists, true)
     assert.equal(got.habits.content.includes('偏好简洁回答'), true)

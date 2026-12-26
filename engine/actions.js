@@ -100,6 +100,8 @@ export function toolList(root) {
       excerpt: previewOf(section.body),
       kind: boundary.kind,
       appliesTo: boundary.appliesTo,
+      ...(boundary.reviewAt ? { reviewAt: boundary.reviewAt } : {}),
+      ...(boundary.supersededBy ? { supersededBy: boundary.supersededBy } : {}),
     }
   })
   if (items.length === 0) return { ok: true, message: `记忆文件已建立，但还没有条目（共 0 条）。`, items: [], total: 0, revision: memory.revision }
@@ -143,6 +145,8 @@ export function toolRead(root, args) {
     revision: memory.revision,
     kind: boundary.kind,
     appliesTo: boundary.appliesTo,
+    ...(boundary.reviewAt ? { reviewAt: boundary.reviewAt } : {}),
+    ...(boundary.supersededBy ? { supersededBy: boundary.supersededBy } : {}),
   }
 }
 

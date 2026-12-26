@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { isDshProfileDir, isSubagentSession, workspaceOfSession } from '../engine/host.js'
 import { readProjectSettings } from '../engine/project-settings.js'
 import { recallForTurn } from '../engine/recall.js'
+import { noteRecallTrace } from '../engine/recall-trace.js'
+import { emitMemoryEvent } from '../engine/events.js'
 
 // DSH 0.3 UserMessage. Keep source separate from the human message and freeze every level.
 function contextMessage(text) {
@@ -58,9 +60,19 @@ export function apply({ ctx, config, log, privacy }) {
       const root = workspaceOfSession(ctx, session)
       if (!root || isDshProfileDir(root)) return decision
       const settings = readProjectSettings(root)
-      if (!settings.enabled || !settings.autoRecall) return decision
-      const result = recallForTurn(root, query, config.maxInjectChars, settings.recallAliases)
+      const publishTrace = (recallResult) => {
+        const trace = noteRecallTrace(session.id, root, recallResult)
+        if (trace !== null) emitMemoryEvent({ type: 'recall', workspace: root, sessionId: session.id, trace })
+      }
+      if (!settings.enabled || !settings.autoRecall) {
+        publishTrace({ reason: settings.enabled ? 'disabled' : 'off', used: 0, items: [] })
+        return decision
+      }
+      const result = recallForTurn(root, query, config.maxInjectChars, settings.recallAliases, {
+        mutedTitles: settings.autoRecallMutedTitles,
+      })
       if (payload.signal?.aborted) return decision
+      publishTrace(result)
       learningFor(ctx)?.noteRecall(session, result.reason, result.used)
       if (!result.text) return decision
       return { ...decision, messages: [contextMessage(result.text), ...decision.messages] }

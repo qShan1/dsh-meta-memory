@@ -1,0 +1,98 @@
+// 条目边界元信息（复查日期、被哪条替代）是面板的轻量用户操作。
+// 只改 Markdown 首行元信息并走 saveMemory，保留历史与 revision 冲突保护；不改正文事实。
+
+import { isHandoffTitle, readMemory, saveMemory } from './store.js'
+import { applyBoundaryMeta, cleanSupersededBy, isReviewDue, parseBoundaryMeta } from './boundaries.js'
+import { readProjectSettings } from './project-settings.js'
+
+function languageFor(root, text) {
+  const configured = readProjectSettings(root).memoryLanguage
+  if (configured === 'en') return 'en'
+  if (configured === 'zh') return 'zh'
+  return /[\u3400-\u9fff]/.test(text) ? 'zh' : 'en'
+}
+
+function sectionView(title, body) {
+  const boundary = parseBoundaryMeta(body)
+  return {
+    title,
+    kind: boundary.kind,
+    appliesTo: boundary.appliesTo,
+    reviewAt: boundary.reviewAt,
+    reviewDue: isReviewDue(boundary.reviewAt),
+    supersededBy: boundary.supersededBy,
+    superseded: boundary.supersededBy !== '',
+  }
+}
+
+/** 更新单条记忆的复查日期/替代条目；字段传空字符串表示清除，完全不传则保留。 */
+export async function updateSectionMeta(root, input) {
+  if (typeof root !== 'string' || root.trim() === '') {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少项目目录。' }
+  }
+  const data = input !== null && typeof input === 'object' && !Array.isArray(input) ? input : {}
+  const title = typeof data.title === 'string' ? data.title.trim() : ''
+  if (title === '') return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少条目标题。' }
+  if (isHandoffTitle(title)) return { ok: false, code: 'INVALID_ARGUMENT', message: '接手区不支持设置复查或替代关系。' }
+  if (data.reviewAt !== undefined && typeof data.reviewAt !== 'string') {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: 'reviewAt 必须是 YYYY-MM-DD 字符串或空字符串。' }
+  }
+  if (data.supersededBy !== undefined && typeof data.supersededBy !== 'string') {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: 'supersededBy 必须是条目标题字符串或空字符串。' }
+  }
+  if (data.reviewAt === undefined && data.supersededBy === undefined) {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: '没有要保存的条目信息。' }
+  }
+
+  const memory = readMemory(root)
+  const section = memory.sections.find((item) => item.title === title)
+  if (!memory.exists || !section) return { ok: false, code: 'NOT_FOUND', message: `没有找到「${title}」。` }
+  const existing = parseBoundaryMeta(section.body)
+
+  if (data.supersededBy !== undefined) {
+    const raw = data.supersededBy.trim()
+    const clean = cleanSupersededBy(raw)
+    if (raw !== '' && clean === '') return { ok: false, code: 'INVALID_ARGUMENT', message: '替代条目标题无效。' }
+    if (clean === title) return { ok: false, code: 'INVALID_ARGUMENT', message: '不能把条目标记为被自己替代。' }
+    if (clean !== '' && !memory.sections.some((item) => item.title === clean && !isHandoffTitle(item.title))) {
+      return { ok: false, code: 'INVALID_ARGUMENT', message: `替代条目「${clean}」不存在，请先创建它或选择其他条目。` }
+    }
+  }
+
+  // 未分类条目第一次写入元信息时补记为「事实」，避免静默丢失保存。
+  const applied = applyBoundaryMeta(section.body, {
+    kind: existing.kind || 'fact',
+    appliesTo: existing.hasMeta ? existing.appliesTo : '',
+    reviewAt: data.reviewAt,
+    supersededBy: data.supersededBy,
+    language: languageFor(root, section.body),
+  })
+  if (!applied.ok) return { ok: false, code: 'INVALID_ARGUMENT', message: applied.message }
+  if (applied.body === section.body) {
+    return { ok: true, changed: false, revision: memory.revision, section: sectionView(title, section.body) }
+  }
+
+  const expectedRevision = typeof data.expectedRevision === 'string' ? data.expectedRevision.trim() : ''
+  const saved = await saveMemory(root, {
+    title,
+    body: applied.body,
+    mode: 'upsert',
+    ...(expectedRevision !== '' ? { expectedRevision } : {}),
+  }, { requireBackup: true })
+  if (!saved.ok) {
+    return {
+      ok: false,
+      code: typeof saved.code === 'string' && saved.code !== '' ? saved.code : 'WRITE_FAILED',
+      message: saved.message ?? '条目信息保存失败。',
+      ...(typeof saved.currentRevision === 'string' ? { currentRevision: saved.currentRevision } : {}),
+    }
+  }
+  const fresh = readMemory(root)
+  const latest = fresh.sections.find((item) => item.title === title)
+  return {
+    ok: true,
+    changed: saved.changed === true,
+    revision: saved.revision ?? fresh.revision,
+    section: sectionView(title, latest?.body ?? applied.body),
+  }
+}

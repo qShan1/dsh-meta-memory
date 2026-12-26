@@ -14,6 +14,7 @@ export const DEFAULTS = Object.freeze({
   autoEvolve: false,
   memoryLimitChars: 0,
   subagentMode: 'readonly',
+  ragEnabled: true,
   embeddingMode: 'local',
   ollamaUrl: 'http://127.0.0.1:11434',
   embeddingBaseUrl: '',
@@ -31,6 +32,7 @@ const TYPES = {
   readOnlyTools: 'boolean', settingsTool: 'boolean', xiaoyuanTool: 'boolean', xiaoyuanOutfit: 'boolean',
   httpApi: 'boolean', autoHabits: 'boolean', autoEvolve: 'boolean', memoryLimitChars: 'number',
   subagentMode: 'enum',
+  ragEnabled: 'boolean',
   embeddingMode: 'enum', ollamaUrl: 'string', embeddingBaseUrl: 'string', embeddingModel: 'string',
   embeddingApiKey: 'string', rerankMode: 'enum', rerankBaseUrl: 'string', rerankModel: 'string',
   rerankApiKey: 'string', rerankTopN: 'number',
@@ -98,6 +100,8 @@ export function resolveConfig(raw, options = {}) {
     const normalized = normalizeValue(key, value, warn)
     if (normalized !== undefined) config[key] = normalized
   }
+  // 旧配置没有独立的检索增强总开关：两项都关闭视为曾关闭增强检索。
+  if (unwrap(raw?.ragEnabled) === undefined && config.embeddingMode === 'off' && config.rerankMode === 'off') config.ragEnabled = false
   return config
 }
 
@@ -149,6 +153,9 @@ export function configSnapshot(config) {
     autoEvolve: config.autoEvolve === true,
     memoryLimitChars: Number.isFinite(config.memoryLimitChars) ? config.memoryLimitChars : 0,
     subagentMode: normalizeSubagentMode(config.subagentMode),
+    ragEnabled: config.ragEnabled === undefined
+      ? !(config.embeddingMode === 'off' && config.rerankMode === 'off')
+      : config.ragEnabled === true,
     embeddingMode: normalizeEmbeddingMode(config.embeddingMode),
     ollamaUrl: typeof config.ollamaUrl === 'string' && config.ollamaUrl !== '' ? config.ollamaUrl : DEFAULTS.ollamaUrl,
     embeddingBaseUrl: typeof config.embeddingBaseUrl === 'string' ? config.embeddingBaseUrl : '',

@@ -5,6 +5,7 @@
       const [globalUi] = useGlobalUiPrefs()
       const headerBotColor = typeof globalUi?.bot?.color === 'string' && globalUi.bot.color !== '' ? globalUi.bot.color : 'auto'
       const open = props?.open
+      const selectConversationView = typeof props?.selectView === 'function' ? props.selectView : null
       const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : ''
       const useSessionsHook = typeof props?.useSessions === 'function' ? props.useSessions : noSessions
       const sessionBlank = useSessionsHook((state) => state?.byId?.[sessionId]?.blank === true) === true
@@ -31,6 +32,13 @@
       const statusRef = useRef(status)
       statusRef.current = status
       const [write, setWrite] = useState(null)
+      const [recallTrace, setRecallTrace] = useState(null)
+      const [mutedTitles, setMutedTitles] = useState([])
+      const mutedTitlesRef = useRef([])
+      mutedTitlesRef.current = mutedTitles
+      const [mutingTitle, setMutingTitle] = useState('')
+      const [recallNote, setRecallNote] = useState('')
+      const recallSeq = useRef(0)
       const [rememberOpen, setRememberOpen] = useState(false)
       const [rememberText, setRememberText] = useState('')
       const [rememberError, setRememberError] = useState('')
@@ -73,6 +81,19 @@
             workspace: typeof data?.workspace === 'string' ? data.workspace : sessionCwd,
             memoryStyle: typeof data?.projectSettings?.memoryStyle === 'string' ? data.projectSettings.memoryStyle : 'standard',
           })
+          const muted = Array.isArray(data?.projectSettings?.autoRecallMutedTitles)
+            ? data.projectSettings.autoRecallMutedTitles.filter((item) => typeof item === 'string' && item.trim() !== '')
+            : []
+          setMutedTitles(muted)
+          const mineRecall = ++recallSeq.current
+          const latestParams = new URLSearchParams({ session: sessionId })
+          if (sessionCwd !== '') latestParams.set('workspace', sessionCwd)
+          try {
+            const latest = await request(`${API}/recall-latest?${latestParams.toString()}`)
+            if (mineRecall === recallSeq.current && latest?.ok === true) {
+              setRecallTrace(latest.trace !== null && typeof latest.trace === 'object' ? latest.trace : null)
+            }
+          } catch { /* 本轮参考暂不可用时不阻塞状态显示 */ }
         } catch {
           setStatus((prev) => prev.phase === 'ready' ? prev : { ...prev, phase: 'error' })
         }
@@ -84,6 +105,14 @@
         refreshStatus().then(() => { if (cancelled) return })
         return () => { cancelled = true }
       }, [sessionId, sessionCwd, refreshStatus])
+
+      useEffect(() => {
+        recallSeq.current += 1
+        setRecallTrace(null)
+        setMutedTitles([])
+        setMutingTitle('')
+        setRecallNote('')
+      }, [sessionId, sessionCwd])
 
       const activeWorkspace = status.workspace || sessionCwd
 
@@ -132,6 +161,13 @@
             }, duration + 260)
             return
           }
+          if (payload.type === 'recall') {
+            if (typeof payload.sessionId === 'string' && payload.sessionId !== '' && sessionId !== '' && payload.sessionId !== sessionId) return
+            const trace = payload.trace !== null && typeof payload.trace === 'object' ? payload.trace : null
+            recallSeq.current += 1
+            setRecallTrace(trace)
+            return
+          }
           if (payload.type === 'learning-end') {
             if (payload.changed) refreshStatus()
             return
@@ -147,10 +183,10 @@
             const title = typeof payload.title === 'string' ? payload.title : ''
             if (payload.ok === true) {
               setWrite({ phase: 'success', title })
-              writeTimer.current = setTimeout(() => { writeTimer.current = null; setWrite(null) }, 1600)
+              writeTimer.current = setTimeout(() => { writeTimer.current = null; setWrite(null) }, 2600)
             } else {
               setWrite({ phase: 'failed', title })
-              writeTimer.current = setTimeout(() => { writeTimer.current = null; setWrite(null) }, 2800)
+              writeTimer.current = setTimeout(() => { writeTimer.current = null; setWrite(null) }, 3600)
             }
             refreshStatus()
           }
@@ -193,6 +229,7 @@
         }
         if (menuTimer.current !== null) { clearTimeout(menuTimer.current); menuTimer.current = null }
         placeMenu()
+        setRecallNote('')
         refreshStatus()
         setGuideOpen(false)
         setDismissed(true)
@@ -325,7 +362,7 @@
         if (prevWritePhaseRef.current !== '') {
           prevWritePhaseRef.current = ''
           setLinkFace((prev) => (prev === null ? prev : { ...prev, exiting: true }))
-          const timer = setTimeout(() => setLinkFace(null), 380)
+          const timer = setTimeout(() => setLinkFace(null), 650)
           return () => clearTimeout(timer)
         }
         return undefined
@@ -370,11 +407,11 @@
             exitTimer = armTimer(() => {
               if (cancelled) return
               setLinkFace((prev) => (prev !== null && prev.id === id ? null : prev))
-              schedule(4200 + Math.random() * 2800)
-            }, 380)
-          }, 1500)
+              schedule(5200 + Math.random() * 3000)
+            }, 650)
+          }, 3200)
         }
-        schedule(2600 + Math.random() * 1600)
+        schedule(3200 + Math.random() * 1800)
         return () => {
           cancelled = true
           clearTimeout(scheduleTimer)
@@ -502,12 +539,71 @@
         closeMenu()
         if (typeof open === 'function') open()
       }
-      const closeThenOpenProject = () => {
-        closeMenu()
-        if (typeof requestProjectIntent === 'function' && activeWorkspace !== '') requestProjectIntent(activeWorkspace, 'overview')
+      const switchToMemoryPanel = (fallbackTab = 'overview') => {
+        // 优先直接切到当前对话里的「元记忆」项目视图，而不是绕到全局总控再进项目。
+        if (selectConversationView !== null) {
+          selectConversationView(PANEL)
+          return
+        }
+        if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+          const tabs = document.querySelectorAll('[data-conversation-tabs] button[role="tab"]')
+          const label = tr('tab.memory')
+          for (const tab of Array.from(tabs)) {
+            if (String(tab?.textContent ?? '').trim() === label && typeof tab.click === 'function') {
+              tab.click()
+              return
+            }
+          }
+        }
+        if (typeof requestProjectIntent === 'function' && activeWorkspace !== '') requestProjectIntent(activeWorkspace, fallbackTab)
         if (typeof open === 'function') open()
       }
+      const closeThenOpenProject = () => {
+        closeMenu()
+        switchToMemoryPanel('overview')
+      }
+      const openRecallEntry = (title) => {
+        const name = typeof title === 'string' ? title.trim() : ''
+        if (name === '') return
+        closeMenu()
+        const target = activeWorkspace || sessionCwd
+        if (target !== '' && typeof requestOpenEntry === 'function') requestOpenEntry(target, name)
+        switchToMemoryPanel('tree')
+      }
+      const muteRecallTitle = async (title) => {
+        const name = typeof title === 'string' ? title.trim() : ''
+        if (name === '' || mutingTitle !== '') return
+        setMutingTitle(name)
+        setRecallNote('')
+        const existing = Array.isArray(mutedTitlesRef.current) ? mutedTitlesRef.current : []
+        const next = [...new Set([...existing, name])].slice(-200)
+        try {
+          const params = new URLSearchParams({ session: sessionId })
+          if (activeWorkspace !== '') params.set('workspace', activeWorkspace)
+          const data = await request(`${API}/project-settings?${params.toString()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ autoRecallMutedTitles: next }),
+          })
+          const saved = Array.isArray(data?.projectSettings?.autoRecallMutedTitles)
+            ? data.projectSettings.autoRecallMutedTitles
+            : next
+          mutedTitlesRef.current = saved
+          setMutedTitles(saved)
+          setRecallTrace((prev) => {
+            if (prev === null || typeof prev !== 'object') return prev
+            const items = Array.isArray(prev.items) ? prev.items : []
+            return { ...prev, items: items.filter((item) => item?.title !== name) }
+          })
+          setRecallNote(tr('menu.recallMuted'))
+        } catch {
+          setRecallNote(tr('menu.recallMuteFailed'))
+        } finally {
+          setMutingTitle('')
+        }
+      }
 
+      const recallItems = Array.isArray(recallTrace?.items) ? recallTrace.items : []
       const menuNode = menuPhase === 'closed'
         ? null
         : h('div', {
@@ -539,6 +635,46 @@
           h('span', { className: `fm-hmenu-status-dot`, 'data-state': dotState, 'aria-hidden': 'true' }),
           h('span', { className: 'fm-hmenu-status-text' }, statusText),
         ),
+        recallItems.length > 0
+          ? h('div', { className: 'fm-hmenu-recall' },
+            h('div', { className: 'fm-hmenu-recall-head' },
+              h(Icon, { name: 'search', size: 13 }),
+              h('span', null, tr('menu.recallTitle', { count: recallItems.length })),
+            ),
+            h('div', { className: 'fm-hmenu-recall-list' },
+              ...recallItems.map((item, index) => {
+                const title = String(item?.title ?? '').trim()
+                if (title === '') return null
+                const matched = Array.isArray(item.matched) ? item.matched.filter(Boolean).map(String) : []
+                const mutedNow = mutedTitles.includes(title)
+                const excerpt = typeof item.excerpt === 'string' ? item.excerpt : ''
+                return h('div', { key: `recall-${index}-${title}`, className: 'fm-hmenu-recall-item' },
+                  h('button', {
+                    type: 'button',
+                    role: 'menuitem',
+                    className: 'fm-hmenu-recall-open',
+                    title,
+                    onClick: () => openRecallEntry(title),
+                  },
+                    h('span', { className: 'fm-hmenu-recall-title' }, title),
+                    excerpt !== '' ? h('span', { className: 'fm-hmenu-recall-excerpt' }, excerpt) : null,
+                    matched.length > 0 ? h('span', { className: 'fm-hmenu-recall-why' }, tr('menu.recallWhy', { terms: matched.join(' · ') })) : null,
+                  ),
+                  mutedNow
+                    ? h('span', { className: 'fm-hmenu-recall-muted' }, tr('menu.recallMuted'))
+                    : h('button', {
+                      type: 'button',
+                      className: 'fm-hmenu-recall-mute',
+                      disabled: mutingTitle !== '',
+                      title: tr('menu.recallMute'),
+                      onClick: (event) => { event?.stopPropagation?.(); muteRecallTitle(title) },
+                    }, mutingTitle === title ? tr('menu.recallMuting') : tr('menu.recallMute')),
+                )
+              }),
+            ),
+            recallNote !== '' ? h('div', { className: 'fm-hmenu-recall-note', role: 'status', 'aria-live': 'polite' }, recallNote) : null,
+          )
+          : null,
         h('div', { className: 'fm-hmenu-sep', role: 'separator' }),
         h('button', { type: 'button', role: 'menuitem', className: 'fm-hmenu-item', onClick: closeThenOpen },
           h(Icon, { name: 'layers', size: 14 }),

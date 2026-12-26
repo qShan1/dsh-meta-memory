@@ -22,6 +22,7 @@ export const PROJECT_MEMORY_LIMIT_MAX = 100000
 export const HISTORY_RETENTION_OPTIONS = Object.freeze([0, 3, 7, 30])
 export const TIDY_REMINDER_OPTIONS = Object.freeze([0, 7, 10, 14, 30])
 export const DEFAULT_TIDY_REMINDER_DAYS = 10
+export const AUTO_RECALL_MUTED_LIMIT = 200
 export const INITIAL_HANDOFF_BODY = '- 目标　（待补充：当前项目要完成的目标）\n- 下一步　（待填写：从哪里开始）'
 export const INITIAL_HANDOFF_BODY_EN = '- Goal　(TBD: what this project should accomplish)\n- Next　(TBD: where to start)'
 
@@ -47,6 +48,7 @@ export function defaultProjectSettings() {
     historyRetentionDays: 0,
     autoRecall: false,
     recallAliases: '',
+    autoRecallMutedTitles: [],
     protectedTitles: [],
     decayEnabled: true,
     tidyReminderDays: DEFAULT_TIDY_REMINDER_DAYS,
@@ -71,6 +73,9 @@ export function readProjectSettings(root) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return fallback
     if (raw.protectedTitles !== undefined && (!Array.isArray(raw.protectedTitles)
       || raw.protectedTitles.some((value) => typeof value !== 'string' || !value.trim()))) return fallback
+    if (raw.autoRecallMutedTitles !== undefined && (!Array.isArray(raw.autoRecallMutedTitles)
+      || raw.autoRecallMutedTitles.length > AUTO_RECALL_MUTED_LIMIT
+      || raw.autoRecallMutedTitles.some((value) => typeof value !== 'string' || !value.trim() || value.trim().length > 200))) return fallback
     return {
       version: PROJECT_SETTINGS_VERSION,
       enabled: raw.enabled !== false,
@@ -88,6 +93,7 @@ export function readProjectSettings(root) {
       historyRetentionDays: HISTORY_RETENTION_OPTIONS.includes(raw.historyRetentionDays) ? raw.historyRetentionDays : 0,
       autoRecall: raw.autoRecall === true,
       recallAliases: parseRecallAliases(raw.recallAliases).error ? '' : (raw.recallAliases ?? ''),
+      autoRecallMutedTitles: [...new Set((raw.autoRecallMutedTitles ?? []).map((name) => name.trim()))],
       protectedTitles: [...new Set((raw.protectedTitles ?? []).map((name) => name.trim()))],
       decayEnabled: raw.decayEnabled !== false,
       tidyReminderDays: TIDY_REMINDER_OPTIONS.includes(raw.tidyReminderDays) ? raw.tidyReminderDays : DEFAULT_TIDY_REMINDER_DAYS,
@@ -161,6 +167,21 @@ export function parseProjectSettingsPatch(input) {
     } else if (key === 'autoRecall') {
       if (typeof value !== 'boolean') return { error: 'autoRecall 必须是布尔值。' }
       patch.autoRecall = value
+    } else if (key === 'autoRecallMutedTitles') {
+      if (!Array.isArray(value)) return { error: 'autoRecallMutedTitles 必须是条目标题数组。' }
+      const names = []
+      const seen = new Set()
+      for (const item of value) {
+        if (typeof item !== 'string') return { error: 'autoRecallMutedTitles 只能包含字符串标题。' }
+        const name = item.trim()
+        if (name === '' || Array.from(name).length > 200) return { error: 'autoRecallMutedTitles 只能包含 1–200 字的非空标题。' }
+        if (!seen.has(name)) {
+          seen.add(name)
+          names.push(name)
+        }
+      }
+      if (names.length > AUTO_RECALL_MUTED_LIMIT) return { error: `autoRecallMutedTitles 最多 ${AUTO_RECALL_MUTED_LIMIT} 条。` }
+      patch.autoRecallMutedTitles = names
     } else if (key === 'decayEnabled') {
       if (typeof value !== 'boolean') return { error: 'decayEnabled 必须是布尔值。' }
       patch.decayEnabled = value
@@ -217,6 +238,7 @@ export async function updateProjectSettings(root, input) {
         memoryLimitChars: parsed.patch.memoryLimitChars !== undefined ? parsed.patch.memoryLimitChars : current.memoryLimitChars,
         historyRetentionDays: parsed.patch.historyRetentionDays !== undefined ? parsed.patch.historyRetentionDays : current.historyRetentionDays,
         protectedTitles: [...protectedTitles],
+        autoRecallMutedTitles: parsed.patch.autoRecallMutedTitles !== undefined ? parsed.patch.autoRecallMutedTitles : current.autoRecallMutedTitles,
         recallAliases: parsed.patch.recallAliases ?? current.recallAliases,
         autoRecall: parsed.patch.autoRecall ?? current.autoRecall,
         decayEnabled: parsed.patch.decayEnabled !== undefined ? parsed.patch.decayEnabled : current.decayEnabled,

@@ -218,6 +218,31 @@
       return list
     }
 
+    /** 请求打开某条记忆详情：先记下意图，再通知已挂载的面板；面板未挂载时由挂载后读取。 */
+    function requestOpenEntry(workspace, title) {
+      const path = typeof workspace === 'string' ? workspace.trim() : ''
+      const name = typeof title === 'string' ? title.trim() : ''
+      if (path === '' || name === '') return null
+      const intent = { workspace: path, title: name, nonce: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` }
+      pendingEntryIntent = intent
+      try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(OPEN_ENTRY_EVENT, { detail: intent }))
+        }
+      } catch { /* 事件不可用时由面板挂载后读取 pending 意图 */ }
+      return intent
+    }
+
+    /** 面板挂载或切换时取出属于当前项目的打开条目意图；不匹配则保留等待。 */
+    function consumeOpenEntryIntent(workspace) {
+      const pending = pendingEntryIntent
+      if (!pending) return null
+      const current = typeof workspace === 'string' ? normalizedWorkspacePath(workspace) : ''
+      if (current !== '' && normalizedWorkspacePath(pending.workspace) !== current) return null
+      pendingEntryIntent = null
+      return pending
+    }
+
     /** 请求主面板打开指定项目的设置页；先记下意图，再通知已挂载的总控台。 */
     function requestProjectIntent(workspace, tab = 'settings') {
       const path = typeof workspace === 'string' ? workspace.trim() : ''

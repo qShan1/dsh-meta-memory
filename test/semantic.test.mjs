@@ -91,6 +91,28 @@ async function startServer() {
   return { server, base: `http://127.0.0.1:${port}`, counts }
 }
 
+test('检索增强总开关独立：关闭时退回词面检索且保留语义来源配置', async () => {
+  clearSemanticCache()
+  const root = makeMemory()
+  const { server, base, counts } = await startServer()
+  try {
+    const ragOff = { ragEnabled: false, embeddingMode: 'openai', embeddingBaseUrl: `${base}/v1`, embeddingModel: 'embed', rerankMode: 'off' }
+    const result = await searchMemoryHybrid(root, '登录卡住', 5, ragOff)
+    assert.equal(result.items.length, 0, '关闭总开关后不再走语义召回')
+    assert.equal(counts.embed, 0, '关闭总开关时不应请求 embedding 接口')
+    const patch = parseSettingsPatch({ ragEnabled: false })
+    assert.equal(patch.error, undefined)
+    assert.deepEqual(patch.patch, { ragEnabled: false })
+    const enabled = await searchMemoryHybrid(root, '登录卡住', 5, { ...ragOff, ragEnabled: true })
+    assert.equal(enabled.items[0].title, '认证', '重新开启总开关后语义召回恢复')
+    assert.ok(counts.embed > 0)
+  } finally {
+    clearSemanticCache()
+    server.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('BM25 词面检索搜不到同义改写，混合检索能召回', async () => {
   clearSemanticCache()
   const root = makeMemory()

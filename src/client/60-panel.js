@@ -1,3 +1,24 @@
+    function panelDetailView(data, fallbackTitle = '') {
+      const source = data !== null && typeof data === 'object' ? data : {}
+      const content = typeof source.content === 'string' ? source.content : ''
+      return {
+        title: source.title ?? fallbackTitle,
+        file: source.file ?? '',
+        content,
+        lines: source.lines ?? 0,
+        chars: source.chars ?? content.length,
+        revision: source.revision ?? '',
+        updatedAt: source.updatedAt ?? 0,
+        kind: typeof source.kind === 'string' ? source.kind : '',
+        appliesTo: typeof source.appliesTo === 'string' ? source.appliesTo : '',
+        reviewAt: typeof source.reviewAt === 'string' ? source.reviewAt : '',
+        reviewDue: source.reviewDue === true,
+        supersededBy: typeof source.supersededBy === 'string' ? source.supersededBy : '',
+        superseded: source.superseded === true,
+        related: Array.isArray(source.related) ? source.related : [],
+      }
+    }
+
     function Panel(props) {
       const sessionId = props?.sessionId
       const useSessionsHook = typeof props?.useSessions === 'function' ? props.useSessions : noSessions
@@ -47,6 +68,7 @@
       const [globalUi] = useGlobalUiPrefs()
       const [scrollMode, setScrollMode] = useState('self')
       const [botFlash, setBotFlash] = useState('')
+      const [metaBusy, setMetaBusy] = useState(false)
       const lastTabRef = useRef(readPrefs(workspace).defaultTab)
       useEffect(() => {
         const nonce = props?.navigationNonce
@@ -206,15 +228,7 @@
           if (openDetail !== null) {
             try {
               const fresh = await request(`${API}/section${withParams({ title: openDetail.title })}`)
-              if (mine === seq.current) setDetail({
-                title: fresh.title ?? openDetail.title,
-                file: fresh.file ?? '',
-                content: fresh.content ?? '',
-                lines: fresh.lines ?? 0,
-                chars: fresh.chars ?? (fresh.content ?? '').length,
-                revision: fresh.revision ?? '',
-                updatedAt: fresh.updatedAt ?? 0,
-              })
+              if (mine === seq.current) setDetail(panelDetailView(fresh, openDetail.title))
             } catch { /* 条目可能已被整理删除，保留旧内容直到用户返回目录 */ }
           }
         } catch (failure) {
@@ -389,15 +403,7 @@
         try {
           const data = await request(`${API}/section${withParams({ title })}`)
           if (mine !== detailSeq.current) return
-          setDetail({
-            title: data.title ?? title,
-            file: data.file ?? '',
-            content: data.content ?? '',
-            lines: data.lines ?? 0,
-            chars: data.chars ?? (data.content ?? '').length,
-            revision: data.revision ?? '',
-            updatedAt: data.updatedAt ?? 0,
-          })
+          setDetail(panelDetailView(data, title))
         } catch (failure) {
           if (mine === detailSeq.current) setError(errorText(failure))
         } finally {
@@ -410,6 +416,74 @@
         setDetail(null)
         setDetailLoading(null)
       }, [])
+
+      const saveDetailMeta = useCallback(async (patch) => {
+        const current = detailRef.current
+        if (!current || metaBusy) return false
+        setMetaBusy(true)
+        try {
+          const data = await request(`${API}/section-meta${withParams()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              title: current.title,
+              expectedRevision: current.revision,
+              ...patch,
+            }),
+          })
+          if (!data?.ok) throw new Error(data?.message || t('detail.metaSaved'))
+          showToast(t('detail.metaSaved'))
+          await load(true, false, true)
+          return true
+        } catch (failure) {
+          showToast(failure?.message || t('error.network'), true)
+          return false
+        } finally {
+          setMetaBusy(false)
+        }
+      }, [load, metaBusy, showToast, t, withParams])
+
+      const setDetailAutoRecall = useCallback(async (enabled) => {
+        const current = detailRef.current
+        if (!current) return false
+        const existing = Array.isArray(overviewRef.current?.projectSettings?.autoRecallMutedTitles)
+          ? overviewRef.current.projectSettings.autoRecallMutedTitles
+          : []
+        const next = enabled
+          ? existing.filter((name) => name !== current.title)
+          : [...new Set([...existing, current.title])]
+        const ok = await saveProjectSettings({ autoRecallMutedTitles: next })
+        if (ok) showToast(t(enabled ? 'toast.recallUnmuted' : 'toast.recallMuted'))
+        return ok
+      }, [saveProjectSettings, showToast, t])
+
+      // 从状态菜单“本轮参考”点击条目：切到目录并打开对应详情；面板未挂载时读取 pending 意图。
+      useEffect(() => {
+        const openFromIntent = (intent) => {
+          const title = typeof intent?.title === 'string' ? intent.title.trim() : ''
+          if (title === '') return
+          const target = resolvedWorkspaceRef.current
+          if (target !== '' && normalizedWorkspacePath(intent.workspace) !== normalizedWorkspacePath(target)) return
+          tabTouchedRef.current = true
+          lastTabRef.current = 'tree'
+          setTab('tree')
+          setCatFilter('all')
+          setDirQuery('')
+          setScopeFilter('')
+          openSection(title)
+        }
+        const pending = typeof consumeOpenEntryIntent === 'function' ? consumeOpenEntryIntent(resolvedWorkspaceRef.current) : null
+        if (pending) openFromIntent(pending)
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const onOpen = (event) => {
+          const intent = event?.detail
+          if (!intent) return
+          if (pendingEntryIntent === intent) pendingEntryIntent = null
+          openFromIntent(intent)
+        }
+        window.addEventListener(OPEN_ENTRY_EVENT, onOpen)
+        return () => window.removeEventListener(OPEN_ENTRY_EVENT, onOpen)
+      }, [resolvedWorkspace, props?.navigationNonce, openSection])
 
       const tree = overview?.tree ?? { exists: false, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] }
       const status = overview?.status ?? {}
@@ -479,7 +553,7 @@
         initializeBusy, initializeMemory, closeDetail,
         firstLoad, groups, sections, healthCodes, reviewIssues,
         fullText, setFullText, scopes, scope, setScopeFilter, searching, page,
-        saveProjectSettings, projectSettingsBusy,
+        saveProjectSettings, projectSettingsBusy, metaBusy, saveDetailMeta, setDetailAutoRecall,
         activeCat, dirQuery, filteredGroups, detail, collapsedMap, setCollapsed, hasDirFilter, matchedCount,
       }
       const split = tab === 'tree'

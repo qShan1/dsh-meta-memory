@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.1",
+      "date": "2026-12-26",
+      "version": "1.3.1",
+      "title": {
+        "zh": "元记忆 1.3.1 已发布",
+        "en": "Meta Memory 1.3.1 released"
+      },
+      "body": {
+        "zh": "本轮聚焦召回与条目管理：右上角状态菜单新增「本轮参考」，可查看本轮自动召回用到的条目并单条关闭自动召回；条目详情支持设置复查日期、被替代关系和相关条目，到期或已替代的条目会弱化并跳过自动召回。检索增强新增独立总开关，关闭语义召回来源不再连带关闭增强检索，重排在语义关闭时仍可单独生效；同时修复状态联动按钮等宽与圆点跟随颜色、放慢小元出现与消失节奏，项目设置双栏自动平衡、设置页滚动导航跟随与项目记忆面板跳转，页面隐藏时小元暂停动画。",
+        "en": "This release focuses on recall and entry management: the status menu now shows which entries were actually recalled this turn and lets you mute automatic recall per entry. Entry details add review dates, superseded-by links, and related entries; due or superseded entries are de-emphasized and skipped by automatic recall. Retrieval enhancement gets its own master switch, so turning off the semantic source no longer disables enhancement or standalone reranking. It also fixes equal-width status-linked tabs and dot color, slows down XiaoYuan appear/disappear timing, balances project settings masonry columns, keeps settings section navigation in sync while scrolling, fixes the project memory panel jump, and pauses XiaoYuan animation when the page is hidden."
+      }
+    },
+    {
       "id": "1.3.0",
       "date": "2026-12-26",
       "version": "1.3.0",

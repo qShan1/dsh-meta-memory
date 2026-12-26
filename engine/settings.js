@@ -10,7 +10,7 @@ import { redactLocalPaths } from './store.js'
 export const SETTINGS_NS = 'dsh-meta-memory'
 
 export const EDITABLE_KEYS = Object.freeze([
-  'inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode',
+  'inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode', 'ragEnabled',
 ])
 
 const EDITABLE = {
@@ -23,6 +23,7 @@ const EDITABLE = {
   autoEvolve: 'boolean',
   memoryLimitChars: 'limit',
   subagentMode: 'subagent',
+  ragEnabled: 'boolean',
   embeddingMode: 'embedMode',
   ollamaUrl: 'shortText',
   embeddingBaseUrl: 'url',
@@ -48,6 +49,7 @@ const LABELS_ZH = {
   memoryLimitChars: '记忆维护上限',
   subagentMode: '子智能体记忆策略',
   httpApi: '面板接口',
+  ragEnabled: '检索增强',
   embeddingMode: '语义召回来源',
   ollamaUrl: '本机服务地址',
   embeddingBaseUrl: 'Embedding 接口地址',
@@ -70,6 +72,7 @@ const LABELS_EN = {
   memoryLimitChars: 'memory maintenance limit',
   subagentMode: 'subagent memory policy',
   httpApi: 'panel API',
+  ragEnabled: 'retrieval enhancement',
   embeddingMode: 'semantic recall source',
   ollamaUrl: 'local service URL',
   embeddingBaseUrl: 'embedding endpoint',
@@ -155,7 +158,7 @@ export function parseSettingsArgs(input) {
 /** 工具与审批文案使用的完整设置快照（含只读的 httpApi）。 */
 export function settingsView(config) {
   return {
-    ...Object.fromEntries(Object.entries(configSnapshot(config)).filter(([key]) => EDITABLE_KEYS.includes(key) || ['enabled', 'embeddingMode', 'rerankMode'].includes(key))),
+    ...Object.fromEntries(Object.entries(configSnapshot(config)).filter(([key]) => EDITABLE_KEYS.includes(key) || ['enabled', 'ragEnabled', 'embeddingMode', 'rerankMode'].includes(key))),
     httpApi: config?.httpApi !== false,
   }
 }
@@ -309,7 +312,7 @@ export async function updateSettings(ctx, patch) {
 }
 
 function settingsSummary(settings) {
-  const keys = ['enabled', 'httpApi', ...EDITABLE_KEYS, 'embeddingMode', 'rerankMode']
+  const keys = ['enabled', 'httpApi', ...EDITABLE_KEYS, 'ragEnabled', 'embeddingMode', 'rerankMode']
   return keys.map(key => key + '=' + (key === 'memoryLimitChars' && !settings[key] ? '0（不限制）' : valueText(settings[key]))).join(' ')
 }
 
