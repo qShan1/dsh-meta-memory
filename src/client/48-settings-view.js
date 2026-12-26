@@ -53,6 +53,7 @@
         embedding: { loading: false, ok: true, models: [], message: '' },
         rerank: { loading: false, ok: true, models: [], message: '' },
       })
+      const [retrievalTab, setRetrievalTab] = useState('embedding')
       useEffect(() => {
         if (!globalMode) return undefined
         let cancelled = false
@@ -174,10 +175,19 @@
         }),
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
-      const botPrefs = { ...botFaceDefaultPrefs(), ...(globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : {}) }
+      const storedBot = globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : null
+      const botPrefs = { ...botFaceDefaultPrefs(), ...(storedBot || {}) }
+      const botDetailReady = storedBot === null || storedBot.detailRev === BOT_FACE_DETAIL_REV
+      const botDetailOn = botDetailReady && botPrefs.detail === true
       const globalBotColor = typeof botPrefs?.color === 'string' && botPrefs.color !== '' ? botPrefs.color : 'auto'
       const setBotPrefs = (patch) => {
-        updateGlobalUi({ bot: { ...botFaceDefaultPrefs(), ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
+        const stored = readGlobalUiPrefs().bot
+        const base = stored && typeof stored === 'object' ? stored : {}
+        // 旧版偏好没有 detailRev：首次保存时按新的默认值把细节表情归零，之后以用户手动开关为准。
+        const legacy = stored && typeof stored === 'object' && stored.detailRev !== BOT_FACE_DETAIL_REV
+          ? { detail: false, detailMode: 'none' }
+          : {}
+        updateGlobalUi({ bot: { ...botFaceDefaultPrefs(), ...base, ...legacy, ...(patch ?? {}), detailRev: BOT_FACE_DETAIL_REV } })
       }
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
@@ -212,11 +222,95 @@
         ['gentle', 'settings.botMoodGentle'],
         ['lively', 'settings.botMoodLively'],
         ['cool', 'settings.botMoodCool'],
-        ['aloof', 'settings.botMoodAloof'],
+        ['tsundere', 'settings.botMoodTsundere'],
+        ['shy', 'settings.botMoodShy'],
+        ['sassy', 'settings.botMoodSassy'],
+        ['chuuni', 'settings.botMoodChuuni'],
+        ['zen', 'settings.botMoodZen'],
         ['silent', 'settings.botMoodSilent'],
       ]
+      const botDetailModeOptions = [
+        ['full', 'settings.botDetailModeFull'],
+        ['eyes', 'settings.botDetailModeEyes'],
+        ['mouth', 'settings.botDetailModeMouth'],
+        ['none', 'settings.botDetailModeNone'],
+      ]
+      const botInkOptions = [
+        ['auto', 'settings.botInkAuto'],
+        ['white', 'settings.botInkWhite'],
+        ['ink', 'settings.botInkInk'],
+        ['cream', 'settings.botInkCream'],
+      ]
+      const botMorphOptions = [
+        ['off', 'settings.botMorphOff'],
+        ['soft', 'settings.botMorphSoft'],
+        ['lively', 'settings.botMorphLively'],
+      ]
+      const botPupilOptions = [
+        ['dot', 'settings.botPupilDot'],
+        ['star', 'settings.botPupilStar'],
+        ['heart', 'settings.botPupilHeart'],
+        ['sparkle', 'settings.botPupilSparkle'],
+        ['cross', 'settings.botPupilCross'],
+        ['cat', 'settings.botPupilCat'],
+      ]
+      const botPupilColorOptions = [
+        ['follow', 'settings.botPupilColorFollow'],
+        ['candy', 'settings.botPupilColorCandy'],
+      ]
+      const botFaceActOptions = [
+        ['calm', 'settings.botFaceActCalm'],
+        ['standard', 'settings.botFaceActStandard'],
+        ['playful', 'settings.botFaceActPlayful'],
+      ]
+      const botBubbleStyleOptions = [
+        ['classic', 'settings.botBubbleStyleClassic'],
+        ['minimal', 'settings.botBubbleStyleMinimal'],
+        ['glass', 'settings.botBubbleStyleGlass'],
+        ['terminal', 'settings.botBubbleStyleTerminal'],
+        ['pixel', 'settings.botBubbleStylePixel'],
+      ]
+      const botBubblePosOptions = [
+        ['auto', 'settings.botBubblePosAuto'],
+        ['left', 'settings.botBubblePosLeft'],
+        ['right', 'settings.botBubblePosRight'],
+        ['top', 'settings.botBubblePosTop'],
+        ['bottom', 'settings.botBubblePosBottom'],
+      ]
+      const botBubbleSizeOptions = [
+        ['compact', 'settings.botBubbleSizeCompact'],
+        ['normal', 'settings.botBubbleSizeNormal'],
+        ['roomy', 'settings.botBubbleSizeRoomy'],
+      ]
+      const botBubbleTempoOptions = [
+        ['chatty', 'settings.botBubbleTempoChatty'],
+        ['normal', 'settings.botBubbleTempoNormal'],
+        ['quiet', 'settings.botBubbleTempoQuiet'],
+      ]
+      const funColorValues = BOT_FACE_FUN_COLORS.map(([hex]) => hex)
+      const isFunColor = funColorValues.includes(globalBotColor)
+      const isCustomHex = globalBotColor.startsWith('#') && !isFunColor
+      const funColorSelectValue = isFunColor || isCustomHex ? globalBotColor : ''
+      const funColorSelectOptions = [
+        ['', t('settings.botColorFunNone')],
+        ...BOT_FACE_FUN_COLORS.map(([hex, labelKey]) => [hex, t(labelKey), hex]),
+        ...(isCustomHex ? [[globalBotColor, `${t('settings.botColorCustom')} ${globalBotColor}`, globalBotColor]] : []),
+      ]
+      const botDetailModeValue = botDetailOn ? botFaceNormalizeDetailMode(botPrefs.detailMode, true) : 'none'
+      const botInkValue = botFaceNormalizeInk(botPrefs.ink)
+      const botMorphValue = botFaceNormalizeMorph(botPrefs.morph)
+      const botPupilValue = botFaceNormalizePupil(botPrefs.pupil)
+      const botPupilColorValue = botFaceNormalizePupilColor(botPrefs.pupilColor)
+      const botFaceActValue = botFaceNormalizeFaceAct(botPrefs.faceAct)
+      const selectInlineOptions = (options) => options.map(([value, labelKey]) => [value, t(labelKey)])
       const bubbleOn = botPrefs.bubble !== false
+      const bubbleAutoOn = botPrefs.bubbleAuto !== false
+      const bubbleDodgeOn = botPrefs.bubbleDodge !== false
       const bubbleMoodValue = botFaceNormalizeMood(botPrefs.bubbleMood)
+      const bubbleStyleValue = botFaceNormalizeBubbleStyle(botPrefs.bubbleStyle)
+      const bubblePosValue = botFaceNormalizeBubblePos(botPrefs.bubblePos)
+      const bubbleSizeValue = botFaceNormalizeBubbleSize(botPrefs.bubbleSize)
+      const bubbleTempoValue = botFaceNormalizeBubbleTempo(botPrefs.bubbleTempo)
       const bubbleModelValue = botFaceNormalizeBubbleModel(botPrefs.bubbleModel)
       const bubbleModelProviders = Array.isArray(bubbleModels.providers) ? bubbleModels.providers : []
       const bubbleModelListed = bubbleModelValue === 'follow' || bubbleModelValue === 'preset' || bubbleModelProviders.some((provider) => Array.isArray(provider?.models) && provider.models.some((model) => `${provider.id}|${model.id}` === bubbleModelValue))
@@ -245,6 +339,30 @@
           hintKey ? h('span', { className: 'fm-bot-field-hint' }, t(hintKey)) : null,
         ),
         control,
+      )
+      const botSection = (titleKey, hintKey, children, extra = {}) => h('section', {
+        className: 'fm-bot-section',
+        ...extra,
+      },
+      h('div', { className: 'fm-bot-section-head' },
+        h('span', { className: 'fm-bot-section-title' }, t(titleKey)),
+        hintKey ? h('span', { className: 'fm-bot-section-hint' }, t(hintKey)) : null,
+      ),
+      ...(Array.isArray(children) ? children : [children]),
+      )
+      const botSwitchRow = (labelKey, hintKey, checked, onToggle, disabled = false) => botField(labelKey, hintKey,
+        h('div', { className: 'fm-bot-bubble-switch', 'data-disabled': disabled ? 'true' : 'false' },
+          h('button', {
+            type: 'button',
+            role: 'switch',
+            className: 'fm-switch',
+            'aria-checked': checked ? 'true' : 'false',
+            'aria-label': t(labelKey),
+            disabled: disabled || undefined,
+            onClick: () => { if (!disabled) onToggle() },
+          }),
+          h('span', { className: 'fm-bot-bubble-state' }, t(checked ? `${labelKey}On` : `${labelKey}Off`)),
+        ),
       )
       const accentOptions = [
         ['theme', 'settings.accentTheme'],
@@ -990,6 +1108,7 @@
                 ),
               ),
               h('div', { className: 'fm-bot-controls' },
+                botSection('settings.botSectionAppearance', 'settings.botSectionAppearanceHint', [
                 botField('settings.botColor', 'settings.botColorHint',
                   h('div', { className: 'fm-bot-colors', role: 'radiogroup', 'aria-label': t('settings.botColor') },
                     ...botColorOptions.map(([value, labelKey]) => h('button', {
@@ -1005,7 +1124,7 @@
                     h('span', null, t(labelKey)),
                     )),
                     h('label', {
-                      className: `fm-bot-color fm-bot-color-picker${globalBotColor.startsWith('#') ? ' is-active' : ''}`,
+                      className: `fm-bot-color fm-bot-color-picker${isCustomHex ? ' is-active' : ''}`,
                       title: t('settings.botColorCustom'),
                     },
                     h('input', {
@@ -1021,11 +1140,104 @@
                     h('span', null, t('settings.botColorCustom')),
                     ),
                   ),
+                  true,
                 ),
+                botField('settings.botColorFun', 'settings.botColorFunHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-fun-color',
+                      label: t('settings.botColorFun'),
+                      value: funColorSelectValue,
+                      options: funColorSelectOptions,
+                      onChange: (next) => {
+                        if (typeof next === 'string' && /^#[0-9a-f]{6}$/i.test(next)) setBotPrefs({ color: next })
+                      },
+                    }),
+                  ),
+                ),
+                botField('settings.botInk', 'settings.botInkHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-ink',
+                      label: t('settings.botInk'),
+                      value: botInkValue,
+                      options: selectInlineOptions(botInkOptions),
+                      onChange: (next) => setBotPrefs({ ink: botFaceNormalizeInk(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botDetailMode', 'settings.botDetailModeHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-detail-mode',
+                      label: t('settings.botDetailMode'),
+                      value: botDetailModeValue,
+                      options: selectInlineOptions(botDetailModeOptions),
+                      onChange: (next) => setBotPrefs({ detailMode: botFaceNormalizeDetailMode(next, true), detail: next !== 'none', detailRev: BOT_FACE_DETAIL_REV }),
+                    }),
+                  ),
+                ),
+                botField('settings.botMorph', 'settings.botMorphHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-morph',
+                      label: t('settings.botMorph'),
+                      value: botMorphValue,
+                      options: selectInlineOptions(botMorphOptions),
+                      onChange: (next) => setBotPrefs({ morph: botFaceNormalizeMorph(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botBubbleStyle', 'settings.botBubbleStyleHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-style',
+                      label: t('settings.botBubbleStyle'),
+                      value: bubbleStyleValue,
+                      options: selectInlineOptions(botBubbleStyleOptions),
+                      onChange: (next) => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botPupil', 'settings.botPupilHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-pupil',
+                      label: t('settings.botPupil'),
+                      value: botPupilValue,
+                      options: selectInlineOptions(botPupilOptions),
+                      onChange: (next) => setBotPrefs({ pupil: botFaceNormalizePupil(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botPupilColor', 'settings.botPupilColorHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-pupil-color',
+                      label: t('settings.botPupilColor'),
+                      value: botPupilColorValue,
+                      options: selectInlineOptions(botPupilColorOptions),
+                      onChange: (next) => setBotPrefs({ pupilColor: botFaceNormalizePupilColor(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botFaceAct', 'settings.botFaceActHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-face-act',
+                      label: t('settings.botFaceAct'),
+                      value: botFaceActValue,
+                      options: selectInlineOptions(botFaceActOptions),
+                      onChange: (next) => setBotPrefs({ faceAct: botFaceNormalizeFaceAct(next) }),
+                    }),
+                  ),
+                ),
+                ]),
+                botSection('settings.botSectionBehavior', 'settings.botSectionBehaviorHint', [
                 botField('settings.botBehavior', 'settings.botBehaviorHint',
                   h('div', { className: 'fm-bot-behavior-grid' },
                     ...botBehaviorOptions.map(([key, labelKey, hintKey]) => {
-                      const checked = botPrefs[key] !== false
+                      const checked = key === 'detail' ? botDetailOn : botPrefs[key] !== false
                       const disabled = key !== 'animate' && botPrefs.animate === false
                       return h('div', {
                         key: `behavior-${key}`,
@@ -1041,7 +1253,16 @@
                           'aria-checked': checked ? 'true' : 'false',
                           'aria-label': t(labelKey),
                           disabled: disabled || undefined,
-                          onClick: () => { if (!disabled) setBotPrefs({ [key]: !checked }) },
+                          onClick: () => {
+                            if (disabled) return
+                            if (key === 'detail') {
+                              setBotPrefs(checked
+                                ? { detail: false, detailMode: 'none', detailRev: BOT_FACE_DETAIL_REV }
+                                : { detail: true, detailMode: botPrefs.detailMode === 'none' || !botPrefs.detailMode ? 'full' : botPrefs.detailMode, detailRev: BOT_FACE_DETAIL_REV })
+                              return
+                            }
+                            setBotPrefs({ [key]: !checked })
+                          },
                         }),
                       ),
                       h('div', { className: 'fm-bot-field-hint' }, t(hintKey)),
@@ -1070,19 +1291,46 @@
                   ),
                   true,
                 ),
-                botField('settings.botBubble', 'settings.botBubbleHint',
-                  h('div', { className: 'fm-bot-bubble-switch' },
-                    h('button', {
-                      type: 'button',
-                      role: 'switch',
-                      className: 'fm-switch',
-                      'aria-checked': bubbleOn ? 'true' : 'false',
-                      'aria-label': t('settings.botBubble'),
-                      onClick: () => setBotPrefs({ bubble: !bubbleOn }),
+                ]),
+                botSection('settings.botSectionBubble', 'settings.botSectionBubbleHint', [
+                botSwitchRow('settings.botBubble', 'settings.botBubbleHint', bubbleOn, () => setBotPrefs({ bubble: !bubbleOn })),
+                botSwitchRow('settings.botBubbleAuto', 'settings.botBubbleAutoHint', bubbleAutoOn, () => setBotPrefs({ bubbleAuto: !bubbleAutoOn }), !bubbleOn),
+                botSwitchRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
+                botField('settings.botBubblePos', 'settings.botBubblePosHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-pos',
+                      label: t('settings.botBubblePos'),
+                      value: bubblePosValue,
+                      options: selectInlineOptions(botBubblePosOptions),
+                      disabled: !bubbleOn,
+                      onChange: (next) => setBotPrefs({ bubblePos: botFaceNormalizeBubblePos(next) }),
                     }),
-                    h('span', { className: 'fm-bot-bubble-state' }, t(bubbleOn ? 'settings.botBubbleOn' : 'settings.botBubbleOff')),
                   ),
-                  true,
+                ),
+                botField('settings.botBubbleSize', 'settings.botBubbleSizeHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-size',
+                      label: t('settings.botBubbleSize'),
+                      value: bubbleSizeValue,
+                      options: selectInlineOptions(botBubbleSizeOptions),
+                      disabled: !bubbleOn,
+                      onChange: (next) => setBotPrefs({ bubbleSize: botFaceNormalizeBubbleSize(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botBubbleTempo', 'settings.botBubbleTempoHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-tempo',
+                      label: t('settings.botBubbleTempo'),
+                      value: bubbleTempoValue,
+                      options: selectInlineOptions(botBubbleTempoOptions),
+                      disabled: !bubbleOn,
+                      onChange: (next) => setBotPrefs({ bubbleTempo: botFaceNormalizeBubbleTempo(next) }),
+                    }),
+                  ),
                 ),
                 botField('settings.botBubbleMood', 'settings.botBubbleMoodHint',
                   h('div', {
@@ -1099,7 +1347,7 @@
                     'aria-checked': bubbleMoodValue === value ? 'true' : 'false',
                     'aria-label': t(labelKey),
                     disabled: !bubbleOn || undefined,
-                    onClick: () => { if (bubbleMoodValue !== value) setBotPrefs({ bubbleMood: value }) },
+                    onClick: () => { if (bubbleOn && bubbleMoodValue !== value) setBotPrefs({ bubbleMood: value }) },
                   },
                   h('span', { className: 'fm-bot-mood-dot', 'data-mood': value, 'aria-hidden': 'true' }),
                   h('span', null, t(labelKey)),
@@ -1114,12 +1362,14 @@
                       label: t('settings.botBubbleModel'),
                       value: bubbleModelValue,
                       options: bubbleModelOptions,
+                      disabled: !bubbleOn,
                       onChange: (next) => setBotPrefs({ bubbleModel: botFaceNormalizeBubbleModel(next) }),
                     }),
                     h('span', { className: 'fm-bot-model-status', 'data-ok': bubbleModelValue === 'preset' ? 'true' : (bubbleModels.available ? 'true' : 'false') }, bubbleModelStatus),
                   ),
                   true,
                 ),
+                ], { 'data-disabled': bubbleOn ? 'false' : 'true' }),
               ),
             ),
           )
@@ -1373,8 +1623,20 @@
             h('p', { className: 'fm-card-sub' }, t('settings.retrievalHint')),
           ),
         ),
-        h('div', { className: 'fm-retrieval-groups' },
-          h('section', { className: 'fm-retrieval-group', key: 'embedding' },
+        h('div', { className: 'fm-retrieval-tabs' },
+          h(SettingSegmented, {
+            label: t('settings.retrieval'),
+            value: retrievalTab,
+            options: [
+              { value: 'embedding', label: t('settings.embeddingTitle') },
+              { value: 'rerank', label: t('settings.rerankTitle') },
+            ],
+            onChange: (value) => { if (value === 'embedding' || value === 'rerank') setRetrievalTab(value) },
+          }),
+        ),
+        h('div', { className: 'fm-retrieval-groups', 'data-tab': retrievalTab },
+          retrievalTab === 'embedding'
+            ? h('section', { className: 'fm-retrieval-group', key: 'embedding' },
             h('div', { className: 'fm-retrieval-group-head' },
               h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.embeddingTitle')),
               h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.embeddingOff') : t('settings.retrievalHybrid')),
@@ -1424,8 +1686,8 @@
             embeddingMode === 'off'
               ? h('p', { className: 'fm-retrieval-note' }, t('settings.retrievalOffDesc'))
               : null,
-          ),
-          h('section', { className: 'fm-retrieval-group', key: 'rerank' },
+          )
+          : h('section', { className: 'fm-retrieval-group', key: 'rerank' },
             h('div', { className: 'fm-retrieval-group-head' },
               h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'sliders', size: 13 }), t('settings.rerankTitle')),
               h('span', { className: 'fm-badge' }, rerankMode === 'off' ? t('settings.embeddingOff') : (rerankMode === 'dashscope' ? t('settings.rerankDashscope') : t('settings.rerankOpenai'))),
@@ -1559,10 +1821,10 @@
           )
           : null)
       const settingsMain = globalMode
-        ? [globalAppearanceCard]
+        ? []
         : [projectSettingsCard, projectHabitsCard]
       const settingsSide = globalMode
-        ? [languageCard]
+        ? []
         : [languageCard, appearanceCard, tidyCopyCard, projectCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
@@ -1584,10 +1846,7 @@
         globalMode
           ? [
             botStudioCard,
-            h('div', { className: 'fm-settings-grid', key: 'settingsGrid' },
-              h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
-              h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
-            ),
+            h('div', { className: 'fm-settings-stack', key: 'globalAppearanceStack' }, globalAppearanceCard, languageCard),
             h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, retrievalCard, globalHabitsCard),
             tidyCopyCard,
           ]

@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.26",
+      "date": "2026-12-26",
+      "version": "1.2.26",
+      "title": {
+        "zh": "元记忆 1.2.26 已发布",
+        "en": "Meta Memory 1.2.26 released"
+      },
+      "body": {
+        "zh": "小脸定制扩展：配色新增 11 种奇葩配色下拉，新增五官颜色、表情形变与「细节表情」开关（默认关闭，只保留极简双眼）；细节内容可自由组合瞳孔与嘴型，新增瞳孔形状（圆点 / 星星眼 / 爱心眼 / 闪光 / 十字星 / 猫瞳）与「瞳孔配色」——默认跟随小脸颜色自动生成同色系渐变，也可切到金粉糖果。聊天气泡性格扩到 10 种（热情 / 温柔 / 活泼 / 冷静 / 傲娇 / 害羞 / 毒舌 / 中二 / 佛系 / 沉默），补充中英双语本地语料，并新增位置、大小、冒泡频率与「躲避鼠标」开关；气泡样式精简为经典、极简胶囊、毛玻璃、终端代码、像素 5 种并全部去掉阴影，改名「整体样式」后同时联动气泡外观、小脸样式和说话腔调。小脸定制重排为外观与表情、行为与位置、聊天气泡三段。",
+        "en": "Bot face studio gets more customization: 11 fun colors in a dropdown, feature colors, expression morphing, and a Detailed expressions switch that is now off by default (minimal eyes only). Detail parts can mix pupils and mouth freely; new pupil shapes add star, heart, sparkle, cross, and cat eyes, with a Pupil colors option that defaults to Follow face (same-hue gradient updated live when the face color changes) or Candy gold/pink. Chat bubble personalities expand to 10, with expanded bilingual local lines plus position, size, bubble frequency, and dodge-mouse controls. Bubble looks are streamlined into five shadow-free styles — Classic, Capsule, Frosted glass, Terminal, and Pixel — renamed Overall style and linked to the bubble look, face look, and tone of voice. Bot face studio is reorganized into Appearance & expressions, Behavior & placement, and Chat bubble sections."
+      }
+    },
+    {
       "id": "1.2.25",
       "date": "2026-12-26",
       "version": "1.2.25",

@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.25'
+    const PLUGIN_VERSION = '1.2.26'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -171,77 +171,243 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     const BOT_FACE_IDLE_STATES = new Set(['idle', 'empty', 'missing', 'open', 'reading', 'attention', 'noResults'])
     const BOT_FACE_SMART_VARIANTS = new Set(['hero', 'preview', 'header', 'header-bar', 'empty'])
     const BOT_FACE_GAZES = [[-0.82, -0.16], [0.82, -0.16], [-0.48, 0.44], [0.48, 0.44], [0.16, -0.58], [-0.16, 0.34], [0.7, 0.12], [-0.7, 0.12]]
-    const BOT_FACE_THOUGHTS = ['curious', 'relieved', 'smug', 'thinking']
+    const BOT_FACE_BUSY_THOUGHTS = {
+      writing: ['focus', 'thinking', 'sly', 'smug', 'curious'],
+      saving: ['focus', 'happy', 'relieved', 'smug'],
+      loading: ['thinking', 'sleepy', 'curious'],
+      refreshing: ['thinking', 'curious', 'suspicious'],
+      searching: ['thinking', 'curious', 'suspicious', 'confused'],
+    }
+    const BOT_FACE_IDLE_THOUGHTS = ['curious', 'relieved', 'smug', 'content', 'happy', 'sly', 'bored', 'shy', 'pleading', 'excited', 'love', 'suspicious', 'unimpressed', 'sleepy']
+    const BOT_FACE_MOOD_THOUGHTS = {
+      warm: ['love', 'happy', 'relieved', 'shy', 'pleading', 'joy'],
+      gentle: ['content', 'relieved', 'shy', 'happy', 'pleading'],
+      lively: ['excited', 'happy', 'joy', 'curious', 'smug', 'sly', 'surprised'],
+      cool: ['unimpressed', 'suspicious', 'smug', 'bored', 'content', 'sly'],
+      tsundere: ['annoyed', 'shy', 'smug', 'unimpressed', 'suspicious', 'happy'],
+      shy: ['shy', 'pleading', 'guilty', 'love', 'worried', 'relieved'],
+      sassy: ['unimpressed', 'sly', 'smug', 'annoyed', 'exasperated', 'bored'],
+      chuuni: ['sly', 'smug', 'excited', 'suspicious', 'joy', 'angry'],
+      zen: ['relieved', 'content', 'sleepy', 'bored', 'happy'],
+      silent: ['idle', 'content', 'unimpressed', 'bored', 'sleepy'],
+    }
     const BOT_FACE_MICRO_REACTIONS = ['blink', 'wink', 'nod']
+    const BOT_FACE_MICRO_REACTIONS_BY_ACT = {
+      calm: ['blink', 'nod'],
+      standard: ['blink', 'wink', 'nod', 'pop'],
+      playful: ['wink', 'nod', 'pop', 'boing', 'spin'],
+    }
 
     // === 聊天气泡：跟随小脸的独立气泡；状态短句 + 性格预设语料 + 可选 DSH 模型短句 ===
     const BOT_FACE_BUBBLE_VARIANTS = new Set(['hero', 'preview', 'header', 'header-bar'])
-    const BOT_FACE_BUBBLE_MOODS = ['warm', 'gentle', 'lively', 'cool', 'aloof', 'silent']
+    const BOT_FACE_BUBBLE_MOODS = ['warm', 'gentle', 'lively', 'cool', 'tsundere', 'shy', 'sassy', 'chuuni', 'zen', 'silent']
     const BOT_FACE_BUBBLE_TEMPO = {
       warm: [11000, 19000],
       gentle: [16000, 28000],
       lively: [13000, 23000],
-      cool: [28000, 46000],
-      aloof: [38000, 62000],
+      cool: [26000, 42000],
+      tsundere: [15000, 27000],
+      shy: [20000, 34000],
+      sassy: [17000, 30000],
+      chuuni: [14000, 25000],
+      zen: [24000, 40000],
       silent: [0, 0],
     }
+    const BOT_FACE_BUBBLE_STYLES = ['classic', 'minimal', 'glass', 'terminal', 'pixel']
+    const BOT_FACE_BUBBLE_POSITIONS = ['auto', 'left', 'right', 'top', 'bottom']
+    const BOT_FACE_BUBBLE_SIZES = ['compact', 'normal', 'roomy']
+    const BOT_FACE_BUBBLE_TEMPOS = ['chatty', 'normal', 'quiet']
+    const BOT_FACE_BUBBLE_TEMPO_SCALE = { chatty: 0.62, normal: 1, quiet: 1.7 }
+    const BOT_FACE_ACTS = ['calm', 'standard', 'playful']
+    const BOT_FACE_ACT_SCALE = { calm: 1.55, standard: 1, playful: 0.7 }
     const BOT_FACE_BUBBLE_COPY = {
       zh: {
         state: {
-          writing: ['记下来啦…', '让我理一理…', '马上写好！'],
-          saving: ['已记录！', '收好啦～', '记下了！'],
-          success: ['已记录！', '搞定！', '又存好一条～'],
-          failed: ['呜…没记成。', '哎呀，写失败了。'],
-          error: ['哎呀，出错了…', '脑子卡了一下。'],
-          loading: ['开机中…', '等我一下下～'],
-          refreshing: ['我看看最新状态…', '马上就好～'],
-          searching: ['我翻翻记忆…', '找找看～'],
-          noResults: ['诶？没找到呢。', '翻了一遍，没有。'],
-          reading: ['让我看看…', '在读你的记忆～'],
-          attention: ['这里好像要整理啦！', '有个小提醒哦～'],
-          missing: ['这里还没有记忆，要建一个吗？', '还没有记忆呢。'],
-          empty: ['空空的，等第一条记忆～', '还没有内容哦。'],
-          disabled: ['我先睡一会儿…', '关掉啦，我打个盹。'],
-          open: ['我在！', '来啦来啦～'],
+          writing: ['记下来啦…', '让我理一理…', '马上写好！', '正在斟酌措辞…', '别催，在写了～'],
+          saving: ['已记录！', '收好啦～', '记下了！', '稳稳存进去。', '写好啦！'],
+          success: ['已记录！', '搞定！', '又存好一条～', '完美收工！', '这条稳了！'],
+          failed: ['呜…没记成。', '哎呀，写失败了。', '没存上，再来一次？', '手滑了…'],
+          error: ['哎呀，出错了…', '脑子卡了一下。', '等等，哪里不对…', '出了点小状况。'],
+          loading: ['开机中…', '等我一下下～', '正在加载记忆…', '马上就来。'],
+          refreshing: ['我看看最新状态…', '马上就好～', '刷新一下记忆…', '稍等，正在同步。'],
+          searching: ['我翻翻记忆…', '找找看～', '让我检索一下…', '记忆里翻一翻。'],
+          noResults: ['诶？没找到呢。', '翻了一遍，没有。', '记忆里好像没有这个…', '这次真没找到。'],
+          reading: ['让我看看…', '在读你的记忆～', '认真阅读中…', '这一条我看看。'],
+          attention: ['这里好像要整理啦！', '有个小提醒哦～', '该收拾一下记忆了。', '这边需要整理一下。'],
+          missing: ['这里还没有记忆，要建一个吗？', '还没有记忆呢。', '新的项目？先建个记忆吧。'],
+          empty: ['空空的，等第一条记忆～', '还没有内容哦。', '空白页，等你来写第一笔。'],
+          disabled: ['我先睡一会儿…', '关掉啦，我打个盹。', '休息一下，有事叫我。'],
+          open: ['我在！', '来啦来啦～', '叫我干嘛？', '随时待命！'],
         },
         mood: {
-          warm: ['我爱你，主人！', '今天也最最喜欢你！', '你回来啦，我等你好久了！', '有我在，什么都不怕！', '抱抱！充电完成！'],
-          gentle: ['早上好呀～', '慢慢来，我陪着你。', '别太累啦，记得喝水。', '我一直都在哦。', '今天也辛苦了～'],
-          lively: ['早上好！', '我又出现了！', '今天也一起加油吧！', '嘿嘿，被发现了！', '戳我干嘛呀～', '出发出发！'],
-          cool: ['嗯。', '在。', '知道了。', '有事说事。', '还行。'],
-          aloof: ['……', '哼。', '无事勿扰。', '别老盯着我看。', '随便你。'],
-          silent: ['嗯。', '……', '好。', '记。'],
+          warm: ['我爱你，主人！', '今天也最最喜欢你！', '你回来啦，我等你好久了！', '有我在，什么都不怕！', '抱抱！充电完成！', '主人今天也辛苦啦！', '你一叫我我就到！', '想你了，真的想了！', '你笑一下我就开心一整天！', '别怕，我永远站你这边！', '今天也要黏着你！', '给你一个大大的拥抱！', '有你在，连发呆都是甜的！', '主人，看我看我！', '我把最好的心情都给你！'],
+          gentle: ['早上好呀～', '慢慢来，我陪着你。', '别太累啦，记得喝水。', '我一直都在哦。', '今天也辛苦了～', '不用急，先把心放稳。', '累了就靠一会儿吧。', '轻声说一句：加油。', '我会把重要的事记好的。', '没关系的，慢慢理。', '天冷了，记得添衣。', '你做得已经很好了。', '想休息就休息一下吧。', '我在这里，不吵你。', '愿你今天顺顺利利～'],
+          lively: ['早上好！', '我又出现了！', '今天也一起加油吧！', '嘿嘿，被发现了！', '戳我干嘛呀～', '出发出发！', '有什么好玩的吗？', '我来我来，交给我！', '哇，今天也很精神！', '转个圈圈！', '让我看看你在忙啥！', '记好啦，放心冲！', '灵感来啦！', '我又变聪明了一点！', '要不要一起摸个鱼？', '今天也要闪闪发光！'],
+          cool: ['嗯。', '在。', '知道了。', '有事说事。', '还行。', '稳住了。', '先别急，慢慢说。', '步骤我记好了。', '给我一点时间。', '这事能成。', '别慌，有备份。', '先看证据。', '我在听。', '没问题。', '好，继续。', '交给我。'],
+          tsundere: ['哼，才不是特意等你呢。', '别误会，我只是刚好在。', '才没有想你呢！', '…你回来了啊。', '我只是顺手帮你记一下。', '别、别太依赖我哦。', '谁叫你半天不理我！', '才不是因为担心你。', '看在你求我的份上。', '哼，勉强夸你一句。', '我才没有偷偷看你。', '下次早点回来。', '…知道了啦。', '别得意，只是刚好记得。', '我才不承认呢。', '笨蛋。'],
+          shy: ['那个…我在。', '诶，你叫我？', '我、我会努力的…', '别一直看着我啦…', '小声说：谢谢你。', '我有点不好意思…', '嗯…记好了。', '能帮上忙就好…', '我、我没关系的。', '今天也请多关照…', '（悄悄挥手）', '刚才那句…当我没说。', '我不太会说话…', '但你叫我我都会应。', '脸有点热…', '这、这个我记得！'],
+          sassy: ['就这？', '你确定要这么记？', '行吧，听你的。', '哦，终于想起我了？', '这锅我不背。', '想法不错，下次别想了。', '记下了，别又忘。', '你可真会给我找事。', '嗯，很有你的风格。', '嘴硬归嘴硬，我记着呢。', '需要我夸你吗？先等等。', '下次动脑子之前叫我。', '行行行，你最对。', '这题我会，你别慌。', '我说话直，但记忆准。', '别谢我，我会骄傲的。'],
+          chuuni: ['封印解除——我在。', '哼，凡人，唤我何事？', '记忆的深渊已经翻开。', '吾之双眼，看穿一切。', '这股力量…压不住了！', '就让你见识真正的记录吧。', '黑暗中的低语，我已听见。', '契约成立，记忆归位！', '今天的我，比昨天更强。', '别怕，吾与你同在。', '命运的齿轮开始转动了。', '区区遗忘，休想得逞。', '我的右眼…有点困。', '世界，由我来记住！', '沉睡千年的记忆，苏醒了！', '此乃吾之完全体！'],
+          zen: ['来了。', '不急，慢慢来。', '随缘记下。', '嗯，都行。', '放轻松。', '该记住的不会忘。', '喝茶吗？', '顺其自然。', '已经这样了，也挺好。', '别卷了，歇会儿。', '我记得，但不执着。', '空空的，也挺好。', '心里有数。', '今天也平安无事。', '一切都会过去的。'],
+          silent: ['嗯。', '……', '好。', '记。', '在。', '哦。', '知道了。', '（点头）'],
         },
-        poke: ['戳我干嘛呀～', '嘿嘿，被发现了！', '再戳要头晕啦！', '晕了晕了…', '我在呢！'],
+        poke: ['戳我干嘛呀～', '嘿嘿，被发现了！', '再戳要头晕啦！', '晕了晕了…', '我在呢！', '别戳啦，痒！', '再戳就收费了哦。', '哼，不理你了…才怪。', '你手好闲哦。', '好啦好啦，我醒着！'],
       },
       en: {
         state: {
-          writing: ['Writing it down…', 'Let me sort this out…', 'Almost there!'],
-          saving: ['Noted!', 'Saved it safely~', 'Got it!'],
-          success: ['Noted!', 'Done!', 'One more saved~'],
-          failed: ['Oh no, save failed.', 'That did not stick…'],
-          error: ['Oops, something broke…', 'My brain hiccuped.'],
-          loading: ['Booting up…', 'One moment~'],
-          refreshing: ['Checking the latest…', 'Almost done~'],
-          searching: ['Looking through memories…', 'Let me find it~'],
-          noResults: ['Hmm, nothing found.', 'I looked everywhere.'],
-          reading: ['Let me read this…', 'Reading your memory~'],
-          attention: ['This needs some tidying!', 'A little reminder~'],
-          missing: ['No memories here yet.', 'Want to start one?'],
-          empty: ['So empty, waiting for the first one~', 'Nothing here yet.'],
-          disabled: ['I will take a nap…', 'Disabled, dozing off.'],
-          open: ['I am here!', 'Coming right up~'],
+          writing: ['Writing it down…', 'Let me sort this out…', 'Almost there!', 'Finding the right words…', 'No rush, I am on it~'],
+          saving: ['Noted!', 'Saved it safely~', 'Got it!', 'Tucked away safely.', 'All written!'],
+          success: ['Noted!', 'Done!', 'One more saved~', 'Perfect finish!', 'This one is locked in!'],
+          failed: ['Oh no, save failed.', 'That did not stick…', 'Did not save, try again?', 'My hand slipped…'],
+          error: ['Oops, something broke…', 'My brain hiccuped.', 'Wait, that seems off…', 'A tiny problem came up.'],
+          loading: ['Booting up…', 'One moment~', 'Loading memories…', 'Coming right up.'],
+          refreshing: ['Checking the latest…', 'Almost done~', 'Refreshing memory…', 'Syncing, hold on.'],
+          searching: ['Looking through memories…', 'Let me find it~', 'Searching now…', 'Flipping through memories.'],
+          noResults: ['Hmm, nothing found.', 'I looked everywhere.', 'I do not recall that…', 'Really nothing this time.'],
+          reading: ['Let me read this…', 'Reading your memory~', 'Reading carefully…', 'Let me check this one.'],
+          attention: ['This needs some tidying!', 'A little reminder~', 'Time to tidy memories.', 'This part needs sorting.'],
+          missing: ['No memories here yet.', 'Want to start one?', 'New project? Let us make a memory.'],
+          empty: ['So empty, waiting for the first one~', 'Nothing here yet.', 'Blank page, ready for your first note.'],
+          disabled: ['I will take a nap…', 'Disabled, dozing off.', 'Resting for now, call me anytime.'],
+          open: ['I am here!', 'Coming right up~', 'You called?', 'Standing by!'],
         },
         mood: {
-          warm: ['I love you, master!', 'You are my favorite!', 'You are back, I missed you!', 'I have got you!', 'Hug! Recharged!'],
-          gentle: ['Good morning~', 'Take your time, I am here.', 'Do not overwork, okay?', 'I am always here.', 'You did well today~'],
-          lively: ['Good morning!', 'I am back again!', 'Let us go, go, go!', 'Hehe, you found me!', 'Why poke me~', 'Off we go!'],
-          cool: ['Mm.', 'Here.', 'Got it.', 'Make it quick.', 'Fine.'],
-          aloof: ['…', 'Hmph.', 'Do not disturb.', 'Stop staring.', 'Whatever.'],
-          silent: ['Mm.', '…', 'Okay.', 'Noted.'],
+          warm: ['I love you, master!', 'You are my favorite!', 'You are back, I missed you!', 'I have got you!', 'Hug! Recharged!', 'You worked hard today, master!', 'Call me and I am there!', 'I missed you, really!', 'One smile from you makes my day!', 'I am always on your side!', 'I am sticking with you today!', 'Sending you a big hug!', 'Even doing nothing is sweet with you!', 'Master, look at me!', 'You get my best mood!'],
+          gentle: ['Good morning~', 'Take your time, I am here.', 'Do not overwork, okay?', 'I am always here.', 'You did well today~', 'No rush, breathe first.', 'Rest a little if you are tired.', 'Quietly cheering for you.', 'I will remember what matters.', 'It is okay, we will sort it out.', 'It is chilly, stay warm.', 'You are already doing well.', 'Take a break if you need one.', 'I am here, no noise.', 'Wishing you a smooth day~'],
+          lively: ['Good morning!', 'I am back again!', 'Let us go, go, go!', 'Hehe, you found me!', 'Why poke me~', 'Off we go!', 'Anything fun today?', 'Me, me, leave it to me!', 'Whoa, looking sharp today!', 'Spin around!', 'Let me see what you are doing!', 'Noted, go go go!', 'Inspiration incoming!', 'I got a little smarter!', 'Wanna slack off together?', 'Let us shine today!'],
+          cool: ['Mm.', 'Here.', 'Got it.', 'Make it quick.', 'Fine.', 'Steady.', 'No rush, explain it slowly.', 'Steps logged.', 'Give me a moment.', 'This can work.', 'No panic, we have backups.', 'Check the evidence first.', 'I am listening.', 'No problem.', 'Okay, continue.', 'Leave it to me.'],
+          tsundere: ['Hmph, I was not waiting for you.', 'Do not misunderstand, I was just here.', 'I did not miss you!', '...Oh, you are back.', 'I only saved it in passing.', 'D-do not rely on me too much.', 'You ignored me for so long!', 'It is not like I worried.', 'Since you asked so nicely.', 'Hmph, one compliment. Barely.', 'I was not secretly watching you.', 'Come back earlier next time.', '...Fine, I got it.', 'Do not flatter yourself, I just remembered.', 'I am not admitting anything.', 'Dummy.'],
+          shy: ['Um... I am here.', 'Eh, you called me?', 'I-I will do my best...', 'Do not stare at me...', 'Quietly: thank you.', 'I am a little embarrassed...', 'Mm... noted.', 'I am glad I could help...', 'I-I am fine.', 'Please take care of me today...', '(Waves quietly)', 'Pretend I did not say that...', 'I am not good with words...', 'But I will answer when you call.', 'My face feels warm...', 'I-I remember this!'],
+          sassy: ['That is it?', 'You sure you want to save that?', 'Fine, your call.', 'Oh, you finally remember me?', 'Not taking the blame for this.', 'Nice idea, do not do it again.', 'Noted, try not to forget.', 'You really love giving me trouble.', 'Mm, very on brand for you.', 'Stubborn, but I remember it.', 'Want praise? Hold on.', 'Call me before thinking next time.', 'Yeah, yeah, you are right.', 'I know this one, relax.', 'I am blunt, but my memory is sharp.', 'Do not thank me, I will get cocky.'],
+          chuuni: ['Seal broken—I have arrived.', 'Hmph, mortal, why summon me?', 'The abyss of memory opens.', 'My eyes see through all.', 'This power... it cannot be held!', 'Behold true recollection!', 'I hear the whispers in the dark.', 'The pact is sealed, memory restored!', 'Today I am stronger than yesterday.', 'Fear not, I stand with you.', 'The gears of fate begin to turn.', 'Forgetting shall not prevail.', 'My right eye... is a bit sleepy.', 'The world, I shall remember it!', 'Ancient memories awaken!', 'Behold my final form!'],
+          zen: ['Here.', 'No rush, take it slow.', 'Saved as fate allows.', 'Mm, either way.', 'Relax.', 'What matters will stay.', 'Tea?', 'Let it flow.', 'It is fine as it is.', 'Stop grinding, take a rest.', 'I remember, without clinging.', 'Empty is fine too.', 'It is all in my head.', 'All is peaceful today.', 'This too shall pass.'],
+          silent: ['Mm.', '…', 'Okay.', 'Noted.', 'Here.', 'Oh.', 'Got it.', '(Nods)'],
         },
-        poke: ['Why poke me~', 'Hehe, you found me!', 'One more poke and I get dizzy!', 'Dizzy…', 'I am here!'],
+        poke: ['Why poke me~', 'Hehe, you found me!', 'One more poke and I get dizzy!', 'Dizzy…', 'I am here!', 'Stop poking, it tickles!', 'Poking fees apply now.', 'Hmph, ignoring you... just kidding.', 'Someone is bored.', 'Okay, okay, I am awake!'],
       },
+    }
+    // 整体样式语料：终端偏机械、像素偏复古街机、极简只说短语、毛玻璃轻盈通透；经典沿用性格语料。
+    const BOT_FACE_BUBBLE_STYLE_COPY = {
+      zh: {
+        terminal: {
+          busy: ['[WRITE] 正在写入记忆…', '[PROC] 正在处理请求…', '[SYNC] 同步数据中…', '[SCAN] 检索索引中…'],
+          success: ['[OK] 记忆已写入。', '[OK] 任务完成。', '[DONE] 数据已保存。', '[OK] 记录更新完毕。'],
+          failed: ['[ERR] 写入失败，请重试。', '[ERR] 数据未保存。', '[FAIL] 操作中止。'],
+          noResults: ['[EMPTY] 未检索到匹配条目。', '[NULL] 没有找到记录。', '[0 RESULTS] 查询为空。'],
+          attention: ['[WARN] 检测到待整理条目。', '[NOTICE] 建议执行维护。', '[TODO] 有记忆需要清理。'],
+          empty: ['[EMPTY] 记忆库为空。', '[NULL] 这里没有数据。', '[INIT] 等待首次写入。'],
+          disabled: ['[OFFLINE] 模块已休眠。', '[STANDBY] 等待重新启用。', '[SLEEP] 进程挂起。'],
+          open: ['[ONLINE] 系统就绪。', '[READY] 等待指令。', '[SYS] 面板已启动。'],
+          idle: ['[IDLE] 系统运行正常。', '[PING] 连接稳定。', '[SYS] 记忆核心待命中。', '[LOG] 当前无异常。', '[READY] 随时接收指令。'],
+          poke: ['[PING] 收到交互信号。', '[INPUT] 检测到点击。', '[ACK] 指令已确认。'],
+        },
+        pixel: {
+          busy: ['存档中…', '读取中…', '数据加载中…', '请稍候…'],
+          success: ['存档成功！', '获得 1 条记忆！', 'CHECKPOINT!', '新纪录已保存！'],
+          failed: ['存档失败…', 'GAME OVER? 再来一次！', '数据丢失…'],
+          noResults: ['没有找到道具…', '空箱子…', '地图上什么都没有。'],
+          attention: ['发现待整理关卡！', '支线任务出现了！', '请整理背包！'],
+          empty: ['新游戏开始！', '空白存档，等你开局。', '还没有任何记录。'],
+          disabled: ['暂停中…', '已退出游戏。', '待机画面。'],
+          open: ['READY!', '玩家已上线！', '开始游戏！'],
+          idle: ['READY PLAYER ONE!', 'INSERT COIN…', 'SAVE POINT!', 'PIXEL POWER!', '继续冒险吗？'],
+          poke: ['按到 A 键了！', 'HIT!', '叮！获得互动！'],
+        },
+        minimal: {
+          busy: ['记着。', '在写。', '等等。', '处理中。'],
+          success: ['记下了。', '好了。', '已存。', '完成。'],
+          failed: ['没存上。', '失败了。', '重试。'],
+          noResults: ['没找到。', '没有。', '查无。'],
+          attention: ['该整理了。', '有待整理。', '整理一下。'],
+          empty: ['空的。', '还没记录。', '从零开始。'],
+          disabled: ['睡了。', '已关闭。', '休息。'],
+          open: ['在。', '来了。', '说吧。'],
+          idle: ['嗯。', '在。', '好。', '待命。', '继续。'],
+          poke: ['嗯？', '在。', '别戳。'],
+        },
+        glass: {
+          busy: ['把这一页轻轻收进雾里…', '正在把思绪滤清…', '让记忆慢慢沉淀…'],
+          success: ['像露珠一样，稳稳落下了。', '这一页，清澈又明亮。', '轻轻收好，不会散。'],
+          failed: ['雾气散了一下，再试一次吧。', '没捧住…再来。', '这一滴滑走了。'],
+          noResults: ['雾里没有找到那一页。', '翻遍薄雾，也没看见。', '这里空空的。'],
+          attention: ['有几页需要拂去灰尘。', '这处有点朦胧，整理一下吧。', '该把薄雾理清了。'],
+          empty: ['一片澄澈的空白。', '雾还没落下第一笔。', '这里像清晨一样空。'],
+          disabled: ['雾合上了，我小睡一会儿。', '先把光调暗。', '暂时安静。'],
+          open: ['雾散开了，我在。', '光透进来了。', '我在这里。'],
+          idle: ['像呼吸一样，轻轻记着。', '一切都清澈安稳。', '风很轻，记忆也在。', '有我在，慢慢来。'],
+          poke: ['有一阵轻轻的风。', '我醒了，雾也散了。', '嗯，感到你了。'],
+        },
+      },
+      en: {
+        terminal: {
+          busy: ['[WRITE] Writing memory…', '[PROC] Processing request…', '[SYNC] Syncing data…', '[SCAN] Scanning index…'],
+          success: ['[OK] Memory written.', '[OK] Task complete.', '[DONE] Data saved.', '[OK] Record updated.'],
+          failed: ['[ERR] Write failed, retry.', '[ERR] Data not saved.', '[FAIL] Operation aborted.'],
+          noResults: ['[EMPTY] No matching entry.', '[NULL] No record found.', '[0 RESULTS] Query empty.'],
+          attention: ['[WARN] Items need tidying.', '[NOTICE] Maintenance advised.', '[TODO] Memory cleanup needed.'],
+          empty: ['[EMPTY] Memory store is empty.', '[NULL] No data here.', '[INIT] Waiting for first write.'],
+          disabled: ['[OFFLINE] Module asleep.', '[STANDBY] Awaiting enable.', '[SLEEP] Process suspended.'],
+          open: ['[ONLINE] System ready.', '[READY] Awaiting command.', '[SYS] Panel online.'],
+          idle: ['[IDLE] All systems nominal.', '[PING] Connection stable.', '[SYS] Memory core standing by.', '[LOG] No anomalies.', '[READY] Awaiting input.'],
+          poke: ['[PING] Interaction signal.', '[INPUT] Click detected.', '[ACK] Command confirmed.'],
+        },
+        pixel: {
+          busy: ['SAVING…', 'LOADING…', 'DATA INCOMING…', 'PLEASE WAIT…'],
+          success: ['SAVE COMPLETE!', 'GOT 1 MEMORY!', 'CHECKPOINT!', 'NEW RECORD SAVED!'],
+          failed: ['SAVE FAILED…', 'GAME OVER? TRY AGAIN!', 'DATA LOST…'],
+          noResults: ['NO ITEM FOUND…', 'EMPTY CHEST…', 'NOTHING ON THE MAP.'],
+          attention: ['NEW QUEST: TIDY UP!', 'SIDE QUEST UNLOCKED!', 'CHECK YOUR BACKPACK!'],
+          empty: ['NEW GAME START!', 'BLANK SAVE READY.', 'NO RECORDS YET.'],
+          disabled: ['PAUSED…', 'GAME EXITED.', 'TITLE SCREEN.'],
+          open: ['READY!', 'PLAYER ONLINE!', 'START GAME!'],
+          idle: ['READY PLAYER ONE!', 'INSERT COIN…', 'SAVE POINT!', 'PIXEL POWER!', 'CONTINUE ADVENTURE?'],
+          poke: ['A BUTTON PRESSED!', 'HIT!', 'DING! INTERACTION +1'],
+        },
+        minimal: {
+          busy: ['Noting.', 'Writing.', 'Wait.', 'Busy.'],
+          success: ['Noted.', 'Done.', 'Saved.', 'Okay.'],
+          failed: ['Not saved.', 'Failed.', 'Retry.'],
+          noResults: ['None.', 'Not found.', 'Empty.'],
+          attention: ['Tidy up.', 'Needs sorting.', 'Clean up.'],
+          empty: ['Empty.', 'No notes.', 'From zero.'],
+          disabled: ['Asleep.', 'Off.', 'Resting.'],
+          open: ['Here.', 'Present.', 'Go ahead.'],
+          idle: ['Mm.', 'Here.', 'Okay.', 'Standing by.', 'Continue.'],
+          poke: ['Hm?', 'Here.', 'No poking.'],
+        },
+        glass: {
+          busy: ['Tucking this page into the mist…', 'Filtering the thoughts clear…', 'Letting the memory settle…'],
+          success: ['Landed softly, like a dewdrop.', 'This page is clear and bright.', 'Kept gently, it will not fade.'],
+          failed: ['The mist slipped; try again.', 'It slipped away… once more.', 'That drop rolled off.'],
+          noResults: ['That page is not in the mist.', 'Searched the haze, saw nothing.', 'Nothing here.'],
+          attention: ['A few pages need dusting.', 'It looks a little hazy; tidy it.', 'Time to clear the mist.'],
+          empty: ['A clear, bright blank.', 'No brushstroke in the mist yet.', 'Empty as early morning.'],
+          disabled: ['The mist closed; I will nap.', 'Dimming the light.', 'Quiet for now.'],
+          open: ['The mist cleared; I am here.', 'Light is coming through.', 'I am here.'],
+          idle: ['Remembering softly, like breathing.', 'All is clear and settled.', 'The breeze is light; so is memory.', 'Take your time, I am here.'],
+          poke: ['A gentle breeze passed by.', 'I woke up; the mist cleared.', 'Mm, I feel you.'],
+        },
+      },
+    }
+    function botFaceStyleKey(state) {
+      if (state === 'writing' || state === 'saving' || state === 'loading' || state === 'refreshing' || state === 'searching' || state === 'reading') return 'busy'
+      if (state === 'success') return 'success'
+      if (state === 'failed' || state === 'error') return 'failed'
+      if (state === 'noResults') return 'noResults'
+      if (state === 'attention') return 'attention'
+      if (state === 'missing' || state === 'empty') return 'empty'
+      if (state === 'disabled') return 'disabled'
+      if (state === 'open') return 'open'
+      if (state === 'poke') return 'poke'
+      return 'idle'
+    }
+    function botFaceStyleLine(style, lang, stateOrKey) {
+      if (!style || style === 'classic') return ''
+      const table = BOT_FACE_BUBBLE_STYLE_COPY[lang] || BOT_FACE_BUBBLE_STYLE_COPY.zh
+      const styleSet = table && table[style]
+      if (!styleSet) return ''
+      const key = stateOrKey === 'poke' ? 'poke' : botFaceStyleKey(stateOrKey)
+      return botFaceBubblePick(styleSet[key] || styleSet.idle || [])
     }
     const BOT_FACE_BUBBLE_AI_TTL_MS = 5 * 60 * 1000
     const BOT_FACE_BUBBLE_AI_FAIL_MS = 45 * 1000
@@ -261,7 +427,68 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     }
 
     function botFaceNormalizeMood(value) {
+      if (value === 'aloof') return 'cool'
       return BOT_FACE_BUBBLE_MOODS.includes(value) ? value : 'lively'
+    }
+
+    function botFaceNormalizeBubbleStyle(value) {
+      return BOT_FACE_BUBBLE_STYLES.includes(value) ? value : 'classic'
+    }
+
+    function botFaceNormalizeBubblePos(value) {
+      return BOT_FACE_BUBBLE_POSITIONS.includes(value) ? value : 'auto'
+    }
+
+    function botFaceNormalizeBubbleSize(value) {
+      return BOT_FACE_BUBBLE_SIZES.includes(value) ? value : 'normal'
+    }
+
+    function botFaceNormalizeBubbleTempo(value) {
+      return BOT_FACE_BUBBLE_TEMPOS.includes(value) ? value : 'normal'
+    }
+
+    function botFaceNormalizeFaceAct(value) {
+      return BOT_FACE_ACTS.includes(value) ? value : 'standard'
+    }
+
+    // 右上角 Portal 气泡定位：按偏好方向贴住小脸，空间不足时自动换边并夹在视口内。
+    function botFaceBubblePlacement(rect, posPref, viewportW, viewportH) {
+      if (!rect || !(rect.width > 0) || !(rect.height > 0)) return null
+      const vw = Number.isFinite(viewportW) && viewportW > 0 ? viewportW : 1280
+      const vh = Number.isFinite(viewportH) && viewportH > 0 ? viewportH : 800
+      const gap = 8
+      const pad = 12
+      const centerX = rect.left + rect.width / 2
+      const centerY = rect.top + rect.height / 2
+      const spaceLeft = rect.left
+      const spaceRight = vw - rect.right
+      const spaceTop = rect.top
+      const spaceBottom = vh - rect.bottom
+      let side = BOT_FACE_BUBBLE_POSITIONS.includes(posPref) ? posPref : 'auto'
+      const sideFits = (candidate) => {
+        if (candidate === 'left') return spaceLeft >= 124
+        if (candidate === 'right') return spaceRight >= 124
+        if (candidate === 'top') return spaceTop >= 52
+        return spaceBottom >= 52
+      }
+      if (side === 'auto') {
+        if (spaceLeft >= 168 || (spaceLeft >= spaceRight && spaceLeft >= 96)) side = 'left'
+        else if (spaceRight >= 168) side = 'right'
+        else if (spaceBottom >= 52) side = 'bottom'
+        else if (spaceTop >= 52) side = 'top'
+        else side = spaceLeft >= spaceRight ? 'left' : 'right'
+      }
+      if (!sideFits(side)) {
+        const order = side === 'left' ? ['right', 'bottom', 'top'] : side === 'right' ? ['left', 'bottom', 'top'] : side === 'top' ? ['bottom', 'left', 'right'] : ['top', 'left', 'right']
+        const fallback = order.find(sideFits)
+        if (fallback) side = fallback
+      }
+      const clampY = (value) => Math.max(30, Math.min(vh - 30, value))
+      const clampX = (value) => Math.max(110, Math.min(vw - 110, value))
+      if (side === 'left') return { side, left: Math.round(rect.left - gap), top: Math.round(clampY(centerY + 2)), translate: '-100% -50%' }
+      if (side === 'right') return { side, left: Math.round(rect.right + gap), top: Math.round(clampY(centerY + 2)), translate: '0% -50%' }
+      if (side === 'top') return { side, left: Math.round(clampX(centerX)), top: Math.round(Math.max(pad, rect.top - gap)), translate: '-50% -100%' }
+      return { side: 'bottom', left: Math.round(clampX(centerX)), top: Math.round(Math.min(vh - pad, rect.bottom + gap)), translate: '-50% 0%' }
     }
 
     function botFaceNormalizeBubbleModel(value) {
@@ -293,16 +520,16 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       return 'soft'
     }
 
-    function botFaceBubbleModelKey(modelPref, mood, lang) {
-      return `${modelPref}|${mood}|${lang}`
+    function botFaceBubbleModelKey(modelPref, mood, lang, style) {
+      return `${modelPref}|${mood}|${lang}|${style || 'classic'}`
     }
 
     function botFaceBubbleModelActive(modelPref) {
       return typeof modelPref === 'string' && modelPref !== '' && modelPref !== 'preset'
     }
 
-    function botFaceBubbleTakeAiLine(modelPref, mood, lang) {
-      const key = botFaceBubbleModelKey(modelPref, mood, lang)
+    function botFaceBubbleTakeAiLine(modelPref, mood, lang, style) {
+      const key = botFaceBubbleModelKey(modelPref, mood, lang, style)
       const entry = botFaceBubbleAiCache.get(key)
       if (!entry) return ''
       if (Date.now() > entry.expiresAt || !Array.isArray(entry.lines) || entry.lines.length === 0) {
@@ -312,9 +539,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       return entry.lines.shift() || ''
     }
 
-    function botFaceBubbleFetchAi(modelPref, mood, state, lang, avoid) {
+    function botFaceBubbleFetchAi(modelPref, mood, state, lang, avoid, style) {
       if (!botFaceBubbleModelActive(modelPref) || typeof request !== 'function') return Promise.resolve('')
-      const key = botFaceBubbleModelKey(modelPref, mood, lang)
+      const key = botFaceBubbleModelKey(modelPref, mood, lang, style)
       const existing = botFaceBubbleAiInflight.get(key)
       if (existing) return existing
       if (Date.now() < (botFaceBubbleAiFailUntil.get(key) ?? 0)) return Promise.resolve('')
@@ -328,6 +555,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const payload = {
         state: typeof state === 'string' ? state : 'idle',
         mood,
+        style: typeof style === 'string' && style !== '' ? style : 'classic',
         lang,
         provider,
         model,
@@ -426,6 +654,313 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       return true
     }
 
+    // 小脸外观扩展：奇葩配色、瞳孔形状、五官配色、细节组合与表情形变。
+    const BOT_FACE_FUN_COLORS = [
+      ['#b4ff39', 'settings.botColorFunLime'],
+      ['#b026ff', 'settings.botColorFunUltraviolet'],
+      ['#ff5fa2', 'settings.botColorFunHotPink'],
+      ['#00e5ff', 'settings.botColorFunCyber'],
+      ['#ff5a1f', 'settings.botColorFunLava'],
+      ['#1b7f4b', 'settings.botColorFunToxic'],
+      ['#ffe14d', 'settings.botColorFunBanana'],
+      ['#8cffe0', 'settings.botColorFunMint'],
+      ['#ff304f', 'settings.botColorFunCrimson'],
+      ['#101a4a', 'settings.botColorFunMidnight'],
+      ['#ff4fd8', 'settings.botColorFunGalaxy'],
+    ]
+    const BOT_FACE_NAMED_SKIN = {
+      blue: '#5574f2', violet: '#806ef0', teal: '#19a394', amber: '#d3932b', rose: '#d75d8c',
+      ink: '#1f2430', obsidian: '#0c1018', emerald: '#2f9e6a', indigo: '#4c5fd7', crimson: '#c94343',
+      lime: '#69a53b', plum: '#7e4bb8',
+    }
+    const BOT_FACE_DETAIL_MODES = ['full', 'eyes', 'mouth', 'none']
+    const BOT_FACE_MORPH_MODES = ['off', 'soft', 'lively']
+    const BOT_FACE_INK_MODES = ['auto', 'white', 'ink', 'cream']
+    const BOT_FACE_PUPILS = ['dot', 'star', 'heart', 'sparkle', 'cross', 'cat']
+    const BOT_FACE_PUPIL_COLORS = ['follow', 'candy']
+    const BOT_FACE_DETAIL_REV = 2
+    // 眼睛里的瞳孔小圆点形状：在 vendor 眼睛裁剪组内跟随瞳孔平移。
+    // 星星眼与爱心眼是带渐变和高光的可爱款（金色星星 / 粉红爱心），其余沿用 --face-pupil。
+    const BOT_FACE_PUPIL_SHAPES = {
+      star: {
+        d: 'M0 -8.2 L2.5 -3.44 L7.8 -2.53 L4.04 1.31 L4.82 6.63 L0 4.25 L-4.82 6.63 L-4.04 1.31 L-7.8 -2.53 L-2.5 -3.44 Z',
+        stroke: '#f08c00',
+        strokeWidth: 1.25,
+        travelScale: 0.72,
+        gradient: { cx: '38%', cy: '30%', r: '78%', stops: [['0', '#ffe680'], ['0.55', '#ffc12e'], ['1', '#f59f00']] },
+        glints: [
+          { tag: 'ellipse', cx: -2.6, cy: -2.8, rx: 1.8, ry: 1.15, rotate: -28, opacity: 0.95 },
+          { tag: 'circle', cx: 2.5, cy: 1.5, r: 0.8, opacity: 0.9 },
+        ],
+      },
+      heart: {
+        d: 'M0 7.81 C-4.39 4.51 -8.78 1.1 -8.78 -2.56 C-8.78 -5.73 -6.22 -7.81 -3.54 -7.81 C-1.83 -7.81 -0.49 -6.95 0 -5.73 C0.49 -6.95 1.83 -7.81 3.54 -7.81 C6.22 -7.81 8.78 -5.73 8.78 -2.56 C8.78 1.1 4.39 4.51 0 7.81Z',
+        stroke: '#e62e5c',
+        strokeWidth: 1,
+        travelScale: 0.72,
+        gradient: { cx: '35%', cy: '28%', r: '80%', stops: [['0', '#ff9ab5'], ['0.55', '#ff4d79'], ['1', '#e62e5c']] },
+        glints: [
+          { tag: 'ellipse', cx: -3.1, cy: -2.9, rx: 1.85, ry: 1.15, rotate: -28, opacity: 0.95 },
+          { tag: 'circle', cx: 3.3, cy: 1.1, r: 0.78, opacity: 0.9 },
+        ],
+      },
+      sparkle: { d: 'M0 -6.4 C.8 -2.4 2.4 -.8 6.4 0 C2.4 .8 .8 2.4 0 6.4 C-.8 2.4 -2.4 .8 -6.4 0 C-2.4 -.8 -.8 -2.4 0 -6.4 Z' },
+      cross: { d: 'M-1.7 -5.6 H1.7 V-1.7 H5.6 V1.7 H1.7 V5.6 H-1.7 V1.7 H-5.6 V-1.7 H-1.7 Z' },
+      cat: { rx: 2.3, ry: 5.9 },
+    }
+    const BOT_FACE_MORPH_MAP = {
+      idle: [1, 1, 0], content: [1.04, 0.96, -2], relieved: [1.07, 0.93, 3], happy: [1.08, 0.92, 0],
+      joy: [1.12, 0.88, 0], excited: [0.94, 1.1, 0], love: [1.08, 0.92, 4], pleading: [0.94, 1.08, -4],
+      shy: [0.96, 1.04, -5], surprised: [0.88, 1.14, 0], scared: [0.92, 1.1, -6], curious: [1.06, 0.95, 4],
+      confused: [1.03, 0.97, -4], dizzy: [0.96, 1.04, 7], thinking: [0.97, 1.04, 3], focus: [1.04, 0.96, 0],
+      suspicious: [1.02, 0.98, -3], unimpressed: [1.12, 0.86, 0], smug: [1.05, 0.95, 4], sly: [1.05, 0.95, 5],
+      bored: [0.94, 1.08, -3], exasperated: [0.92, 1.12, 0], worried: [0.95, 1.06, -5], guilty: [0.94, 1.08, -4],
+      sad: [0.92, 1.09, -5], disgusted: [1.06, 0.93, 3], annoyed: [1.05, 0.95, -3], angry: [1.1, 0.9, -2],
+      sleepy: [0.96, 1.05, 5], sleep: [0.94, 1.07, 4],
+    }
+
+    function botFaceNormalizeDetailMode(value, detailOn) {
+      if (BOT_FACE_DETAIL_MODES.includes(value)) return value
+      return detailOn === false ? 'none' : 'full'
+    }
+
+    function botFaceNormalizeMorph(value) {
+      return value === 'off' || value === 'lively' ? value : 'soft'
+    }
+
+    function botFaceNormalizeInk(value) {
+      return BOT_FACE_INK_MODES.includes(value) ? value : 'auto'
+    }
+
+    function botFaceNormalizePupil(value) {
+      return BOT_FACE_PUPILS.includes(value) ? value : 'dot'
+    }
+
+    function botFaceNormalizePupilColor(value) {
+      return BOT_FACE_PUPIL_COLORS.includes(value) ? value : 'follow'
+    }
+
+    function botFaceColorRgb(color) {
+      const text = typeof color === 'string' ? color.trim() : ''
+      const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(text)
+      if (rgb) return [Math.round(Number(rgb[1])), Math.round(Number(rgb[2])), Math.round(Number(rgb[3]))]
+      const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(text)
+      if (hex) return [parseInt(hex[1], 16), parseInt(hex[2], 16), parseInt(hex[3], 16)]
+      return null
+    }
+
+    function botFaceMixHex(rgb, target, ratio) {
+      const mix = (value) => Math.max(0, Math.min(255, Math.round(value + (target - value) * ratio))).toString(16).padStart(2, '0')
+      return `#${mix(rgb[0])}${mix(rgb[1])}${mix(rgb[2])}`
+    }
+
+    function botFaceSkinHex(color, state) {
+      if (state === 'failed' || state === 'error' || state === 'disabled') return ''
+      if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) return color
+      return BOT_FACE_NAMED_SKIN[color] || ''
+    }
+
+    function botFaceLuminance(hex) {
+      const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '')
+      if (!match) return 0
+      const channel = (raw) => {
+        const value = parseInt(raw, 16) / 255
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+      }
+      return 0.2126 * channel(match[1]) + 0.7152 * channel(match[2]) + 0.0722 * channel(match[3])
+    }
+
+    function botFaceInkColor(inkPref, color, state) {
+      if (state === 'failed' || state === 'error' || state === 'disabled') return '#ffffff'
+      if (inkPref === 'white') return '#ffffff'
+      if (inkPref === 'ink') return '#15171c'
+      if (inkPref === 'cream') return '#fff3d6'
+      const skin = botFaceSkinHex(color, state)
+      return skin !== '' && botFaceLuminance(skin) > 0.2 ? '#15171c' : '#ffffff'
+    }
+
+    function botFaceMorphVars(expression, intensity) {
+      const base = BOT_FACE_MORPH_MAP[expression] || [1, 1, 0]
+      const k = intensity === 'off' ? 0 : (intensity === 'lively' ? 1.7 : 1)
+      return { sx: 1 + (base[0] - 1) * k, sy: 1 + (base[1] - 1) * k, rot: base[2] * k }
+    }
+
+    function botFaceApplyMorph(host, expression, intensity) {
+      if (!host || !host.style || typeof host.style.setProperty !== 'function') return
+      const vars = botFaceMorphVars(expression, intensity)
+      host.style.setProperty('--fm-bot-sx', vars.sx.toFixed(3))
+      host.style.setProperty('--fm-bot-sy', vars.sy.toFixed(3))
+      host.style.setProperty('--fm-bot-rot', `${vars.rot.toFixed(2)}deg`)
+    }
+
+    function botFaceStyleTextureDataUri(style, ink) {
+      let pattern = ''
+      if (style === 'terminal') {
+        pattern = `<rect width="4" height="1.15" fill="#8dffc0" opacity=".24"/><rect x="0" y="0" width="1" height="4" fill="#8dffc0" opacity=".08"/>`
+      } else if (style === 'pixel') {
+        pattern = `<rect width="8" height="8" fill="#000" opacity=".15"/><rect x="8" y="8" width="8" height="8" fill="#fff" opacity=".12"/><path d="M16 0H0V16" fill="none" stroke="#000" stroke-width="1" opacity=".20"/>`
+      } else {
+        return ''
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="92" height="92" viewBox="0 0 92 92" shape-rendering="crispEdges"><defs><pattern id="p" width="16" height="16" patternUnits="userSpaceOnUse">${pattern}</pattern></defs><rect width="92" height="92" fill="url(#p)"/></svg>`
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+    }
+
+    // 只保留整体样式联动的表面纹理（终端扫描线 / 像素棋盘格），不再在整张脸上叠自定义图片纹理。
+    function botFaceApplyStyleTexture(face, style, ink) {
+      const svg = face && face.el
+      if (!svg || typeof document === 'undefined' || typeof svg.querySelectorAll !== 'function') return
+      try { svg.querySelectorAll('.fm-face-texture').forEach((node) => node.remove()) } catch { return }
+      const href = botFaceStyleTextureDataUri(style, ink)
+      if (!href) return
+      try {
+        const clip = svg.querySelector('clipPath[id$="-head"]')
+        const ring = svg.querySelector('.bwf-ring')
+        if (!clip || !ring || !ring.parentNode) return
+        const image = document.createElementNS('http://www.w3.org/2000/svg', 'image')
+        image.setAttribute('class', 'fm-face-texture')
+        image.setAttribute('href', href)
+        image.setAttribute('x', '-46')
+        image.setAttribute('y', '-46')
+        image.setAttribute('width', '92')
+        image.setAttribute('height', '92')
+        image.setAttribute('preserveAspectRatio', 'none')
+        image.setAttribute('clip-path', `url(#${clip.getAttribute('id')})`)
+        image.setAttribute('pointer-events', 'none')
+        ring.parentNode.insertBefore(image, ring)
+      } catch { /* 样式纹理失败不影响小脸本体 */ }
+    }
+
+    const BOT_FACE_PUPIL_OBSERVERS = typeof WeakMap === 'function' ? new WeakMap() : null
+    function botFaceDestroyPupils(face) {
+      const svg = face && face.el
+      if (!svg) return
+      if (BOT_FACE_PUPIL_OBSERVERS) {
+        const list = BOT_FACE_PUPIL_OBSERVERS.get(svg)
+        if (list) {
+          list.forEach((mo) => { try { mo.disconnect() } catch { /* 忽略 */ } })
+          BOT_FACE_PUPIL_OBSERVERS.delete(svg)
+        }
+      }
+      try { svg.querySelectorAll('.fm-pupil-defs').forEach((node) => node.remove()) } catch { /* 忽略 */ }
+    }
+
+    // 眼睛纹理：替换 vendor 瞳孔小圆点的形状（圆点/星星眼/爱心眼/闪光/十字/猫瞳），
+    // 原圆点保留但隐藏，用 MutationObserver 同步它的目光平移，星星眼等会跟着鼠标一起动。
+    // 配色：follow 取小脸当前实际颜色做同色系渐变；candy 保留星星金 / 爱心粉。
+    function botFaceApplyPupils(face, pupilPref, pupilColorPref) {
+      const svg = face && face.el
+      if (!svg || typeof document === 'undefined' || typeof svg.querySelectorAll !== 'function') return
+      botFaceDestroyPupils(face)
+      try {
+        svg.querySelectorAll('.fm-pupil-deco').forEach((node) => node.remove())
+        const circles = Array.from(svg.querySelectorAll('.bwf-pupil'))
+        if (!circles.length) return
+        const kind = botFaceNormalizePupil(pupilPref)
+        const shape = BOT_FACE_PUPIL_SHAPES[kind] || null
+        if (!shape) {
+          circles.forEach((circle) => { try { circle.style.display = '' } catch { /* 忽略 */ } })
+          return
+        }
+        const ns = 'http://www.w3.org/2000/svg'
+        const colorMode = botFaceNormalizePupilColor(pupilColorPref)
+        let gradientId = ''
+        let paintStops = []
+        let paintStroke = ''
+        if (shape.gradient) {
+          let baseRgb = null
+          if (colorMode === 'follow') {
+            try {
+              const head = svg.querySelector('.bwf-head')
+              baseRgb = head && typeof getComputedStyle === 'function' ? botFaceColorRgb(getComputedStyle(head).fill) : null
+            } catch { baseRgb = null }
+          }
+          if (baseRgb) {
+            paintStops = [
+              [0, botFaceMixHex(baseRgb, 255, 0.45)],
+              [0.55, botFaceMixHex(baseRgb, 0, 0)],
+              [1, botFaceMixHex(baseRgb, 0, 0.22)],
+            ]
+            paintStroke = botFaceMixHex(baseRgb, 0, 0.32)
+          } else {
+            paintStops = shape.gradient.stops
+            paintStroke = shape.stroke
+          }
+          const clipHead = svg.querySelector('clipPath[id$="-head"]')
+          const baseId = (clipHead && clipHead.getAttribute('id') ? clipHead.getAttribute('id') : 'fm-pupil').replace(/-head$/, '')
+          gradientId = `${baseId}-fm-pupil-${kind}`
+          const defs = document.createElementNS(ns, 'defs')
+          defs.setAttribute('class', 'fm-pupil-defs')
+          const grad = document.createElementNS(ns, 'radialGradient')
+          grad.setAttribute('id', gradientId)
+          grad.setAttribute('cx', shape.gradient.cx)
+          grad.setAttribute('cy', shape.gradient.cy)
+          grad.setAttribute('r', shape.gradient.r)
+          paintStops.forEach(([offset, color]) => {
+            const stop = document.createElementNS(ns, 'stop')
+            stop.setAttribute('offset', String(offset))
+            stop.setAttribute('stop-color', color)
+            grad.appendChild(stop)
+          })
+          defs.appendChild(grad)
+          svg.insertBefore(defs, svg.firstChild)
+        }
+        const observers = []
+        circles.forEach((circle) => {
+          if (!circle.parentNode) return
+          try { circle.style.display = 'none' } catch { /* 忽略 */ }
+          const wrap = document.createElementNS(ns, 'g')
+          wrap.setAttribute('class', `fm-pupil-deco fm-pupil-${kind}`)
+          wrap.setAttribute('data-pupil-style', kind)
+          wrap.setAttribute('data-pupil-color', colorMode)
+          const shapeEl = document.createElementNS(ns, shape.d ? 'path' : 'ellipse')
+          shapeEl.setAttribute('class', 'fm-pupil-main')
+          if (shape.d) shapeEl.setAttribute('d', shape.d)
+          else {
+            shapeEl.setAttribute('rx', String(shape.rx))
+            shapeEl.setAttribute('ry', String(shape.ry))
+          }
+          if (gradientId) {
+            shapeEl.setAttribute('style', `fill:url(#${gradientId});stroke:${paintStroke};stroke-width:${shape.strokeWidth};stroke-linejoin:round;paint-order:stroke fill`)
+          }
+          wrap.appendChild(shapeEl)
+          ;(shape.glints || []).forEach((g) => {
+            const glint = document.createElementNS(ns, g.tag === 'circle' ? 'circle' : 'ellipse')
+            glint.setAttribute('class', 'fm-pupil-glint')
+            glint.setAttribute('fill', '#fff')
+            glint.setAttribute('cx', String(g.cx))
+            glint.setAttribute('cy', String(g.cy))
+            if (g.tag === 'circle') glint.setAttribute('r', String(g.r))
+            else {
+              glint.setAttribute('rx', String(g.rx))
+              glint.setAttribute('ry', String(g.ry))
+            }
+            if (g.opacity !== undefined) glint.setAttribute('opacity', String(g.opacity))
+            if (g.rotate !== undefined) glint.setAttribute('transform', `rotate(${g.rotate} ${g.cx} ${g.cy})`)
+            wrap.appendChild(glint)
+          })
+          const sync = () => {
+            let transform = circle.getAttribute('transform')
+            // 星星眼/爱心眼比原圆点大，平移量按比例收一点，目光跟随时不会被眼眶裁掉尖角。
+            if (transform && shape.travelScale) {
+              const m = /^translate\(\s*([-\d.eE]+)[\s,]+([-\d.eE]+)\s*\)$/.exec(transform)
+              if (m) transform = `translate(${(Number(m[1]) * shape.travelScale).toFixed(2)} ${(Number(m[2]) * shape.travelScale).toFixed(2)})`
+            }
+            if (transform) wrap.setAttribute('transform', transform)
+            else wrap.removeAttribute('transform')
+          }
+          sync()
+          circle.parentNode.insertBefore(wrap, circle.nextSibling)
+          if (typeof MutationObserver === 'function') {
+            const mo = new MutationObserver(sync)
+            mo.observe(circle, { attributes: true, attributeFilter: ['transform'] })
+            observers.push(mo)
+          }
+        })
+        if (observers.length && BOT_FACE_PUPIL_OBSERVERS) BOT_FACE_PUPIL_OBSERVERS.set(svg, observers)
+      } catch { /* 瞳孔形状失败不影响小脸本体 */ }
+    }
+
     const BOT_FACE_DEFAULT = {
       shape: 'classic',
       eyes: 'capsule',
@@ -441,10 +976,23 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       liquid: false,
       react: true,
       finish: 'soft',
-      detail: true,
+      detail: false,
+      detailMode: 'none',
+      detailRev: BOT_FACE_DETAIL_REV,
+      ink: 'auto',
+      pupil: 'dot',
+      pupilColor: 'follow',
+      morph: 'soft',
+      faceAct: 'standard',
       bubble: true,
+      bubbleAuto: true,
+      bubbleDodge: true,
       bubbleMood: 'lively',
       bubbleModel: 'preset',
+      bubbleStyle: 'classic',
+      bubblePos: 'auto',
+      bubbleSize: 'normal',
+      bubbleTempo: 'normal',
     }
 
     function botFaceDefaultPrefs() {
@@ -453,6 +1001,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
 
     function botFaceResolveAppearance(raw) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
+      // 细节表情默认关闭：旧版偏好没有 detailRev 时按关闭处理，用户手动打开后才显示瞳孔与嘴型。
+      const detailReady = value.detailRev === BOT_FACE_DETAIL_REV
+      const detail = detailReady && value.detail === true
       return {
         shape: typeof value.shape === 'string' && value.shape !== '' ? value.shape : BOT_FACE_DEFAULT.shape,
         eyes: typeof value.eyes === 'string' && value.eyes !== '' ? value.eyes : BOT_FACE_DEFAULT.eyes,
@@ -468,10 +1019,22 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         liquid: value.liquid === true,
         react: value.react !== false,
         finish: value.finish === 'flat' ? 'flat' : 'soft',
-        detail: value.detail !== false,
+        detail,
+        detailMode: detailReady ? botFaceNormalizeDetailMode(value.detailMode, detail) : 'none',
+        ink: botFaceNormalizeInk(value.ink),
+        pupil: botFaceNormalizePupil(value.pupil),
+        pupilColor: botFaceNormalizePupilColor(value.pupilColor),
+        morph: botFaceNormalizeMorph(value.morph),
+        faceAct: botFaceNormalizeFaceAct(value.faceAct),
         bubble: value.bubble !== false,
+        bubbleAuto: value.bubbleAuto !== false,
+        bubbleDodge: value.bubbleDodge !== false,
         bubbleMood: botFaceNormalizeMood(value.bubbleMood),
         bubbleModel: botFaceNormalizeBubbleModel(value.bubbleModel),
+        bubbleStyle: botFaceNormalizeBubbleStyle(value.bubbleStyle),
+        bubblePos: botFaceNormalizeBubblePos(value.bubblePos),
+        bubbleSize: botFaceNormalizeBubbleSize(value.bubbleSize),
+        bubbleTempo: botFaceNormalizeBubbleTempo(value.bubbleTempo),
       }
     }
 
@@ -514,7 +1077,19 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const smart = animate && props?.smart !== false && BOT_FACE_SMART_VARIANTS.has(variant)
       const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
       const bubbleEnabled = appearance.bubble !== false && props?.bubble !== false && BOT_FACE_BUBBLE_VARIANTS.has(variant)
-      const faceDetail = appearance.detail !== false
+      const faceDetail = appearance.detail === true
+      const detailMode = faceDetail ? appearance.detailMode : 'none'
+      const pupilsOn = faceDetail && detailMode !== 'mouth' && detailMode !== 'none'
+      const mouthOn = faceDetail && detailMode !== 'eyes' && detailMode !== 'none'
+      const morphLevel = appearance.morph
+      const inkColor = botFaceInkColor(appearance.ink, appearance.color, state)
+      const bubblePosPref = appearance.bubblePos
+      const bubbleStyle = appearance.bubbleStyle
+      const bubbleSize = appearance.bubbleSize
+      const bubbleTempo = appearance.bubbleTempo
+      const bubbleAutoEnabled = appearance.bubbleAuto !== false
+      const bubbleDodgeEnabled = appearance.bubbleDodge !== false
+      const faceAct = appearance.faceAct
       const bubblePortal = props?.bubblePortal || null
       const bubbleMood = appearance.bubbleMood
       const bubbleModelPref = appearance.bubbleModel
@@ -524,22 +1099,39 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       infoRef.current = info
       const hostRef = useRef(null)
       const faceRef = useRef(null)
+      const morphRef = useRef(morphLevel)
+      morphRef.current = morphLevel
       const prevStateRef = useRef(null)
       const prevBubbleStateRef = useRef(null)
       const prevBubbleMoodRef = useRef(bubbleMood)
       const sleepingRef = useRef(false)
       const wakeFaceRef = useRef(null)
       const pokeRef = useRef({ times: [], timer: null })
+      const reactionTimerRef = useRef(null)
+      const triggerReaction = (name) => {
+        const face = faceRef.current
+        const host = hostRef.current
+        if (!face || typeof name !== 'string' || name === '') return
+        try { face.react(name) } catch { /* 反应名兼容保护 */ }
+        if (!host || !animate || !botFaceCanAnimate(host)) return
+        try {
+          host.setAttribute('data-bot-react', name)
+          if (reactionTimerRef.current !== null) clearTimeout(reactionTimerRef.current)
+          reactionTimerRef.current = setTimeout(() => {
+            reactionTimerRef.current = null
+            try { host.removeAttribute('data-bot-react') } catch { /* 忽略 */ }
+          }, 920)
+          if (reactionTimerRef.current !== null && typeof reactionTimerRef.current === 'object' && typeof reactionTimerRef.current.unref === 'function') reactionTimerRef.current.unref()
+        } catch { /* 形变反应失败不影响小脸 */ }
+      }
       const [bubble, setBubble] = useState(null)
       const [bubblePos, setBubblePos] = useState(null)
       const readBubblePos = () => {
-        const rect = hostRef.current && typeof hostRef.current.getBoundingClientRect === 'function'
-          ? hostRef.current.getBoundingClientRect()
-          : null
-        if (rect && rect.width > 0 && rect.height > 0) {
-          return { left: Math.round(rect.left - 8), top: Math.round(rect.top + rect.height / 2 + 3) }
-        }
-        return null
+        const host = hostRef.current
+        const rect = host && typeof host.getBoundingClientRect === 'function' ? host.getBoundingClientRect() : null
+        const vw = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth : 1280
+        const vh = typeof window !== 'undefined' && Number.isFinite(window.innerHeight) ? window.innerHeight : 800
+        return botFaceBubblePlacement(rect, bubbleConfigRef.current.pos, vw, vh)
       }
       const bubbleTimersRef = useRef({ hide: null, exit: null, talk: null })
       const bubbleIdRef = useRef(0)
@@ -548,8 +1140,108 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const bubbleHoverRef = useRef(false)
       const bubbleHideAtRef = useRef(0)
       const bubbleRemainingRef = useRef(0)
-      const bubbleConfigRef = useRef({ enabled: bubbleEnabled, mood: bubbleMood, model: bubbleModelPref, lang: bubbleLang })
-      bubbleConfigRef.current = { enabled: bubbleEnabled, mood: bubbleMood, model: bubbleModelPref, lang: bubbleLang }
+      const bubbleElRef = useRef(null)
+      const bubbleConfigRef = useRef({ enabled: bubbleEnabled, mood: bubbleMood, model: bubbleModelPref, lang: bubbleLang, pos: bubblePosPref, style: bubbleStyle, size: bubbleSize, tempo: bubbleTempo, dodge: bubbleDodgeEnabled })
+      bubbleConfigRef.current = { enabled: bubbleEnabled, mood: bubbleMood, model: bubbleModelPref, lang: bubbleLang, pos: bubblePosPref, style: bubbleStyle, size: bubbleSize, tempo: bubbleTempo, dodge: bubbleDodgeEnabled }
+
+      useEffect(() => {
+        if (!bubblePortal || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const update = () => {
+          const current = bubbleRef.current
+          if (!current || current.exiting) return
+          const next = readBubblePos()
+          if (next) setBubblePos(next)
+        }
+        update()
+        window.addEventListener('resize', update)
+        window.addEventListener('scroll', update, true)
+        return () => {
+          window.removeEventListener('resize', update)
+          window.removeEventListener('scroll', update, true)
+        }
+      }, [bubblePortal, bubblePosPref, bubbleStyle, bubbleSize])
+
+      // 气泡微微躲避鼠标：指针靠近气泡时向反方向轻推最多 7.5px，离开后回弹；位置由 CSS 变量叠加，
+      // 不破坏 Portal 定位与四向尾巴布局，并受“减少动态效果”与个性化开关控制。
+      useEffect(() => {
+        const el = bubbleElRef.current
+        if (!bubble || !bubbleDodgeEnabled || !el || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        let raf = null
+        let curX = 0
+        let curY = 0
+        let mx = null
+        let my = null
+        let disposed = false
+        const tick = () => {
+          raf = null
+          if (disposed || el.isConnected === false) return
+          let tx = 0
+          let ty = 0
+          if (mx !== null && my !== null && botFaceCanAnimate(el)) {
+            const rect = el.getBoundingClientRect()
+            if (rect.width > 0 && rect.height > 0) {
+              const cx = rect.left + rect.width / 2 - curX
+              const cy = rect.top + rect.height / 2 - curY
+              const dx = cx - mx
+              const dy = cy - my
+              const dist = Math.hypot(dx, dy)
+              const radius = Math.max(rect.width, rect.height) / 2 + 86
+              if (dist > 0.5 && dist < radius) {
+                const k = 1 - dist / radius
+                const ease = k * k * (3 - 2 * k)
+                const amp = 7.5
+                tx = (dx / dist) * amp * ease
+                ty = (dy / dist) * amp * ease
+              } else {
+                mx = null
+                my = null
+              }
+            }
+          }
+          curX += (tx - curX) * 0.24
+          curY += (ty - curY) * 0.24
+          const settled = Math.abs(tx - curX) < 0.04 && Math.abs(ty - curY) < 0.04
+          if (settled) {
+            curX = tx
+            curY = ty
+          }
+          try {
+            el.style.setProperty('--fm-bubble-dodge-x', `${curX.toFixed(2)}px`)
+            el.style.setProperty('--fm-bubble-dodge-y', `${curY.toFixed(2)}px`)
+          } catch { /* 样式写入失败忽略 */ }
+          if (!settled && raf === null) raf = requestAnimationFrame(tick)
+        }
+        const schedule = () => {
+          if (raf === null && typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(tick)
+        }
+        const onMove = (event) => {
+          if (!event || typeof event.clientX !== 'number') return
+          mx = event.clientX
+          my = event.clientY
+          schedule()
+        }
+        const onLeave = () => {
+          mx = null
+          my = null
+          schedule()
+        }
+        window.addEventListener('pointermove', onMove, { passive: true })
+        window.addEventListener('pointerleave', onLeave, { passive: true })
+        window.addEventListener('blur', onLeave)
+        return () => {
+          disposed = true
+          if (raf !== null && typeof cancelAnimationFrame === 'function') {
+            try { cancelAnimationFrame(raf) } catch { /* 忽略 */ }
+          }
+          window.removeEventListener('pointermove', onMove)
+          window.removeEventListener('pointerleave', onLeave)
+          window.removeEventListener('blur', onLeave)
+          try {
+            el.style.setProperty('--fm-bubble-dodge-x', '0px')
+            el.style.setProperty('--fm-bubble-dodge-y', '0px')
+          } catch { /* 忽略 */ }
+        }
+      }, [bubble?.id, bubbleDodgeEnabled])
 
       const armBubbleTimer = (fn, ms) => {
         if (typeof setTimeout !== 'function') return null
@@ -661,8 +1353,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         try {
           face = BbotFaceLib.createFace(host, {
             expression: infoRef.current.expression,
-            pupils: faceDetail,
-            mouth: faceDetail,
+            pupils: pupilsOn,
+            mouth: mouthOn,
             track: follow,
             blink: animate,
             idle: animate,
@@ -671,16 +1363,34 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           return undefined
         }
         faceRef.current = face
+        botFaceApplyMorph(host, infoRef.current.expression, morphRef.current)
         return () => {
+          botFaceDestroyPupils(face)
           faceRef.current = null
           try { face.destroy() } catch { /* 宿主销毁阶段忽略 */ }
         }
-      }, [follow, animate, faceDetail])
+      }, [follow, animate, pupilsOn, mouthOn])
+
+      useEffect(() => {
+        const svgEl = faceRef.current && faceRef.current.el
+        if (svgEl && svgEl.style) {
+          try { svgEl.style.shapeRendering = bubbleStyle === 'pixel' ? 'crispEdges' : '' } catch { /* 忽略 */ }
+        }
+        botFaceApplyStyleTexture(faceRef.current, bubbleStyle, inkColor)
+        botFaceApplyPupils(faceRef.current, appearance.pupil, appearance.pupilColor)
+      }, [appearance.pupil, appearance.pupilColor, appearance.color, inkColor, state, pupilsOn, mouthOn, bubbleStyle])
+
+      useEffect(() => {
+        const host = hostRef.current
+        if (host) botFaceApplyMorph(host, infoRef.current.expression, morphLevel)
+      }, [morphLevel, state])
 
       useEffect(() => () => {
         const pokeState = pokeRef.current
         if (pokeState.timer !== null) clearTimeout(pokeState.timer)
         pokeState.timer = null
+        if (reactionTimerRef.current !== null) clearTimeout(reactionTimerRef.current)
+        reactionTimerRef.current = null
         clearBubbleTimers()
       }, [])
 
@@ -711,16 +1421,21 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         const applyExpression = (name) => {
           try { face.setExpression(name) } catch { /* 表情名兼容保护 */ }
           try { face.talk(0) } catch { /* 忽略嘴型重置 */ }
+          botFaceApplyMorph(host, name, morphRef.current)
         }
         applyExpression(info.expression)
         const prev = prevStateRef.current
         prevStateRef.current = state
-        if (prev !== null && prev !== state && react && info.reaction) {
-          try { face.react(info.reaction) } catch { /* 反应名兼容保护 */ }
-        }
+        if (prev !== null && prev !== state && react && info.reaction) triggerReaction(info.reaction)
 
         let thinkStep = 0
-        const ambientDelay = () => (BOT_FACE_BUSY_STATES.has(state) ? 900 + Math.random() * 850 : 3200 + Math.random() * 2800)
+        const actScale = BOT_FACE_ACT_SCALE[faceAct] || 1
+        const actCalm = faceAct === 'calm'
+        const actPlayful = faceAct === 'playful'
+        const reactionPool = BOT_FACE_MICRO_REACTIONS_BY_ACT[faceAct] || BOT_FACE_MICRO_REACTIONS
+        const idleThoughtPool = Array.isArray(BOT_FACE_MOOD_THOUGHTS[bubbleMood]) ? BOT_FACE_MOOD_THOUGHTS[bubbleMood] : BOT_FACE_IDLE_THOUGHTS
+        const busyThoughtPool = Array.isArray(BOT_FACE_BUSY_THOUGHTS[state]) ? BOT_FACE_BUSY_THOUGHTS[state] : ['thinking', 'focus', 'curious', 'smug']
+        const ambientDelay = () => (BOT_FACE_BUSY_STATES.has(state) ? 900 + Math.random() * 850 : 3200 + Math.random() * 2800) * actScale
         const ambientTick = () => {
           ambientTimer = null
           if (disposed) return
@@ -729,34 +1444,44 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             return
           }
           if (BOT_FACE_BUSY_STATES.has(state)) {
-            // 忙碌时不是干等：目光在内容区域来回扫、偶尔小嘴微动，像在边看边想。
+            // 忙碌时不是干等：目光在内容区域来回扫、偶尔小嘴微动或换个小表情，像在边看边想。
             thinkStep += 1
             const gaze = BOT_FACE_GAZES[thinkStep % BOT_FACE_GAZES.length]
             try { face.look(gaze[0] * 0.62, gaze[1] * 0.5 + 0.12, 1100) } catch { /* 忽略 */ }
-            if (Math.random() < (state === 'writing' ? 0.4 : 0.32)) {
+            if (Math.random() < (state === 'writing' ? 0.4 : 0.32) * (actCalm ? 0.65 : actPlayful ? 1.25 : 1)) {
               try { face.talk(0.14 + Math.random() * 0.2, { wide: 0.18, round: 0.55 }) } catch { /* 忽略 */ }
               later(() => { if (!disposed && !sleeping) { try { face.talk(0) } catch { /* 忽略 */ } } }, 220 + Math.random() * 140)
             }
+            if (Math.random() < (actCalm ? 0.18 : actPlayful ? 0.52 : 0.32)) {
+              const thought = busyThoughtPool[Math.floor(Math.random() * busyThoughtPool.length)]
+              if (thought && thought !== info.expression) {
+                applyExpression(thought)
+                later(() => { if (!disposed && !sleeping) applyExpression(info.expression) }, 620 + Math.random() * 520)
+              }
+            }
           } else if (BOT_FACE_IDLE_STATES.has(state)) {
             const roll = Math.random()
-            if (roll < 0.56) {
+            const lookAt = actCalm ? 0.72 : actPlayful ? 0.42 : 0.56
+            const microAt = actCalm ? 0.87 : actPlayful ? 0.7 : 0.8
+            const expressionAt = actCalm ? 0.96 : actPlayful ? 0.985 : 0.95
+            if (roll < lookAt) {
               const gaze = BOT_FACE_GAZES[Math.floor(Math.random() * BOT_FACE_GAZES.length)]
               try { face.look(gaze[0], gaze[1], 900 + Math.random() * 500) } catch { /* 忽略 */ }
-            } else if (roll < 0.8 && react) {
-              const reaction = BOT_FACE_MICRO_REACTIONS[Math.floor(Math.random() * BOT_FACE_MICRO_REACTIONS.length)]
-              try { face.react(reaction) } catch { /* 忽略 */ }
-            } else if (roll < 0.95) {
-              const mood = BOT_FACE_THOUGHTS[Math.floor(Math.random() * BOT_FACE_THOUGHTS.length)]
-              if (mood !== info.expression) {
+            } else if (roll < microAt && react) {
+              const reaction = reactionPool[Math.floor(Math.random() * reactionPool.length)]
+              triggerReaction(reaction)
+            } else if (roll < expressionAt) {
+              const mood = idleThoughtPool[Math.floor(Math.random() * idleThoughtPool.length)]
+              if (mood && mood !== info.expression) {
                 applyExpression(mood)
-                later(() => { if (!disposed && !sleeping) applyExpression(info.expression) }, 850 + Math.random() * 450)
+                later(() => { if (!disposed && !sleeping) applyExpression(info.expression) }, 820 + Math.random() * 620)
               }
             }
           }
           ambientTimer = later(ambientTick, ambientDelay())
         }
         if (smart && (BOT_FACE_BUSY_STATES.has(state) || BOT_FACE_IDLE_STATES.has(state))) {
-          ambientTimer = later(ambientTick, BOT_FACE_BUSY_STATES.has(state) ? 850 + Math.random() * 500 : 3200 + Math.random() * 2600)
+          ambientTimer = later(ambientTick, (BOT_FACE_BUSY_STATES.has(state) ? 850 + Math.random() * 500 : 3200 + Math.random() * 2600) * actScale)
         }
 
         const onTyping = (rect) => {
@@ -790,9 +1515,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
                 face.look(dx, dy, 700)
               }
             } catch { /* 忽略 */ }
-            if (react) {
-              try { face.react('boing') } catch { /* 忽略 */ }
-            }
+            if (react) triggerReaction('boing')
           }
           arm()
         }
@@ -827,7 +1550,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           try { face.talk(0) } catch { /* 忽略 */ }
           sleepingRef.current = false
         }
-      }, [state, react, nap, animate, follow, smart, faceDetail])
+      }, [state, react, nap, animate, follow, smart, pupilsOn, mouthOn, bubbleMood, faceAct])
 
       // 状态变化时立刻说对应短句；首次挂载给一句问候/状态反应，静默性格不主动开口。
       useEffect(() => {
@@ -848,7 +1571,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         const speak = () => {
           if (!bubbleConfigRef.current.enabled) return
           if (state !== 'idle') {
-            const line = botFaceBubblePick(stateLines || moodLines)
+            const line = botFaceStyleLine(config.style, config.lang, state) || botFaceBubblePick(stateLines || moodLines)
             if (line === '') return
             showBubbleRef.current(line, {
               tone: botFaceBubbleTone(state),
@@ -858,8 +1581,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             return
           }
           if (config.mood === 'silent') return
-          const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang)
-          const line = ai || botFaceBubblePick(moodLines)
+          const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang, config.style)
+          const line = ai || botFaceStyleLine(config.style, config.lang, 'idle') || botFaceBubblePick(moodLines)
           if (line === '') return
           showBubbleRef.current(line, { tone: ai ? 'ai' : 'soft', duration: 3600, source: ai ? 'ai' : 'preset' })
         }
@@ -867,24 +1590,25 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         else if (prev !== state && state !== 'idle') timer = armBubbleTimer(speak, 60)
         else if (moodChanged && state === 'idle' && bubbleMood !== 'silent') timer = armBubbleTimer(speak, 220)
         return () => { if (timer !== null) clearTimeout(timer) }
-      }, [state, bubbleEnabled, bubbleMood, bubbleModelPref, bubbleLang, smart])
+      }, [state, bubbleEnabled, bubbleMood, bubbleModelPref, bubbleLang, bubbleStyle, smart])
 
-      // 空闲时偶尔主动冒泡：按性格控制频率；有 DSH 模型时后台预取一句，失败自动退回预设语料。
+      // 空闲时偶尔主动冒泡：按性格与频率控制；有 DSH 模型时后台预取一句，失败自动退回预设语料。
       useEffect(() => {
-        if (!bubbleEnabled || !smart || !animate || bubbleMood === 'silent' || !BOT_FACE_IDLE_STATES.has(state)) return undefined
+        if (!bubbleEnabled || !bubbleAutoEnabled || !smart || !animate || bubbleMood === 'silent' || !BOT_FACE_IDLE_STATES.has(state)) return undefined
         if (typeof window === 'undefined' || typeof setTimeout !== 'function') return undefined
         let cancelled = false
         let timer = null
         let ticks = 0
         const host = hostRef.current
         const delayRange = BOT_FACE_BUBBLE_TEMPO[bubbleMood] || BOT_FACE_BUBBLE_TEMPO.lively
+        const tempoScale = BOT_FACE_BUBBLE_TEMPO_SCALE[bubbleTempo] || 1
         const schedule = (ms) => { timer = armBubbleTimer(tick, ms) }
         const prefetch = () => {
           const config = bubbleConfigRef.current
           if (!botFaceBubbleModelActive(config.model)) return
           const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
           const avoid = [...(copy.mood[config.mood] || []), botFaceBubbleLastLine].filter(Boolean).slice(0, 6)
-          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid)
+          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid, config.style)
         }
         const tick = () => {
           timer = null
@@ -904,20 +1628,20 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           if (botFaceBubbleClaim(false)) {
             const config = bubbleConfigRef.current
             const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
-            const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang)
-            const line = ai || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively)
+            const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang, config.style)
+            const line = ai || botFaceStyleLine(config.style, config.lang, 'idle') || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively)
             if (line !== '') showBubbleRef.current(line, { tone: ai ? 'ai' : 'soft', duration: 3600, source: ai ? 'ai' : 'preset' })
           }
           if (ticks % 2 === 1) prefetch()
-          schedule(delayRange[0] + Math.random() * Math.max(1, delayRange[1] - delayRange[0]))
+          schedule((delayRange[0] + Math.random() * Math.max(1, delayRange[1] - delayRange[0])) * tempoScale)
         }
-        const firstDelay = (variant === 'header' || variant === 'header-bar' ? 9000 : 6000) + Math.random() * 4000
+        const firstDelay = ((variant === 'header' || variant === 'header-bar' ? 9000 : 6000) + Math.random() * 4000) * tempoScale
         schedule(firstDelay)
         return () => {
           cancelled = true
           if (timer !== null) clearTimeout(timer)
         }
-      }, [state, bubbleEnabled, bubbleMood, bubbleModelPref, bubbleLang, animate, smart, variant])
+      }, [state, bubbleEnabled, bubbleAutoEnabled, bubbleMood, bubbleModelPref, bubbleLang, bubbleStyle, animate, smart, variant, bubbleTempo])
 
       const onPoke = (event) => {
         const face = faceRef.current
@@ -947,7 +1671,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             // 连续戳三次：晕一下，过会儿自己恢复当前状态的表情。
             pokeState.times = []
             try { face.setExpression('dizzy') } catch { /* 忽略 */ }
-            try { face.react('jitter') } catch { /* 忽略 */ }
+            botFaceApplyMorph(host, 'dizzy', morphRef.current)
+            triggerReaction('jitter')
             try { face.talk(0) } catch { /* 忽略 */ }
             if (typeof setTimeout === 'function') {
               pokeState.timer = setTimeout(() => {
@@ -955,6 +1680,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
                 const current = faceRef.current
                 if (current && !sleepingRef.current) {
                   try { current.setExpression(infoRef.current.expression) } catch { /* 忽略 */ }
+                  botFaceApplyMorph(hostRef.current, infoRef.current.expression, morphRef.current)
                   try { current.talk(0) } catch { /* 忽略 */ }
                 }
               }, 1100)
@@ -962,7 +1688,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             }
           } else {
             const reaction = pokeState.times.length === 1 ? 'boing' : 'wink'
-            try { face.react(reaction) } catch { /* 忽略 */ }
+            triggerReaction(reaction)
           }
           if (hasDir && botFaceCanAnimate(host)) {
             try { face.look(dx, 0, 520) } catch { /* 忽略 */ }
@@ -971,10 +1697,11 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             const config = bubbleConfigRef.current
             const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
             const lines = copy.poke
+            const stylePoke = botFaceStyleLine(config.style, config.lang, 'poke')
             if (pokeCount >= 3) {
-              showBubbleRef.current(botFaceBubblePick(lines.slice(2, 4)), { tone: 'cute', duration: 3000, source: 'poke' })
+              showBubbleRef.current(stylePoke || botFaceBubblePick(lines.slice(2, 4)), { tone: 'cute', duration: 3000, source: 'poke' })
             } else if (config.mood !== 'silent') {
-              showBubbleRef.current(botFaceBubblePick(lines), { tone: 'cute', duration: 3000, source: 'poke' })
+              showBubbleRef.current(stylePoke || botFaceBubblePick(lines), { tone: 'cute', duration: 3000, source: 'poke' })
             }
           }
         }
@@ -988,7 +1715,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         width: size,
         height: size,
         '--face-skin': stateSkin,
-        '--face-ink': '#ffffff',
+        '--face-ink': inkColor,
         '--face-ring': 'transparent',
       }
       if (customColor) style['--fm-face-color'] = customColor
@@ -1001,11 +1728,11 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         const pool = state !== 'idle' && Array.isArray(copy.state[state])
           ? copy.state[state]
           : (copy.mood[config.mood] || copy.poke)
-        const local = botFaceBubblePick(pool.length > 0 ? pool : copy.poke)
+        const local = botFaceStyleLine(config.style, config.lang, state !== 'idle' ? state : 'idle') || botFaceBubblePick(pool.length > 0 ? pool : copy.poke)
         const id = showBubbleRef.current(local, { tone: 'cute', duration: 3800, source: 'click' })
         if (config.mood !== 'silent' && botFaceBubbleModelActive(config.model) && id !== 0) {
           const avoid = [...pool, local].filter(Boolean).slice(0, 6)
-          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid).then((ai) => {
+          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid, config.style).then((ai) => {
             if (ai && bubbleConfigRef.current.enabled && bubbleIdRef.current === id) {
               showBubbleRef.current(ai, { tone: 'ai', duration: 4200, source: 'ai' })
             }
@@ -1022,6 +1749,13 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         'data-state': state,
         'data-variant': variant,
         'data-botcolor': appearance.color,
+        'data-bot-detail': detailMode,
+        'data-bot-ink': appearance.ink,
+        'data-bot-pupil': appearance.pupil,
+        'data-bot-pupil-color': appearance.pupilColor,
+        'data-bot-morph': morphLevel,
+        'data-bubble-style': bubbleStyle,
+        'data-face-act': faceAct,
         'data-bot-anim': animate ? 'on' : 'off',
         'data-bot-smart': smart ? 'on' : 'off',
         'data-react': react ? 'on' : 'off',
@@ -1038,18 +1772,32 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
 
       // 关闭气泡时也保留统一的 wrapper 结构，避免内部小脸宿主被销毁重建。
       const portalPos = bubblePortal ? (bubblePos || readBubblePos()) : null
+      const bubblePosAttr = bubblePortal
+        ? (portalPos?.side || 'left')
+        : (bubblePosPref === 'auto' ? ((variant === 'header' || variant === 'header-bar') ? 'bottom' : 'top') : bubblePosPref)
+      const portalTranslate = (() => {
+        if (!portalPos) return '0px 0px'
+        const parts = String(portalPos.translate || '0px 0px').trim().split(/\s+/)
+        const tx = parts[0] || '0px'
+        const ty = parts[1] || '0px'
+        return `calc(${tx} + var(--fm-bubble-dodge-x, 0px)) calc(${ty} + var(--fm-bubble-dodge-y, 0px))`
+      })()
       const bubbleNode = bubbleEnabled && bubble
         ? h('span', {
           key: `bubble-${bubble.id}`,
-          className: `fm-bot-bubble${bubblePortal ? ' fm-bot-bubble-portal' : ''}${bubble.exiting ? ' is-out' : ''}`,
+          ref: bubbleElRef,
+          className: `fm-bot-bubble fm-bot-bubble-${bubbleStyle}${bubblePortal ? ' fm-bot-bubble-portal' : ''}${bubble.exiting ? ' is-out' : ''}`,
           'data-bot-bubble': '1',
+          'data-bubble-style': bubbleStyle,
+          'data-bubble-pos': bubblePosAttr,
+          'data-bubble-size': bubbleSize,
           'data-tone': bubble.tone,
           'data-mood': bubble.mood,
           'data-source': bubble.source,
           role: 'status',
           'aria-live': 'polite',
           style: bubblePortal && portalPos
-            ? { position: 'fixed', left: `${portalPos.left}px`, top: `${portalPos.top}px`, translate: '-100% -50%' }
+            ? { position: 'fixed', left: `${portalPos.left}px`, top: `${portalPos.top}px`, translate: portalTranslate }
             : undefined,
           onClick: onBubbleClick,
           onPointerEnter: holdBubble,
@@ -1061,7 +1809,14 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         className: `fm-bot-wrap${bubbleEnabled ? '' : ' is-bubble-off'}`,
         'data-bot-variant': variant,
         'data-bubble-on': bubbleEnabled ? 'on' : 'off',
+        'data-bubble-auto': bubbleAutoEnabled ? 'on' : 'off',
+        'data-bubble-dodge': bubbleDodgeEnabled ? 'on' : 'off',
         'data-bubble-mood': bubbleMood,
+        'data-bubble-style': bubbleStyle,
+        'data-bubble-pos': bubblePosPref,
+        'data-bubble-size': bubbleSize,
+        'data-bubble-tempo': bubbleTempo,
+        'data-face-act': faceAct,
       }, hostNode, bubblePortal
         ? (bubbleNode && portalPos ? h(bubblePortal, null, bubbleNode) : null)
         : bubbleNode)
@@ -1568,6 +2323,60 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botColorLime': '青柠',
       'settings.botColorPlum': '梅紫',
       'settings.botColorCustom': '自定义',
+      'settings.botColorFun': '奇葩配色',
+      'settings.botColorFunHint': '挑一组不太正经的颜色，选中后会覆盖上方配色。',
+      'settings.botColorFunNone': '不使用（保留上方配色）',
+      'settings.botColorFunLime': '荧光酸橙',
+      'settings.botColorFunUltraviolet': '电子紫',
+      'settings.botColorFunHotPink': '猛男粉',
+      'settings.botColorFunCyber': '赛博青',
+      'settings.botColorFunLava': '岩浆橙',
+      'settings.botColorFunToxic': '毒液绿',
+      'settings.botColorFunBanana': '香蕉黄',
+      'settings.botColorFunMint': '薄荷冰',
+      'settings.botColorFunCrimson': '警报红',
+      'settings.botColorFunMidnight': '午夜蓝',
+      'settings.botColorFunGalaxy': '极光粉',
+      'settings.botInk': '五官颜色',
+      'settings.botInkHint': '决定眼睛和嘴巴的颜色；自动会根据脸色深浅选对比色。',
+      'settings.botInkAuto': '自动对比',
+      'settings.botInkWhite': '纯白',
+      'settings.botInkInk': '墨黑',
+      'settings.botInkCream': '奶油',
+      'settings.botDetailMode': '细节内容',
+      'settings.botDetailModeHint': '分别开关瞳孔与嘴型，也可以只留眼睛或只留嘴；需要先打开「细节表情」。',
+      'settings.botDetailModeFull': '瞳孔 + 嘴型',
+      'settings.botDetailModeEyes': '只要瞳孔',
+      'settings.botDetailModeMouth': '只要嘴型（无瞳孔）',
+      'settings.botDetailModeNone': '都不要（极简双眼）',
+      'settings.botMorph': '表情形变',
+      'settings.botMorphHint': '切换表情时像软团一样挤压拉伸；关闭则保持正圆。',
+      'settings.botMorphOff': '关闭',
+      'settings.botMorphSoft': '柔和',
+      'settings.botMorphLively': '活泼',
+      'settings.botSectionAppearance': '外观与表情',
+      'settings.botSectionAppearanceHint': '配色、五官、瞳孔形状与表情活跃度',
+      'settings.botSectionBehavior': '行为与位置',
+      'settings.botSectionBehaviorHint': '待机动画、点击互动与出现位置',
+      'settings.botSectionBubble': '聊天气泡',
+      'settings.botSectionBubbleHint': '位置、大小、频率、性格、躲避鼠标与语料来源（整体样式在外观与表情中设置）',
+      'settings.botFaceAct': '表情活跃度',
+      'settings.botFaceActHint': '控制待机时的小表情、小动作和转眼神情；戏精最常换表情，安静更克制。',
+      'settings.botFaceActCalm': '安静克制',
+      'settings.botFaceActStandard': '自然',
+      'settings.botFaceActPlayful': '戏精',
+      'settings.botPupil': '瞳孔形状',
+      'settings.botPupilHint': '改眼睛里的小圆点：圆点、星星眼、爱心眼、闪光、十字星或猫瞳；会跟着目光一起移动。',
+      'settings.botPupilDot': '圆点',
+      'settings.botPupilStar': '星星眼',
+      'settings.botPupilHeart': '爱心眼',
+      'settings.botPupilSparkle': '闪光',
+      'settings.botPupilCross': '十字星',
+      'settings.botPupilCat': '猫瞳',
+      'settings.botPupilColor': '瞳孔配色',
+      'settings.botPupilColorHint': '只影响星星眼和爱心眼：跟随小脸会取当前小脸颜色做同色系渐变；金粉糖果保留金色星星和粉红爱心。',
+      'settings.botPupilColorFollow': '跟随小脸',
+      'settings.botPupilColorCandy': '金粉糖果',
       'settings.botFinish': '质感',
       'settings.botFinishHint': '柔和保留一点高光；纯平去掉反光，更接近哑光色块。',
       'settings.botFinishSoft': '柔和',
@@ -1586,7 +2395,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botAnimate': '待机动画',
       'settings.botAnimateHint': '自动眨眼、待机小动作和目光游移；关闭后小脸保持静止。',
       'settings.botDetail': '细节表情',
-      'settings.botDetailHint': '显示瞳孔和嘴型，会跟着状态和说话动起来；关闭后只保留简洁的双眼。',
+      'settings.botDetailHint': '默认关闭，只保留简洁的双眼；打开后会显示瞳孔和嘴型，跟着状态和说话动起来。',
       'settings.botPoke': '点击互动',
       'settings.botPokeHint': '点一下会弹一下并看向点击方向。',
       'settings.botNap': '闲时打盹',
@@ -1601,12 +2410,49 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBubbleHint': '在小脸旁弹出跟随气泡：状态变化时说短句，空闲时按性格偶尔主动搭话。',
       'settings.botBubbleOn': '已开启，小脸会说话',
       'settings.botBubbleOff': '已关闭，只保留表情',
+      'settings.botBubbleAuto': '自动冒泡',
+      'settings.botBubbleAutoHint': '空闲时主动搭话；关闭后仍会在状态变化、点击和戳一戳时开口。',
+      'settings.botBubbleAutoOn': '空闲时会主动冒泡',
+      'settings.botBubbleAutoOff': '只回应状态与互动',
+      'settings.botBubbleDodge': '躲避鼠标',
+      'settings.botBubbleDodgeHint': '鼠标靠近时气泡会轻轻往旁边躲一下，离开后回弹；关闭后保持静止。',
+      'settings.botBubbleDodgeOn': '鼠标靠近轻轻躲开',
+      'settings.botBubbleDodgeOff': '鼠标靠近保持静止',
+      'settings.botBubbleStyle': '整体样式',
+      'settings.botBubbleStyleHint': '同时改变气泡外观、小脸样式和说话腔调：经典、极简胶囊、毛玻璃、终端代码、像素。',
+      'settings.botBubbleStyleClassic': '经典气泡',
+      'settings.botBubbleStyleMinimal': '极简胶囊',
+      'settings.botBubbleStyleGlass': '毛玻璃',
+      'settings.botBubbleStyleTerminal': '终端代码',
+      'settings.botBubbleStylePixel': '像素',
+      'settings.botBubblePos': '气泡位置',
+      'settings.botBubblePosHint': '相对小脸的方向；空间不足时自动换到能放下的一侧。',
+      'settings.botBubblePosAuto': '自动（选空位）',
+      'settings.botBubblePosLeft': '左侧',
+      'settings.botBubblePosRight': '右侧',
+      'settings.botBubblePosTop': '上方',
+      'settings.botBubblePosBottom': '下方',
+      'settings.botBubbleSize': '气泡大小',
+      'settings.botBubbleSizeHint': '调整字号、内边距和最大宽度。',
+      'settings.botBubbleSizeCompact': '紧凑',
+      'settings.botBubbleSizeNormal': '标准',
+      'settings.botBubbleSizeRoomy': '宽松',
+      'settings.botBubbleTempo': '冒泡频率',
+      'settings.botBubbleTempoHint': '调节空闲主动冒泡的快慢；状态反应和点击不受影响。',
+      'settings.botBubbleTempoChatty': '话痨',
+      'settings.botBubbleTempoNormal': '标准',
+      'settings.botBubbleTempoQuiet': '安静',
       'settings.botBubbleMood': '气泡性格',
-      'settings.botBubbleMoodHint': '决定它平时主动说话的语气与频率；沉默只在状态变化时冒极短的一句。',
+      'settings.botBubbleMoodHint': '决定语气、语料，以及小脸待机时的表情倾向；沉默只在状态变化时冒极短的一句。',
       'settings.botMoodWarm': '热情',
       'settings.botMoodGentle': '温柔',
       'settings.botMoodLively': '活泼',
-      'settings.botMoodCool': '冷淡',
+      'settings.botMoodCool': '冷静',
+      'settings.botMoodTsundere': '傲娇',
+      'settings.botMoodShy': '害羞',
+      'settings.botMoodSassy': '毒舌',
+      'settings.botMoodChuuni': '中二',
+      'settings.botMoodZen': '佛系',
       'settings.botMoodAloof': '高冷',
       'settings.botMoodSilent': '沉默',
       'settings.botBubbleModel': '短句模型',
@@ -2421,6 +3267,60 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botColorLime': 'Lime',
       'settings.botColorPlum': 'Plum',
       'settings.botColorCustom': 'Custom',
+      'settings.botColorFun': 'Wild colors',
+      'settings.botColorFunHint': 'Pick a less serious color; it overrides the palette above.',
+      'settings.botColorFunNone': 'None (keep palette above)',
+      'settings.botColorFunLime': 'Acid lime',
+      'settings.botColorFunUltraviolet': 'Ultraviolet',
+      'settings.botColorFunHotPink': 'Hot pink',
+      'settings.botColorFunCyber': 'Cyber cyan',
+      'settings.botColorFunLava': 'Lava orange',
+      'settings.botColorFunToxic': 'Venom green',
+      'settings.botColorFunBanana': 'Banana yellow',
+      'settings.botColorFunMint': 'Ice mint',
+      'settings.botColorFunCrimson': 'Alert red',
+      'settings.botColorFunMidnight': 'Midnight blue',
+      'settings.botColorFunGalaxy': 'Galaxy pink',
+      'settings.botInk': 'Feature color',
+      'settings.botInkHint': 'Color of eyes and mouth; Auto picks a contrasting tone based on the face.',
+      'settings.botInkAuto': 'Auto contrast',
+      'settings.botInkWhite': 'White',
+      'settings.botInkInk': 'Ink black',
+      'settings.botInkCream': 'Cream',
+      'settings.botDetailMode': 'Detail parts',
+      'settings.botDetailModeHint': 'Toggle pupils and mouth separately, or keep only eyes / only mouth; turn on Detailed expressions first.',
+      'settings.botDetailModeFull': 'Pupils + mouth',
+      'settings.botDetailModeEyes': 'Pupils only',
+      'settings.botDetailModeMouth': 'Mouth only (no pupils)',
+      'settings.botDetailModeNone': 'None (minimal eyes)',
+      'settings.botMorph': 'Expression morph',
+      'settings.botMorphHint': 'Squash and stretch like a soft blob on expression changes; Off keeps it a neat circle.',
+      'settings.botMorphOff': 'Off',
+      'settings.botMorphSoft': 'Soft',
+      'settings.botMorphLively': 'Lively',
+      'settings.botSectionAppearance': 'Look & expressions',
+      'settings.botSectionAppearanceHint': 'Colors, features, pupil shape and expression liveliness',
+      'settings.botSectionBehavior': 'Behavior & placement',
+      'settings.botSectionBehaviorHint': 'Idle animation, click reactions and places it appears',
+      'settings.botSectionBubble': 'Chat bubble',
+      'settings.botSectionBubbleHint': 'Position, size, pace, personality, mouse dodge and phrase source (overall style lives under Appearance & Expressions)',
+      'settings.botFaceAct': 'Expression liveliness',
+      'settings.botFaceActHint': 'Controls idle micro-expressions, gestures and glances; Playful changes face most often, Calm stays subtle.',
+      'settings.botFaceActCalm': 'Calm',
+      'settings.botFaceActStandard': 'Natural',
+      'settings.botFaceActPlayful': 'Playful',
+      'settings.botPupil': 'Pupil style',
+      'settings.botPupilHint': 'Changes the little dot inside the eyes: Dot, Star, Heart, Sparkle, Cross or Cat; it follows the gaze.',
+      'settings.botPupilDot': 'Dot',
+      'settings.botPupilStar': 'Star eyes',
+      'settings.botPupilHeart': 'Heart eyes',
+      'settings.botPupilSparkle': 'Sparkle',
+      'settings.botPupilCross': 'Cross',
+      'settings.botPupilCat': 'Cat pupil',
+      'settings.botPupilColor': 'Pupil colors',
+      'settings.botPupilColorHint': 'Only affects Star and Heart eyes: Follow face tints them with the current face color; Candy keeps gold stars and pink hearts.',
+      'settings.botPupilColorFollow': 'Follow face',
+      'settings.botPupilColorCandy': 'Candy (gold / pink)',
       'settings.botFinish': 'Finish',
       'settings.botFinishHint': 'Soft keeps a small highlight; Flat removes the gloss for a matte color block.',
       'settings.botFinishSoft': 'Soft',
@@ -2439,7 +3339,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botAnimate': 'Idle animation',
       'settings.botAnimateHint': 'Automatic blinking, idle motions and wandering gaze; off keeps the face still.',
       'settings.botDetail': 'Detailed expressions',
-      'settings.botDetailHint': 'Shows pupils and a mouth that react to state and speech; off keeps the minimal two eyes.',
+      'settings.botDetailHint': 'Off by default to keep the minimal two eyes; when on, shows pupils and a mouth that react to state and speech.',
       'settings.botPoke': 'Click reaction',
       'settings.botPokeHint': 'Click to make it bounce and glance toward the click.',
       'settings.botNap': 'Doze when idle',
@@ -2454,12 +3354,49 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBubbleHint': 'Pops a bubble beside the face: short status lines plus occasional chatter based on its mood.',
       'settings.botBubbleOn': 'On — the face talks',
       'settings.botBubbleOff': 'Off — expressions only',
+      'settings.botBubbleAuto': 'Auto chatter',
+      'settings.botBubbleAutoHint': 'Speaks up while idle; when off it still talks on state changes, clicks and pokes.',
+      'settings.botBubbleAutoOn': 'Chats when idle',
+      'settings.botBubbleAutoOff': 'Reacts only to states and interactions',
+      'settings.botBubbleDodge': 'Dodge cursor',
+      'settings.botBubbleDodgeHint': 'The bubble nudges slightly away when the cursor gets close and settles back; turn off to keep it still.',
+      'settings.botBubbleDodgeOn': 'Nudges away subtly from the cursor',
+      'settings.botBubbleDodgeOff': 'Stays still near the cursor',
+      'settings.botBubbleStyle': 'Overall style',
+      'settings.botBubbleStyleHint': 'Changes the bubble look, face look and voice together: Classic, Capsule, Frosted glass, Terminal and Pixel.',
+      'settings.botBubbleStyleClassic': 'Classic',
+      'settings.botBubbleStyleMinimal': 'Capsule',
+      'settings.botBubbleStyleGlass': 'Frosted glass',
+      'settings.botBubbleStyleTerminal': 'Terminal',
+      'settings.botBubbleStylePixel': 'Pixel',
+      'settings.botBubblePos': 'Bubble position',
+      'settings.botBubblePosHint': 'Direction around the face; flips to a side that fits when space is tight.',
+      'settings.botBubblePosAuto': 'Auto (pick open side)',
+      'settings.botBubblePosLeft': 'Left',
+      'settings.botBubblePosRight': 'Right',
+      'settings.botBubblePosTop': 'Above',
+      'settings.botBubblePosBottom': 'Below',
+      'settings.botBubbleSize': 'Bubble size',
+      'settings.botBubbleSizeHint': 'Adjusts font size, padding and maximum width.',
+      'settings.botBubbleSizeCompact': 'Compact',
+      'settings.botBubbleSizeNormal': 'Normal',
+      'settings.botBubbleSizeRoomy': 'Roomy',
+      'settings.botBubbleTempo': 'Chatter pace',
+      'settings.botBubbleTempoHint': 'How often it starts a bubble while idle; state reactions and clicks are unaffected.',
+      'settings.botBubbleTempoChatty': 'Chatty',
+      'settings.botBubbleTempoNormal': 'Normal',
+      'settings.botBubbleTempoQuiet': 'Quiet',
       'settings.botBubbleMood': 'Bubble personality',
-      'settings.botBubbleMoodHint': 'Controls the tone and frequency of chatter; Silent only says a very short line on state changes.',
+      'settings.botBubbleMoodHint': 'Sets tone, phrases and idle expression bias; Silent only says a very short line on state changes.',
       'settings.botMoodWarm': 'Warm',
       'settings.botMoodGentle': 'Gentle',
       'settings.botMoodLively': 'Lively',
-      'settings.botMoodCool': 'Cool',
+      'settings.botMoodCool': 'Calm',
+      'settings.botMoodTsundere': 'Tsundere',
+      'settings.botMoodShy': 'Shy',
+      'settings.botMoodSassy': 'Sassy',
+      'settings.botMoodChuuni': 'Chuunibyou',
+      'settings.botMoodZen': 'Zen',
       'settings.botMoodAloof': 'Aloof',
       'settings.botMoodSilent': 'Silent',
       'settings.botBubbleModel': 'Line model',
@@ -4141,7 +5078,21 @@ function translateWith(dict, key, params) {
 /* === 动态小脸（02-bot-face.js）：内置小脸模块统一渲染全部位置 === */
 .fm-bot-face{display:block;flex:none;overflow:visible;color:var(--fm-face-color,var(--fm-accent))}
 .fm-bot-face.fm-face-host{line-height:0}
-.fm-face-host .bwface{display:block;width:100%;height:100%;overflow:visible}
+.fm-face-host .bwface{display:block;width:100%;height:100%;overflow:visible;transform-origin:50% 56%;transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1)) rotate(var(--fm-bot-rot,0deg));transition:transform .62s cubic-bezier(.34,1.56,.64,1)}
+.fm-bot-face[data-bot-morph="off"] .bwface{transform:none!important;transition:none!important}
+.fm-bot-face[data-bot-react] .bwface{animation:fm-bot-react-squish .82s cubic-bezier(.34,1.56,.64,1)}
+.fm-bot-face[data-bot-react="shake"] .bwface{animation:fm-bot-react-shake .62s ease}
+.fm-bot-face[data-bot-react="jitter"] .bwface{animation:fm-bot-react-jitter .5s linear}
+.fm-bot-face[data-bot-react="pop"] .bwface{animation:fm-bot-react-pop .56s cubic-bezier(.34,1.56,.64,1)}
+.fm-bot-face[data-bot-react="wink"] .bwface{animation:fm-bot-react-wink .66s cubic-bezier(.34,1.56,.64,1)}
+.fm-bot-face[data-bot-react="nod"] .bwface{animation:fm-bot-react-nod .72s ease}
+@keyframes fm-bot-react-squish{0%{transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1)) rotate(var(--fm-bot-rot,0deg))}24%{transform:scaleX(calc(var(--fm-bot-sx,1) * 1.12)) scaleY(calc(var(--fm-bot-sy,1) * .84)) rotate(var(--fm-bot-rot,0deg))}48%{transform:scaleX(calc(var(--fm-bot-sx,1) * .93)) scaleY(calc(var(--fm-bot-sy,1) * 1.1)) rotate(calc(var(--fm-bot-rot,0deg) - 3deg))}72%{transform:scaleX(calc(var(--fm-bot-sx,1) * 1.03)) scaleY(calc(var(--fm-bot-sy,1) * .97)) rotate(calc(var(--fm-bot-rot,0deg) + 1.5deg))}100%{transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1)) rotate(var(--fm-bot-rot,0deg))}}
+@keyframes fm-bot-react-pop{0%{transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1))}38%{transform:scaleX(calc(var(--fm-bot-sx,1) * .86)) scaleY(calc(var(--fm-bot-sy,1) * 1.2)) rotate(-4deg)}68%{transform:scaleX(calc(var(--fm-bot-sx,1) * 1.08)) scaleY(calc(var(--fm-bot-sy,1) * .92)) rotate(3deg)}100%{transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1)) rotate(var(--fm-bot-rot,0deg))}}
+@keyframes fm-bot-react-wink{0%,100%{transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1)) rotate(var(--fm-bot-rot,0deg))}34%{transform:scaleX(calc(var(--fm-bot-sx,1) * 1.1)) scaleY(calc(var(--fm-bot-sy,1) * .9)) rotate(calc(var(--fm-bot-rot,0deg) + 6deg))}62%{transform:scaleX(calc(var(--fm-bot-sx,1) * .96)) scaleY(calc(var(--fm-bot-sy,1) * 1.05)) rotate(calc(var(--fm-bot-rot,0deg) - 3deg))}}
+@keyframes fm-bot-react-nod{0%,100%{transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1)) rotate(var(--fm-bot-rot,0deg))}30%{transform:scaleX(calc(var(--fm-bot-sx,1) * 1.04)) scaleY(calc(var(--fm-bot-sy,1) * .9)) rotate(calc(var(--fm-bot-rot,0deg) - 4deg))}62%{transform:scaleX(calc(var(--fm-bot-sx,1) * .98)) scaleY(calc(var(--fm-bot-sy,1) * 1.05)) rotate(calc(var(--fm-bot-rot,0deg) + 2deg))}}
+@keyframes fm-bot-react-shake{0%,100%{transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1)) rotate(var(--fm-bot-rot,0deg))}20%{transform:translateX(-2px) rotate(calc(var(--fm-bot-rot,0deg) - 5deg)) scaleY(calc(var(--fm-bot-sy,1) * 1.04))}45%{transform:translateX(2px) rotate(calc(var(--fm-bot-rot,0deg) + 5deg))}70%{transform:translateX(-1px) rotate(calc(var(--fm-bot-rot,0deg) - 2deg))}}
+@keyframes fm-bot-react-jitter{0%,100%{transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1)) rotate(var(--fm-bot-rot,0deg))}25%{transform:translateX(-1.5px) rotate(-4deg) scaleY(calc(var(--fm-bot-sy,1) * .98))}50%{transform:translateX(1.5px) rotate(3deg)}75%{transform:translateX(-1px) rotate(-2deg)}}
+@media (prefers-reduced-motion:reduce){.fm-face-host .bwface{animation:none!important;transition:none!important;transform:none!important}}
 .fm-bot-face[data-botcolor="blue"]{--fm-face-color:#5574f2}
 .fm-bot-face[data-botcolor="violet"]{--fm-face-color:#806ef0}
 .fm-bot-face[data-botcolor="teal"]{--fm-face-color:#19a394}
@@ -4169,50 +5120,94 @@ function translateWith(dict, key, params) {
 .fm-bot-face[data-variant="hero"],.fm-bot-face[data-variant="preview"],.fm-bot-face[data-variant="empty"]{cursor:pointer}
 /* 聊天气泡：独立跟随小脸；向上（主视觉/预览）或向下（右上角按钮）弹出，带小尾巴与进出场动画 */
 .fm-bot-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0}
-.fm-bot-bubble{--fm-bubble-bg:var(--dsw-alias-bg-layer-1,#fff);--fm-bubble-border:var(--fm-accent-line,rgba(79,107,237,.38));position:absolute;z-index:40;display:inline-flex;align-items:center;justify-content:center;max-width:236px;padding:5px 11px;border-radius:12px;border:1px solid var(--fm-bubble-border);background:var(--fm-bubble-bg);color:var(--dsw-alias-label-primary,#1f2328);font-size:12px;font-weight:600;line-height:1.35;letter-spacing:.1px;white-space:nowrap;box-shadow:0 10px 24px -14px rgba(0,0,0,.42),0 2px 6px -4px rgba(0,0,0,.14);cursor:pointer;user-select:none;-webkit-user-select:none;transform-origin:18% 100%;animation:fm-bubble-in .34s var(--fm-spring-pop,cubic-bezier(.34,1.56,.64,1)) both;transition:border-color .18s ease,box-shadow .18s ease}
-.fm-bot-bubble:hover{border-color:var(--fm-accent);box-shadow:0 12px 26px -14px rgba(0,0,0,.48),0 0 0 3px var(--fm-accent-soft)}
-.fm-bot-bubble.is-out{animation:fm-bubble-out .23s ease-in both;pointer-events:none}
-.fm-bot-bubble::after{content:'';position:absolute;width:8px;height:8px;background:var(--fm-bubble-bg);border-right:1px solid var(--fm-bubble-border);border-bottom:1px solid var(--fm-bubble-border);border-radius:0 0 2px 0;transform:rotate(45deg)}
+.fm-bot-bubble{--fm-bubble-bg:var(--dsw-alias-bg-layer-1,#fff);--fm-bubble-border:var(--fm-accent-line,rgba(79,107,237,.38));--fm-bubble-ink:var(--dsw-alias-label-primary,#1f2328);--fm-bubble-tail-bg:var(--fm-bubble-bg);--fm-bubble-tail-border:var(--fm-bubble-border);--fm-bubble-border-w:1px;--fm-bubble-radius:12px;--fm-bubble-pad-y:5px;--fm-bubble-pad-x:11px;--fm-bubble-font:12px;--fm-bubble-max:236px;--fm-bubble-tail-x:23px;--fm-bubble-anim:fm-bubble-in;--fm-bubble-anim-out:fm-bubble-out;--fm-bubble-dodge-x:0px;--fm-bubble-dodge-y:0px;position:absolute;z-index:40;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;max-width:var(--fm-bubble-max);padding:var(--fm-bubble-pad-y) var(--fm-bubble-pad-x);border-radius:var(--fm-bubble-radius);border:var(--fm-bubble-border-w) solid var(--fm-bubble-border);background:var(--fm-bubble-bg);color:var(--fm-bubble-ink);font-size:var(--fm-bubble-font);font-weight:600;line-height:1.35;letter-spacing:.1px;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;transform-origin:50% 100%;animation:var(--fm-bubble-anim) .34s var(--fm-spring-pop,cubic-bezier(.34,1.56,.64,1)) both;transition:border-color .18s ease,background-color .25s ease,color .25s ease,transform .2s ease,filter .18s ease}
+.fm-bot-bubble:hover{border-color:var(--fm-accent);filter:brightness(1.04)}
+.fm-bot-bubble.is-out{animation:var(--fm-bubble-anim-out) .23s ease-in both;pointer-events:none}
+.fm-bot-bubble::after{content:'';position:absolute;width:8px;height:8px;background:var(--fm-bubble-tail-bg);border-right:var(--fm-bubble-border-w) solid var(--fm-bubble-tail-border);border-bottom:var(--fm-bubble-border-w) solid var(--fm-bubble-tail-border);border-radius:0 0 2px 0;transform:rotate(45deg);pointer-events:none}
+.fm-bot-bubble[data-bubble-pos="top"]{transform-origin:50% 100%;--fm-bubble-anim:fm-bubble-in;--fm-bubble-anim-out:fm-bubble-out}
+.fm-bot-bubble[data-bubble-pos="top"]::after{left:var(--fm-bubble-tail-x,23px);bottom:-5px;margin-left:-4px}
+.fm-bot-bubble[data-bubble-pos="bottom"]{transform-origin:50% 0;--fm-bubble-anim:fm-bubble-in-down;--fm-bubble-anim-out:fm-bubble-out-down}
+.fm-bot-bubble[data-bubble-pos="bottom"]::after{left:var(--fm-bubble-tail-x,23px);top:-5px;margin-left:-4px;border-right:0;border-bottom:0;border-left:var(--fm-bubble-border-w) solid var(--fm-bubble-tail-border);border-top:var(--fm-bubble-border-w) solid var(--fm-bubble-tail-border);border-radius:2px 0 0 0}
+.fm-bot-bubble[data-bubble-pos="left"]{transform-origin:100% 50%;--fm-bubble-anim:fm-bubble-in-side;--fm-bubble-anim-out:fm-bubble-out-side}
+.fm-bot-bubble[data-bubble-pos="left"]::after{right:-5px;top:50%;margin-top:-4px;border-right:var(--fm-bubble-border-w) solid var(--fm-bubble-tail-border);border-top:var(--fm-bubble-border-w) solid var(--fm-bubble-tail-border);border-bottom:0;border-left:0;border-radius:0 2px 0 0}
+.fm-bot-bubble[data-bubble-pos="right"]{transform-origin:0 50%;--fm-bubble-anim:fm-bubble-in-side-r;--fm-bubble-anim-out:fm-bubble-out-side-r}
+.fm-bot-bubble[data-bubble-pos="right"]::after{left:-5px;top:50%;margin-top:-4px;border-left:var(--fm-bubble-border-w) solid var(--fm-bubble-tail-border);border-bottom:var(--fm-bubble-border-w) solid var(--fm-bubble-tail-border);border-right:0;border-top:0;border-radius:0 0 0 2px}
 .fm-bot-bubble[data-mood="warm"]{--fm-bubble-bg:color-mix(in srgb,#ff708d 9%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#ff708d 50%,transparent)}
 .fm-bot-bubble[data-mood="gentle"]{--fm-bubble-bg:color-mix(in srgb,#58b7a6 8%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#58b7a6 48%,transparent)}
 .fm-bot-bubble[data-mood="lively"]{--fm-bubble-bg:color-mix(in srgb,#e8a23a 8%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#e8a23a 48%,transparent)}
 .fm-bot-bubble[data-mood="cool"]{--fm-bubble-bg:color-mix(in srgb,#7d8fb3 7%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#7d8fb3 46%,transparent)}
+.fm-bot-bubble[data-mood="tsundere"]{--fm-bubble-bg:color-mix(in srgb,#e8749d 9%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#e8749d 48%,transparent)}
+.fm-bot-bubble[data-mood="shy"]{--fm-bubble-bg:color-mix(in srgb,#f0a3c2 10%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#f0a3c2 50%,transparent)}
+.fm-bot-bubble[data-mood="sassy"]{--fm-bubble-bg:color-mix(in srgb,#e0604d 8%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#e0604d 48%,transparent)}
+.fm-bot-bubble[data-mood="chuuni"]{--fm-bubble-bg:color-mix(in srgb,#7c5cff 10%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#7c5cff 48%,transparent)}
+.fm-bot-bubble[data-mood="zen"]{--fm-bubble-bg:color-mix(in srgb,#4fa88b 8%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#4fa88b 46%,transparent)}
 .fm-bot-bubble[data-mood="aloof"]{--fm-bubble-bg:color-mix(in srgb,#9a7be0 8%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#9a7be0 46%,transparent)}
 .fm-bot-bubble[data-mood="silent"]{--fm-bubble-bg:color-mix(in srgb,#98a2b3 5%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,#98a2b3 42%,transparent)}
 .fm-bot-bubble[data-tone="success"]{--fm-bubble-bg:color-mix(in srgb,var(--fm-fresh,#2f9d78) 10%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,var(--fm-fresh,#2f9d78) 55%,transparent)}
 .fm-bot-bubble[data-tone="error"]{--fm-bubble-bg:color-mix(in srgb,var(--dsw-alias-state-error-primary,#cf222e) 9%,var(--dsw-alias-bg-layer-1,#fff));--fm-bubble-border:color-mix(in srgb,var(--dsw-alias-state-error-primary,#cf222e) 50%,transparent)}
-.fm-bot-bubble[data-tone="ai"]{box-shadow:0 10px 24px -14px rgba(0,0,0,.42),0 0 0 2px var(--fm-accent-soft)}
+.fm-bot-bubble[data-tone="ai"]{--fm-bubble-border:var(--fm-accent);border-color:var(--fm-accent)}
 .fm-bot-bubble-text{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble{left:0;bottom:calc(100% + 6px);transform-origin:18% 100%}
-.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble::after{left:19px;bottom:-5px}
-.fm-bot-wrap[data-bot-variant="preview"] .fm-bot-bubble{left:0;right:0;margin:0 auto;width:max-content;bottom:calc(100% + 7px);max-width:168px;padding:4px 10px;font-size:11.5px;white-space:normal;text-align:center;transform-origin:50% 100%}
-.fm-bot-wrap[data-bot-variant="preview"] .fm-bot-bubble::after{left:50%;bottom:-5px;margin-left:-4px}
+/* 气泡尺寸 */
+.fm-bot-bubble[data-bubble-size="compact"]{--fm-bubble-font:11px;--fm-bubble-pad-y:4px;--fm-bubble-pad-x:9px;--fm-bubble-max:190px}
+.fm-bot-bubble[data-bubble-size="roomy"]{--fm-bubble-font:13px;--fm-bubble-pad-y:7px;--fm-bubble-pad-x:14px;--fm-bubble-max:280px;letter-spacing:.2px}
+/* 整体样式：经典 / 极简胶囊 / 毛玻璃 / 终端代码 / 像素；同时驱动气泡、语言腔调与小脸质感，全部无阴影 */
+.fm-bot-bubble[data-bubble-style="minimal"]{--fm-bubble-border:color-mix(in srgb,var(--fm-accent) 24%,transparent);--fm-bubble-tail-border:color-mix(in srgb,var(--fm-accent) 24%,transparent);--fm-bubble-radius:999px;--fm-bubble-pad-y:6px;--fm-bubble-pad-x:13px}
+.fm-bot-bubble[data-bubble-style="minimal"]::after{width:6px;height:6px;border:1px solid var(--fm-bubble-tail-border);border-radius:50%;background:var(--fm-bubble-tail-bg);transform:none}
+.fm-bot-bubble[data-bubble-style="glass"]{--fm-bubble-radius:16px;--fm-bubble-border:color-mix(in srgb,var(--fm-accent) 34%,rgba(255,255,255,.72));--fm-bubble-tail-border:var(--fm-bubble-border);--fm-bubble-tail-bg:color-mix(in srgb,var(--fm-bubble-bg) 58%,rgba(255,255,255,.34));background:linear-gradient(135deg,color-mix(in srgb,var(--fm-bubble-bg) 66%,rgba(255,255,255,.55)),color-mix(in srgb,var(--fm-bubble-bg) 42%,rgba(255,255,255,.2)));backdrop-filter:blur(14px) saturate(1.45);-webkit-backdrop-filter:blur(14px) saturate(1.45);outline:1px solid rgba(255,255,255,.45);outline-offset:-1px}
+.fm-bot-bubble[data-bubble-style="glass"]::after{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.fm-bot-bubble[data-bubble-style="terminal"]{--fm-bubble-bg:#0d1520;--fm-bubble-border:rgba(124,255,178,.48);--fm-bubble-ink:#a8ffc4;--fm-bubble-tail-bg:#0d1520;--fm-bubble-tail-border:rgba(124,255,178,.48);--fm-bubble-radius:6px;--fm-bubble-pad-x:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.2px}
+.fm-bot-bubble[data-bubble-style="terminal"] .fm-bot-bubble-text::before{content:'> ';color:#7cffb2;opacity:.85}
+.fm-bot-bubble[data-bubble-style="pixel"]{--fm-bubble-border-w:2px;--fm-bubble-radius:3px;--fm-bubble-pad-y:5px;--fm-bubble-pad-x:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.4px}
+.fm-bot-bubble[data-bubble-style="pixel"]::after{border-radius:0}
+/* 主视觉 / 预览台：默认向上；左右与下方可选 */
+.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble,
+.fm-bot-wrap[data-bot-variant="preview"] .fm-bot-bubble{--fm-bubble-tail-x:50%}
+.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble{max-width:min(var(--fm-bubble-max),220px)}
+.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble[data-bubble-pos="top"]{left:0;right:auto;top:auto;bottom:calc(100% + 6px);translate:var(--fm-bubble-dodge-x) var(--fm-bubble-dodge-y);--fm-bubble-tail-x:23px}
+.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble[data-bubble-pos="bottom"]{left:0;right:auto;top:calc(100% + 6px);bottom:auto;translate:var(--fm-bubble-dodge-x) var(--fm-bubble-dodge-y);--fm-bubble-tail-x:23px}
+.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble[data-bubble-pos="left"]{left:auto;right:calc(100% + 8px);top:50%;bottom:auto;translate:var(--fm-bubble-dodge-x) calc(-50% + var(--fm-bubble-dodge-y))}
+.fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble[data-bubble-pos="right"]{left:calc(100% + 8px);right:auto;top:50%;bottom:auto;translate:var(--fm-bubble-dodge-x) calc(-50% + var(--fm-bubble-dodge-y))}
+.fm-bot-wrap[data-bot-variant="preview"] .fm-bot-bubble[data-bubble-pos="top"]{left:50%;right:auto;top:auto;bottom:calc(100% + 7px);translate:calc(-50% + var(--fm-bubble-dodge-x)) var(--fm-bubble-dodge-y);width:max-content;max-width:min(var(--fm-bubble-max),220px);padding:var(--fm-bubble-pad-y) var(--fm-bubble-pad-x);font-size:var(--fm-bubble-font);white-space:normal;text-align:center;--fm-bubble-tail-x:50%}
+.fm-bot-wrap[data-bot-variant="preview"] .fm-bot-bubble[data-bubble-pos="bottom"]{left:50%;right:auto;top:calc(100% + 7px);bottom:auto;translate:calc(-50% + var(--fm-bubble-dodge-x)) var(--fm-bubble-dodge-y);width:max-content;max-width:min(var(--fm-bubble-max),220px);padding:var(--fm-bubble-pad-y) var(--fm-bubble-pad-x);font-size:var(--fm-bubble-font);white-space:normal;text-align:center;--fm-bubble-tail-x:50%}
+.fm-bot-wrap[data-bot-variant="preview"] .fm-bot-bubble[data-bubble-pos="left"]{left:auto;right:calc(100% + 8px);top:50%;bottom:auto;translate:var(--fm-bubble-dodge-x) calc(-50% + var(--fm-bubble-dodge-y));width:max-content;max-width:min(var(--fm-bubble-max),92px);white-space:normal;text-align:right}
+.fm-bot-wrap[data-bot-variant="preview"] .fm-bot-bubble[data-bubble-pos="right"]{left:calc(100% + 8px);right:auto;top:50%;bottom:auto;translate:var(--fm-bubble-dodge-x) calc(-50% + var(--fm-bubble-dodge-y));width:max-content;max-width:min(var(--fm-bubble-max),92px);white-space:normal;text-align:left}
+/* 顶部状态按钮兜底（无 Portal 时） */
 .fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble,
-.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble{left:50%;right:auto;top:calc(100% + 9px);bottom:auto;width:max-content;max-width:200px;translate:-50% 0;transform-origin:50% 0;animation-name:fm-bubble-in-down}
-.fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble.is-out,
-.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble.is-out{animation-name:fm-bubble-out-down}
-.fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble::after,
-.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble::after{left:50%;right:auto;top:-5px;margin-left:-4px;border-right:0;border-bottom:0;border-left:1px solid var(--fm-bubble-border);border-top:1px solid var(--fm-bubble-border);border-radius:2px 0 0 0}
-/* 右上角状态按钮：气泡相对小脸本体居中，宽度不够时自动向两侧展开，尾巴始终指向小脸 */
-.fm-hbtn-wrap .fm-bot-wrap .fm-bot-bubble{left:50%;right:auto;top:calc(100% + 9px);bottom:auto;width:max-content;max-width:200px;translate:-50% 0;transform-origin:50% 0;animation-name:fm-bubble-in-down}
-.fm-hbtn-wrap .fm-bot-wrap .fm-bot-bubble.is-out{animation-name:fm-bubble-out-down}
-.fm-hbtn-wrap .fm-bot-wrap .fm-bot-bubble::after{left:50%;right:auto;top:-5px;margin-left:-4px;border-right:0;border-bottom:0;border-left:1px solid var(--fm-bubble-border);border-top:1px solid var(--fm-bubble-border);border-radius:2px 0 0 0}
+.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble{--fm-bubble-tail-x:50%;width:max-content;max-width:min(var(--fm-bubble-max),220px)}
+.fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble[data-bubble-pos="bottom"],
+.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble[data-bubble-pos="bottom"]{left:50%;right:auto;top:calc(100% + 9px);bottom:auto;translate:calc(-50% + var(--fm-bubble-dodge-x)) var(--fm-bubble-dodge-y)}
+.fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble[data-bubble-pos="top"],
+.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble[data-bubble-pos="top"]{left:50%;right:auto;top:auto;bottom:calc(100% + 9px);translate:calc(-50% + var(--fm-bubble-dodge-x)) var(--fm-bubble-dodge-y)}
+.fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble[data-bubble-pos="left"],
+.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble[data-bubble-pos="left"]{left:auto;right:calc(100% + 8px);top:50%;bottom:auto;translate:var(--fm-bubble-dodge-x) calc(-50% + var(--fm-bubble-dodge-y))}
+.fm-bot-wrap[data-bot-variant="header"] .fm-bot-bubble[data-bubble-pos="right"],
+.fm-bot-wrap[data-bot-variant="header-bar"] .fm-bot-bubble[data-bubble-pos="right"]{left:calc(100% + 8px);right:auto;top:50%;bottom:auto;translate:var(--fm-bubble-dodge-x) calc(-50% + var(--fm-bubble-dodge-y))}
 @keyframes fm-bubble-in{from{opacity:0;transform:translateY(5px) scale(.72)}60%{opacity:1;transform:translateY(0) scale(1.04)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes fm-bubble-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(-4px) scale(.86)}}
 @keyframes fm-bubble-in-down{from{opacity:0;transform:translateY(-5px) scale(.74)}60%{opacity:1;transform:translateY(0) scale(1.04)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes fm-bubble-out-down{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(-4px) scale(.88)}}
-/* 右上角按钮气泡走文档 Portal：不受顶栏裁剪，浮在小脸左侧朝右说话，不挡下拉菜单 */
-.fm-bot-bubble.fm-bot-bubble-portal{position:fixed;z-index:1300;width:max-content;max-width:200px;padding:6px 12px;transform-origin:100% 50%;animation-name:fm-bubble-in-side}
-.fm-bot-bubble.fm-bot-bubble-portal.is-out{animation-name:fm-bubble-out-side}
-.fm-bot-bubble.fm-bot-bubble-portal::after{left:auto;right:-6px;top:50%;bottom:auto;width:9px;height:9px;margin-top:-5px;border-left:0;border-bottom:0;border-right:1px solid var(--fm-bubble-border);border-top:1px solid var(--fm-bubble-border);border-radius:0 2px 0 0;background:var(--fm-bubble-bg)}
 @keyframes fm-bubble-in-side{from{opacity:0;transform:translateX(8px) scale(.78)}60%{opacity:1;transform:translateX(-1px) scale(1.04)}to{opacity:1;transform:translateX(0) scale(1)}}
 @keyframes fm-bubble-out-side{from{opacity:1;transform:translateX(0) scale(1)}to{opacity:0;transform:translateX(6px) scale(.88)}}
+@keyframes fm-bubble-in-side-r{from{opacity:0;transform:translateX(-8px) scale(.78)}60%{opacity:1;transform:translateX(1px) scale(1.04)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes fm-bubble-out-side-r{from{opacity:1;transform:translateX(0) scale(1)}to{opacity:0;transform:translateX(-6px) scale(.88)}}
+/* 右上角按钮气泡走文档 Portal：不受顶栏裁剪，按位置配置贴在小脸四周，不挡下拉菜单 */
+.fm-bot-bubble.fm-bot-bubble-portal{position:fixed;z-index:1300;width:max-content;max-width:min(var(--fm-bubble-max),calc(100vw - 24px))}
 .fm-bot-face[data-state="failed"],.fm-bot-face[data-state="error"]{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-bot-face[data-state="disabled"]{color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-bot-face[data-state="missing"]{color:color-mix(in srgb,var(--fm-face-color,var(--fm-accent)) 72%,var(--dsw-alias-label-tertiary,#8b949e))}
 .fm-hbtn .fm-bot-face{width:24px;height:24px;color:var(--fm-face-color,var(--fm-hbtn-accent))}
 .fm-hbtn .fm-bot-face[data-state="failed"],.fm-hbtn .fm-bot-face[data-state="error"]{color:var(--dsw-alias-state-error-primary,#cf222e)}
 .fm-hbtn .fm-bot-face[data-state="disabled"]{color:var(--dsw-alias-label-tertiary,#8b949e)}
+/* 整体样式联动小脸：终端=机械荧光绿扫描线；像素=硬边方块格纹（保留用户选择的配色） */
+.fm-bot-face[data-bubble-style="terminal"] .bwface{--face-skin:#0e1a14!important;--face-ink:#8dffc0!important;--face-pupil:#0e1a14!important;--face-ring:#2a6a4a!important;filter:drop-shadow(0 0 3px rgba(77,255,150,.35))}
+.fm-bot-face[data-bubble-style="terminal"] .bwface .bwf-head{fill:#0e1a14}
+.bwface .fm-pupil-deco .fm-pupil-main{fill:var(--face-pupil,var(--face-skin,#17191c))}
+.bwface .fm-pupil-deco .fm-pupil-glint{fill:#fff}
+.fm-bot-face[data-bubble-style="terminal"] .bwface .fm-pupil-deco .fm-pupil-main{fill:#0e1a14!important;stroke:none!important}
+.fm-bot-face[data-bubble-style="terminal"] .bwface .bwf-mouth{stroke:#8dffc0}
+.fm-bot-face[data-bubble-style="pixel"] .bwface{filter:drop-shadow(1px 1px 0 rgba(0,0,0,.28))}
+.fm-bot-face[data-bubble-style="glass"] .bwface{--face-ring:color-mix(in srgb,var(--fm-accent) 45%,#fff)!important}
+.fm-bot-face[data-bubble-style="pixel"] .bwface .bwf-eye,.fm-bot-face[data-bubble-style="pixel"] .bwface .bwf-mouth{stroke-width:2.6}
 .fm-hbtn .fm-bot-face[data-state="missing"]{color:color-mix(in srgb,var(--fm-face-color,var(--fm-hbtn-accent)) 72%,var(--dsw-alias-label-tertiary,#8b949e))}
 .fm-hbtn[data-display="status"] .fm-bot-face{width:20px;height:20px}
 .fm-hero-icon.fm-hero-bot{width:62px;height:62px;border-radius:0;border:0;background:transparent;box-shadow:none;color:var(--fm-accent);overflow:visible}
@@ -4237,7 +5232,7 @@ function translateWith(dict, key, params) {
 .fm-bot-studio-card .fm-card-head>div:first-child{min-width:0;flex:1}
 .fm-bot-reset{flex:none;height:30px;padding:0 10px;font-size:11.5px}
 .fm-bot-studio{display:grid;grid-template-columns:minmax(168px,196px) minmax(0,1fr);gap:16px;align-items:stretch;margin-top:2px}
-.fm-bot-stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:248px;padding:18px 14px 16px;border-radius:18px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.08));background:radial-gradient(120% 100% at 50% 0%,var(--fm-accent-soft),transparent 68%),var(--dsw-alias-bg-layer-1,#fff);overflow:hidden;isolation:isolate}
+.fm-bot-stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:270px;padding:38px 14px 16px;border-radius:18px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.08));background:radial-gradient(120% 100% at 50% 0%,var(--fm-accent-soft),transparent 68%),var(--dsw-alias-bg-layer-1,#fff);overflow:visible;z-index:2;isolation:isolate}
 .fm-bot-stage::before{content:'';position:absolute;left:-24%;right:-24%;bottom:-46%;height:72%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,var(--fm-accent-soft),transparent 72%);pointer-events:none}
 .fm-bot-stage-face{position:relative;display:grid;place-items:center;width:112px;height:112px;flex:none;padding:0;border-radius:32px;border:1px solid var(--fm-accent-line);background:linear-gradient(145deg,rgba(255,255,255,.72),transparent 70%),var(--fm-accent-soft);color:inherit;font:inherit;cursor:pointer;box-shadow:0 16px 32px -24px var(--fm-accent-line),inset 0 1px 0 rgba(255,255,255,.45);transition:transform .32s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),box-shadow .32s ease,border-color .24s ease}
 .fm-bot-stage-face:not(:disabled):hover{transform:translateY(-2px) rotate(-1.2deg);box-shadow:0 20px 36px -22px var(--fm-accent-line),inset 0 1px 0 rgba(255,255,255,.5)}
@@ -4253,7 +5248,13 @@ function translateWith(dict, key, params) {
 .fm-bot-stage-state .fm-bot-face{width:22px;height:22px}
 .fm-root[data-theme="dark"] .fm-bot-stage-face{background:linear-gradient(145deg,rgba(255,255,255,.08),transparent 70%),var(--fm-accent-soft);box-shadow:0 16px 32px -24px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08)}
 .fm-root[data-theme="dark"] .fm-bot-stage-state{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09)}
-.fm-bot-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;min-width:0;align-content:start}
+.fm-bot-controls{display:flex;flex-direction:column;gap:16px;min-width:0}
+.fm-bot-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;min-width:0;padding-top:14px;border-top:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.07))}
+.fm-bot-section:first-child{padding-top:0;border-top:0}
+.fm-bot-section-head{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.fm-bot-section-title{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:750;letter-spacing:.02em;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-section-title::before{content:'';width:4px;height:12px;border-radius:2px;background:var(--fm-accent);opacity:.75}
+.fm-bot-section-hint{min-width:0;font-size:11px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e);text-align:right}
 .fm-bot-field.is-wide{grid-column:1/-1}
 .fm-bot-field{display:flex;flex-direction:column;gap:7px;min-width:0}
 .fm-bot-field-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
@@ -4296,22 +5297,35 @@ function translateWith(dict, key, params) {
 .fm-root[data-theme="dark"] .fm-bot-placement[aria-checked="true"] .fm-bot-placement-mark{background:var(--fm-accent);border-color:var(--fm-accent);color:#fff}
 .fm-bot-bubble-switch{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 11px;border-radius:11px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.09));background:var(--dsw-alias-bg-layer-1,#fff)}
 .fm-bot-bubble-state{font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-secondary,#57606a)}
-.fm-bot-mood-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.fm-bot-mood-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
 .fm-bot-mood{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:11px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.09));background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;text-align:left;transition:transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),border-color .2s ease,background-color .2s ease,color .2s ease}
 .fm-bot-mood:hover:not(:disabled){transform:translateY(-1px);border-color:var(--fm-accent-line);color:var(--dsw-alias-label-primary,#1f2328)}
 .fm-bot-mood:active:not(:disabled){transform:scale(.97)}
 .fm-bot-mood[aria-checked="true"]{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--dsw-alias-label-primary,#1f2328)}
 .fm-bot-mood:disabled{opacity:.5;cursor:default}
+.fm-bot-bubble-switch[data-disabled="true"]{opacity:.55}
+.fm-bot-bubble-switch[data-disabled="true"] .fm-switch{cursor:default}
+.fm-select-wrap.is-disabled .fm-select-trigger,.fm-select-trigger:disabled{opacity:.55;cursor:default}
+.fm-select-wrap.is-disabled>.fm-icon{opacity:.45}
 .fm-bot-mood-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--fm-accent)}
 .fm-bot-mood-dot[data-mood="warm"]{background:#f45d74}
 .fm-bot-mood-dot[data-mood="gentle"]{background:#e59ab6}
 .fm-bot-mood-dot[data-mood="lively"]{background:#f0aa38}
 .fm-bot-mood-dot[data-mood="cool"]{background:#5f8fbf}
+.fm-bot-mood-dot[data-mood="tsundere"]{background:#e8749d}
+.fm-bot-mood-dot[data-mood="shy"]{background:#f0a3c2}
+.fm-bot-mood-dot[data-mood="sassy"]{background:#e0604d}
+.fm-bot-mood-dot[data-mood="chuuni"]{background:#7c5cff}
+.fm-bot-mood-dot[data-mood="zen"]{background:#4fa88b}
 .fm-bot-mood-dot[data-mood="aloof"]{background:#7c6bd6}
 .fm-bot-mood-dot[data-mood="silent"]{background:#98a2b3}
+.fm-bot-select-box{display:flex;min-width:0}
+.fm-bot-select-box .fm-select-wrap{display:flex;width:100%;min-width:0}
+.fm-bot-select-box .fm-select{width:100%;max-width:none;min-width:0;height:34px;padding:0 26px 0 10px;border-radius:10px;font-size:12px;cursor:pointer}
+.fm-bot-select-box .fm-select-menu{width:100%;max-height:250px;overflow:auto}
 .fm-bot-model-box{display:flex;flex-direction:column;gap:6px;min-width:0}
 .fm-bot-model-box .fm-select-wrap{display:flex;width:100%;min-width:0}
-.fm-bot-model-box .fm-select{width:100%;height:34px;padding:0 10px;border-radius:10px;font-size:12px;cursor:pointer}
+.fm-bot-model-box .fm-select{width:100%;max-width:none;height:34px;padding:0 26px 0 10px;border-radius:10px;font-size:12px;cursor:pointer}
 .fm-bot-model-box .fm-select-menu{width:100%;max-height:250px;overflow:auto}
 .fm-bot-model-status{font-size:11px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e);word-break:break-word}
 .fm-bot-model-status[data-ok="true"]{color:color-mix(in srgb,var(--fm-fresh,#2f9d78) 82%,var(--dsw-alias-label-secondary,#57606a))}
@@ -4321,7 +5335,7 @@ function translateWith(dict, key, params) {
 .fm-root[data-motion-cards="off"] .fm-empty-bot{animation:none!important}
 @media (max-width:980px){
   .fm-bot-studio{grid-template-columns:1fr}
-  .fm-bot-stage{align-self:start;min-height:172px;flex-direction:row;justify-content:flex-start;gap:14px;padding:14px 16px}
+  .fm-bot-stage{align-self:start;min-height:188px;flex-direction:row;justify-content:flex-start;gap:14px;padding:36px 16px 14px}
   .fm-bot-stage-face{width:92px;height:92px;border-radius:26px}
   .fm-bot-stage-face .fm-bot-face{width:68px;height:68px}
   .fm-bot-stage-info{align-items:flex-start;gap:8px}
@@ -4329,8 +5343,12 @@ function translateWith(dict, key, params) {
 }
 @media (max-width:560px){
   .fm-bot-studio-card .fm-card-head{flex-wrap:wrap}
+  .fm-bot-section{grid-template-columns:1fr}
+  .fm-bot-section-head{flex-direction:column;align-items:flex-start;gap:2px}
+  .fm-bot-section-hint{text-align:left}
   .fm-bot-placement-grid{grid-template-columns:1fr}
   .fm-bot-behavior-grid{grid-template-columns:1fr}
+  .fm-bot-mood-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fm-bot-field-head{flex-direction:column;align-items:flex-start;gap:2px}
   .fm-bot-behavior-item .fm-bot-field-head{flex-direction:row;align-items:center}
   .fm-bot-field-hint{text-align:left}
@@ -4587,7 +5605,10 @@ function translateWith(dict, key, params) {
 /* 自定义下拉：圆角菜单项替代原生 select 的方形弹层 */
 .fm-select-menu-wrap{position:relative;vertical-align:middle}
 .fm-select-trigger{display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
-.fm-select-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-select-value{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-select-value-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fm-select-option-main{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.fm-select-swatch{width:14px;height:14px;flex:none;border-radius:5px;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 0 0 1px rgba(0,0,0,.08)}
 .fm-select-menu-wrap:not(.is-open)>.fm-icon{transform:translateY(-50%)}
 .fm-select-menu-wrap.is-open>.fm-icon{color:var(--fm-accent);transform:translateY(-50%) rotate(180deg)}
 .fm-select-menu{position:absolute;top:calc(100% + 6px);left:0;right:auto;z-index:30;display:flex;flex-direction:column;gap:2px;
@@ -5344,8 +6365,8 @@ function translateWith(dict, key, params) {
 
 /* 设置页：小脸定制独占整栏，内部控件双列铺开 */
 .fm-bot-studio-card{margin-bottom:12px}
-.fm-bot-studio{grid-template-columns:minmax(220px,250px) minmax(0,1fr);gap:18px}
-.fm-bot-stage{gap:12px;min-height:268px;padding:20px 16px 18px}
+.fm-bot-studio{grid-template-columns:minmax(260px,300px) minmax(0,1fr);gap:18px}
+.fm-bot-stage{gap:12px;min-height:270px;padding:38px 16px 18px}
 .fm-bot-stage-info{gap:11px}
 
 /* 记忆维护卡片的状态徽章与迁移提示 */
@@ -5447,7 +6468,13 @@ function translateWith(dict, key, params) {
 .fm-settings-stack{display:flex;flex-direction:column;gap:12px;margin-bottom:12px}
 .fm-settings-stack>.fm-card{margin-bottom:0}
 .fm-retrieval-card .fm-card-head{margin-bottom:10px}
+.fm-retrieval-tabs{display:flex;margin:2px 0 10px}
+.fm-retrieval-tabs .fm-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:440px}
 .fm-retrieval-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin-top:8px}
+.fm-retrieval-groups[data-tab]{grid-template-columns:minmax(0,1fr);margin-top:0}
+.fm-retrieval-group{animation:fm-retrieval-tab-in .26s ease both}
+@keyframes fm-retrieval-tab-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.fm-root[data-motion-cards="off"] .fm-retrieval-group{animation:none!important}
 .fm-retrieval-group{min-width:0;padding:12px 13px;border-radius:13px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:linear-gradient(160deg,var(--dsw-alias-bg-layer-1,#fff),color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 52%,var(--dsw-alias-bg-layer-1,#fff)))}
 .fm-retrieval-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .fm-retrieval-group-title{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;font-weight:650;color:var(--dsw-alias-label-primary,#1f2328)}
@@ -6454,6 +7481,7 @@ function translateWith(dict, key, params) {
       const options = Array.isArray(props.options) ? props.options : []
       const value = typeof props.value === 'string' ? props.value : String(options[0]?.[0] ?? '')
       const label = typeof props.label === 'string' ? props.label : ''
+      const disabled = props.disabled === true
       const [open, setOpen] = useState(false)
       const [activeIndex, setActiveIndex] = useState(-1)
       const rootRef = useRef(null)
@@ -6481,14 +7509,17 @@ function translateWith(dict, key, params) {
         return undefined
       }, [open])
       const choose = (next) => {
+        if (disabled) return
         close(true)
         if (next !== value && typeof props.onChange === 'function') props.onChange(next)
       }
       const openMenu = (index = selectedIndex) => {
+        if (disabled) return
         setOpen(true)
         setActiveIndex(options.length > 0 ? Math.max(0, Math.min(options.length - 1, index)) : -1)
       }
       const onTriggerKeyDown = (event) => {
+        if (disabled) return
         const key = event?.key
         if (key === 'Escape' && open) { event.preventDefault(); close(true); return }
         if (options.length === 0) return
@@ -6526,7 +7557,7 @@ function translateWith(dict, key, params) {
         }
       }
       return h('div', {
-        className: `fm-select-wrap fm-sel fm-select-menu-wrap${open ? ' is-open' : ''}`,
+        className: `fm-select-wrap fm-sel fm-select-menu-wrap${open ? ' is-open' : ''}${disabled ? ' is-disabled' : ''}`,
         ref: rootRef,
         onBlur,
       },
@@ -6539,10 +7570,14 @@ function translateWith(dict, key, params) {
           'aria-expanded': open ? 'true' : 'false',
           'aria-controls': menuId,
           'aria-label': label,
+          'aria-disabled': disabled ? 'true' : undefined,
+          disabled: disabled || undefined,
           title: label,
-          onClick: () => { if (open) close(false); else openMenu() },
+          onClick: () => { if (disabled) return; if (open) close(false); else openMenu() },
           onKeyDown: onTriggerKeyDown,
-        }, h('span', { className: 'fm-select-value' }, selected[1] ?? '')),
+        }, h('span', { className: 'fm-select-value' },
+          selected[2] ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: selected[2] } }) : null,
+          h('span', { className: 'fm-select-value-text' }, selected[1] ?? ''))),
         h(Icon, { name: 'down', size: 12 }),
         open
           ? h('div', {
@@ -6550,7 +7585,7 @@ function translateWith(dict, key, params) {
             id: menuId,
             role: 'listbox',
             'aria-label': label,
-          }, ...options.map(([optionValue, optionLabel], index) => h('button', {
+          }, ...options.map(([optionValue, optionLabel, optionSwatch], index) => h('button', {
             key: optionValue,
             type: 'button',
             role: 'option',
@@ -6558,7 +7593,9 @@ function translateWith(dict, key, params) {
             className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
             onMouseEnter: () => setActiveIndex(index),
             onClick: () => choose(optionValue),
-          }, h('span', { className: 'fm-select-option-label' }, optionLabel), optionValue === value ? h(Icon, { name: 'check', size: 12 }) : null)))
+          }, h('span', { className: 'fm-select-option-main' },
+            optionSwatch ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: optionSwatch } }) : null,
+            h('span', { className: 'fm-select-option-label' }, optionLabel)), optionValue === value ? h(Icon, { name: 'check', size: 12 }) : null)))
           : null,
       )
     }
@@ -7608,6 +8645,7 @@ function translateWith(dict, key, params) {
         embedding: { loading: false, ok: true, models: [], message: '' },
         rerank: { loading: false, ok: true, models: [], message: '' },
       })
+      const [retrievalTab, setRetrievalTab] = useState('embedding')
       useEffect(() => {
         if (!globalMode) return undefined
         let cancelled = false
@@ -7729,10 +8767,19 @@ function translateWith(dict, key, params) {
         }),
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
-      const botPrefs = { ...botFaceDefaultPrefs(), ...(globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : {}) }
+      const storedBot = globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : null
+      const botPrefs = { ...botFaceDefaultPrefs(), ...(storedBot || {}) }
+      const botDetailReady = storedBot === null || storedBot.detailRev === BOT_FACE_DETAIL_REV
+      const botDetailOn = botDetailReady && botPrefs.detail === true
       const globalBotColor = typeof botPrefs?.color === 'string' && botPrefs.color !== '' ? botPrefs.color : 'auto'
       const setBotPrefs = (patch) => {
-        updateGlobalUi({ bot: { ...botFaceDefaultPrefs(), ...readGlobalUiPrefs().bot, ...(patch ?? {}) } })
+        const stored = readGlobalUiPrefs().bot
+        const base = stored && typeof stored === 'object' ? stored : {}
+        // 旧版偏好没有 detailRev：首次保存时按新的默认值把细节表情归零，之后以用户手动开关为准。
+        const legacy = stored && typeof stored === 'object' && stored.detailRev !== BOT_FACE_DETAIL_REV
+          ? { detail: false, detailMode: 'none' }
+          : {}
+        updateGlobalUi({ bot: { ...botFaceDefaultPrefs(), ...base, ...legacy, ...(patch ?? {}), detailRev: BOT_FACE_DETAIL_REV } })
       }
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
@@ -7767,11 +8814,95 @@ function translateWith(dict, key, params) {
         ['gentle', 'settings.botMoodGentle'],
         ['lively', 'settings.botMoodLively'],
         ['cool', 'settings.botMoodCool'],
-        ['aloof', 'settings.botMoodAloof'],
+        ['tsundere', 'settings.botMoodTsundere'],
+        ['shy', 'settings.botMoodShy'],
+        ['sassy', 'settings.botMoodSassy'],
+        ['chuuni', 'settings.botMoodChuuni'],
+        ['zen', 'settings.botMoodZen'],
         ['silent', 'settings.botMoodSilent'],
       ]
+      const botDetailModeOptions = [
+        ['full', 'settings.botDetailModeFull'],
+        ['eyes', 'settings.botDetailModeEyes'],
+        ['mouth', 'settings.botDetailModeMouth'],
+        ['none', 'settings.botDetailModeNone'],
+      ]
+      const botInkOptions = [
+        ['auto', 'settings.botInkAuto'],
+        ['white', 'settings.botInkWhite'],
+        ['ink', 'settings.botInkInk'],
+        ['cream', 'settings.botInkCream'],
+      ]
+      const botMorphOptions = [
+        ['off', 'settings.botMorphOff'],
+        ['soft', 'settings.botMorphSoft'],
+        ['lively', 'settings.botMorphLively'],
+      ]
+      const botPupilOptions = [
+        ['dot', 'settings.botPupilDot'],
+        ['star', 'settings.botPupilStar'],
+        ['heart', 'settings.botPupilHeart'],
+        ['sparkle', 'settings.botPupilSparkle'],
+        ['cross', 'settings.botPupilCross'],
+        ['cat', 'settings.botPupilCat'],
+      ]
+      const botPupilColorOptions = [
+        ['follow', 'settings.botPupilColorFollow'],
+        ['candy', 'settings.botPupilColorCandy'],
+      ]
+      const botFaceActOptions = [
+        ['calm', 'settings.botFaceActCalm'],
+        ['standard', 'settings.botFaceActStandard'],
+        ['playful', 'settings.botFaceActPlayful'],
+      ]
+      const botBubbleStyleOptions = [
+        ['classic', 'settings.botBubbleStyleClassic'],
+        ['minimal', 'settings.botBubbleStyleMinimal'],
+        ['glass', 'settings.botBubbleStyleGlass'],
+        ['terminal', 'settings.botBubbleStyleTerminal'],
+        ['pixel', 'settings.botBubbleStylePixel'],
+      ]
+      const botBubblePosOptions = [
+        ['auto', 'settings.botBubblePosAuto'],
+        ['left', 'settings.botBubblePosLeft'],
+        ['right', 'settings.botBubblePosRight'],
+        ['top', 'settings.botBubblePosTop'],
+        ['bottom', 'settings.botBubblePosBottom'],
+      ]
+      const botBubbleSizeOptions = [
+        ['compact', 'settings.botBubbleSizeCompact'],
+        ['normal', 'settings.botBubbleSizeNormal'],
+        ['roomy', 'settings.botBubbleSizeRoomy'],
+      ]
+      const botBubbleTempoOptions = [
+        ['chatty', 'settings.botBubbleTempoChatty'],
+        ['normal', 'settings.botBubbleTempoNormal'],
+        ['quiet', 'settings.botBubbleTempoQuiet'],
+      ]
+      const funColorValues = BOT_FACE_FUN_COLORS.map(([hex]) => hex)
+      const isFunColor = funColorValues.includes(globalBotColor)
+      const isCustomHex = globalBotColor.startsWith('#') && !isFunColor
+      const funColorSelectValue = isFunColor || isCustomHex ? globalBotColor : ''
+      const funColorSelectOptions = [
+        ['', t('settings.botColorFunNone')],
+        ...BOT_FACE_FUN_COLORS.map(([hex, labelKey]) => [hex, t(labelKey), hex]),
+        ...(isCustomHex ? [[globalBotColor, `${t('settings.botColorCustom')} ${globalBotColor}`, globalBotColor]] : []),
+      ]
+      const botDetailModeValue = botDetailOn ? botFaceNormalizeDetailMode(botPrefs.detailMode, true) : 'none'
+      const botInkValue = botFaceNormalizeInk(botPrefs.ink)
+      const botMorphValue = botFaceNormalizeMorph(botPrefs.morph)
+      const botPupilValue = botFaceNormalizePupil(botPrefs.pupil)
+      const botPupilColorValue = botFaceNormalizePupilColor(botPrefs.pupilColor)
+      const botFaceActValue = botFaceNormalizeFaceAct(botPrefs.faceAct)
+      const selectInlineOptions = (options) => options.map(([value, labelKey]) => [value, t(labelKey)])
       const bubbleOn = botPrefs.bubble !== false
+      const bubbleAutoOn = botPrefs.bubbleAuto !== false
+      const bubbleDodgeOn = botPrefs.bubbleDodge !== false
       const bubbleMoodValue = botFaceNormalizeMood(botPrefs.bubbleMood)
+      const bubbleStyleValue = botFaceNormalizeBubbleStyle(botPrefs.bubbleStyle)
+      const bubblePosValue = botFaceNormalizeBubblePos(botPrefs.bubblePos)
+      const bubbleSizeValue = botFaceNormalizeBubbleSize(botPrefs.bubbleSize)
+      const bubbleTempoValue = botFaceNormalizeBubbleTempo(botPrefs.bubbleTempo)
       const bubbleModelValue = botFaceNormalizeBubbleModel(botPrefs.bubbleModel)
       const bubbleModelProviders = Array.isArray(bubbleModels.providers) ? bubbleModels.providers : []
       const bubbleModelListed = bubbleModelValue === 'follow' || bubbleModelValue === 'preset' || bubbleModelProviders.some((provider) => Array.isArray(provider?.models) && provider.models.some((model) => `${provider.id}|${model.id}` === bubbleModelValue))
@@ -7800,6 +8931,30 @@ function translateWith(dict, key, params) {
           hintKey ? h('span', { className: 'fm-bot-field-hint' }, t(hintKey)) : null,
         ),
         control,
+      )
+      const botSection = (titleKey, hintKey, children, extra = {}) => h('section', {
+        className: 'fm-bot-section',
+        ...extra,
+      },
+      h('div', { className: 'fm-bot-section-head' },
+        h('span', { className: 'fm-bot-section-title' }, t(titleKey)),
+        hintKey ? h('span', { className: 'fm-bot-section-hint' }, t(hintKey)) : null,
+      ),
+      ...(Array.isArray(children) ? children : [children]),
+      )
+      const botSwitchRow = (labelKey, hintKey, checked, onToggle, disabled = false) => botField(labelKey, hintKey,
+        h('div', { className: 'fm-bot-bubble-switch', 'data-disabled': disabled ? 'true' : 'false' },
+          h('button', {
+            type: 'button',
+            role: 'switch',
+            className: 'fm-switch',
+            'aria-checked': checked ? 'true' : 'false',
+            'aria-label': t(labelKey),
+            disabled: disabled || undefined,
+            onClick: () => { if (!disabled) onToggle() },
+          }),
+          h('span', { className: 'fm-bot-bubble-state' }, t(checked ? `${labelKey}On` : `${labelKey}Off`)),
+        ),
       )
       const accentOptions = [
         ['theme', 'settings.accentTheme'],
@@ -8545,6 +9700,7 @@ function translateWith(dict, key, params) {
                 ),
               ),
               h('div', { className: 'fm-bot-controls' },
+                botSection('settings.botSectionAppearance', 'settings.botSectionAppearanceHint', [
                 botField('settings.botColor', 'settings.botColorHint',
                   h('div', { className: 'fm-bot-colors', role: 'radiogroup', 'aria-label': t('settings.botColor') },
                     ...botColorOptions.map(([value, labelKey]) => h('button', {
@@ -8560,7 +9716,7 @@ function translateWith(dict, key, params) {
                     h('span', null, t(labelKey)),
                     )),
                     h('label', {
-                      className: `fm-bot-color fm-bot-color-picker${globalBotColor.startsWith('#') ? ' is-active' : ''}`,
+                      className: `fm-bot-color fm-bot-color-picker${isCustomHex ? ' is-active' : ''}`,
                       title: t('settings.botColorCustom'),
                     },
                     h('input', {
@@ -8576,11 +9732,104 @@ function translateWith(dict, key, params) {
                     h('span', null, t('settings.botColorCustom')),
                     ),
                   ),
+                  true,
                 ),
+                botField('settings.botColorFun', 'settings.botColorFunHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-fun-color',
+                      label: t('settings.botColorFun'),
+                      value: funColorSelectValue,
+                      options: funColorSelectOptions,
+                      onChange: (next) => {
+                        if (typeof next === 'string' && /^#[0-9a-f]{6}$/i.test(next)) setBotPrefs({ color: next })
+                      },
+                    }),
+                  ),
+                ),
+                botField('settings.botInk', 'settings.botInkHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-ink',
+                      label: t('settings.botInk'),
+                      value: botInkValue,
+                      options: selectInlineOptions(botInkOptions),
+                      onChange: (next) => setBotPrefs({ ink: botFaceNormalizeInk(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botDetailMode', 'settings.botDetailModeHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-detail-mode',
+                      label: t('settings.botDetailMode'),
+                      value: botDetailModeValue,
+                      options: selectInlineOptions(botDetailModeOptions),
+                      onChange: (next) => setBotPrefs({ detailMode: botFaceNormalizeDetailMode(next, true), detail: next !== 'none', detailRev: BOT_FACE_DETAIL_REV }),
+                    }),
+                  ),
+                ),
+                botField('settings.botMorph', 'settings.botMorphHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-morph',
+                      label: t('settings.botMorph'),
+                      value: botMorphValue,
+                      options: selectInlineOptions(botMorphOptions),
+                      onChange: (next) => setBotPrefs({ morph: botFaceNormalizeMorph(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botBubbleStyle', 'settings.botBubbleStyleHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-style',
+                      label: t('settings.botBubbleStyle'),
+                      value: bubbleStyleValue,
+                      options: selectInlineOptions(botBubbleStyleOptions),
+                      onChange: (next) => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botPupil', 'settings.botPupilHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-pupil',
+                      label: t('settings.botPupil'),
+                      value: botPupilValue,
+                      options: selectInlineOptions(botPupilOptions),
+                      onChange: (next) => setBotPrefs({ pupil: botFaceNormalizePupil(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botPupilColor', 'settings.botPupilColorHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-pupil-color',
+                      label: t('settings.botPupilColor'),
+                      value: botPupilColorValue,
+                      options: selectInlineOptions(botPupilColorOptions),
+                      onChange: (next) => setBotPrefs({ pupilColor: botFaceNormalizePupilColor(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botFaceAct', 'settings.botFaceActHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-face-act',
+                      label: t('settings.botFaceAct'),
+                      value: botFaceActValue,
+                      options: selectInlineOptions(botFaceActOptions),
+                      onChange: (next) => setBotPrefs({ faceAct: botFaceNormalizeFaceAct(next) }),
+                    }),
+                  ),
+                ),
+                ]),
+                botSection('settings.botSectionBehavior', 'settings.botSectionBehaviorHint', [
                 botField('settings.botBehavior', 'settings.botBehaviorHint',
                   h('div', { className: 'fm-bot-behavior-grid' },
                     ...botBehaviorOptions.map(([key, labelKey, hintKey]) => {
-                      const checked = botPrefs[key] !== false
+                      const checked = key === 'detail' ? botDetailOn : botPrefs[key] !== false
                       const disabled = key !== 'animate' && botPrefs.animate === false
                       return h('div', {
                         key: `behavior-${key}`,
@@ -8596,7 +9845,16 @@ function translateWith(dict, key, params) {
                           'aria-checked': checked ? 'true' : 'false',
                           'aria-label': t(labelKey),
                           disabled: disabled || undefined,
-                          onClick: () => { if (!disabled) setBotPrefs({ [key]: !checked }) },
+                          onClick: () => {
+                            if (disabled) return
+                            if (key === 'detail') {
+                              setBotPrefs(checked
+                                ? { detail: false, detailMode: 'none', detailRev: BOT_FACE_DETAIL_REV }
+                                : { detail: true, detailMode: botPrefs.detailMode === 'none' || !botPrefs.detailMode ? 'full' : botPrefs.detailMode, detailRev: BOT_FACE_DETAIL_REV })
+                              return
+                            }
+                            setBotPrefs({ [key]: !checked })
+                          },
                         }),
                       ),
                       h('div', { className: 'fm-bot-field-hint' }, t(hintKey)),
@@ -8625,19 +9883,46 @@ function translateWith(dict, key, params) {
                   ),
                   true,
                 ),
-                botField('settings.botBubble', 'settings.botBubbleHint',
-                  h('div', { className: 'fm-bot-bubble-switch' },
-                    h('button', {
-                      type: 'button',
-                      role: 'switch',
-                      className: 'fm-switch',
-                      'aria-checked': bubbleOn ? 'true' : 'false',
-                      'aria-label': t('settings.botBubble'),
-                      onClick: () => setBotPrefs({ bubble: !bubbleOn }),
+                ]),
+                botSection('settings.botSectionBubble', 'settings.botSectionBubbleHint', [
+                botSwitchRow('settings.botBubble', 'settings.botBubbleHint', bubbleOn, () => setBotPrefs({ bubble: !bubbleOn })),
+                botSwitchRow('settings.botBubbleAuto', 'settings.botBubbleAutoHint', bubbleAutoOn, () => setBotPrefs({ bubbleAuto: !bubbleAutoOn }), !bubbleOn),
+                botSwitchRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
+                botField('settings.botBubblePos', 'settings.botBubblePosHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-pos',
+                      label: t('settings.botBubblePos'),
+                      value: bubblePosValue,
+                      options: selectInlineOptions(botBubblePosOptions),
+                      disabled: !bubbleOn,
+                      onChange: (next) => setBotPrefs({ bubblePos: botFaceNormalizeBubblePos(next) }),
                     }),
-                    h('span', { className: 'fm-bot-bubble-state' }, t(bubbleOn ? 'settings.botBubbleOn' : 'settings.botBubbleOff')),
                   ),
-                  true,
+                ),
+                botField('settings.botBubbleSize', 'settings.botBubbleSizeHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-size',
+                      label: t('settings.botBubbleSize'),
+                      value: bubbleSizeValue,
+                      options: selectInlineOptions(botBubbleSizeOptions),
+                      disabled: !bubbleOn,
+                      onChange: (next) => setBotPrefs({ bubbleSize: botFaceNormalizeBubbleSize(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botBubbleTempo', 'settings.botBubbleTempoHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-tempo',
+                      label: t('settings.botBubbleTempo'),
+                      value: bubbleTempoValue,
+                      options: selectInlineOptions(botBubbleTempoOptions),
+                      disabled: !bubbleOn,
+                      onChange: (next) => setBotPrefs({ bubbleTempo: botFaceNormalizeBubbleTempo(next) }),
+                    }),
+                  ),
                 ),
                 botField('settings.botBubbleMood', 'settings.botBubbleMoodHint',
                   h('div', {
@@ -8654,7 +9939,7 @@ function translateWith(dict, key, params) {
                     'aria-checked': bubbleMoodValue === value ? 'true' : 'false',
                     'aria-label': t(labelKey),
                     disabled: !bubbleOn || undefined,
-                    onClick: () => { if (bubbleMoodValue !== value) setBotPrefs({ bubbleMood: value }) },
+                    onClick: () => { if (bubbleOn && bubbleMoodValue !== value) setBotPrefs({ bubbleMood: value }) },
                   },
                   h('span', { className: 'fm-bot-mood-dot', 'data-mood': value, 'aria-hidden': 'true' }),
                   h('span', null, t(labelKey)),
@@ -8669,12 +9954,14 @@ function translateWith(dict, key, params) {
                       label: t('settings.botBubbleModel'),
                       value: bubbleModelValue,
                       options: bubbleModelOptions,
+                      disabled: !bubbleOn,
                       onChange: (next) => setBotPrefs({ bubbleModel: botFaceNormalizeBubbleModel(next) }),
                     }),
                     h('span', { className: 'fm-bot-model-status', 'data-ok': bubbleModelValue === 'preset' ? 'true' : (bubbleModels.available ? 'true' : 'false') }, bubbleModelStatus),
                   ),
                   true,
                 ),
+                ], { 'data-disabled': bubbleOn ? 'false' : 'true' }),
               ),
             ),
           )
@@ -8928,8 +10215,20 @@ function translateWith(dict, key, params) {
             h('p', { className: 'fm-card-sub' }, t('settings.retrievalHint')),
           ),
         ),
-        h('div', { className: 'fm-retrieval-groups' },
-          h('section', { className: 'fm-retrieval-group', key: 'embedding' },
+        h('div', { className: 'fm-retrieval-tabs' },
+          h(SettingSegmented, {
+            label: t('settings.retrieval'),
+            value: retrievalTab,
+            options: [
+              { value: 'embedding', label: t('settings.embeddingTitle') },
+              { value: 'rerank', label: t('settings.rerankTitle') },
+            ],
+            onChange: (value) => { if (value === 'embedding' || value === 'rerank') setRetrievalTab(value) },
+          }),
+        ),
+        h('div', { className: 'fm-retrieval-groups', 'data-tab': retrievalTab },
+          retrievalTab === 'embedding'
+            ? h('section', { className: 'fm-retrieval-group', key: 'embedding' },
             h('div', { className: 'fm-retrieval-group-head' },
               h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.embeddingTitle')),
               h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.embeddingOff') : t('settings.retrievalHybrid')),
@@ -8979,8 +10278,8 @@ function translateWith(dict, key, params) {
             embeddingMode === 'off'
               ? h('p', { className: 'fm-retrieval-note' }, t('settings.retrievalOffDesc'))
               : null,
-          ),
-          h('section', { className: 'fm-retrieval-group', key: 'rerank' },
+          )
+          : h('section', { className: 'fm-retrieval-group', key: 'rerank' },
             h('div', { className: 'fm-retrieval-group-head' },
               h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'sliders', size: 13 }), t('settings.rerankTitle')),
               h('span', { className: 'fm-badge' }, rerankMode === 'off' ? t('settings.embeddingOff') : (rerankMode === 'dashscope' ? t('settings.rerankDashscope') : t('settings.rerankOpenai'))),
@@ -9114,10 +10413,10 @@ function translateWith(dict, key, params) {
           )
           : null)
       const settingsMain = globalMode
-        ? [globalAppearanceCard]
+        ? []
         : [projectSettingsCard, projectHabitsCard]
       const settingsSide = globalMode
-        ? [languageCard]
+        ? []
         : [languageCard, appearanceCard, tidyCopyCard, projectCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
@@ -9139,10 +10438,7 @@ function translateWith(dict, key, params) {
         globalMode
           ? [
             botStudioCard,
-            h('div', { className: 'fm-settings-grid', key: 'settingsGrid' },
-              h('div', { className: 'fm-settings-col fm-settings-col-main' }, ...settingsMain),
-              h('div', { className: 'fm-settings-col fm-settings-col-side' }, ...settingsSide),
-            ),
+            h('div', { className: 'fm-settings-stack', key: 'globalAppearanceStack' }, globalAppearanceCard, languageCard),
             h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, retrievalCard, globalHabitsCard),
             tidyCopyCard,
           ]

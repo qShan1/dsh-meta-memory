@@ -26,6 +26,7 @@
       const options = Array.isArray(props.options) ? props.options : []
       const value = typeof props.value === 'string' ? props.value : String(options[0]?.[0] ?? '')
       const label = typeof props.label === 'string' ? props.label : ''
+      const disabled = props.disabled === true
       const [open, setOpen] = useState(false)
       const [activeIndex, setActiveIndex] = useState(-1)
       const rootRef = useRef(null)
@@ -53,14 +54,17 @@
         return undefined
       }, [open])
       const choose = (next) => {
+        if (disabled) return
         close(true)
         if (next !== value && typeof props.onChange === 'function') props.onChange(next)
       }
       const openMenu = (index = selectedIndex) => {
+        if (disabled) return
         setOpen(true)
         setActiveIndex(options.length > 0 ? Math.max(0, Math.min(options.length - 1, index)) : -1)
       }
       const onTriggerKeyDown = (event) => {
+        if (disabled) return
         const key = event?.key
         if (key === 'Escape' && open) { event.preventDefault(); close(true); return }
         if (options.length === 0) return
@@ -98,7 +102,7 @@
         }
       }
       return h('div', {
-        className: `fm-select-wrap fm-sel fm-select-menu-wrap${open ? ' is-open' : ''}`,
+        className: `fm-select-wrap fm-sel fm-select-menu-wrap${open ? ' is-open' : ''}${disabled ? ' is-disabled' : ''}`,
         ref: rootRef,
         onBlur,
       },
@@ -111,10 +115,14 @@
           'aria-expanded': open ? 'true' : 'false',
           'aria-controls': menuId,
           'aria-label': label,
+          'aria-disabled': disabled ? 'true' : undefined,
+          disabled: disabled || undefined,
           title: label,
-          onClick: () => { if (open) close(false); else openMenu() },
+          onClick: () => { if (disabled) return; if (open) close(false); else openMenu() },
           onKeyDown: onTriggerKeyDown,
-        }, h('span', { className: 'fm-select-value' }, selected[1] ?? '')),
+        }, h('span', { className: 'fm-select-value' },
+          selected[2] ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: selected[2] } }) : null,
+          h('span', { className: 'fm-select-value-text' }, selected[1] ?? ''))),
         h(Icon, { name: 'down', size: 12 }),
         open
           ? h('div', {
@@ -122,7 +130,7 @@
             id: menuId,
             role: 'listbox',
             'aria-label': label,
-          }, ...options.map(([optionValue, optionLabel], index) => h('button', {
+          }, ...options.map(([optionValue, optionLabel, optionSwatch], index) => h('button', {
             key: optionValue,
             type: 'button',
             role: 'option',
@@ -130,7 +138,9 @@
             className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
             onMouseEnter: () => setActiveIndex(index),
             onClick: () => choose(optionValue),
-          }, h('span', { className: 'fm-select-option-label' }, optionLabel), optionValue === value ? h(Icon, { name: 'check', size: 12 }) : null)))
+          }, h('span', { className: 'fm-select-option-main' },
+            optionSwatch ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: optionSwatch } }) : null,
+            h('span', { className: 'fm-select-option-label' }, optionLabel)), optionValue === value ? h(Icon, { name: 'check', size: 12 }) : null)))
           : null,
       )
     }

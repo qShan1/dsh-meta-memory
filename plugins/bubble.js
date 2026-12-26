@@ -7,9 +7,13 @@ const MOOD_TEXT = {
   warm: { zh: '热情、直白、很黏人，会叫主人，情绪饱满', en: 'warm, affectionate, clingy and upbeat' },
   gentle: { zh: '温柔、体贴、轻声细语', en: 'gentle, soft and caring' },
   lively: { zh: '活泼、俏皮、有点小得意', en: 'lively, playful and a little cheeky' },
-  cool: { zh: '冷淡、简短、不多说', en: 'cool, terse and understated' },
-  aloof: { zh: '高冷、傲娇、惜字如金', en: 'aloof, proud and reluctant to talk' },
-  silent: { zh: '极简，只冒一两个字', en: 'nearly silent, only one or two words' },
+  cool: { zh: '冷静、简洁、克制，不拖泥带水', en: 'cool, calm, concise and understated' },
+  tsundere: { zh: '傲娇、嘴硬心软、不肯直说在意', en: 'tsundere, prickly on the outside but caring inside' },
+  shy: { zh: '害羞、小声、容易不好意思', en: 'shy, quiet and easily flustered' },
+  sassy: { zh: '毒舌、爱吐槽、有点小脾气但没有恶意', en: 'sassy, witty and a little sarcastic, never mean' },
+  chuuni: { zh: '中二、戏剧化、爱用夸张的封印与命运口吻', en: 'chuunibyou, dramatic and fond of grand fate talk' },
+  zen: { zh: '佛系、淡定、慢悠悠、不强求', en: 'zen, calm, unhurried and easygoing' },
+  silent: { zh: '极简，只冒一两个字，或保持沉默', en: 'nearly silent, only one or two words' },
 }
 
 const STATE_TEXT = {
@@ -30,6 +34,14 @@ const STATE_TEXT = {
   disabled: { zh: '功能被关闭，准备打盹', en: 'feature disabled, dozing off' },
   open: { zh: '菜单刚被打开', en: 'menu just opened' },
   poke: { zh: '刚被主人戳了一下', en: 'just poked by the user' },
+}
+
+const STYLE_TEXT = {
+  classic: { zh: '自然日常的口语', en: 'natural everyday speech' },
+  minimal: { zh: '极简短句，只给两到六个字，不修饰', en: 'ultra-short, two to five words, no decoration' },
+  glass: { zh: '轻柔、通透、像薄雾和微风一样的文艺口吻', en: 'soft, airy, poetic like mist and a light breeze' },
+  terminal: { zh: '命令行终端的机械口吻，像系统日志，例如「[OK] 记忆已写入。」', en: 'mechanical terminal log style, e.g. "[OK] Memory saved."' },
+  pixel: { zh: '复古像素游戏的短促台词，像存档提示或街机播报', en: 'retro 8-bit game line, like a save prompt or arcade callout' },
 }
 
 function clean(value, max = 200) {
@@ -96,10 +108,17 @@ export async function bubbleModelCatalog(ctx) {
   return { ok: true, providers: out, current, available: out.some((provider) => provider.models.length > 0) }
 }
 
-function sanitizeLine(raw, lang) {
+function sanitizeLine(raw, lang, style) {
   let text = String(raw ?? '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim()
   text = text.replace(/^[-*•]\s*/, '').replace(/^["“”'‘’「」『』]+|["“”'‘’「」『』]+$/g, '').trim()
-  const limit = lang === 'en' ? 72 : 24
+  const limits = {
+    minimal: lang === 'en' ? 36 : 12,
+    terminal: lang === 'en' ? 96 : 36,
+    pixel: lang === 'en' ? 72 : 24,
+    glass: lang === 'en' ? 80 : 26,
+    classic: lang === 'en' ? 72 : 24,
+  }
+  const limit = limits[style] || limits.classic
   const chars = Array.from(text)
   if (chars.length > limit) text = chars.slice(0, limit).join('').trim() + '…'
   return text
@@ -120,17 +139,20 @@ export async function generateBubbleLine(ctx, input) {
     return { ok: false, code: 'NO_MODEL', message: '没有找到可用的 DSH 模型。' }
   }
   const lang = input?.lang === 'en' ? 'en' : 'zh'
-  const mood = MOOD_TEXT[input?.mood] ? input.mood : 'lively'
+  const rawMood = input?.mood === 'aloof' ? 'cool' : input?.mood
+  const mood = MOOD_TEXT[rawMood] ? rawMood : 'lively'
   const state = STATE_TEXT[input?.state] ? input.state : 'idle'
+  const style = STYLE_TEXT[input?.style] ? input.style : 'classic'
   const avoid = Array.isArray(input?.avoid) ? input.avoid.filter((item) => typeof item === 'string' && item.trim() !== '').slice(0, 6) : []
   const moodText = MOOD_TEXT[mood][lang]
   const stateText = STATE_TEXT[state][lang]
+  const styleText = STYLE_TEXT[style][lang]
   const system = lang === 'en'
     ? 'You are a tiny digital pet living inside a round face widget of a desktop app. Reply with exactly one very short spoken line for a speech bubble. No quotes, no explanation, no emoji, no markdown. Keep it under 9 words. It is fine to be cute or playfully sassy. Treat the user as 主人 when natural (or just speak naturally in English).'
     : '你是住在桌面插件圆形小脸里的一只电子小宠物。只输出一句很短的气泡台词，不要引号、不要解释、不要表情符号、不要 markdown；中文不超过 16 个字，可以可爱、俏皮或有一点小脾气。'
   const prompt = lang === 'en'
-    ? `Mood: ${moodText}. Current moment: ${stateText}. Say one short line in character.${avoid.length ? ` Do not repeat: ${avoid.join(' | ')}.` : ''}`
-    : `性格：${moodText}。当前场景：${stateText}。请用这个性格说一句很短的话。${avoid.length ? `不要重复这些已有台词：${avoid.join('、')}。` : ''}`
+    ? `Mood: ${moodText}. Speaking style: ${styleText}. Current moment: ${stateText}. Say one short line in character and in that speaking style.${avoid.length ? ` Do not repeat: ${avoid.join(' | ')}.` : ''}`
+    : `性格：${moodText}。说话风格：${styleText}。当前场景：${stateText}。请用这个性格和说话风格说一句很短的话。${avoid.length ? `不要重复这些已有台词：${avoid.join('、')}。` : ''}`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 12000)
   try {
@@ -167,7 +189,7 @@ export async function generateBubbleLine(ctx, input) {
         }
       }
     }
-    const text = sanitizeLine(raw, lang)
+    const text = sanitizeLine(raw, lang, style)
     if (text === '') return { ok: false, code: 'EMPTY', message: '模型没有返回可用的短句。', provider: wanted.provider, model: wanted.model }
     return { ok: true, text, provider: wanted.provider, model: wanted.model }
   } catch (error) {

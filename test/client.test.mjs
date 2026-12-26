@@ -1425,7 +1425,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
     },
   })
   const json = JSON.stringify(tree)
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: true, bubble: true, bubbleMood: 'lively', bubbleModel: 'preset' }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal' }
   assert.ok(json.includes('fm-status-card'), '全局设置包含外观与动效卡片')
   assert.ok(json.includes('fm-status-preview-pill'), '提供状态按钮预览')
   assert.ok(json.includes('settings.statusDisplayText'))
@@ -1506,7 +1506,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
       },
     },
   })
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: true, bubble: true, bubbleMood: 'lively', bubbleModel: 'preset' }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal' }
 
   // 1) 定制控件、实时预览与保存
   const { store, localStorage } = makeStorage()
@@ -1519,6 +1519,35 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.equal(stageFace.props['data-bot-face'], '1')
   assert.equal(stageFace.props['data-botcolor'], 'auto')
   assert.equal(stageFace.props['data-state'], 'idle')
+  assert.equal(stageFace.props['data-bot-detail'], 'none', '细节表情默认关闭，小脸默认只保留极简双眼')
+  assert.equal(source.includes('BOT_FACE_DETAIL_REV') && source.includes('detail: false,') && source.includes("detailMode: 'none'"), true, '细节表情默认值与偏好版本号存在')
+  assert.equal(stageFace.props['data-bot-ink'], 'auto', '五官颜色默认自动对比')
+  assert.equal(stageFace.props['data-bot-pupil'], 'dot', '眼睛纹理默认是普通圆点')
+  assert.equal(stageFace.props['data-bot-pupil-color'], 'follow', '瞳孔配色默认跟随小脸')
+  assert.ok(source.includes("'settings.botPupilColor': '瞳孔配色'") && source.includes("'settings.botPupilColorFollow': '跟随小脸'") && source.includes("'settings.botPupilColorCandy': '金粉糖果'"), '设置页提供瞳孔配色（跟随小脸 / 金粉糖果）')
+  for (const id of ['bot-pupil-color']) {
+    assert.ok(nodes.some((n) => n.props?.['aria-controls'] === `fm-select-${id}`), `小脸定制提供 ${id} 下拉选择`)
+  }
+  assert.equal(stageFace.props['data-bot-morph'], 'soft', '表情形变默认柔和')
+  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-mood').length, 10, '气泡性格提供 10 种互不重复的预设')
+  for (const id of ['bot-fun-color', 'bot-ink', 'bot-detail-mode', 'bot-morph', 'bot-pupil', 'bot-face-act', 'bot-bubble-style', 'bot-bubble-pos', 'bot-bubble-size', 'bot-bubble-tempo']) {
+    assert.ok(nodes.some((n) => n.props?.['aria-controls'] === `fm-select-${id}`), `小脸定制提供 ${id} 下拉选择`)
+  }
+  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-section').length, 3, '小脸定制分为外观与表情、行为与位置、聊天气泡三段')
+  assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botBubbleAuto'), '气泡区提供自动冒泡开关')
+  assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botBubbleDodge'), '气泡区提供躲避鼠标开关')
+  assert.ok(source.includes('BOT_FACE_BUBBLE_STYLES') && source.includes('BOT_FACE_BUBBLE_POSITIONS') && source.includes('BOT_FACE_BUBBLE_SIZES') && source.includes('BOT_FACE_BUBBLE_TEMPOS'), '气泡样式/位置/大小/频率可配置')
+  assert.ok(source.includes('BOT_FACE_ACTS') && source.includes('BOT_FACE_ACT_SCALE'), '小脸表情活跃度可配置')
+  assert.ok(source.includes('BOT_FACE_FUN_COLORS') && source.includes('fm-bot-colors') && source.includes('settings.botColorFun'), '配色区提供奇葩配色下拉与色块预览')
+  assert.ok(source.includes('BOT_FACE_PUPILS') && source.includes('BOT_FACE_PUPIL_SHAPES') && source.includes('botFaceNormalizePupil') && source.includes('botFaceApplyPupils') && source.includes('fm-pupil-deco') && source.includes('MutationObserver') && source.includes("'data-bot-pupil': appearance.pupil"), '眼睛纹理会把瞳孔小圆点换成星星眼/爱心眼/闪光/十字/猫瞳并跟随目光移动')
+  assert.ok(source.includes('BOT_FACE_PUPIL_COLORS') && source.includes('botFaceNormalizePupilColor') && source.includes('botFaceApplyPupils(faceRef.current, appearance.pupil, appearance.pupilColor)') && source.includes("'data-bot-pupil-color': appearance.pupilColor") && source.includes('getComputedStyle(head).fill') && source.includes('botFaceMixHex'), '星星眼/爱心眼配色可跟随小脸当前实际颜色或使用金粉糖果，并写入宿主属性')
+  assert.ok(source.includes('gradient: { cx: \'38%\'') && source.includes("'#ffe680'") && source.includes("'#f59f00'") && source.includes("'#ff9ab5'") && source.includes("'#ff4d79'") && source.includes('fm-pupil-glint') && source.includes('paint-order:stroke fill') && source.includes('radialGradient') && source.includes('travelScale: 0.72'), '星星眼与爱心眼使用带渐变、描边与高光的可爱造型，不是单色硬折线')
+  assert.ok(source.includes('.bwface .fm-pupil-deco .fm-pupil-glint{fill:#fff}') && source.includes('.fm-bot-face[data-bubble-style="terminal"] .bwface .fm-pupil-deco .fm-pupil-main{fill:#0e1a14!important;stroke:none!important}'), '瞳孔高光与终端样式覆盖规则存在')
+  assert.ok(!source.includes('botFaceTextureDataUri') && !source.includes('botFaceApplyTexture(') && !source.includes('botTextureUpload') && !source.includes('botFaceNormalizeTextureImage'), '不再提供整脸纹理图片上传，自定义入口改为瞳孔形状')
+  assert.ok(source.includes('BOT_FACE_DETAIL_MODES') && source.includes('botFaceNormalizeDetailMode') && source.includes('pupilsOn') && source.includes('mouthOn'), '细节内容可按瞳孔/嘴型自由组合')
+  assert.ok(source.includes('BOT_FACE_MORPH_MAP') && source.includes('botFaceApplyMorph') && source.includes('data-bot-react') && source.includes('fm-bot-react-squish'), '表情切换与反应会驱动小脸形变')
+  assert.ok(source.includes("'tsundere'") && source.includes("'shy'") && source.includes("'sassy'") && source.includes("'chuuni'") && source.includes("'zen'"), '气泡性格扩充傲娇、害羞、毒舌、中二与佛系')
+  assert.ok(source.includes('我爱你，主人！') && source.includes('封印解除——我在。') && source.includes('Good morning!'), '本地语料扩充中英双语气泡台词')
   assert.ok(stageFace.props.className.includes('fm-face-host'), '小脸宿主交由内置小脸模块挂载 SVG')
   assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-option').length === 0, '不再保留造型与眼型选项')
   assert.ok(nodes.filter((n) => n.props?.className === 'fm-bot-color').length === 13, '配色提供跟随强调色与 12 个固定色（含曜黑）')
@@ -1549,13 +1578,33 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
     statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true,
-    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, react: true, finish: 'soft', detail: true, bubble: true, bubbleMood: 'lively', bubbleModel: 'preset' },
+    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal' },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
   assert.ok(resetButton, '小脸定制提供恢复默认按钮')
   resetButton.props.onClick()
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')).bot, defaultBot, '恢复默认只重置小脸偏好')
   assert.equal(JSON.parse(store.get('dsh-meta-memory:ui-global')).theme, 'auto', '恢复默认不影响主题等其他全局外观')
+
+  // 1b) 旧版已保存偏好（没有 detailRev、detail:true）升级后默认关闭细节表情，手动打开后才生效
+  const legacyBot = { ...defaultBot, detail: true, detailMode: 'full' }
+  delete legacyBot.detailRev
+  const legacyStore = makeStorage({
+    'dsh-meta-memory:ui-global': JSON.stringify({ statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, bot: legacyBot }),
+  })
+  const legacyNodes = collect(mountGlobal(legacyStore.localStorage).tree)
+  const legacyFace = legacyNodes.find((n) => n.props?.className?.includes('fm-bot-face') && n.props?.['data-variant'] === 'preview')
+  assert.equal(legacyFace.props['data-bot-detail'], 'none', '旧版偏好升级后细节表情默认关闭')
+  const legacyDetailSwitch = legacyNodes.find((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botDetail')
+  assert.equal(legacyDetailSwitch.props['aria-checked'], 'false', '旧版偏好的细节表情开关显示为关闭')
+  legacyDetailSwitch.props.onClick()
+  const legacySaved = JSON.parse(legacyStore.store.get('dsh-meta-memory:ui-global')).bot
+  assert.equal(legacySaved.detail, true, '手动打开细节表情后保存为开启')
+  assert.equal(legacySaved.detailMode, 'full', '手动打开细节表情后恢复瞳孔与嘴型')
+  assert.equal(legacySaved.detailRev, 2, '保存时迁移到新的偏好版本')
+  const legacyRemount = collect(mountGlobal(legacyStore.localStorage).tree)
+  const legacyRemountFace = legacyRemount.find((n) => n.props?.className?.includes('fm-bot-face') && n.props?.['data-variant'] === 'preview')
+  assert.equal(legacyRemountFace.props['data-bot-detail'], 'full', '重新加载后按用户手动开启的细节表情显示')
 
   // 2) 关闭待机动画后：依赖动画的行为开关与小脸预览按钮休眠
   const stillStore = makeStorage({
@@ -1692,12 +1741,15 @@ test('小脸拟人：新增忙碌/检索/阅读状态绑定，并带待机、打
     'BOT_FACE_BUSY_STATES',
     'BOT_FACE_IDLE_STATES',
     'BOT_FACE_GAZES',
-    'BOT_FACE_THOUGHTS',
+    'BOT_FACE_BUSY_THOUGHTS',
+    'BOT_FACE_IDLE_THOUGHTS',
+    'BOT_FACE_MOOD_THOUGHTS',
+    'BOT_FACE_MICRO_REACTIONS_BY_ACT',
     'botFaceTypingWatchers',
     'botFaceCanAnimate',
     "face.talk(",
     "setExpression('dizzy')",
-    "face.react('boing')",
+    "triggerReaction('boing')",
     'botFacePointer',
     "'data-bot-smart'",
     'ambientTick',
@@ -1894,9 +1946,23 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.equal(find(idleKaomojiButton, (node) => node.props?.className === 'fm-hbtn-label-in').length, 0, '小脸模式不再整块上滑')
   assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('BbotFaceLib.createFace') && source.includes('expression: infoRef.current.expression'), '小脸统一复用内置小脸模块的表情、反应与眼动')
   assert.ok(source.includes("writing: { expression: 'focus' }") && source.includes("success: { expression: 'joy', reaction: 'bounce' }") && source.includes("open: { expression: 'curious', reaction: 'pop' }"), '记忆状态映射到内置小脸的表情与一次性反应')
-  assert.ok(source.includes('pupils: faceDetail') && source.includes('mouth: faceDetail') && source.includes('blink: animate') && source.includes('idle: animate') && source.includes('track: follow'), '小脸表情细节与开关由内置小脸模块参数驱动')
+  assert.ok(source.includes('pupils: pupilsOn') && source.includes('mouth: mouthOn') && source.includes('blink: animate') && source.includes('idle: animate') && source.includes('track: follow'), '小脸表情细节与开关由内置小脸模块参数驱动')
   assert.ok(source.includes('onPointerEnter: holdBubble') && source.includes('onPointerLeave: releaseBubble') && source.includes('bubbleHoverRef'), '悬停聊天气泡时暂停自动消失，移出后按剩余时间重新计时')
-  assert.ok(source.includes('rect.left - 8') && source.includes('fm-bot-bubble-portal::after') && source.includes('right:-6px;top:50%'), '右上角 Portal 气泡贴近小脸并带朝向小脸的小尖角')
+  assert.ok(source.includes('function botFaceBubblePlacement') && source.includes("left: `${portalPos.left}px`") && source.includes("'data-bubble-pos': bubblePosAttr") && source.includes('fm-bot-bubble-portal'), '右上角 Portal 气泡按四向位置计算并带朝向小脸的小尖角')
+  assert.ok(source.includes(".fm-bot-bubble[data-bubble-pos=\"top\"]::after") && source.includes(".fm-bot-bubble[data-bubble-pos=\"left\"]::after") && source.includes(".fm-bot-bubble[data-bubble-pos=\"right\"]::after"), '气泡四种位置的尾巴朝向随位置切换')
+  assert.ok(source.includes('.fm-bot-bubble[data-bubble-style="minimal"]') && source.includes('.fm-bot-bubble[data-bubble-style="glass"]') && source.includes('.fm-bot-bubble[data-bubble-style="terminal"]') && source.includes('.fm-bot-bubble[data-bubble-style="pixel"]'), '整体样式保留经典/极简胶囊/毛玻璃/终端代码/像素五种')
+  assert.ok(!source.includes('[data-bubble-style="comic"]') && !source.includes('[data-bubble-style="note"]') && !source.includes('botBubbleStyleComic') && !source.includes('botBubbleStyleNote'), '移除漫画粗框与便利贴样式')
+  assert.ok(!source.includes('.fm-bot-bubble:hover{border-color:var(--fm-accent);box-shadow') && !source.includes('--fm-bubble-style') && !source.includes('box-shadow:0 10px 24px -14px rgba(0,0,0,.42),0 2px 6px -4px rgba(0,0,0,.14)'), '气泡样式不再使用阴影')
+  assert.ok(source.includes('BOT_FACE_BUBBLE_STYLE_COPY') && source.includes('botFaceStyleLine') && source.includes('botFaceStyleTextureDataUri') && source.includes("'data-bubble-style': bubbleStyle"), '整体样式同时驱动风格语料、气泡与小脸质感')
+  assert.ok(source.includes("style: typeof style === 'string' && style !== '' ? style : 'classic'") && source.includes('botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid, config.style)'), '模型生成气泡短句时透传当前整体样式')
+  assert.ok(source.indexOf("id: 'bot-bubble-style'") > 0 && source.indexOf("id: 'bot-bubble-style'") < source.indexOf("botSection('settings.botSectionBubble'"), '整体样式选择器移动到外观与表情段，不随聊天气泡关闭而禁用')
+  assert.ok(source.includes('--fm-bubble-dodge-x') && source.includes('--fm-bubble-dodge-y') && source.includes('bubbleDodgeEnabled') && source.includes("'data-bubble-dodge'"), '气泡躲避鼠标可关闭并叠加在原有四向定位上')
+  assert.ok(source.includes('BOT_FACE_PUPILS') && source.includes('BOT_FACE_PUPIL_SHAPES') && source.includes('botFaceApplyPupils') && source.includes('.bwface .fm-pupil-deco .fm-pupil-main{fill:var(--face-pupil') && source.includes('MutationObserver'), '瞳孔形状沿用脸部对比色（星星眼/爱心眼另有渐变高光），并通过监听内置瞳孔平移实现跟随目光')
+  assert.ok(source.includes("'settings.botPupil': '瞳孔形状'") && source.includes("'settings.botPupilStar': '星星眼'") && source.includes("'settings.botPupilHeart': '爱心眼'"), '设置页提供瞳孔形状（含星星眼、爱心眼）')
+  assert.ok(!source.includes('fm-hbtn-cloud') && !source.includes('BOT_FACE_CLOUD_PROFILE') && !source.includes('botFaceCloudPuff') && !source.includes('botFaceHeaderCloudPath') && !source.includes('headerCloudOpen') && !source.includes('.fm-cloud-skin'), '移除自创云朵与右上角云朵覆盖层，展开菜单保持原版圆形小脸')
+  assert.ok(source.includes('.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{width:68px;min-width:68px;max-width:68px;flex:none;'), '右上角按钮恢复固定宽度标签样式，不再为云朵隐藏圆脸')
+  assert.ok(!source.includes('点击小脸或展开右上角菜单时会自然鼓成蓬松云朵') && !source.includes('puff into a fluffy cloud'), '表情形变说明不再提到云朵或右上角菜单变形')
+  assert.ok(source.includes('BOT_FACE_MOOD_THOUGHTS') && source.includes('BOT_FACE_MICRO_REACTIONS_BY_ACT') && source.includes('BOT_FACE_BUSY_THOUGHTS'), '小脸待机、忙碌表情池和微反应按性格/活跃度分组')
   assert.ok(source.includes("className: 'fm-onboard-close'") && source.includes('onPointerDown: (event) => { event?.stopPropagation?.(); dismiss() }'), '引导气泡提供可点击的关闭按钮并阻止外部 pointerdown 拦截')
   assert.ok(source.includes("'data-face-on': hasBotFace ? 'true' : 'false'") && source.includes('className: \'fm-hbtn-face-slot\''), '状态联动按钮常态显示文字，小脸出现时才展开槽位')
   assert.ok(source.includes('.fm-set-row.fm-set-row-col.fm-set-field-row>.fm-input{display:block;width:100%'), '检索增强等长输入项纵向排布，输入框独占整行')
@@ -2101,27 +2167,32 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.ok(JSON.stringify(settingsExpandedTree).includes('settings.announcementsHide'))
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className === 'fm-announce-list').length, 1, '展开时公告列表可滚动')
 
-  // 全局设置：外观与语言保留双栏；基础设置、检索增强与全局用户习惯独立成整块卡片，不再塞进右栏
+  // 全局设置：外观与语言整行堆叠，不再并排留白；基础设置、检索增强与全局用户习惯独立成整块卡片
   const settingsMain = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-col fm-settings-col-main')
   const settingsSide = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-col fm-settings-col-side')
-  assert.equal(settingsMain.length, 1)
-  assert.equal(settingsSide.length, 1)
-  const settingsStack = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-stack')
-  assert.equal(settingsStack.length, 1, '基础设置、检索增强和全局用户习惯共用整块堆叠区')
-  const pluginCard = find(settingsStack[0], (node) => node.props?.id === 'fm-set-plugin')
-  const retrievalCard = find(settingsStack[0], (node) => node.props?.id === 'fm-set-retrieval')
-  const embeddedHabits = find(settingsStack[0], (node) => node.props?.id === 'fm-set-habits')
+  assert.equal(settingsMain.length, 0, '全局设置不再用左右双栏承载外观与语言')
+  assert.equal(settingsSide.length, 0, '全局设置不再用左右双栏承载外观与语言')
+  const settingsStacks = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-stack')
+  assert.equal(settingsStacks.length, 2, '全局外观与语言一组、插件与检索与习惯一组，均整行堆叠')
+  const appearanceStack = settingsStacks.find((stack) => find(stack, (node) => node.props?.id === 'fm-set-appearance').length === 1)
+  const pluginStack = settingsStacks.find((stack) => find(stack, (node) => node.props?.id === 'fm-set-plugin').length === 1)
+  assert.ok(appearanceStack, '外观与动效和界面语言同处一个整行堆叠区')
+  assert.equal(find(appearanceStack, (node) => node.props?.id === 'fm-set-language').length, 1, '界面语言紧跟外观与动效整行显示，右侧不再留白')
+  assert.ok(pluginStack, '基础设置、检索增强和全局用户习惯共用整块堆叠区')
+  const pluginCard = find(pluginStack, (node) => node.props?.id === 'fm-set-plugin')
+  const retrievalCard = find(pluginStack, (node) => node.props?.id === 'fm-set-retrieval')
+  const embeddedHabits = find(pluginStack, (node) => node.props?.id === 'fm-set-habits')
   assert.equal(pluginCard.length, 1, '插件基础设置占整块，不在窄右栏')
   assert.equal(retrievalCard.length, 1, 'RAG 检索增强独立成整块卡片')
   assert.equal(embeddedHabits.length, 1, '全局用户习惯独立成整块卡片，不再挤在插件设置内部')
   assert.ok(textOf(pluginCard[0]).includes('settings.plugin'), '基础设置保留标题')
   assert.equal(textOf(pluginCard[0]).includes('settings.retrieval'), false, '基础设置不混入检索增强')
-  assert.ok(textOf(retrievalCard[0]).includes('settings.embeddingTitle') && textOf(retrievalCard[0]).includes('settings.rerankTitle'), '检索增强分语义召回与重排两组')
-  assert.equal(find(retrievalCard[0], (node) => node.props?.className === 'fm-retrieval-group').length, 2, 'RAG 两组独立说明与配置')
-  assert.equal(find(settingsSide[0], (node) => node.props?.id === 'fm-set-plugin').length, 0, '插件设置不再放在右栏')
+  assert.ok(textOf(retrievalCard[0]).includes('settings.embeddingTitle') && textOf(retrievalCard[0]).includes('settings.rerankTitle'), '检索增强通过分段切换语义召回与重排')
+  assert.equal(find(retrievalCard[0], (node) => node.props?.className === 'fm-retrieval-tabs').length, 1, '检索增强提供语义召回/重排分段切换，避免两列高度差留白')
+  assert.equal(find(retrievalCard[0], (node) => node.props?.className === 'fm-retrieval-group').length, 1, '检索增强默认只渲染当前分段，整行铺满不留下空缺')
+  assert.ok(source.includes("className: 'fm-retrieval-groups', 'data-tab': retrievalTab") && source.includes('setRetrievalTab'), 'RAG 分段切换按标签渲染单组配置')
   assert.ok(textOf(embeddedHabits[0]).includes('settings.habits'), '整块卡片保留全局用户习惯标题')
   assert.ok(textOf(embeddedHabits[0]).includes('settings.autoHabits'), '全局用户习惯保留跨项目开关')
-  assert.equal(find(settingsMain[0], (node) => node.props?.id === 'fm-set-project').length + find(settingsSide[0], (node) => node.props?.id === 'fm-set-project').length, 0, '项目记忆卡片不再挤在两栏内')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-project').length, 0, '全局设置不再重复放项目记忆卡片，项目入口统一在元记忆总览')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className?.includes('fm-global-projects')).length, 0, '不再渲染重复的全局项目记忆清单')
   const tidyCards = find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-tidy')
