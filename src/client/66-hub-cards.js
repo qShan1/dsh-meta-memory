@@ -92,7 +92,7 @@
     }
 
     function hubProjectsCard(c) {
-      const { catalog, restoreHidden, hasActiveFilter, sortedProjects, projects, t, prefsView, updateViewPrefs, stateOf, setOpenIntent, setSelected, hideWorkspace, issueCodesOf } = c
+      const { catalog, restoreHidden, hasActiveFilter, sortedProjects, projects, t, prefsView, updateViewPrefs, stateOf, setOpenIntent, setSelected, hideWorkspace, issueCodesOf, projectMenu, setProjectMenu, deleteWorkspace, projectBusy } = c
       const hiddenCount = Number.isFinite(catalog?.hiddenCount) ? catalog.hiddenCount : 0
       const head = h('div', { className: 'fm-card-head' },
         h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('hub.projects')),
@@ -260,17 +260,74 @@
                 : h('span', null, updated),
             ),
             ),
-            h('button', {
-              type: 'button',
-              className: 'fm-project-remove',
-              title: t('hub.removeHint'),
-              'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
-              onClick: (event) => {
-                event?.stopPropagation?.()
-                event?.preventDefault?.()
-                hideWorkspace(path)
+            (() => {
+              const menuOpen = projectMenu && projectMenu.path === path
+              const confirming = menuOpen && projectMenu.confirm === true
+              return h('div', {
+                className: `fm-project-actions${menuOpen ? ' is-open' : ''}`,
+                onPointerDown: (event) => { event?.stopPropagation?.() },
               },
-            }, h(Icon, { name: 'close', size: 12 })),
+              h('button', {
+                type: 'button',
+                className: 'fm-project-remove',
+                title: t('hub.removeHint'),
+                'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
+                'aria-haspopup': 'dialog',
+                'aria-expanded': menuOpen ? 'true' : 'false',
+                onClick: (event) => {
+                  event?.stopPropagation?.()
+                  event?.preventDefault?.()
+                  setProjectMenu(menuOpen ? null : { path, confirm: false })
+                },
+              }, h(Icon, { name: menuOpen ? 'close' : 'more', size: 12 })),
+              menuOpen
+                ? h('div', {
+                  className: 'fm-project-menu',
+                  role: 'dialog',
+                  'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
+                  onClick: (event) => { event?.stopPropagation?.() },
+                },
+                  confirming
+                    ? h('div', { className: 'fm-project-menu-confirm' },
+                      h('div', { className: 'fm-project-menu-warn' }, t('hub.deleteConfirmTitle')),
+                      h('p', { className: 'fm-project-menu-desc' }, t('hub.deleteConfirmDesc')),
+                      h('div', { className: 'fm-project-menu-actions' },
+                        h('button', {
+                          type: 'button',
+                          className: 'fm-btn ghost',
+                          disabled: projectBusy,
+                          onClick: () => setProjectMenu({ path, confirm: false }),
+                        }, t('action.cancel')),
+                        h('button', {
+                          type: 'button',
+                          className: 'fm-btn fm-project-menu-danger',
+                          disabled: projectBusy,
+                          onClick: () => { void deleteWorkspace(path) },
+                        }, projectBusy ? t('settings.deleting') : t('hub.deleteConfirmAction')),
+                      ),
+                    )
+                    : h('div', { className: 'fm-project-menu-list' },
+                      h('button', {
+                        type: 'button',
+                        className: 'fm-project-menu-item',
+                        onClick: () => { setProjectMenu(null); void hideWorkspace(path) },
+                      }, h(Icon, { name: 'eyeOff', size: 13 }), h('span', null,
+                        h('span', { className: 'fm-project-menu-title' }, t('hub.menuHide')),
+                        h('span', { className: 'fm-project-menu-sub' }, t('hub.menuHideDesc')),
+                      )),
+                      h('button', {
+                        type: 'button',
+                        className: 'fm-project-menu-item is-danger',
+                        onClick: () => setProjectMenu({ path, confirm: true }),
+                      }, h(Icon, { name: 'trash', size: 13 }), h('span', null,
+                        h('span', { className: 'fm-project-menu-title' }, t('hub.menuDelete')),
+                        h('span', { className: 'fm-project-menu-sub' }, t('hub.menuDeleteDesc')),
+                      )),
+                    ),
+                )
+                : null,
+              )
+            })(),
           )
           }),
         ),

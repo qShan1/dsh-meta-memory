@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.26'
+    const PLUGIN_VERSION = '1.2.27'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -993,6 +993,66 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       bubblePos: 'auto',
       bubbleSize: 'normal',
       bubbleTempo: 'normal',
+      outfit: 'none',
+      aiCall: false,
+      aiOutfit: false,
+    }
+
+    // 小元装扮模板：全部用数据描述，渲染时按模板生成 SVG，不在各处复制样式逻辑。
+    const BOT_FACE_OUTFITS = ['none', 'santa', 'starlight', 'angel']
+
+    function botFaceNormalizeOutfit(value) {
+      return BOT_FACE_OUTFITS.includes(value) ? value : 'none'
+    }
+
+    function botFaceOutfitNode(outfitId) {
+      const id = botFaceNormalizeOutfit(outfitId)
+      if (id === 'none') return null
+      const star = (x, y, s, fill, opacity) => h('path', {
+        key: `st-${x}-${y}`,
+        d: 'M0 -9 L2.3 -2.3 L9 0 L2.3 2.3 L0 9 L-2.3 2.3 L-9 0 L-2.3 -2.3 Z',
+        transform: `translate(${x} ${y}) scale(${s})`,
+        fill,
+        opacity,
+      })
+      let parts = []
+      if (id === 'santa') {
+        parts = [
+          h('path', { key: 'hat', d: 'M25 36 C27 20 44 8 68 9 C70 20 73 28 78 34 C62 29 42 31 25 36 Z', fill: '#d93b3b' }),
+          h('path', { key: 'hat-shade', d: 'M60 11 C70 16 74 26 78 34 C72 31 65 30 58 30 C61 23 61 16 60 11 Z', fill: '#b32626', opacity: '.75' }),
+          h('rect', { key: 'brim', x: 19, y: 31, width: 60, height: 11, rx: 5.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 }),
+          h('circle', { key: 'pom', cx: 74, cy: 11, r: 7.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 }),
+          h('circle', { key: 'pom-hi', cx: 71.5, cy: 8.5, r: 2.2, fill: '#ffffff', opacity: '.9' }),
+          h('circle', { key: 'snow1', cx: 16, cy: 56, r: 2, fill: '#ffffff', opacity: '.92' }),
+          h('circle', { key: 'snow2', cx: 86, cy: 62, r: 1.6, fill: '#ffffff', opacity: '.85' }),
+          h('circle', { key: 'snow3', cx: 82, cy: 24, r: 1.4, fill: '#ffffff', opacity: '.8' }),
+        ]
+      } else if (id === 'starlight') {
+        parts = [
+          star(14, 22, 1.15, '#ffd45c', '.98'),
+          star(86, 18, 0.95, '#ffe7a3', '.98'),
+          star(92, 58, 0.7, '#ffd45c', '.9'),
+          star(8, 62, 0.62, '#ffe7a3', '.86'),
+          star(79, 88, 0.78, '#ffd45c', '.92'),
+          star(20, 84, 0.52, '#fff2c4', '.82'),
+          h('circle', { key: 'glint1', cx: 32, cy: 10, r: 1.4, fill: '#ffffff', opacity: '.9' }),
+          h('circle', { key: 'glint2', cx: 68, cy: 4, r: 1.1, fill: '#ffffff', opacity: '.8' }),
+          h('circle', { key: 'glint3', cx: 96, cy: 36, r: 1.2, fill: '#ffd45c', opacity: '.85' }),
+        ]
+      } else if (id === 'angel') {
+        parts = [
+          h('ellipse', { key: 'halo', cx: 50, cy: 6, rx: 19, ry: 5.5, fill: 'none', stroke: '#f4c84f', strokeWidth: 3.6 }),
+          h('ellipse', { key: 'halo-hi', cx: 50, cy: 6, rx: 19, ry: 5.5, fill: 'none', stroke: '#fff1b8', strokeWidth: 1.1, opacity: '.9' }),
+          h('path', { key: 'wing-l', d: 'M14 48 C4 40 2 54 8 60 C2 62 4 72 12 72 C10 80 20 84 26 76 C22 66 20 56 14 48 Z', fill: '#ffffff', stroke: '#d7e3ff', strokeWidth: 1.8 }),
+          h('path', { key: 'wing-r', d: 'M86 48 C96 40 98 54 92 60 C98 62 96 72 88 72 C90 80 80 84 74 76 C78 66 80 56 86 48 Z', fill: '#ffffff', stroke: '#d7e3ff', strokeWidth: 1.8 }),
+          star(50, 18, 0.42, '#ffe9a6', '.9'),
+          star(26, 84, 0.38, '#ffe9a6', '.85'),
+          star(76, 86, 0.34, '#ffe9a6', '.8'),
+        ]
+      }
+      return h('span', { className: 'fm-bot-outfit', 'data-outfit': id, 'aria-hidden': 'true' },
+        h('svg', { viewBox: '0 0 100 100', focusable: 'false' }, ...parts),
+      )
     }
 
     function botFaceDefaultPrefs() {
@@ -1035,6 +1095,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         bubblePos: botFaceNormalizeBubblePos(value.bubblePos),
         bubbleSize: botFaceNormalizeBubbleSize(value.bubbleSize),
         bubbleTempo: botFaceNormalizeBubbleTempo(value.bubbleTempo),
+        outfit: botFaceNormalizeOutfit(value.outfit),
+        aiCall: value.aiCall === true,
+        aiOutfit: value.aiOutfit === true,
       }
     }
 
@@ -1058,6 +1121,13 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       attention: { expression: 'thinking' },
     }
 
+    // AI 调用小元时的表情反应映射（仅一次性表演，不改当前记忆状态）。
+    const BOT_FACE_AI_REACTIONS = {
+      happy: 'bounce', joy: 'bounce', excited: 'boing', love: 'bounce', shy: 'wink',
+      surprised: 'pop', curious: 'nod', thinking: 'nod', focus: 'nod', sleepy: 'boing',
+      sad: 'shake', worried: 'shake', smug: 'wink', confused: 'shake', content: 'nod', relieved: 'bounce',
+    }
+
     function BotFace(props) {
       const [globalUi] = useGlobalUiPrefs()
       const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
@@ -1066,6 +1136,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         ...(overrideAppearance ?? {}),
       })
       const state = typeof props?.state === 'string' && BOT_FACE_STATE_MAP[props.state] ? props.state : 'idle'
+      const aiAction = props?.aiAction !== null && typeof props?.aiAction === 'object' ? props.aiAction : null
+      const aiActionId = typeof aiAction?.id === 'string' ? aiAction.id : ''
       const rawSize = Number(props?.size)
       const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 24
       const variant = typeof props?.variant === 'string' && props.variant !== '' ? props.variant : 'inline'
@@ -1108,6 +1180,10 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const wakeFaceRef = useRef(null)
       const pokeRef = useRef({ times: [], timer: null })
       const reactionTimerRef = useRef(null)
+      const aiOutfitTimerRef = useRef(null)
+      const aiEmoteTimerRef = useRef(null)
+      const aiEmoteUntilRef = useRef(0)
+      const [aiOutfit, setAiOutfit] = useState('')
       const triggerReaction = (name) => {
         const face = faceRef.current
         const host = hostRef.current
@@ -1384,6 +1460,56 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         const host = hostRef.current
         if (host) botFaceApplyMorph(host, infoRef.current.expression, morphLevel)
       }, [morphLevel, state])
+      // AI 调用小元：只做临时表演，默认关闭；装扮还受独立开关控制，永不写入持久化设置。
+      useEffect(() => {
+        if (!aiAction || !appearance.aiCall) return undefined
+        const action = typeof aiAction.action === 'string' ? aiAction.action : ''
+        const raw = Number(aiAction.duration)
+        const duration = Number.isFinite(raw) ? Math.max(1500, Math.min(15000, Math.round(raw))) : (action === 'outfit' ? 8000 : (action === 'emote' ? 3200 : 3600))
+        if (action === 'say') {
+          const line = typeof aiAction.line === 'string' ? aiAction.line.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) : ''
+          if (line !== '' && bubbleEnabled) showBubbleRef.current(line, { tone: 'ai', duration, source: 'ai-call' })
+          return undefined
+        }
+        if (action === 'emote') {
+          const expression = typeof aiAction.expression === 'string' && BOT_FACE_AI_REACTIONS[aiAction.expression] !== undefined ? aiAction.expression : ''
+          if (expression === '') return undefined
+          const face = faceRef.current
+          const host = hostRef.current
+          if (face) {
+            try { face.setExpression(expression) } catch { /* 忽略 */ }
+            try { face.talk(0) } catch { /* 忽略 */ }
+            if (host) botFaceApplyMorph(host, expression, morphRef.current)
+          }
+          if (react) triggerReaction(BOT_FACE_AI_REACTIONS[expression])
+          aiEmoteUntilRef.current = Date.now() + duration
+          if (aiEmoteTimerRef.current !== null) clearTimeout(aiEmoteTimerRef.current)
+          aiEmoteTimerRef.current = setTimeout(() => {
+            aiEmoteTimerRef.current = null
+            aiEmoteUntilRef.current = 0
+            const current = faceRef.current
+            if (!current || sleepingRef.current) return
+            try { current.setExpression(infoRef.current.expression) } catch { /* 忽略 */ }
+            botFaceApplyMorph(hostRef.current, infoRef.current.expression, morphRef.current)
+            try { current.talk(0) } catch { /* 忽略 */ }
+          }, duration)
+          if (aiEmoteTimerRef.current !== null && typeof aiEmoteTimerRef.current === 'object' && typeof aiEmoteTimerRef.current.unref === 'function') aiEmoteTimerRef.current.unref()
+          return undefined
+        }
+        if (action === 'outfit' && appearance.aiOutfit) {
+          const outfit = botFaceNormalizeOutfit(aiAction.outfit)
+          if (outfit === 'none') return undefined
+          setAiOutfit(outfit)
+          if (aiOutfitTimerRef.current !== null) clearTimeout(aiOutfitTimerRef.current)
+          aiOutfitTimerRef.current = setTimeout(() => {
+            aiOutfitTimerRef.current = null
+            setAiOutfit('')
+          }, duration)
+          if (aiOutfitTimerRef.current !== null && typeof aiOutfitTimerRef.current === 'object' && typeof aiOutfitTimerRef.current.unref === 'function') aiOutfitTimerRef.current.unref()
+        }
+        return undefined
+      }, [aiActionId])
+
 
       useEffect(() => () => {
         const pokeState = pokeRef.current
@@ -1391,6 +1517,10 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         pokeState.timer = null
         if (reactionTimerRef.current !== null) clearTimeout(reactionTimerRef.current)
         reactionTimerRef.current = null
+        if (aiOutfitTimerRef.current !== null) clearTimeout(aiOutfitTimerRef.current)
+        aiOutfitTimerRef.current = null
+        if (aiEmoteTimerRef.current !== null) clearTimeout(aiEmoteTimerRef.current)
+        aiEmoteTimerRef.current = null
         clearBubbleTimers()
       }, [])
 
@@ -1423,7 +1553,11 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           try { face.talk(0) } catch { /* 忽略嘴型重置 */ }
           botFaceApplyMorph(host, name, morphRef.current)
         }
-        applyExpression(info.expression)
+        const aiStartExpression = aiAction && appearance.aiCall && aiAction.action === 'emote'
+          && typeof aiAction.expression === 'string' && BOT_FACE_AI_REACTIONS[aiAction.expression] !== undefined
+          ? aiAction.expression
+          : ''
+        applyExpression(aiStartExpression || info.expression)
         const prev = prevStateRef.current
         prevStateRef.current = state
         if (prev !== null && prev !== state && react && info.reaction) triggerReaction(info.reaction)
@@ -1439,7 +1573,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         const ambientTick = () => {
           ambientTimer = null
           if (disposed) return
-          if (sleeping || !botFaceCanAnimate(host)) {
+          if (sleeping || Date.now() < aiEmoteUntilRef.current || !botFaceCanAnimate(host)) {
             ambientTimer = later(ambientTick, 4500)
             return
           }
@@ -1562,6 +1696,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         prevBubbleStateRef.current = state
         const moodChanged = prevBubbleMoodRef.current !== bubbleMood
         prevBubbleMoodRef.current = bubbleMood
+        if (aiActionId !== '') return undefined
         if (typeof window === 'undefined' || typeof setTimeout !== 'function') return undefined
         const config = bubbleConfigRef.current
         const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
@@ -1805,9 +1940,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           onPointerDown: (event) => { event?.stopPropagation?.() },
         }, h('span', { className: 'fm-bot-bubble-text' }, bubble.text))
         : null
+      const outfitId = botFaceNormalizeOutfit(aiOutfit !== '' ? aiOutfit : appearance.outfit)
+      const outfitNode = botFaceOutfitNode(outfitId)
       return h('span', {
         className: `fm-bot-wrap${bubbleEnabled ? '' : ' is-bubble-off'}`,
         'data-bot-variant': variant,
+        'data-bot-outfit': outfitId,
         'data-bubble-on': bubbleEnabled ? 'on' : 'off',
         'data-bubble-auto': bubbleAutoEnabled ? 'on' : 'off',
         'data-bubble-dodge': bubbleDodgeEnabled ? 'on' : 'off',
@@ -1817,9 +1955,73 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         'data-bubble-size': bubbleSize,
         'data-bubble-tempo': bubbleTempo,
         'data-face-act': faceAct,
-      }, hostNode, bubblePortal
+      }, hostNode, outfitNode, bubblePortal
         ? (bubbleNode && portalPos ? h(bubblePortal, null, bubbleNode) : null)
         : bubbleNode)
+    }// 外部 CC0 可爱 UI 音效（uisfx soft 风格）：由 assets/sounds/uisfx-soft 内联为 data URL，离线可用。
+    const UI_SOUND_ASSETS = {
+      'press': 'data:audio/ogg;base64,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',
+      'toggle-on': 'data:audio/ogg;base64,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',
+      'reaction': 'data:audio/ogg;base64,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',
+      'success': 'data:audio/ogg;base64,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',
+      'error': 'data:audio/ogg;base64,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',
+    }
+
+// === 界面音效：外部 CC0 可爱 UI 音效（uisfx soft 风格），内联 OGG 离线播放 ===
+    // 受全局偏好 sound 控制，默认开启；只在用户手势后播放，不轮询、不占用后台音频上下文。
+    const UI_SOUND_KIND_TO_ASSET = {
+      tap: 'press',
+      toggle: 'toggle-on',
+      pop: 'reaction',
+      success: 'success',
+      error: 'error',
+    }
+    const uiSoundNodes = {}
+
+    function uiSoundSource(kind) {
+      if (typeof Audio !== 'function') return null
+      const key = UI_SOUND_KIND_TO_ASSET[kind] || 'press'
+      const src = typeof UI_SOUND_ASSETS === 'object' && UI_SOUND_ASSETS !== null ? UI_SOUND_ASSETS[key] : ''
+      if (typeof src !== 'string' || src === '') return null
+      if (!uiSoundNodes[key]) {
+        const base = new Audio(src)
+        base.preload = 'auto'
+        uiSoundNodes[key] = base
+      }
+      return uiSoundNodes[key]
+    }
+
+    /** 播放一个界面音效；sound 关闭或环境不支持时静默。 */
+    function playUiSound(kind = 'tap') {
+      try {
+        const prefs = typeof readGlobalUiPrefs === 'function' ? readGlobalUiPrefs() : null
+        if (prefs && prefs.sound === false) return
+        const base = uiSoundSource(kind)
+        if (!base) return
+        const node = typeof base.cloneNode === 'function' ? base.cloneNode(true) : base
+        node.volume = kind === 'error' ? 0.42 : 0.55
+        const result = typeof node.play === 'function' ? node.play() : null
+        if (result && typeof result.catch === 'function') result.catch(() => {})
+      } catch { /* 音效失败不影响交互 */ }
+    }
+
+    /** 全局委托：按钮、标签、开关、单选芯片点击时播放统一轻提示音。 */
+    function installUiSoundDelegation() {
+      if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return () => {}
+      const onPointerDown = (event) => {
+        try {
+          const target = event?.target
+          if (!target || typeof target.closest !== 'function') return
+          if (event.button !== undefined && event.button !== 0) return
+          const control = target.closest('button, [role="tab"], [role="radio"], [role="switch"], .fm-select-trigger, .fm-item, .fm-project, .fm-style-chip, .fm-announce-toggle')
+          if (!control || control.disabled === true || control.getAttribute?.('aria-disabled') === 'true') return
+          const role = control.getAttribute?.('role') || ''
+          const kind = role === 'switch' || role === 'radio' || role === 'tab' ? 'toggle' : 'tap'
+          playUiSound(kind)
+        } catch { /* 忽略委托异常 */ }
+      }
+      document.addEventListener('pointerdown', onPointerDown, true)
+      return () => document.removeEventListener('pointerdown', onPointerDown, true)
     }        const DICT_ZH = {
       'tab.memory': '元记忆',
       'tab.overview': '概览',
@@ -2025,6 +2227,18 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'announce.latestTag': '最新',
       'settings.subtitle': '界面偏好（默认页、密度、动效、强调色）按当前项目保存；外观模式与背景光晕全局生效；元记忆界面语言独立设置，不改变 DSH 全局语言；插件开关与记忆注入预算保存到 DSH 配置。',
       'settings.sectionNav': '设置分区导航',
+      'settings.tabsLabel': '设置分类',
+      'settings.tabBot': '小元定制',
+      'settings.tabBotAppearance': '小元与外观',
+      'settings.tabAppearance': '外观与语言',
+      'settings.tabMemory': '基础与检索',
+      'settings.tabHabits': '习惯与维护',
+      'settings.tabAbout': '更新与关于',
+      'settings.tabAboutUpdateTip': '有新版本 v{version} 可更新',
+      'settings.tabProjectMemory': '项目记忆',
+      'settings.tabProjectHabits': '项目习惯',
+      'settings.tabProjectMaintenance': '维护与检索',
+      'settings.tabProjectBasics': '基础与项目',
       'settings.language': '元记忆界面语言',
       'settings.languageHint': '只改变元记忆菜单和面板的语言，不会改动 DSH 其它界面；默认跟随 DSH。',
       'settings.languageLabel': '选择元记忆语言',
@@ -2130,6 +2344,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.themeDark': '深色',
       'settings.glow': '背景光晕',
       'settings.glowHint': '开启后标题与页面背景带柔和的强调色光晕；关闭后更接近纯色界面。',
+      'settings.sound': '界面音效',
+      'settings.soundHint': '点击按钮、切换开关、切换标签与打开菜单时播放轻柔的提示音；不需要时可关闭。',
+      'settings.deleting': '删除中…',
+      'settings.botGroupOutfit': '装扮',
+      'settings.botGroupOutfitHint': '给动态小元加上节日或主题小挂件；装扮只是外观叠加，不影响表情和功能。',
+      'settings.botOutfitNone': '不装扮',
+      'settings.botOutfitSanta': '圣诞帽',
+      'settings.botOutfitStarlight': '星光闪闪',
+      'settings.botOutfitAngel': '小天使',
             'settings.autoRefresh': '回到页面时自动刷新',
       'settings.autoRefreshHint': '切回 DSH 时静默检查记忆变化，不轮询。',
       'settings.plugin': '基础设置',
@@ -2176,6 +2399,14 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.retrievalOff': '仅关键词',
       'settings.retrievalHybrid': '混合检索',
       'settings.retrievalHint': '可选增强：语义召回让你换个说法也能搜到相关内容，重排把最相关的条目排前面。默认只用关键词检索，离线可用；未配置或调用失败会自动退回关键词检索，不影响正常使用。',
+      'settings.ragEnabled': '启用增强检索（语义召回与重排）',
+      'settings.ragEnabledHint': '总开关；关闭后会同时停用语义召回和重排，退回纯关键词检索。',
+      'settings.retrievalSearchModel': '搜索模型名',
+      'settings.retrievalNoModel': '没有匹配的模型',
+      'settings.retrievalDeploy': '一键部署 qwen3-embedding:0.6b',
+      'settings.retrievalDeployHint': '需要本机已安装并启动 Ollama；已有该模型会直接复用，不会重复下载。',
+      'settings.retrievalDeploying': '正在检查或拉取本机模型，首次下载可能需要几分钟…',
+      'settings.retrievalDeployDone': '本机模型已就绪',
       'settings.embeddingTitle': '语义召回（Embedding）',
       'settings.embeddingDesc': '把记忆条目转成向量，用相近意思搜索也能找到；可选本机部署或 OpenAI 兼容云端 API。',
       'settings.embeddingApiKey': 'Embedding API Key',
@@ -2265,13 +2496,13 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.globalAppearance': '外观与动效',
       'settings.globalAppearanceHint': '以下外观设置只影响元记忆面板与右上角「元记忆」按钮，不改变 DSH 其他界面；外观模式与背景光晕全局生效，项目内的密度、强调色与动效在具体项目的「项目设置」里调整。',
       'settings.statusDisplay': '状态按钮显示',
-      'settings.statusDisplayHint': '选择按钮平时显示的文字或动态小脸；状态圆点始终表示当前记忆状态。',
+      'settings.statusDisplayHint': '选择按钮平时显示的文字或动态小元；状态圆点始终表示当前记忆状态。',
       'settings.statusDisplayText': '元记忆',
-      'settings.statusDisplayKaomoji': '动态小脸',
+      'settings.statusDisplayKaomoji': '动态小元',
       'settings.statusDisplayStatus': '状态联动',
       'settings.statusDisplayDescText': '固定显示「元记忆」，安静、清晰，和原生工具栏最接近。',
-      'settings.statusDisplayDescKaomoji': '用一只没有嘴的圆角小脸，靠眼神、眨眼和轻微晃动回应当前状态；切换时按钮尺寸不变，适合喜欢轻量个性的人。',
-      'settings.statusDisplayDescStatus': '平时显示「元记忆」文字，空闲时每隔几秒跳出一张小脸再向左右跳走、文字渐显回来；写入中、成功或失败时也会短暂切换对应小脸再回收。',
+      'settings.statusDisplayDescKaomoji': '用一只没有嘴的圆角小元，靠眼神、眨眼和轻微晃动回应当前状态；切换时按钮尺寸不变，适合喜欢轻量个性的人。',
+      'settings.statusDisplayDescStatus': '平时显示「元记忆」文字，空闲时每隔几秒跳出一张小元再向左右跳走、文字渐显回来；写入中、成功或失败时也会短暂切换对应小元再回收。',
       'settings.statusPreview': '按钮预览',
       'settings.statusDotLegend': '状态圆点',
       'settings.statusLegendReady': '已启用',
@@ -2281,10 +2512,10 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.statusLegendMissing': '未启用',
       'settings.statusLegendEmpty': '空记忆',
       'settings.statusLegendDisabled': '已关闭',
-      'settings.botStudio': '小脸定制',
-      'settings.botStudioHint': '配色、行为和出现位置实时生效；小脸的形状、表情和动作由内置小脸统一呈现，不改动其他界面偏好。',
-      'settings.botStageName': '你的小脸',
-      'settings.botStageHint': '移动鼠标看它跟手，点一下会弹一下；点下方三个小脸可临时预览表情，几秒后自动回到常态。配色和行为实时生效。',
+      'settings.botStudio': '小元定制',
+      'settings.botStudioHint': '配色、表情、行为和气泡设置实时生效；整体样式会联动气泡外观、小元样式与说话腔调，不改动其他界面偏好。',
+      'settings.botStageName': '你的小元',
+      'settings.botStageHint': '移动鼠标看它跟手，点一下会弹一下；点下方三个小元可临时预览表情，几秒后自动回到常态。配色和行为实时生效。',
       'settings.botStagePreviewState': '预览「{state}」',
       'settings.botShape': '造型',
       'settings.botShapeHint': '一个扁平身形加两只眼睛，换轮廓不换脾气。',
@@ -2307,8 +2538,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botEyesTall': '竖瞳',
       'settings.botEyesOval': '鹅卵',
       'settings.botEyesSlanted': '斜眼',
-      'settings.botColor': '配色',
-      'settings.botColorHint': '默认跟随当前项目的强调色，也可以固定一种小脸专属颜色。',
+      'settings.botColor': '主配色',
+      'settings.botColorHint': '默认跟随当前项目的强调色，也可以固定一种小元专属颜色。',
       'settings.botColorAuto': '跟随强调色',
       'settings.botColorBlue': '晴空',
       'settings.botColorViolet': '暮紫',
@@ -2338,35 +2569,40 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botColorFunMidnight': '午夜蓝',
       'settings.botColorFunGalaxy': '极光粉',
       'settings.botInk': '五官颜色',
-      'settings.botInkHint': '决定眼睛和嘴巴的颜色；自动会根据脸色深浅选对比色。',
+      'settings.botInkHint': '决定瞳孔和嘴巴的颜色，自动会根据脸色深浅选对比色；需先开启「细节表情」并显示对应部位。',
       'settings.botInkAuto': '自动对比',
       'settings.botInkWhite': '纯白',
       'settings.botInkInk': '墨黑',
       'settings.botInkCream': '奶油',
-      'settings.botDetailMode': '细节内容',
-      'settings.botDetailModeHint': '分别开关瞳孔与嘴型，也可以只留眼睛或只留嘴；需要先打开「细节表情」。',
+      'settings.botDetailMode': '细节表情',
+      'settings.botDetailModeHint': '默认关闭，只保留简洁双眼；打开后可分别显示瞳孔与嘴型。选「只要瞳孔」或「瞳孔 + 嘴型」时，瞳孔形状与配色才会生效。',
       'settings.botDetailModeFull': '瞳孔 + 嘴型',
       'settings.botDetailModeEyes': '只要瞳孔',
       'settings.botDetailModeMouth': '只要嘴型（无瞳孔）',
-      'settings.botDetailModeNone': '都不要（极简双眼）',
+      'settings.botDetailModeNone': '关闭（极简双眼）',
+      'settings.botGroupColors': '配色',
+      'settings.botGroupFeatures': '表情与细节',
+      'settings.botGroupStyleLink': '风格联动',
+      'settings.botGroupBehavior': '行为',
+      'settings.botGroupBubbleDisplay': '显示与行为',
       'settings.botMorph': '表情形变',
       'settings.botMorphHint': '切换表情时像软团一样挤压拉伸；关闭则保持正圆。',
       'settings.botMorphOff': '关闭',
       'settings.botMorphSoft': '柔和',
       'settings.botMorphLively': '活泼',
       'settings.botSectionAppearance': '外观与表情',
-      'settings.botSectionAppearanceHint': '配色、五官、瞳孔形状与表情活跃度',
+      'settings.botSectionAppearanceHint': '配色、细节表情、瞳孔与整体样式',
       'settings.botSectionBehavior': '行为与位置',
       'settings.botSectionBehaviorHint': '待机动画、点击互动与出现位置',
       'settings.botSectionBubble': '聊天气泡',
-      'settings.botSectionBubbleHint': '位置、大小、频率、性格、躲避鼠标与语料来源（整体样式在外观与表情中设置）',
+      'settings.botSectionBubbleHint': '开关、位置、大小、频率、性格与短句模型',
       'settings.botFaceAct': '表情活跃度',
       'settings.botFaceActHint': '控制待机时的小表情、小动作和转眼神情；戏精最常换表情，安静更克制。',
       'settings.botFaceActCalm': '安静克制',
       'settings.botFaceActStandard': '自然',
       'settings.botFaceActPlayful': '戏精',
       'settings.botPupil': '瞳孔形状',
-      'settings.botPupilHint': '改眼睛里的小圆点：圆点、星星眼、爱心眼、闪光、十字星或猫瞳；会跟着目光一起移动。',
+      'settings.botPupilHint': '改眼睛里的瞳孔造型：圆点、星星眼、爱心眼、闪光、十字星或猫瞳；需先在「细节表情」中开启瞳孔。',
       'settings.botPupilDot': '圆点',
       'settings.botPupilStar': '星星眼',
       'settings.botPupilHeart': '爱心眼',
@@ -2374,8 +2610,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botPupilCross': '十字星',
       'settings.botPupilCat': '猫瞳',
       'settings.botPupilColor': '瞳孔配色',
-      'settings.botPupilColorHint': '只影响星星眼和爱心眼：跟随小脸会取当前小脸颜色做同色系渐变；金粉糖果保留金色星星和粉红爱心。',
-      'settings.botPupilColorFollow': '跟随小脸',
+      'settings.botPupilColorHint': '只影响星星眼和爱心眼：跟随小元会取当前小元颜色做同色系渐变；金粉糖果保留金色星星和粉红爱心。',
+      'settings.botPupilColorFollow': '跟随小元',
       'settings.botPupilColorCandy': '金粉糖果',
       'settings.botFinish': '质感',
       'settings.botFinishHint': '柔和保留一点高光；纯平去掉反光，更接近哑光色块。',
@@ -2387,28 +2623,38 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botTempoStandard': '标准',
       'settings.botTempoLively': '活泼',
       'settings.botFollow': '目光跟随鼠标',
-      'settings.botFollowHint': '鼠标靠近时，小脸会看过去；关闭后只保留自己的张望节奏。',
+      'settings.botFollowHint': '鼠标靠近时，小元会看过去；关闭后只保留自己的张望节奏。',
       'settings.botReact': '状态反应',
       'settings.botReactHint': '写入成功会开心弹跳，失败会难过摇头，出错会轻轻发抖；关闭后只切换表情，不播放动作。',
       'settings.botBehavior': '行为',
       'settings.botBehaviorHint': '控制它在页面上的存在感；关闭待机动画后，其余行为开关会进入休眠。',
       'settings.botAnimate': '待机动画',
-      'settings.botAnimateHint': '自动眨眼、待机小动作和目光游移；关闭后小脸保持静止。',
+      'settings.botAnimateHint': '自动眨眼、待机小动作和目光游移；关闭后小元保持静止。',
       'settings.botDetail': '细节表情',
       'settings.botDetailHint': '默认关闭，只保留简洁的双眼；打开后会显示瞳孔和嘴型，跟着状态和说话动起来。',
       'settings.botPoke': '点击互动',
       'settings.botPokeHint': '点一下会弹一下并看向点击方向。',
       'settings.botNap': '闲时打盹',
       'settings.botNapHint': '一段时间没操作后闭眼打盹，移动鼠标或按键就会醒来。',
-      'settings.botStagePoke': '戳一下小脸',
+      'settings.botStagePoke': '戳一下小元',
       'settings.botPlacements': '出现位置',
-      'settings.botPlacementsHint': '顶部按钮由上方「状态按钮显示」控制；这里决定其他位置是否出现小脸。',
+      'settings.botPlacementsHint': '顶部按钮由上方「状态按钮显示」控制；这里决定其他位置是否出现小元。',
+      'settings.botGroupAiCall': 'AI 调用小元',
+      'settings.botGroupAiCallHint': '允许 AI 通过工具让小元临时说话、换表情或换装扮；只影响界面，不写记忆、不改设置，默认关闭。',
+      'settings.botAiCall': '允许 AI 调用小元',
+      'settings.botAiCallHint': '开启后 AI 可以叫小元冒个泡或做个表情；关闭时智能体调用会被忽略，不打扰界面。',
+      'settings.botAiCallOn': '允许 AI 叫小元互动',
+      'settings.botAiCallOff': '已关闭，AI 不能调用小元',
+      'settings.botAiOutfit': '允许 AI 换装',
+      'settings.botAiOutfitHint': '允许 AI 临时给小元换上圣诞帽、星光或天使装扮，到时间自动恢复；需要先开启「允许 AI 调用小元」。',
+      'settings.botAiOutfitOn': '允许 AI 临时换装',
+      'settings.botAiOutfitOff': '只由你手动换装',
       'settings.botInHero': '总览与项目页',
       'settings.botInWatermark': '项目目录水印',
       'settings.botInEmpty': '空状态与提示',
       'settings.botBubble': '聊天气泡',
-      'settings.botBubbleHint': '在小脸旁弹出跟随气泡：状态变化时说短句，空闲时按性格偶尔主动搭话。',
-      'settings.botBubbleOn': '已开启，小脸会说话',
+      'settings.botBubbleHint': '在小元旁弹出跟随气泡：状态变化时说短句，空闲时按性格偶尔主动搭话。',
+      'settings.botBubbleOn': '已开启，小元会说话',
       'settings.botBubbleOff': '已关闭，只保留表情',
       'settings.botBubbleAuto': '自动冒泡',
       'settings.botBubbleAutoHint': '空闲时主动搭话；关闭后仍会在状态变化、点击和戳一戳时开口。',
@@ -2419,14 +2665,14 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBubbleDodgeOn': '鼠标靠近轻轻躲开',
       'settings.botBubbleDodgeOff': '鼠标靠近保持静止',
       'settings.botBubbleStyle': '整体样式',
-      'settings.botBubbleStyleHint': '同时改变气泡外观、小脸样式和说话腔调：经典、极简胶囊、毛玻璃、终端代码、像素。',
+      'settings.botBubbleStyleHint': '同时改变气泡外观、小元样式和说话腔调：经典、极简胶囊、毛玻璃、终端代码、像素。',
       'settings.botBubbleStyleClassic': '经典气泡',
       'settings.botBubbleStyleMinimal': '极简胶囊',
       'settings.botBubbleStyleGlass': '毛玻璃',
       'settings.botBubbleStyleTerminal': '终端代码',
       'settings.botBubbleStylePixel': '像素',
       'settings.botBubblePos': '气泡位置',
-      'settings.botBubblePosHint': '相对小脸的方向；空间不足时自动换到能放下的一侧。',
+      'settings.botBubblePosHint': '相对小元的方向；空间不足时自动换到能放下的一侧。',
       'settings.botBubblePosAuto': '自动（选空位）',
       'settings.botBubblePosLeft': '左侧',
       'settings.botBubblePosRight': '右侧',
@@ -2443,7 +2689,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBubbleTempoNormal': '标准',
       'settings.botBubbleTempoQuiet': '安静',
       'settings.botBubbleMood': '气泡性格',
-      'settings.botBubbleMoodHint': '决定语气、语料，以及小脸待机时的表情倾向；沉默只在状态变化时冒极短的一句。',
+      'settings.botBubbleMoodHint': '决定语气、语料，以及小元待机时的表情倾向；沉默只在状态变化时冒极短的一句。',
       'settings.botMoodWarm': '热情',
       'settings.botMoodGentle': '温柔',
       'settings.botMoodLively': '活泼',
@@ -2652,6 +2898,14 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'action.edit': '编辑',
       'hub.removeProject': '从列表移除',
       'hub.removeHint': '仅从元记忆总控隐藏，不删除记忆文件或 DSH 工作区；可在全局设置恢复。',
+      'hub.menuHide': '隐藏项目',
+      'hub.menuHideDesc': '只从总览列表收起，记忆文件保留',
+      'hub.menuDelete': '删除记忆',
+      'hub.menuDeleteDesc': '删除该项目的记忆文件，操作前会再次确认',
+      'hub.deleteConfirmTitle': '确认删除这个项目的记忆？',
+      'hub.deleteConfirmDesc': '会删除该项目下的记忆文件和历史记录，工作区代码不受影响；此操作无法撤销。',
+      'hub.deleteConfirmAction': '确认删除',
+      'hub.deleteDone': '已删除该项目的记忆',
       'hub.removeDone': '已从总控列表移除，可在「恢复隐藏项目」找回。',
       'hub.restoreHidden': '恢复隐藏项目（{count}）',
       'hub.restored': '已恢复隐藏项目。',
@@ -2969,6 +3223,18 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'announce.latestTag': 'Latest',
       'settings.subtitle': 'Interface preferences (default tab, density, motion, accent) are saved per project; appearance mode and background glow apply globally. Meta Memory language is independent and never changes DSH; plugin switches and memory injection budget save to DSH config.',
       'settings.sectionNav': 'Settings section navigation',
+      'settings.tabsLabel': 'Settings sections',
+      'settings.tabBot': 'Bot face',
+      'settings.tabBotAppearance': 'Xiaoyuan & appearance',
+      'settings.tabAppearance': 'Look & language',
+      'settings.tabMemory': 'Basics & retrieval',
+      'settings.tabHabits': 'Habits & upkeep',
+      'settings.tabAbout': 'Updates & about',
+      'settings.tabAboutUpdateTip': 'New version v{version} available',
+      'settings.tabProjectMemory': 'Project memory',
+      'settings.tabProjectHabits': 'Project habits',
+      'settings.tabProjectMaintenance': 'Upkeep & retrieval',
+      'settings.tabProjectBasics': 'Basics & project',
       'settings.language': 'Meta Memory language',
       'settings.languageHint': 'Only changes the language of Meta Memory menus and panel, never DSH itself; defaults to following DSH.',
       'settings.languageLabel': 'Choose Meta Memory language',
@@ -3074,6 +3340,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.themeDark': 'Dark',
       'settings.glow': 'Background glow',
       'settings.glowHint': 'Adds a soft accent glow behind the header and page; turn off for flatter surfaces.',
+      'settings.sound': 'Interface sounds',
+      'settings.soundHint': 'Plays a soft cue when clicking buttons, toggling switches, switching tabs, or opening menus. Turn off if you prefer silence.',
+      'settings.deleting': 'Deleting…',
+      'settings.botGroupOutfit': 'Outfits',
+      'settings.botGroupOutfitHint': 'Add a festive or themed accessory to the face. Outfits only layer on top and do not affect expressions or features.',
+      'settings.botOutfitNone': 'No outfit',
+      'settings.botOutfitSanta': 'Santa hat',
+      'settings.botOutfitStarlight': 'Starlight',
+      'settings.botOutfitAngel': 'Little angel',
             'settings.autoRefresh': 'Refresh when returning to the page',
       'settings.autoRefreshHint': 'Silently check for changes when returning to DSH; no polling.',
       'settings.plugin': 'Basics',
@@ -3120,6 +3395,14 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.retrievalOff': 'Keywords only',
       'settings.retrievalHybrid': 'Hybrid search',
       'settings.retrievalHint': 'Optional boost: semantic recall finds related entries even with different wording, and rerank puts the most relevant first. Keyword search works offline; missing config or failures fall back to keyword search automatically.',
+      'settings.ragEnabled': 'Enable enhanced retrieval (semantic recall & rerank)',
+      'settings.ragEnabledHint': 'Master switch. Turning it off disables both semantic recall and rerank, leaving keyword-only retrieval.',
+      'settings.retrievalSearchModel': 'Search model name',
+      'settings.retrievalNoModel': 'No matching models',
+      'settings.retrievalDeploy': 'One-click deploy qwen3-embedding:0.6b',
+      'settings.retrievalDeployHint': 'Requires a local Ollama installation that is running; an existing model is reused without downloading again.',
+      'settings.retrievalDeploying': 'Checking or pulling the local model. The first download may take a few minutes…',
+      'settings.retrievalDeployDone': 'Local model is ready',
       'settings.embeddingTitle': 'Semantic recall (Embedding)',
       'settings.embeddingDesc': 'Turns memory entries into vectors so similar meaning is still found; choose local deployment or an OpenAI-compatible cloud API.',
       'settings.embeddingApiKey': 'Embedding API key',
@@ -3226,7 +3509,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.statusLegendEmpty': 'Empty memory',
       'settings.statusLegendDisabled': 'Off',
       'settings.botStudio': 'Bot face studio',
-      'settings.botStudioHint': 'Color, behavior and placement apply live. The built-in face handles shape, expressions and motion; other UI preferences stay unchanged.',
+      'settings.botStudioHint': 'Colors, expressions, behavior and bubble settings apply live. Overall style links bubble look, face style and speaking tone; other UI preferences stay unchanged.',
       'settings.botStageName': 'Your bot',
       'settings.botStageHint': 'Move the pointer to guide its gaze; click or press Enter to make it bounce. Click the three small faces below to preview an expression, then it returns to idle after a few seconds. Color and behavior update live.',
       'settings.botStagePreviewState': 'Preview {state}',
@@ -3251,7 +3534,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botEyesTall': 'Tall',
       'settings.botEyesOval': 'Oval',
       'settings.botEyesSlanted': 'Slanted',
-      'settings.botColor': 'Color',
+      'settings.botColor': 'Base color',
       'settings.botColorHint': 'Follow the current project accent by default, or pin a dedicated face color.',
       'settings.botColorAuto': 'Follow accent',
       'settings.botColorBlue': 'Sky',
@@ -3282,35 +3565,40 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botColorFunMidnight': 'Midnight blue',
       'settings.botColorFunGalaxy': 'Galaxy pink',
       'settings.botInk': 'Feature color',
-      'settings.botInkHint': 'Color of eyes and mouth; Auto picks a contrasting tone based on the face.',
+      'settings.botInkHint': 'Color of pupils and mouth; Auto picks a contrasting tone from the face. Turn on Detailed expressions and show the matching part first.',
       'settings.botInkAuto': 'Auto contrast',
       'settings.botInkWhite': 'White',
       'settings.botInkInk': 'Ink black',
       'settings.botInkCream': 'Cream',
-      'settings.botDetailMode': 'Detail parts',
-      'settings.botDetailModeHint': 'Toggle pupils and mouth separately, or keep only eyes / only mouth; turn on Detailed expressions first.',
+      'settings.botDetailMode': 'Detailed expressions',
+      'settings.botDetailModeHint': 'Off by default for clean minimal eyes; turn on to show pupils and/or mouth. Pupil shape and color only apply when pupils are shown.',
       'settings.botDetailModeFull': 'Pupils + mouth',
       'settings.botDetailModeEyes': 'Pupils only',
       'settings.botDetailModeMouth': 'Mouth only (no pupils)',
-      'settings.botDetailModeNone': 'None (minimal eyes)',
+      'settings.botDetailModeNone': 'Off (minimal eyes)',
+      'settings.botGroupColors': 'Colors',
+      'settings.botGroupFeatures': 'Expressions & details',
+      'settings.botGroupStyleLink': 'Linked style',
+      'settings.botGroupBehavior': 'Behavior',
+      'settings.botGroupBubbleDisplay': 'Display & behavior',
       'settings.botMorph': 'Expression morph',
       'settings.botMorphHint': 'Squash and stretch like a soft blob on expression changes; Off keeps it a neat circle.',
       'settings.botMorphOff': 'Off',
       'settings.botMorphSoft': 'Soft',
       'settings.botMorphLively': 'Lively',
       'settings.botSectionAppearance': 'Look & expressions',
-      'settings.botSectionAppearanceHint': 'Colors, features, pupil shape and expression liveliness',
+      'settings.botSectionAppearanceHint': 'Colors, detailed expressions, pupils and overall style',
       'settings.botSectionBehavior': 'Behavior & placement',
       'settings.botSectionBehaviorHint': 'Idle animation, click reactions and places it appears',
       'settings.botSectionBubble': 'Chat bubble',
-      'settings.botSectionBubbleHint': 'Position, size, pace, personality, mouse dodge and phrase source (overall style lives under Appearance & Expressions)',
+      'settings.botSectionBubbleHint': 'Switch, position, size, pace, personality and phrase model',
       'settings.botFaceAct': 'Expression liveliness',
       'settings.botFaceActHint': 'Controls idle micro-expressions, gestures and glances; Playful changes face most often, Calm stays subtle.',
       'settings.botFaceActCalm': 'Calm',
       'settings.botFaceActStandard': 'Natural',
       'settings.botFaceActPlayful': 'Playful',
       'settings.botPupil': 'Pupil style',
-      'settings.botPupilHint': 'Changes the little dot inside the eyes: Dot, Star, Heart, Sparkle, Cross or Cat; it follows the gaze.',
+      'settings.botPupilHint': 'Changes the pupil shape: Dot, Star, Heart, Sparkle, Cross or Cat; turn on pupils under Detailed expressions first.',
       'settings.botPupilDot': 'Dot',
       'settings.botPupilStar': 'Star eyes',
       'settings.botPupilHeart': 'Heart eyes',
@@ -3347,6 +3635,16 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botStagePoke': 'Poke the bot',
       'settings.botPlacements': 'Places',
       'settings.botPlacementsHint': 'The header button is controlled by Status button display above; these toggle the other places.',
+      'settings.botGroupAiCall': 'AI can call XiaoYuan',
+      'settings.botGroupAiCallHint': 'Lets the AI ask XiaoYuan to speak, emote or temporarily change outfit. UI only: never writes memory or settings. Off by default.',
+      'settings.botAiCall': 'Allow AI to call XiaoYuan',
+      'settings.botAiCallHint': 'When on, the AI can make XiaoYuan pop a bubble or strike an expression; when off, calls are ignored quietly.',
+      'settings.botAiCallOn': 'AI may interact with XiaoYuan',
+      'settings.botAiCallOff': 'Off — AI cannot call XiaoYuan',
+      'settings.botAiOutfit': 'Allow AI outfit changes',
+      'settings.botAiOutfitHint': 'Lets the AI temporarily dress XiaoYuan as Santa, starlight or angel, then restore it automatically. Requires "Allow AI to call XiaoYuan".',
+      'settings.botAiOutfitOn': 'AI may change outfit briefly',
+      'settings.botAiOutfitOff': 'Only you change outfits',
       'settings.botInHero': 'Overview & project hero',
       'settings.botInWatermark': 'Directory watermark',
       'settings.botInEmpty': 'Empty states & hints',
@@ -3596,6 +3894,14 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'action.edit': 'Edit',
       'hub.removeProject': 'Remove from list',
       'hub.removeHint': 'Hides this project from Meta Memory only; memory files and the DSH workspace are not deleted. Restore in global settings.',
+      'hub.menuHide': 'Hide project',
+      'hub.menuHideDesc': 'Only collapses the card in the overview; memory files stay',
+      'hub.menuDelete': 'Delete memory',
+      'hub.menuDeleteDesc': 'Deletes memory files for this project after a second confirmation',
+      'hub.deleteConfirmTitle': 'Delete memory for this project?',
+      'hub.deleteConfirmDesc': 'This removes the project memory files and history. Workspace files are untouched, and this cannot be undone.',
+      'hub.deleteConfirmAction': 'Delete memory',
+      'hub.deleteDone': 'Project memory deleted',
       'hub.removeDone': 'Removed from the hub list; use Restore hidden projects to bring it back.',
       'hub.restoreHidden': 'Restore hidden ({count})',
       'hub.restored': 'Hidden projects restored.',
@@ -3771,12 +4077,13 @@ function translateWith(dict, key, params) {
         neuralFlow: value.neuralFlow !== false,
         theme: normalizeTheme(value.theme),
         glow: value.glow !== false,
+        sound: value.sound !== false,
         bot: value.bot !== null && typeof value.bot === 'object' ? value.bot : botFaceDefaultPrefs(),
       }
     }
 
     function readGlobalUiPrefs() {
-      const fallback = { statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, bot: botFaceDefaultPrefs() }
+      const fallback = { statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, sound: true, bot: botFaceDefaultPrefs() }
       try {
         const storage = globalUiStorage()
         const raw = storage ? storage.getItem(GLOBAL_UI_KEY) : null
@@ -4915,9 +5222,9 @@ function translateWith(dict, key, params) {
 .fm-hbtn[data-display="status"] .fm-hbtn-label>*{grid-area:1/1}
 .fm-hbtn[data-display="status"] .fm-hbtn-label-text{display:inline-block;animation:none;white-space:nowrap;opacity:1;transform:none;transition:opacity .2s ease .08s,transform .3s var(--fm-spring) .04s}
 .fm-hbtn[data-display="status"] .fm-hbtn-label-text[data-on="false"]{opacity:0;transform:translateY(-3px) scale(.92);transition:opacity .12s ease,transform .22s ease}
-.fm-hbtn[data-display="status"] .fm-hbtn-face-slot{display:inline-flex;align-items:center;justify-content:center;width:0;height:28px;opacity:0;transform:translateY(4px) scale(.72);pointer-events:none;overflow:visible;transition:width .34s var(--fm-spring),opacity .18s ease,transform .34s var(--fm-spring)}
-.fm-hbtn[data-display="status"] .fm-hbtn-face-slot[data-on="true"]{width:58px;opacity:1;transform:none}
-.fm-hbtn[data-display="status"] .fm-hbtn-face{width:56px;min-width:56px;max-width:56px;height:28px;flex:none}
+.fm-hbtn[data-display="status"] .fm-hbtn-face-slot{display:inline-flex;align-items:center;justify-content:center;width:0;height:28px;opacity:0;transform:translateY(3px) scale(.62);pointer-events:none;overflow:visible;transition:width .3s var(--fm-spring),opacity .16s ease,transform .3s var(--fm-spring)}
+.fm-hbtn[data-display="status"] .fm-hbtn-face-slot[data-on="true"]{width:44px;opacity:1;transform:none}
+.fm-hbtn[data-display="status"] .fm-hbtn-face{width:44px;min-width:44px;max-width:44px;height:28px;flex:none}
 .fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{width:24px;height:24px}
 .fm-hbtn-chevron{transition:transform .24s var(--fm-spring),opacity .18s ease}
 .fm-hbtn[aria-expanded="true"] .fm-hbtn-chevron{transform:rotate(180deg)}
@@ -5209,7 +5516,6 @@ function translateWith(dict, key, params) {
 .fm-bot-face[data-bubble-style="glass"] .bwface{--face-ring:color-mix(in srgb,var(--fm-accent) 45%,#fff)!important}
 .fm-bot-face[data-bubble-style="pixel"] .bwface .bwf-eye,.fm-bot-face[data-bubble-style="pixel"] .bwface .bwf-mouth{stroke-width:2.6}
 .fm-hbtn .fm-bot-face[data-state="missing"]{color:color-mix(in srgb,var(--fm-face-color,var(--fm-hbtn-accent)) 72%,var(--dsw-alias-label-tertiary,#8b949e))}
-.fm-hbtn[data-display="status"] .fm-bot-face{width:20px;height:20px}
 .fm-hero-icon.fm-hero-bot{width:62px;height:62px;border-radius:0;border:0;background:transparent;box-shadow:none;color:var(--fm-accent);overflow:visible}
 .fm-hero-icon.fm-hero-bot::after{inset:4px;border-radius:22px}
 .fm-hero-icon.fm-hero-bot .fm-bot-face{width:56px;height:56px}
@@ -6258,9 +6564,9 @@ function translateWith(dict, key, params) {
 .fm-hbtn-face.is-in{animation:fm-face-in .28s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
 .fm-hbtn-face.is-exit{animation:fm-face-exit-right .38s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
 .fm-hbtn-face.is-exit-left{animation-name:fm-face-exit-left}
-@keyframes fm-face-in{0%{opacity:0;transform:translateY(5px) scale(.55) rotate(-8deg)}70%{opacity:1;transform:translateY(-1px) scale(1.08) rotate(2deg)}100%{opacity:1;transform:none}}
-@keyframes fm-face-exit-right{0%{opacity:1;transform:none}35%{opacity:1;transform:translate(5px,-4px) scale(1.06) rotate(8deg)}100%{opacity:0;transform:translate(24px,-2px) scale(.55) rotate(24deg)}}
-@keyframes fm-face-exit-left{0%{opacity:1;transform:none}35%{opacity:1;transform:translate(-5px,-4px) scale(1.06) rotate(-8deg)}100%{opacity:0;transform:translate(-24px,-2px) scale(.55) rotate(-24deg)}}
+@keyframes fm-face-in{0%{opacity:0;transform:translateY(3px) scale(.58) rotate(-6deg)}70%{opacity:1;transform:translateY(-1px) scale(1.05) rotate(2deg)}100%{opacity:1;transform:none}}
+@keyframes fm-face-exit-right{0%{opacity:1;transform:none}30%{opacity:1;transform:translate(3px,-3px) scale(1.04) rotate(6deg)}100%{opacity:0;transform:translate(9px,-5px) scale(.55) rotate(14deg)}}
+@keyframes fm-face-exit-left{0%{opacity:1;transform:none}30%{opacity:1;transform:translate(-3px,-3px) scale(1.04) rotate(-6deg)}100%{opacity:0;transform:translate(-9px,-5px) scale(.55) rotate(-14deg)}}
 
 /* 状态联动预览：文字常显 → 小脸跳出停留 → 向左右跳走 → 文字渐显 */
 .fm-status-linked-demo{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:22px;animation:fm-demo-slot 7.6s cubic-bezier(.2,1.16,.3,1) infinite}
@@ -6339,8 +6645,7 @@ function translateWith(dict, key, params) {
 /* 状态联动预览 pill：文字常显，小脸跳出时中间槽位动态拉长，跳走后收回 */
 .fm-status-preview-pill{position:relative;overflow:visible;isolation:isolate}
 .fm-status-preview-pill>*{position:relative;z-index:1}
-.fm-status-preview-pill .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
-.fm-status-demo-face .fm-bot-face[data-variant="header-bar"]{width:40px;height:20px}
+.fm-status-preview-pill .fm-status-demo-face .fm-bot-face[data-variant="header-bar"]{width:24px;height:24px}
 
 /* 小脸定制预览台：底部三枚小脸可点击临时切换表情，3.2 秒后自动回落 */
 .fm-bot-stage-state{cursor:pointer;font:inherit;padding:0;transition:transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),border-color .18s ease,background-color .18s ease,box-shadow .22s ease}
@@ -6402,28 +6707,28 @@ function translateWith(dict, key, params) {
 .fm-bot-color-dot-custom{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 0 0 1px rgba(0,0,0,.08)}
 /* 行为卡片若为奇数个，最后一张铺满一行，避免孤零零半行 */
 .fm-bot-behavior-item:last-child:nth-child(odd){grid-column:1/-1}
-/* 状态联动演示：默认只是「文字 + 圆点 + 箭头」的紧凑胶囊；每 8.6 秒小脸跳出来把胶囊撑长，再跳走文字渐显 */
-.fm-status-showcase[data-mode="status"] .fm-status-preview-pill{min-width:0;gap:6px;padding:0 9px 0 10px}
-.fm-status-showcase[data-mode="status"] .fm-status-preview-label{min-width:0}
-.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:inline-flex;align-items:center;justify-content:center;width:0;margin-right:0;opacity:0;overflow:hidden;flex:none;transform:translateY(6px) scale(.4);animation:fm-status-demo-pop 8.6s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) infinite}
-.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face .fm-bot-face{width:40px;height:20px}
-.fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:fm-status-demo-label 8.6s ease-in-out infinite}
+/* 状态联动预览：胶囊尺寸不变，文字与小脸共用中间槽位叠放，小脸弹出后原地缩小淡出 */
+.fm-status-showcase[data-mode="status"] .fm-status-preview-pill{min-width:0;gap:6px;padding:0 9px 0 13px}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-label{display:inline-grid;place-items:center;grid-template-columns:minmax(0,auto);width:auto;min-width:36px;height:24px;overflow:visible}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-label>*{grid-area:1/1}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-label-in{white-space:nowrap;animation:fm-status-demo-label 8.6s ease-in-out infinite}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{position:static;left:auto;top:auto;margin:0;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;opacity:0;pointer-events:none;transform:translateY(4px) scale(.58);animation:fm-status-demo-pop 8.6s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) infinite}
+.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face .fm-bot-face{width:24px;height:24px}
 @keyframes fm-status-demo-pop{
-  0%,54%{width:0;margin-right:0;opacity:0;transform:translateY(6px) scale(.4)}
-  58%{width:40px;margin-right:4px;opacity:1;transform:translateY(-1px) scale(1.1)}
-  62%{width:40px;margin-right:4px;opacity:1;transform:translateY(0) scale(1)}
-  79%{width:40px;margin-right:4px;opacity:1;transform:translateY(0) scale(1)}
-  85%{width:0;margin-right:0;opacity:0;transform:translate(18px,-7px) scale(.66) rotate(9deg)}
-  100%{width:0;margin-right:0;opacity:0;transform:translateY(6px) scale(.4)}
+  0%,54%{opacity:0;transform:translateY(4px) scale(.58) rotate(-6deg)}
+  58%{opacity:1;transform:translateY(-1px) scale(1.08) rotate(2deg)}
+  62%,79%{opacity:1;transform:none}
+  85%{opacity:0;transform:translate(7px,-4px) scale(.58) rotate(12deg)}
+  100%{opacity:0;transform:translateY(4px) scale(.58)}
 }
 @keyframes fm-status-demo-label{
-  0%,54%{opacity:1;transform:translateX(0);filter:none}
-  58%,80%{opacity:0;transform:translateX(-5px);filter:blur(1.5px)}
-  88%,100%{opacity:1;transform:translateX(0);filter:none}
+  0%,54%{opacity:1;transform:none;filter:none}
+  58%,80%{opacity:0;transform:translateY(-2px) scale(.92);filter:blur(1.5px)}
+  88%,100%{opacity:1;transform:none;filter:none}
 }
 .fm-root[data-motion="reduced"] .fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:none!important}
-.fm-root[data-motion="reduced"] .fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:none!important}
-@media (prefers-reduced-motion:reduce){.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:none!important}.fm-status-showcase[data-mode="status"] .fm-status-preview-label{animation:none!important}}
+.fm-root[data-motion="reduced"] .fm-status-showcase[data-mode="status"] .fm-status-preview-label-in{animation:none!important}
+@media (prefers-reduced-motion:reduce){.fm-status-showcase[data-mode="status"] .fm-status-preview-pill .fm-status-demo-face{display:none!important}.fm-status-showcase[data-mode="status"] .fm-status-preview-label-in{animation:none!important}}
 /* 性能：吸顶栏去掉 backdrop-filter（滚动时每帧重算背景模糊），改用接近不透明的实体底色 */
 .fm-tabs,.fm-set-nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:color-mix(in srgb,var(--dsw-alias-bg-layer-0,#fff) 96%,transparent)!important}
 /* 注入预算条：分段进度 + 去重 */
@@ -6500,6 +6805,208 @@ function translateWith(dict, key, params) {
 .fm-retrieval-fetch-msg.is-error{color:var(--dsw-alias-state-error-primary,#cf222e)}
 @media (max-width:980px){.fm-retrieval-groups{grid-template-columns:minmax(0,1fr)}}
 
+/* === 1.2.27 设置页分页、小脸定制分组与状态联动定位 === */
+.fm-set-panel[hidden],.fm-bot-section[hidden]{display:none!important}
+.fm-settings{margin-bottom:4px}
+.fm-set-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 14px;padding:4px;border-radius:14px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-set-tab{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:34px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,color .18s ease,box-shadow .22s ease,transform .22s var(--fm-spring)}
+.fm-set-tab .fm-icon{color:var(--fm-accent);opacity:.72;flex:none}
+.fm-set-tab:hover{color:var(--dsw-alias-label-primary,#1f2328);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 64%,transparent)}
+.fm-set-tab:active{transform:scale(.97)}
+.fm-set-tab[aria-selected="true"]{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--fm-accent);box-shadow:0 1px 3px rgba(0,0,0,.08),inset 0 0 0 1px var(--fm-accent-line)}
+.fm-set-tab[aria-selected="true"] .fm-icon{opacity:1}
+.fm-set-tab:focus-visible,.fm-bot-tab:focus-visible{outline:2px solid var(--fm-accent);outline-offset:1px}
+.fm-set-tab-dot{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-error-primary,#cf222e);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-state-error-primary,#cf222e) 18%,transparent);flex:none}
+.fm-root[data-theme="dark"] .fm-set-tabs{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.08)}
+.fm-root[data-theme="dark"] .fm-set-tab[aria-selected="true"]{background:rgba(255,255,255,.075);box-shadow:0 1px 3px rgba(0,0,0,.35),inset 0 0 0 1px var(--fm-accent-line)}
+.fm-set-panels{min-width:0}
+.fm-set-panel{display:flex;flex-direction:column;gap:12px;animation:fm-set-panel-in .24s ease both}
+.fm-set-panel>.fm-card,.fm-set-panel>.fm-updates{margin-bottom:0}
+.fm-set-panel>.fm-support{margin-top:0}
+@keyframes fm-set-panel-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.fm-root[data-motion-cards="off"] .fm-set-panel{animation:none!important}
+.fm-root[data-motion-buttons="off"] .fm-set-tab,.fm-root[data-motion-buttons="off"] .fm-bot-tab{transition:none!important}
+/* 小脸定制：内部分页 + 子分组 */
+.fm-bot-tabs{display:flex;gap:4px;padding:3px;border-radius:11px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.06))}
+.fm-bot-tab{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:0;height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,color .18s ease,box-shadow .2s ease,transform .2s var(--fm-spring)}
+.fm-bot-tab .fm-icon{color:var(--fm-accent);opacity:.7;flex:none}
+.fm-bot-tab:hover{color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-tab:active{transform:scale(.97)}
+.fm-bot-tab[aria-selected="true"]{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--fm-accent);box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--fm-accent-line)}
+.fm-bot-tab[aria-selected="true"] .fm-icon{opacity:1}
+.fm-root[data-theme="dark"] .fm-bot-tabs{background:rgba(255,255,255,.035)}
+.fm-root[data-theme="dark"] .fm-bot-tab[aria-selected="true"]{background:rgba(255,255,255,.075);box-shadow:0 1px 2px rgba(0,0,0,.3),inset 0 0 0 1px var(--fm-accent-line)}
+.fm-bot-tab-hint{margin:-4px 2px 0;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-bot-controls{gap:12px}
+.fm-bot-section{display:block;padding-top:0;border-top:0}
+.fm-bot-group{min-width:0;padding:11px 12px 12px;border-radius:13px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.07));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 46%,var(--dsw-alias-bg-layer-1,#fff))}
+.fm-bot-group+.fm-bot-group{margin-top:10px}
+.fm-bot-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:9px;min-width:0}
+.fm-bot-group-title{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:11.5px;font-weight:700;letter-spacing:.02em;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-group-title::before{content:'';width:3px;height:11px;border-radius:2px;background:var(--fm-accent);opacity:.7}
+.fm-bot-group-hint{min-width:0;font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary,#8b949e);text-align:right}
+.fm-bot-group-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 16px;align-items:start;min-width:0}
+.fm-bot-group-body>.fm-bot-field.is-wide,.fm-bot-group-body>.fm-bot-behavior-grid,.fm-bot-group-body>.fm-bot-placement-grid,.fm-bot-group-body>.fm-bot-mood-grid,.fm-bot-group-body>.fm-bot-model-box{grid-column:1/-1}
+.fm-bot-field{gap:5px}
+.fm-bot-field-head{justify-content:flex-start}
+.fm-bot-field-hint{text-align:left;line-height:1.5}
+.fm-bot-placement-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fm-bot-toggle-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:9px 11px;border-radius:11px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-bot-toggle-master{padding:11px 13px;border-color:var(--fm-accent-line);background:linear-gradient(135deg,var(--fm-accent-soft),var(--dsw-alias-bg-layer-1,#fff) 72%)}
+.fm-bot-toggle-info{min-width:0;display:flex;flex-direction:column;gap:3px}
+.fm-bot-toggle-label{font-size:12px;font-weight:650;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-toggle-hint{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-bot-toggle-side{display:inline-flex;align-items:center;gap:8px;flex:none}
+.fm-bot-toggle-side .fm-bot-bubble-state{font-size:10.5px;font-weight:600;color:var(--fm-accent);white-space:nowrap}
+.fm-bot-toggle-row[data-disabled="true"]{opacity:.58}
+.fm-bot-section[data-disabled="true"] .fm-bot-group{opacity:.72}
+.fm-bot-section[data-disabled="true"] .fm-bot-toggle-row{opacity:1}
+.fm-bot-group-body .fm-bot-toggle-row{padding:8px 10px;background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-root[data-theme="dark"] .fm-bot-group{background:rgba(255,255,255,.025);border-color:rgba(255,255,255,.07)}
+.fm-root[data-theme="dark"] .fm-bot-toggle-row,.fm-root[data-theme="dark"] .fm-bot-behavior-item,.fm-root[data-theme="dark"] .fm-bot-color,.fm-root[data-theme="dark"] .fm-bot-placement,.fm-root[data-theme="dark"] .fm-bot-mood{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.04)}
+/* 状态联动：左侧圆点、右侧箭头，中间标签/小脸严格居中；槽位收窄且退场位移收在槽位内 */
+.fm-hbtn[data-display="status"],
+.fm-hbtn[data-display="status"][data-face-on="false"]{padding:0 9px 0 14px;gap:6px}
+.fm-hbtn[data-display="status"] .fm-hbtn-label{height:28px}
+.fm-hbtn[data-display="status"] .fm-hbtn-face-slot,.fm-hbtn[data-display="status"] .fm-hbtn-face{align-self:center}
+.fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{display:block;width:24px;height:24px;margin:0}
+.fm-bot-model-box{gap:7px}
+@media (max-width:980px){
+  .fm-bot-studio{grid-template-columns:1fr}
+  .fm-bot-controls{grid-template-columns:1fr}
+  .fm-bot-stage{position:static;min-height:0}
+}
+@media (max-width:700px){
+  .fm-bot-placement-grid{grid-template-columns:1fr}
+  .fm-bot-group-body{grid-template-columns:1fr}
+  .fm-bot-group-head{flex-direction:column;align-items:flex-start;gap:2px}
+  .fm-bot-group-hint{text-align:left}
+  .fm-bot-tabs{overflow-x:auto}
+  .fm-bot-tab{flex:1 0 auto}
+}
+@media (max-width:560px){
+  .fm-bot-toggle-side .fm-bot-bubble-state{display:none}
+  .fm-set-tab{height:32px;padding:0 8px;font-size:11px}
+  .fm-set-tab .fm-icon{display:none}
+  .fm-set-tabs{gap:3px}
+}
+/* 小脸定制：预览改为顶部横向预览条，设置区占满整宽，避免左列随右侧变长出现大片空白 */
+.fm-bot-studio{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+.fm-bot-stage{position:static;top:auto;align-self:stretch;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;min-height:0;padding:38px 18px 14px;border-radius:16px}
+.fm-bot-stage-face{width:96px;height:96px;border-radius:28px}
+.fm-bot-stage-face .fm-bot-face{width:82px;height:82px}
+.fm-bot-stage-info{flex:1;min-width:0;flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
+.fm-bot-stage-copy{flex:1;min-width:0;text-align:left}
+.fm-bot-stage-states{flex:none}
+@media (max-width:700px){
+  .fm-bot-stage{align-items:flex-start;flex-wrap:wrap;gap:12px;padding:36px 14px 12px}
+  .fm-bot-stage-face{width:84px;height:84px;border-radius:24px}
+  .fm-bot-stage-face .fm-bot-face{width:72px;height:72px}
+  .fm-bot-stage-info{flex:1 1 200px;flex-direction:column;align-items:flex-start;gap:10px}
+/* === 本轮交互补充：记忆写法小按钮、总览卡片操作菜单、装扮模板、折叠动画、状态按钮与气泡层级 === */
+/* 记忆写法：小胶囊按钮 + 选中后下方描述与示例 */
+.fm-style-chips{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:8px}
+.fm-style-chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 62%,transparent);color:var(--dsw-alias-label-primary,#1f2328);font:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,color .16s ease,transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-style-chip:hover:not(:disabled){border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-1,#fff);transform:translateY(-1px)}
+.fm-style-chip:active:not(:disabled){transform:scale(.96)}
+.fm-style-chip:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-style-chip:disabled{opacity:.55;cursor:not-allowed}
+.fm-style-chip.on{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--fm-accent-soft) 68%,transparent)}
+.fm-style-chip.on .fm-style-dot{border-color:var(--fm-accent);background:var(--fm-accent);box-shadow:inset 0 0 0 1.5px var(--dsw-alias-bg-layer-1,#fff)}
+.fm-style-chip-name{white-space:nowrap}
+.fm-style-detail{width:100%;margin-top:8px;padding:10px 11px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 48%,transparent);display:flex;flex-direction:column;gap:8px}
+.fm-style-detail-desc{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-label-secondary,#57606a);animation:fm-style-desc-in .26s ease both}
+.fm-style-detail .fm-style-example{margin-top:0;border:0;padding:0;background:transparent}
+@keyframes fm-style-desc-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.fm-root[data-theme="dark"] .fm-style-detail{border-color:rgba(255,255,255,.08);background:rgba(255,255,255,.035)}
+.fm-root[data-motion-buttons="off"] .fm-style-chip,.fm-root[data-motion-cards="off"] .fm-style-detail-desc{transition:none!important;animation:none!important}
+/* 总览项目卡片：右上角操作改为弹出小框，含隐藏与删除（删除二次确认） */
+.fm-project-actions{position:absolute;top:6px;right:6px;z-index:5}
+.fm-project-actions .fm-project-remove{position:static;opacity:0;transform:scale(.94);display:grid}
+.fm-project-shell:hover .fm-project-actions .fm-project-remove,.fm-project-shell:focus-within .fm-project-actions .fm-project-remove,.fm-project-actions.is-open .fm-project-remove{opacity:1;transform:none}
+@media (hover:none){.fm-project-actions .fm-project-remove{opacity:.78;transform:none}}
+.fm-project-menu{position:absolute;top:28px;right:0;width:224px;padding:6px;border-radius:13px;z-index:30;
+  background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#fff) 94%,transparent);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15);
+  border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));box-shadow:0 18px 40px -18px rgba(0,0,0,.34),0 2px 8px rgba(0,0,0,.06);
+  animation:fm-project-menu-in .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
+@keyframes fm-project-menu-in{from{opacity:0;transform:translateY(-4px) scale(.95)}to{opacity:1;transform:none}}
+.fm-project-menu-list{display:flex;flex-direction:column;gap:2px}
+.fm-project-menu-item{display:flex;align-items:flex-start;gap:8px;width:100%;padding:8px 8px;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-primary,#1f2328);font:inherit;text-align:left;cursor:pointer;transition:background-color .16s ease,color .16s ease}
+.fm-project-menu-item:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
+.fm-project-menu-item>.fm-icon{flex:none;margin-top:2px;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-project-menu-item.is-danger{color:var(--dsw-alias-state-error-primary,#cf222e)}
+.fm-project-menu-item.is-danger>.fm-icon{color:currentColor}
+.fm-project-menu-item.is-danger:hover{background:rgba(207,34,46,.08)}
+.fm-project-menu-title{display:block;font-size:12px;font-weight:650;line-height:1.35}
+.fm-project-menu-sub{display:block;margin-top:2px;font-size:10.5px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-project-menu-confirm{padding:6px 6px 4px}
+.fm-project-menu-warn{font-size:12px;font-weight:700;line-height:1.4;color:var(--dsw-alias-state-error-primary,#cf222e)}
+.fm-project-menu-desc{margin:5px 0 9px;font-size:10.5px;line-height:1.55;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-project-menu-actions{display:flex;justify-content:flex-end;gap:6px}
+.fm-project-menu-actions .fm-btn{min-height:26px;padding:0 10px;font-size:11px}
+.fm-project-menu-danger{background:var(--dsw-alias-state-error-primary,#cf222e);border-color:transparent;color:#fff}
+.fm-project-menu-danger:hover:not(:disabled){filter:brightness(1.08)}
+.fm-root[data-theme="dark"] .fm-project-menu{background:rgba(32,34,40,.96);border-color:rgba(255,255,255,.12)}
+/* 注入预览折叠：grid 行高过渡替代 max-height 跳变 */
+.fm-inject-pre-wrap{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .34s cubic-bezier(.2,1.16,.3,1),opacity .22s ease}
+.fm-inject-pre-wrap[data-open="true"]{grid-template-rows:1fr;opacity:1}
+.fm-inject-pre-wrap[data-open="false"] .fm-inject-pre{max-height:none;overflow:hidden}
+.fm-inject-pre-wrap[data-open="true"] .fm-inject-pre{max-height:none;overflow:visible}
+.fm-inject-pre-wrap>*{min-height:0}
+.fm-inject-pre-wrap.is-clipped[data-open="false"]::after{transition:opacity .2s ease}
+.fm-inject-pre-wrap[data-open="true"]::after{opacity:0}
+.fm-root[data-motion-cards="off"] .fm-inject-pre-wrap,.fm-root[data-motion="reduced"] .fm-inject-pre-wrap{transition:none}
+/* 小元装扮模板 */
+.fm-bot-outfit{position:absolute;inset:-9%;z-index:3;pointer-events:none;display:block}
+.fm-bot-outfit>svg{display:block;width:100%;height:100%;overflow:visible}
+.fm-bot-outfits{display:flex;flex-wrap:wrap;gap:8px}
+.fm-bot-outfit-option{display:inline-flex;flex-direction:column;align-items:center;gap:4px;min-width:78px;padding:8px 8px 7px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 58%,transparent);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-bot-outfit-option:hover{border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-1,#fff);transform:translateY(-1px)}
+.fm-bot-outfit-option:active{transform:scale(.96)}
+.fm-bot-outfit-option:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-bot-outfit-option.on{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--fm-accent-soft) 35%,transparent)}
+.fm-bot-outfit-preview{position:relative;display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 72%,transparent)}
+.fm-bot-outfit-name{font-size:10.5px;font-weight:600;line-height:1.3;white-space:nowrap}
+.fm-root[data-theme="dark"] .fm-bot-outfit-option{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.04)}
+.fm-root[data-motion-buttons="off"] .fm-bot-outfit-option{transition:none!important}
+/* 状态按钮：文字/颜文字/小脸三种模式共用固定槽宽，选中项切换时按钮不加宽；槽位高度放宽避免点击放大被裁切 */
+.fm-hbtn[data-display="status"] .fm-hbtn-label,
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{display:inline-grid;place-items:center;width:auto;min-width:0;max-width:none;flex:none;overflow:visible;font-variant-ligatures:none}
+.fm-hbtn[data-display="kaomoji"]{padding:0 9px 0 14px;gap:6px}
+.fm-hbtn[data-display="status"] .fm-hbtn-label>*,
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label>*{grid-area:1/1}
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label-text{display:inline-block;white-space:nowrap;opacity:1;transform:none;transition:opacity .2s ease .08s,transform .3s var(--fm-spring)}
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label-text[data-on="false"]{opacity:0;transform:translateY(-3px) scale(.92);transition:opacity .12s ease,transform .22s ease;pointer-events:none}
+.fm-hbtn[data-display="status"] .fm-hbtn-face-slot,
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-face-slot{display:inline-flex;align-items:center;justify-content:center;width:44px;min-width:44px;height:44px;opacity:0;transform:translateY(3px) scale(.62);pointer-events:none;overflow:visible;transition:opacity .18s ease,transform .3s var(--fm-spring)}
+.fm-hbtn[data-display="status"] .fm-hbtn-face-slot[data-on="true"],
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-face-slot[data-on="true"]{width:44px;opacity:1;transform:none;pointer-events:auto}
+.fm-hbtn[data-display="status"] .fm-hbtn-face,
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-face{width:44px;min-width:44px;max-width:44px;height:40px;flex:none;overflow:visible}
+.fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face,
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-face .fm-bot-face{display:block;width:26px;height:26px;margin:0;transform-origin:50% 60%;transition:transform .26s var(--fm-spring)}
+.fm-hbtn[data-display="status"] .fm-hbtn-face:hover .fm-bot-face,
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-face:hover .fm-bot-face{transform:scale(1.42)}
+.fm-hbtn[data-display="status"] .fm-hbtn-face:active .fm-bot-face,
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-face:active .fm-bot-face{transform:scale(1.56)}
+.fm-hbtn[data-display="status"] .fm-hbtn-label,
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{height:44px}
+.fm-hbtn[data-display="status"],
+.fm-hbtn[data-display="kaomoji"]{height:34px}
+/* 气泡 Portal 层级降到弹窗之下：常见弹窗 z-index 高于 600，避免聊天气泡盖在设置/确认弹窗上 */
+.fm-bot-bubble.fm-bot-bubble-portal{z-index:600;pointer-events:auto}
+body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!important;pointer-events:none!important}
+.fm-bot-bubble.fm-bot-bubble-portal[data-bubble-style="glass"]{box-shadow:none}
+/* 设置页顶栏标签支持滚轮左右切换（滚动条不出现，仅作切换） */
+.fm-set-tabs{scroll-behavior:smooth}
+/* 下拉搜索与 RAG 本机一键部署 */
+.fm-select-search{display:flex;align-items:center;gap:6px;padding:4px 6px 6px;margin-bottom:2px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-select-search>.fm-icon{flex:none;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-select-search-input{flex:1;min-width:0;height:26px;padding:0 4px;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary,#1f2328);font:inherit;font-size:11.5px}
+.fm-select-empty{padding:10px 8px;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e);text-align:center}
+.fm-retrieval-local-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}
+.fm-retrieval-local-actions .fm-retrieval-fetch{min-height:30px}
+.fm-retrieval-local-actions .fm-retrieval-note{margin:0}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -6789,6 +7296,15 @@ function translateWith(dict, key, params) {
           break
         case 'spark':
           body = [h('path', { key: 'a', d: 'M12 3.5l1.7 4.8L18.5 10l-4.8 1.7L12 16.5l-1.7-4.8L5.5 10l4.8-1.7z' }), h('path', { key: 'b', d: 'M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z' })]
+          break
+        case 'more':
+          body = [h('circle', { key: 'a', cx: 5.5, cy: 12, r: 1.2, fill: 'currentColor', stroke: 'none' }), h('circle', { key: 'b', cx: 12, cy: 12, r: 1.2, fill: 'currentColor', stroke: 'none' }), h('circle', { key: 'c', cx: 18.5, cy: 12, r: 1.2, fill: 'currentColor', stroke: 'none' })]
+          break
+        case 'eyeOff':
+          body = [h('path', { key: 'a', d: 'M3.5 12s3.2-5.5 8.5-5.5c1.4 0 2.7.3 3.8.8M20.5 12s-3.2 5.5-8.5 5.5c-1.4 0-2.7-.3-3.8-.8' }), h('path', { key: 'b', d: 'M4 4l16 16' })]
+          break
+        case 'trash':
+          body = [h('path', { key: 'a', d: 'M5 7h14M9.5 7V4.8h5V7M7 7l.8 12.2h8.4L17 7M10 11v5M14 11v5' })]
           break
         case 'book':
         case 'file':
@@ -7484,14 +8000,21 @@ function translateWith(dict, key, params) {
       const disabled = props.disabled === true
       const [open, setOpen] = useState(false)
       const [activeIndex, setActiveIndex] = useState(-1)
+      const [query, setQuery] = useState('')
+      const searchable = props.searchable === true || options.length > 8
       const rootRef = useRef(null)
       const triggerRef = useRef(null)
       const menuId = `fm-select-${String(props.id || 'menu')}`
       const selectedIndex = Math.max(0, options.findIndex((option) => option[0] === value))
       const selected = options[selectedIndex] ?? [value, '']
+      const normalizedQuery = query.trim().toLowerCase()
+      const visibleOptions = normalizedQuery === ''
+        ? options
+        : options.filter(([optionValue, optionLabel]) => `${optionValue} ${optionLabel}`.toLowerCase().includes(normalizedQuery))
       const close = useCallback((restoreFocus = false) => {
         setOpen(false)
         setActiveIndex(-1)
+        setQuery('')
         if (restoreFocus && triggerRef.current && typeof triggerRef.current.focus === 'function') triggerRef.current.focus()
       }, [])
       useEffect(() => {
@@ -7516,34 +8039,35 @@ function translateWith(dict, key, params) {
       const openMenu = (index = selectedIndex) => {
         if (disabled) return
         setOpen(true)
+        setQuery('')
         setActiveIndex(options.length > 0 ? Math.max(0, Math.min(options.length - 1, index)) : -1)
       }
       const onTriggerKeyDown = (event) => {
         if (disabled) return
         const key = event?.key
         if (key === 'Escape' && open) { event.preventDefault(); close(true); return }
-        if (options.length === 0) return
+        if (visibleOptions.length === 0) return
         if (key === 'ArrowDown' || key === 'ArrowUp') {
           event.preventDefault()
           if (!open) { openMenu(selectedIndex); return }
           const step = key === 'ArrowDown' ? 1 : -1
           setActiveIndex((index) => {
             const base = index < 0 ? selectedIndex : index
-            return (base + step + options.length) % options.length
+            return (base + step + visibleOptions.length) % visibleOptions.length
           })
           return
         }
         if (key === 'Home' || key === 'End') {
           if (!open) return
           event.preventDefault()
-          setActiveIndex(key === 'Home' ? 0 : options.length - 1)
+          setActiveIndex(key === 'Home' ? 0 : visibleOptions.length - 1)
           return
         }
         if (key === 'Enter' || key === ' ') {
           event.preventDefault()
           if (!open) openMenu(selectedIndex)
           else {
-            const picked = options[activeIndex >= 0 ? activeIndex : selectedIndex]
+            const picked = visibleOptions[activeIndex >= 0 ? activeIndex : 0]
             if (picked) choose(picked[0])
           }
         }
@@ -7585,17 +8109,49 @@ function translateWith(dict, key, params) {
             id: menuId,
             role: 'listbox',
             'aria-label': label,
-          }, ...options.map(([optionValue, optionLabel, optionSwatch], index) => h('button', {
-            key: optionValue,
-            type: 'button',
-            role: 'option',
-            'aria-selected': optionValue === value ? 'true' : 'false',
-            className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
-            onMouseEnter: () => setActiveIndex(index),
-            onClick: () => choose(optionValue),
-          }, h('span', { className: 'fm-select-option-main' },
-            optionSwatch ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: optionSwatch } }) : null,
-            h('span', { className: 'fm-select-option-label' }, optionLabel)), optionValue === value ? h(Icon, { name: 'check', size: 12 }) : null)))
+          },
+          searchable
+            ? h('div', { className: 'fm-select-search' },
+              h(Icon, { name: 'search', size: 12 }),
+              h('input', {
+                type: 'search',
+                className: 'fm-select-search-input',
+                value: query,
+                placeholder: props.searchPlaceholder || '搜索…',
+                autoFocus: true,
+                'aria-label': props.searchPlaceholder || label,
+                onChange: (event) => { setQuery(String(event?.target?.value ?? '')); setActiveIndex(0) },
+                onKeyDown: (event) => {
+                  if (event?.key === 'Escape') { event.preventDefault(); close(true) }
+                  if (event?.key === 'Enter' && visibleOptions.length > 0) {
+                    event.preventDefault()
+                    choose(visibleOptions[activeIndex >= 0 && activeIndex < visibleOptions.length ? activeIndex : 0][0])
+                  }
+                  if (event?.key === 'ArrowDown') {
+                    event.preventDefault()
+                    setActiveIndex((index) => visibleOptions.length === 0 ? 0 : (index + 1) % visibleOptions.length)
+                  }
+                  if (event?.key === 'ArrowUp') {
+                    event.preventDefault()
+                    setActiveIndex((index) => visibleOptions.length === 0 ? 0 : (index - 1 + visibleOptions.length) % visibleOptions.length)
+                  }
+                },
+              }))
+            : null,
+          visibleOptions.length === 0
+            ? h('div', { className: 'fm-select-empty' }, props.emptyText || '没有匹配项')
+            : visibleOptions.map(([optionValue, optionLabel, optionSwatch], index) => h('button', {
+              key: optionValue,
+              type: 'button',
+              role: 'option',
+              'aria-selected': optionValue === value ? 'true' : 'false',
+              className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
+              onMouseEnter: () => setActiveIndex(index),
+              onClick: () => choose(optionValue),
+            }, h('span', { className: 'fm-select-option-main' },
+              optionSwatch ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: optionSwatch } }) : null,
+              h('span', { className: 'fm-select-option-label' }, optionLabel)), optionValue === value ? h(Icon, { name: 'check', size: 12 }) : null)),
+          )
           : null,
       )
     }
@@ -8590,6 +9146,21 @@ function translateWith(dict, key, params) {
       )
     }
 
+    /** 设置页分页上的更新提示：直接读更新检查快照，保证「更新与关于」被收进分页后不会被静默藏住。 */
+    let __fmTabWheelAt = 0
+    function readSettingsUpdateBadge() {
+      try {
+        const snapshot = typeof updateCheckSnapshot === 'function' ? updateCheckSnapshot() : null
+        const result = snapshot !== null && typeof snapshot === 'object' ? snapshot.lastResult : null
+        const latest = result !== null && typeof result === 'object' && result.ok === true && result.hasUpdate === true && typeof result.latest === 'string'
+          ? result.latest
+          : ''
+        return { hasUpdate: latest !== '', latest }
+      } catch {
+        return { hasUpdate: false, latest: '' }
+      }
+    }
+
     function SettingsView(props) {
       const t = props.t
       const globalMode = props.globalMode === true
@@ -8635,12 +9206,20 @@ function translateWith(dict, key, params) {
         const timer = setTimeout(() => setTidyCopied(''), 1800)
         return () => clearTimeout(timer)
       }, [tidyCopied])
-      const flashTimerRef = useRef(null)
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
-      const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
+      // activeSection 现在是设置页顶级分类（tab id），不再是一长串卡片里的吸顶锚点。
+      const [activeSection, setActiveSection] = useState(globalMode ? 'bot' : 'memory')
+      const [botTab, setBotTab] = useState('appearance')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       const [bubbleModels, setBubbleModels] = useState({ providers: [], current: null, available: false, loading: true })
+      const [updateBadge, setUpdateBadge] = useState(() => readSettingsUpdateBadge())
+      useEffect(() => {
+        const sync = () => setUpdateBadge(readSettingsUpdateBadge())
+        sync()
+        if (typeof subscribeUpdateCheck !== 'function') return undefined
+        return subscribeUpdateCheck(sync)
+      }, [])
       const [retrievalModels, setRetrievalModels] = useState({
         embedding: { loading: false, ok: true, models: [], message: '' },
         rerank: { loading: false, ok: true, models: [], message: '' },
@@ -8667,13 +9246,10 @@ function translateWith(dict, key, params) {
         return () => { cancelled = true }
       }, [globalMode])
       useEffect(() => {
-        setActiveSection(globalMode ? 'fm-set-bot' : 'fm-set-project')
+        setActiveSection(globalMode ? 'bot' : 'memory')
+        setBotTab('appearance')
       }, [globalMode, props.workspace])
       useEffect(() => () => {
-        if (flashTimerRef.current !== null) {
-          clearTimeout(flashTimerRef.current)
-          flashTimerRef.current = null
-        }
         if (stageTimerRef.current !== null) {
           clearTimeout(stageTimerRef.current)
           stageTimerRef.current = null
@@ -8767,6 +9343,7 @@ function translateWith(dict, key, params) {
         }),
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
+      const soundRow = () => globalToggleRow('sound', t('settings.sound'), t('settings.soundHint'), globalUi.sound !== false, (value) => updateGlobalUi({ sound: value }))
       const storedBot = globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : null
       const botPrefs = { ...botFaceDefaultPrefs(), ...(storedBot || {}) }
       const botDetailReady = storedBot === null || storedBot.detailRev === BOT_FACE_DETAIL_REV
@@ -8800,7 +9377,6 @@ function translateWith(dict, key, params) {
         ['follow', 'settings.botFollow', 'settings.botFollowHint'],
         ['react', 'settings.botReact', 'settings.botReactHint'],
         ['animate', 'settings.botAnimate', 'settings.botAnimateHint'],
-        ['detail', 'settings.botDetail', 'settings.botDetailHint'],
         ['poke', 'settings.botPoke', 'settings.botPokeHint'],
         ['nap', 'settings.botNap', 'settings.botNapHint'],
       ]
@@ -8894,6 +9470,13 @@ function translateWith(dict, key, params) {
       const botPupilValue = botFaceNormalizePupil(botPrefs.pupil)
       const botPupilColorValue = botFaceNormalizePupilColor(botPrefs.pupilColor)
       const botFaceActValue = botFaceNormalizeFaceAct(botPrefs.faceAct)
+      const botOutfitValue = botFaceNormalizeOutfit(botPrefs.outfit)
+      const botOutfitOptions = [
+        ['none', 'settings.botOutfitNone'],
+        ['santa', 'settings.botOutfitSanta'],
+        ['starlight', 'settings.botOutfitStarlight'],
+        ['angel', 'settings.botOutfitAngel'],
+      ]
       const selectInlineOptions = (options) => options.map(([value, labelKey]) => [value, t(labelKey)])
       const bubbleOn = botPrefs.bubble !== false
       const bubbleAutoOn = botPrefs.bubbleAuto !== false
@@ -8928,34 +9511,68 @@ function translateWith(dict, key, params) {
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
           h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
-          hintKey ? h('span', { className: 'fm-bot-field-hint' }, t(hintKey)) : null,
         ),
+        hintKey ? h('div', { className: 'fm-bot-field-hint' }, t(hintKey)) : null,
         control,
       )
-      const botSection = (titleKey, hintKey, children, extra = {}) => h('section', {
+      // 小脸定制内部按 tab 分组；三段都渲染在 DOM 里，用 hidden 切换以保留控件状态与可测性。
+      const botSection = (children, extra = {}) => h('section', {
         className: 'fm-bot-section',
         ...extra,
       },
-      h('div', { className: 'fm-bot-section-head' },
-        h('span', { className: 'fm-bot-section-title' }, t(titleKey)),
-        hintKey ? h('span', { className: 'fm-bot-section-hint' }, t(hintKey)) : null,
-      ),
       ...(Array.isArray(children) ? children : [children]),
       )
-      const botSwitchRow = (labelKey, hintKey, checked, onToggle, disabled = false) => botField(labelKey, hintKey,
-        h('div', { className: 'fm-bot-bubble-switch', 'data-disabled': disabled ? 'true' : 'false' },
-          h('button', {
-            type: 'button',
-            role: 'switch',
-            className: 'fm-switch',
-            'aria-checked': checked ? 'true' : 'false',
-            'aria-label': t(labelKey),
-            disabled: disabled || undefined,
-            onClick: () => { if (!disabled) onToggle() },
-          }),
-          h('span', { className: 'fm-bot-bubble-state' }, t(checked ? `${labelKey}On` : `${labelKey}Off`)),
+      const botGroup = (titleKey, hintKey, children) => h('div', { className: 'fm-bot-group' },
+        h('div', { className: 'fm-bot-group-head' },
+          h('span', { className: 'fm-bot-group-title' }, t(titleKey)),
+          hintKey ? h('span', { className: 'fm-bot-group-hint' }, t(hintKey)) : null,
         ),
+        h('div', { className: 'fm-bot-group-body' }, ...(Array.isArray(children) ? children : [children])),
       )
+      const botToggleRow = (labelKey, hintKey, checked, onToggle, disabled = false, extraClass = '') => h('div', {
+        className: `fm-bot-toggle-row${extraClass ? ` ${extraClass}` : ''}`,
+        'data-disabled': disabled ? 'true' : 'false',
+      },
+      h('div', { className: 'fm-bot-toggle-info' },
+        h('div', { className: 'fm-bot-toggle-label' }, t(labelKey)),
+        hintKey ? h('div', { className: 'fm-bot-toggle-hint' }, t(hintKey)) : null,
+      ),
+      h('div', { className: 'fm-bot-toggle-side' },
+        h('span', { className: 'fm-bot-bubble-state' }, t(checked ? `${labelKey}On` : `${labelKey}Off`)),
+        h('button', {
+          type: 'button',
+          role: 'switch',
+          className: 'fm-switch',
+          'aria-checked': checked ? 'true' : 'false',
+          'aria-label': t(labelKey),
+          disabled: disabled || undefined,
+          onClick: () => { if (!disabled) onToggle() },
+        }),
+      ),
+      )
+      const detailEnabled = botDetailModeValue !== 'none'
+      const pupilEnabled = botDetailModeValue === 'full' || botDetailModeValue === 'eyes'
+      const tabKeyDown = (ids, currentId, setActive) => (event) => {
+        const key = event?.key
+        if (key !== 'ArrowLeft' && key !== 'ArrowRight' && key !== 'Home' && key !== 'End') return
+        const index = Math.max(0, ids.indexOf(currentId))
+        const nextIndex = key === 'Home'
+          ? 0
+          : (key === 'End' ? ids.length - 1 : (key === 'ArrowLeft' ? (index - 1 + ids.length) % ids.length : (index + 1) % ids.length))
+        if (nextIndex < 0 || nextIndex >= ids.length) return
+        event.preventDefault?.()
+        const nextId = ids[nextIndex]
+        setActive(nextId)
+        const list = event?.currentTarget?.parentElement
+        const nextButton = list && typeof list.querySelector === 'function' ? list.querySelector(`[data-tab-key="${nextId}"]`) : null
+        if (nextButton && typeof nextButton.focus === 'function') nextButton.focus()
+      }
+      const botTabs = [
+        ['appearance', 'spark', 'settings.botSectionAppearance', 'settings.botSectionAppearanceHint'],
+        ['behavior', 'sliders', 'settings.botSectionBehavior', 'settings.botSectionBehaviorHint'],
+        ['bubble', 'send', 'settings.botSectionBubble', 'settings.botSectionBubbleHint'],
+      ]
+      const currentBotTab = botTabs.some(([id]) => id === botTab) ? botTab : 'appearance'
       const accentOptions = [
         ['theme', 'settings.accentTheme'],
         ['violet', 'settings.accentViolet'],
@@ -9158,29 +9775,29 @@ function translateWith(dict, key, params) {
           h('div', { className: 'fm-set-label' }, t('settings.memoryStyle')),
           h('div', { className: 'fm-set-hint' }, t('settings.memoryStyleHint')),
         ),
-        h('div', { className: 'fm-style-grid', role: 'radiogroup', 'aria-label': t('settings.memoryStyle') },
-          ...memoryStylePresets.map(([value, labelKey, descKey]) => {
+        h('div', { className: 'fm-style-chips', role: 'radiogroup', 'aria-label': t('settings.memoryStyle') },
+          ...memoryStylePresets.map(([value, labelKey]) => {
             const selected = memoryStyle === value
             return h('button', {
               key: value,
               type: 'button',
               role: 'radio',
               'aria-checked': selected ? 'true' : 'false',
-              className: `fm-style-option${selected ? ' on' : ''}`,
+              className: `fm-style-chip${selected ? ' on' : ''}`,
               disabled: busy || projectBusy,
               onClick: () => { if (!busy && !projectBusy && !selected) saveProjectSettings({ memoryStyle: value }) },
             },
-              h('span', { className: 'fm-style-head' },
-                h('span', { className: 'fm-style-dot', 'aria-hidden': 'true' }),
-                h('span', { className: 'fm-style-name' }, t(labelKey)),
-              ),
-              h('span', { className: 'fm-style-desc' }, t(descKey)),
+              h('span', { className: 'fm-style-dot', 'aria-hidden': 'true' }),
+              h('span', { className: 'fm-style-chip-name' }, t(labelKey)),
             )
           }),
         ),
-        h('div', { className: 'fm-style-example', 'aria-live': 'polite' },
-          h('span', { className: 'fm-style-example-label' }, t('settings.memoryStyleExampleLabel')),
-          h('span', { className: 'fm-style-example-text' }, t(currentStylePreset[3])),
+        h('div', { className: 'fm-style-detail', 'aria-live': 'polite' },
+          h('div', { className: 'fm-style-detail-desc', key: `desc-${memoryStyle}` }, t(currentStylePreset[2])),
+          h('div', { className: 'fm-style-example' },
+            h('span', { className: 'fm-style-example-label' }, t('settings.memoryStyleExampleLabel')),
+            h('span', { className: 'fm-style-example-text' }, t(currentStylePreset[3])),
+          ),
         ),
       )
       const extraGuidanceRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'extraGuidance' },
@@ -9595,6 +10212,7 @@ function translateWith(dict, key, params) {
             ),
             themeRow(),
             glowRow(),
+            soundRow(),
             h('div', { className: 'fm-set-row fm-set-row-col', key: 'statusDisplay' },
               h('div', { className: 'fm-set-info' },
                 h('div', { className: 'fm-set-label' }, t('settings.statusDisplay')),
@@ -9618,19 +10236,19 @@ function translateWith(dict, key, params) {
                 'data-botcolor': globalStatusDisplay === 'status' ? globalBotColor : undefined,
               },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
-                globalStatusDisplay === 'status'
-                  ? h('span', { className: 'fm-status-demo-face', 'aria-hidden': 'true' },
-                    h(BotFace, {
-                      state: 'idle',
-                      size: 22,
-                      variant: 'header-bar',
-                      follow: false,
-                      appearance: { animate: false, color: globalBotColor },
-                      bubble: false,
-                    }),
-                  )
-                  : null,
                 h('span', { className: 'fm-status-preview-label' },
+                  globalStatusDisplay === 'status'
+                    ? h('span', { className: 'fm-status-demo-face', 'aria-hidden': 'true' },
+                      h(BotFace, {
+                        state: 'idle',
+                        size: 22,
+                        variant: 'header-bar',
+                        follow: false,
+                        appearance: { animate: false, color: globalBotColor },
+                        bubble: false,
+                      }),
+                    )
+                    : null,
                   h('span', {
                     key: `${globalStatusDisplay}:preview`,
                     className: 'fm-status-preview-label-in',
@@ -9700,7 +10318,25 @@ function translateWith(dict, key, params) {
                 ),
               ),
               h('div', { className: 'fm-bot-controls' },
-                botSection('settings.botSectionAppearance', 'settings.botSectionAppearanceHint', [
+                h('div', { className: 'fm-bot-tabs', role: 'tablist', 'aria-label': t('settings.botStudio') },
+                  ...botTabs.map(([id, icon, titleKey]) => h('button', {
+                    key: `bot-tab-${id}`,
+                    type: 'button',
+                    role: 'tab',
+                    id: `fm-bot-tab-${id}`,
+                    className: 'fm-bot-tab',
+                    'data-tab-key': `bot:${id}`,
+                    'data-bot-tab': id,
+                    'aria-selected': currentBotTab === id ? 'true' : 'false',
+                    'aria-controls': `fm-bot-panel-${id}`,
+                    tabIndex: currentBotTab === id ? 0 : -1,
+                    onClick: () => setBotTab(id),
+                    onKeyDown: tabKeyDown(botTabs.map(([itemId]) => `bot:${itemId}`), `bot:${currentBotTab}`, (nextKey) => setBotTab(nextKey.slice(4))),
+                  }, h(Icon, { name: icon, size: 12 }), h('span', null, t(titleKey)))),
+                ),
+                h('p', { className: 'fm-bot-tab-hint' }, t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
+                botSection([
+                botGroup('settings.botGroupColors', null, [
                 botField('settings.botColor', 'settings.botColorHint',
                   h('div', { className: 'fm-bot-colors', role: 'radiogroup', 'aria-label': t('settings.botColor') },
                     ...botColorOptions.map(([value, labelKey]) => h('button', {
@@ -9754,10 +10390,43 @@ function translateWith(dict, key, params) {
                       label: t('settings.botInk'),
                       value: botInkValue,
                       options: selectInlineOptions(botInkOptions),
+                      disabled: !detailEnabled,
                       onChange: (next) => setBotPrefs({ ink: botFaceNormalizeInk(next) }),
                     }),
                   ),
                 ),
+                ]),
+                botGroup('settings.botGroupOutfit', 'settings.botGroupOutfitHint', [
+                  h('div', { className: 'fm-bot-outfits', role: 'radiogroup', 'aria-label': t('settings.botGroupOutfit') },
+                    ...botOutfitOptions.map(([value, labelKey]) => {
+                      const selected = botOutfitValue === value
+                      return h('button', {
+                        key: `outfit-${value}`,
+                        type: 'button',
+                        role: 'radio',
+                        className: `fm-bot-outfit-option${selected ? ' on' : ''}`,
+                        'aria-checked': selected ? 'true' : 'false',
+                        'aria-label': t(labelKey),
+                        title: t(labelKey),
+                        onClick: () => { if (!selected) setBotPrefs({ outfit: botFaceNormalizeOutfit(value) }) },
+                      },
+                        h('span', { className: 'fm-bot-outfit-preview', 'data-outfit': value },
+                          h(BotFace, {
+                            state: 'idle',
+                            size: 36,
+                            variant: 'inline',
+                            follow: false,
+                            smart: false,
+                            bubble: false,
+                            appearance: { animate: false, outfit: value, bubble: false },
+                          }),
+                        ),
+                        h('span', { className: 'fm-bot-outfit-name' }, t(labelKey)),
+                      )
+                    }),
+                  ),
+                ]),
+                botGroup('settings.botGroupFeatures', null, [
                 botField('settings.botDetailMode', 'settings.botDetailModeHint',
                   h('div', { className: 'fm-bot-select-box' },
                     h(SelectMenu, {
@@ -9768,6 +10437,7 @@ function translateWith(dict, key, params) {
                       onChange: (next) => setBotPrefs({ detailMode: botFaceNormalizeDetailMode(next, true), detail: next !== 'none', detailRev: BOT_FACE_DETAIL_REV }),
                     }),
                   ),
+                  true,
                 ),
                 botField('settings.botMorph', 'settings.botMorphHint',
                   h('div', { className: 'fm-bot-select-box' },
@@ -9777,39 +10447,6 @@ function translateWith(dict, key, params) {
                       value: botMorphValue,
                       options: selectInlineOptions(botMorphOptions),
                       onChange: (next) => setBotPrefs({ morph: botFaceNormalizeMorph(next) }),
-                    }),
-                  ),
-                ),
-                botField('settings.botBubbleStyle', 'settings.botBubbleStyleHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-bubble-style',
-                      label: t('settings.botBubbleStyle'),
-                      value: bubbleStyleValue,
-                      options: selectInlineOptions(botBubbleStyleOptions),
-                      onChange: (next) => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(next) }),
-                    }),
-                  ),
-                ),
-                botField('settings.botPupil', 'settings.botPupilHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-pupil',
-                      label: t('settings.botPupil'),
-                      value: botPupilValue,
-                      options: selectInlineOptions(botPupilOptions),
-                      onChange: (next) => setBotPrefs({ pupil: botFaceNormalizePupil(next) }),
-                    }),
-                  ),
-                ),
-                botField('settings.botPupilColor', 'settings.botPupilColorHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-pupil-color',
-                      label: t('settings.botPupilColor'),
-                      value: botPupilColorValue,
-                      options: selectInlineOptions(botPupilColorOptions),
-                      onChange: (next) => setBotPrefs({ pupilColor: botFaceNormalizePupilColor(next) }),
                     }),
                   ),
                 ),
@@ -9824,12 +10461,50 @@ function translateWith(dict, key, params) {
                     }),
                   ),
                 ),
+                botField('settings.botPupil', 'settings.botPupilHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-pupil',
+                      label: t('settings.botPupil'),
+                      value: botPupilValue,
+                      options: selectInlineOptions(botPupilOptions),
+                      disabled: !pupilEnabled,
+                      onChange: (next) => setBotPrefs({ pupil: botFaceNormalizePupil(next) }),
+                    }),
+                  ),
+                ),
+                botField('settings.botPupilColor', 'settings.botPupilColorHint',
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-pupil-color',
+                      label: t('settings.botPupilColor'),
+                      value: botPupilColorValue,
+                      options: selectInlineOptions(botPupilColorOptions),
+                      disabled: !pupilEnabled,
+                      onChange: (next) => setBotPrefs({ pupilColor: botFaceNormalizePupilColor(next) }),
+                    }),
+                  ),
+                ),
                 ]),
-                botSection('settings.botSectionBehavior', 'settings.botSectionBehaviorHint', [
-                botField('settings.botBehavior', 'settings.botBehaviorHint',
+                botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
+                botField('settings.botBubbleStyle', null,
+                  h('div', { className: 'fm-bot-select-box' },
+                    h(SelectMenu, {
+                      id: 'bot-bubble-style',
+                      label: t('settings.botBubbleStyle'),
+                      value: bubbleStyleValue,
+                      options: selectInlineOptions(botBubbleStyleOptions),
+                      onChange: (next) => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(next) }),
+                    }),
+                  ),
+                ),
+                ]),
+                ], { hidden: currentBotTab !== 'appearance', id: 'fm-bot-panel-appearance', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-appearance' }),
+                botSection([
+                botGroup('settings.botGroupBehavior', 'settings.botBehaviorHint', [
                   h('div', { className: 'fm-bot-behavior-grid' },
                     ...botBehaviorOptions.map(([key, labelKey, hintKey]) => {
-                      const checked = key === 'detail' ? botDetailOn : botPrefs[key] !== false
+                      const checked = botPrefs[key] !== false
                       const disabled = key !== 'animate' && botPrefs.animate === false
                       return h('div', {
                         key: `behavior-${key}`,
@@ -9845,25 +10520,15 @@ function translateWith(dict, key, params) {
                           'aria-checked': checked ? 'true' : 'false',
                           'aria-label': t(labelKey),
                           disabled: disabled || undefined,
-                          onClick: () => {
-                            if (disabled) return
-                            if (key === 'detail') {
-                              setBotPrefs(checked
-                                ? { detail: false, detailMode: 'none', detailRev: BOT_FACE_DETAIL_REV }
-                                : { detail: true, detailMode: botPrefs.detailMode === 'none' || !botPrefs.detailMode ? 'full' : botPrefs.detailMode, detailRev: BOT_FACE_DETAIL_REV })
-                              return
-                            }
-                            setBotPrefs({ [key]: !checked })
-                          },
+                          onClick: () => { if (!disabled) setBotPrefs({ [key]: !checked }) },
                         }),
                       ),
                       h('div', { className: 'fm-bot-field-hint' }, t(hintKey)),
                       )
                     }),
                   ),
-                  true,
-                ),
-                botField('settings.botPlacements', 'settings.botPlacementsHint',
+                ]),
+                botGroup('settings.botPlacements', 'settings.botPlacementsHint', [
                   h('div', { className: 'fm-bot-placement-grid' },
                     ...botPlacementOptions.map(([key, labelKey]) => {
                       const checked = botPrefs[key] !== false
@@ -9881,50 +10546,56 @@ function translateWith(dict, key, params) {
                       )
                     }),
                   ),
-                  true,
-                ),
                 ]),
-                botSection('settings.botSectionBubble', 'settings.botSectionBubbleHint', [
-                botSwitchRow('settings.botBubble', 'settings.botBubbleHint', bubbleOn, () => setBotPrefs({ bubble: !bubbleOn })),
-                botSwitchRow('settings.botBubbleAuto', 'settings.botBubbleAutoHint', bubbleAutoOn, () => setBotPrefs({ bubbleAuto: !bubbleAutoOn }), !bubbleOn),
-                botSwitchRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
-                botField('settings.botBubblePos', 'settings.botBubblePosHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-bubble-pos',
-                      label: t('settings.botBubblePos'),
-                      value: bubblePosValue,
-                      options: selectInlineOptions(botBubblePosOptions),
-                      disabled: !bubbleOn,
-                      onChange: (next) => setBotPrefs({ bubblePos: botFaceNormalizeBubblePos(next) }),
-                    }),
+                botGroup('settings.botGroupAiCall', 'settings.botGroupAiCallHint', [
+                  botToggleRow('settings.botAiCall', 'settings.botAiCallHint', botPrefs.aiCall === true, () => setBotPrefs(botPrefs.aiCall === true ? { aiCall: false, aiOutfit: false } : { aiCall: true }), false, 'fm-bot-toggle-ai'),
+                  botToggleRow('settings.botAiOutfit', 'settings.botAiOutfitHint', botPrefs.aiOutfit === true, () => setBotPrefs({ aiOutfit: botPrefs.aiOutfit !== true }), botPrefs.aiCall !== true),
+                ]),
+                ], { hidden: currentBotTab !== 'behavior', id: 'fm-bot-panel-behavior', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-behavior' }),
+                botSection([
+                botToggleRow('settings.botBubble', 'settings.botBubbleHint', bubbleOn, () => setBotPrefs({ bubble: !bubbleOn }), false, 'fm-bot-toggle-master'),
+                botGroup('settings.botGroupBubbleDisplay', null, [
+                  botToggleRow('settings.botBubbleAuto', 'settings.botBubbleAutoHint', bubbleAutoOn, () => setBotPrefs({ bubbleAuto: !bubbleAutoOn }), !bubbleOn),
+                  botToggleRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
+                  botField('settings.botBubblePos', 'settings.botBubblePosHint',
+                    h('div', { className: 'fm-bot-select-box' },
+                      h(SelectMenu, {
+                        id: 'bot-bubble-pos',
+                        label: t('settings.botBubblePos'),
+                        value: bubblePosValue,
+                        options: selectInlineOptions(botBubblePosOptions),
+                        disabled: !bubbleOn,
+                        onChange: (next) => setBotPrefs({ bubblePos: botFaceNormalizeBubblePos(next) }),
+                      }),
+                    ),
                   ),
-                ),
-                botField('settings.botBubbleSize', 'settings.botBubbleSizeHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-bubble-size',
-                      label: t('settings.botBubbleSize'),
-                      value: bubbleSizeValue,
-                      options: selectInlineOptions(botBubbleSizeOptions),
-                      disabled: !bubbleOn,
-                      onChange: (next) => setBotPrefs({ bubbleSize: botFaceNormalizeBubbleSize(next) }),
-                    }),
+                  botField('settings.botBubbleSize', 'settings.botBubbleSizeHint',
+                    h('div', { className: 'fm-bot-select-box' },
+                      h(SelectMenu, {
+                        id: 'bot-bubble-size',
+                        label: t('settings.botBubbleSize'),
+                        value: bubbleSizeValue,
+                        options: selectInlineOptions(botBubbleSizeOptions),
+                        disabled: !bubbleOn,
+                        onChange: (next) => setBotPrefs({ bubbleSize: botFaceNormalizeBubbleSize(next) }),
+                      }),
+                    ),
                   ),
-                ),
-                botField('settings.botBubbleTempo', 'settings.botBubbleTempoHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-bubble-tempo',
-                      label: t('settings.botBubbleTempo'),
-                      value: bubbleTempoValue,
-                      options: selectInlineOptions(botBubbleTempoOptions),
-                      disabled: !bubbleOn,
-                      onChange: (next) => setBotPrefs({ bubbleTempo: botFaceNormalizeBubbleTempo(next) }),
-                    }),
+                  botField('settings.botBubbleTempo', 'settings.botBubbleTempoHint',
+                    h('div', { className: 'fm-bot-select-box' },
+                      h(SelectMenu, {
+                        id: 'bot-bubble-tempo',
+                        label: t('settings.botBubbleTempo'),
+                        value: bubbleTempoValue,
+                        options: selectInlineOptions(botBubbleTempoOptions),
+                        disabled: !bubbleOn,
+                        onChange: (next) => setBotPrefs({ bubbleTempo: botFaceNormalizeBubbleTempo(next) }),
+                      }),
+                    ),
+                    true,
                   ),
-                ),
-                botField('settings.botBubbleMood', 'settings.botBubbleMoodHint',
+                ]),
+                botGroup('settings.botBubbleMood', 'settings.botBubbleMoodHint', [
                   h('div', {
                     className: 'fm-bot-mood-grid',
                     role: 'radiogroup',
@@ -9945,9 +10616,8 @@ function translateWith(dict, key, params) {
                   h('span', null, t(labelKey)),
                   )),
                   ),
-                  true,
-                ),
-                botField('settings.botBubbleModel', 'settings.botBubbleModelHint',
+                ]),
+                botGroup('settings.botBubbleModel', 'settings.botBubbleModelHint', [
                   h('div', { className: 'fm-bot-model-box' },
                     h(SelectMenu, {
                       id: 'bot-bubble-model',
@@ -9959,9 +10629,14 @@ function translateWith(dict, key, params) {
                     }),
                     h('span', { className: 'fm-bot-model-status', 'data-ok': bubbleModelValue === 'preset' ? 'true' : (bubbleModels.available ? 'true' : 'false') }, bubbleModelStatus),
                   ),
-                  true,
-                ),
-                ], { 'data-disabled': bubbleOn ? 'false' : 'true' }),
+                ]),
+                ], {
+                  hidden: currentBotTab !== 'bubble',
+                  id: 'fm-bot-panel-bubble',
+                  role: 'tabpanel',
+                  'aria-labelledby': 'fm-bot-tab-bubble',
+                  'data-disabled': bubbleOn ? 'false' : 'true',
+                }),
               ),
             ),
           )
@@ -10058,6 +10733,31 @@ function translateWith(dict, key, params) {
           if (el) el.value = value
         } catch { /* DOM 不可用时仍保存配置 */ }
         saveSettings({ [key]: value })
+      }
+      const setupLocalModel = async () => {
+        if (typeof request !== 'function' || typeof API !== 'string' || busy) return
+        const currentUrl = readDomInput('fm-retrieval-ollama-url') || status.ollamaUrl || 'http://127.0.0.1:11434'
+        const model = 'qwen3-embedding:0.6b'
+        setRetrievalModels((prev) => ({ ...prev, localSetup: { loading: true, ok: true, models: [], message: t('settings.retrievalDeploying') } }))
+        try {
+          const data = await request(`${API}/retrieval-models`, 500000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ target: 'embedding', source: 'local', action: 'localSetup', baseUrl: currentUrl, model }),
+          })
+          const ok = data?.ok !== false
+          setRetrievalModels((prev) => ({
+            ...prev,
+            localSetup: { loading: false, ok, models: [], message: typeof data?.message === 'string' ? data.message : (ok ? t('settings.retrievalDeployDone') : t('error.network')) },
+            ...(ok ? { embedding: { loading: false, ok: true, models: Array.isArray(data?.models) && data.models.length > 0 ? data.models : [model], message: t('settings.retrievalDeployDone') } } : {}),
+          }))
+          if (ok) saveSettings({ embeddingMode: 'local', ollamaUrl: currentUrl, embeddingModel: typeof data?.model === 'string' && data.model !== '' ? data.model : model })
+        } catch (error) {
+          setRetrievalModels((prev) => ({
+            ...prev,
+            localSetup: { loading: false, ok: false, models: [], message: error?.message || t('error.network') },
+          }))
+        }
       }
       const fetchRetrievalModels = async (target) => {
         if (typeof request !== 'function' || typeof API !== 'string') return
@@ -10191,6 +10891,9 @@ function translateWith(dict, key, params) {
                     label: t('settings.retrievalPickModel'),
                     value: current,
                     options: modelOptions,
+                    searchable: true,
+                    searchPlaceholder: t('settings.retrievalSearchModel'),
+                    emptyText: t('settings.retrievalNoModel'),
                     onChange: (next) => { if (!busy && typeof next === 'string' && next !== '' && next !== current) saveSettings({ [key]: next }) },
                   }),
                 ),
@@ -10208,6 +10911,7 @@ function translateWith(dict, key, params) {
         target: '_blank',
         rel: 'noopener noreferrer',
       }, label)
+      const ragEnabled = embeddingMode !== 'off' || rerankMode !== 'off'
       const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
@@ -10215,7 +10919,13 @@ function translateWith(dict, key, params) {
             h('p', { className: 'fm-card-sub' }, t('settings.retrievalHint')),
           ),
         ),
-        h('div', { className: 'fm-retrieval-tabs' },
+        toggleRow('ragEnabled', t('settings.ragEnabled'), t('settings.ragEnabledHint'), ragEnabled, (value) => {
+          if (value) saveSettings({ embeddingMode: embeddingMode === 'off' ? 'local' : embeddingMode, rerankMode })
+          else saveSettings({ embeddingMode: 'off', rerankMode: 'off' })
+        }),
+        !ragEnabled
+          ? h('p', { className: 'fm-retrieval-note' }, t('settings.retrievalOffDesc'))
+          : h('div', { className: 'fm-retrieval-tabs' },
           h(SettingSegmented, {
             label: t('settings.retrieval'),
             value: retrievalTab,
@@ -10226,7 +10936,7 @@ function translateWith(dict, key, params) {
             onChange: (value) => { if (value === 'embedding' || value === 'rerank') setRetrievalTab(value) },
           }),
         ),
-        h('div', { className: 'fm-retrieval-groups', 'data-tab': retrievalTab },
+        !ragEnabled ? null : h('div', { className: 'fm-retrieval-groups', 'data-tab': retrievalTab },
           retrievalTab === 'embedding'
             ? h('section', { className: 'fm-retrieval-group', key: 'embedding' },
             h('div', { className: 'fm-retrieval-group-head' },
@@ -10255,7 +10965,22 @@ function translateWith(dict, key, params) {
               }),
             ),
             embeddingMode === 'local'
-              ? textSettingRow('ollamaUrl', t('settings.ollamaUrl'), t('settings.ollamaUrlHint'), status.ollamaUrl ?? 'http://127.0.0.1:11434', 'http://127.0.0.1:11434', 'url', null, 'fm-retrieval-ollama-url')
+              ? h('div', { className: 'fm-retrieval-local', key: 'localSetup' },
+                textSettingRow('ollamaUrl', t('settings.ollamaUrl'), t('settings.ollamaUrlHint'), status.ollamaUrl ?? 'http://127.0.0.1:11434', 'http://127.0.0.1:11434', 'url', null, 'fm-retrieval-ollama-url'),
+                h('div', { className: 'fm-retrieval-local-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'fm-btn ghost fm-retrieval-fetch',
+                    disabled: busy || retrievalModels.localSetup?.loading === true,
+                    onMouseDown: (event) => { event?.preventDefault?.() },
+                    onClick: () => { void setupLocalModel() },
+                  }, retrievalModels.localSetup?.loading === true ? t('settings.retrievalDeploying') : t('settings.retrievalDeploy')),
+                  h('span', { className: 'fm-retrieval-note' }, t('settings.retrievalDeployHint')),
+                ),
+                typeof retrievalModels.localSetup?.message === 'string' && retrievalModels.localSetup.message !== ''
+                  ? h('div', { className: `fm-retrieval-fetch-msg${retrievalModels.localSetup.ok === false ? ' is-error' : ''}`, 'aria-live': 'polite' }, retrievalModels.localSetup.message)
+                  : null,
+              )
               : null,
             embeddingMode === 'openai'
               ? textSettingRow('embeddingBaseUrl', t('settings.embeddingBaseUrl'), t('settings.embeddingBaseUrlHint'), status.embeddingBaseUrl ?? '', retrievalLinks.qwenEmbedUrl, 'url', [
@@ -10348,76 +11073,70 @@ function translateWith(dict, key, params) {
         subagentModeRow,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
-      const scrollToSettingsSection = (id, event) => {
-        event?.preventDefault?.()
-        setActiveSection(id)
-        const root = event?.currentTarget?.closest?.('.fm-root')
-        const target = root && typeof root.querySelector === 'function' ? root.querySelector(`#${id}`) : null
-        if (!target || typeof target.scrollIntoView !== 'function') return
-        let reduced = false
-        try {
-          reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        } catch { /* 无法读取媒体查询时使用平滑滚动 */ }
-        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
-        if (target.classList && typeof target.classList.add === 'function') {
-          target.classList.remove('fm-set-flash')
-          void target.offsetWidth
-          target.classList.add('fm-set-flash')
-          if (flashTimerRef.current !== null) clearTimeout(flashTimerRef.current)
-          flashTimerRef.current = setTimeout(() => {
-            flashTimerRef.current = null
-            target.classList.remove('fm-set-flash')
-          }, 1250)
-        }
-      }
-      const globalSectionNav = globalMode
-        ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
-          ...([
-            ['fm-set-bot', 'face', 'settings.botStudio'],
-            ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
-            ['fm-set-language', 'globe', 'settings.language'],
-            ['fm-set-plugin', 'shield', 'settings.plugin'],
-            ['fm-set-retrieval', 'flow', 'settings.retrieval'],
-            ['fm-set-habits', 'flow', 'settings.habits'],
-            ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
-          ]).map(([id, icon, labelKey]) => h('button', {
-            key: id,
-            type: 'button',
-            className: 'fm-set-nav-link',
-            'data-active': activeSection === id ? 'true' : 'false',
-            'aria-current': activeSection === id ? 'true' : undefined,
-            onClick: (event) => scrollToSettingsSection(id, event),
-          }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
-        )
-        : null
-      const settingsNav = globalMode
-        ? globalSectionNav
-        : (hasWorkspace
-          ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
-            ...([
-              ['fm-set-project', 'book', 'settings.projectSettings'],
-              ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
-              ['fm-set-language', 'globe', 'settings.language'],
-              ['fm-set-appearance', 'sliders', 'settings.appearance'],
-              ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
-              ['fm-set-plugin', 'shield', 'settings.plugin'],
-              ['fm-set-retrieval', 'flow', 'settings.retrieval'],
-            ]).map(([id, icon, labelKey]) => h('button', {
-              key: id,
-              type: 'button',
-              className: 'fm-set-nav-link',
-              'data-active': activeSection === id ? 'true' : 'false',
-              'aria-current': activeSection === id ? 'true' : undefined,
-              onClick: (event) => scrollToSettingsSection(id, event),
-            }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
-          )
-          : null)
-      const settingsMain = globalMode
-        ? []
-        : [projectSettingsCard, projectHabitsCard]
-      const settingsSide = globalMode
-        ? []
-        : [languageCard, appearanceCard, tidyCopyCard, projectCard]
+      const globalTabs = [
+        { id: 'bot', icon: 'face', labelKey: 'settings.tabBotAppearance', cards: [botStudioCard, globalAppearanceCard, languageCard] },
+        { id: 'memory', icon: 'shield', labelKey: 'settings.tabMemory', cards: [pluginCard, retrievalCard] },
+        { id: 'habits', icon: 'flow', labelKey: 'settings.tabHabits', cards: [globalHabitsCard, tidyCopyCard] },
+        { id: 'about', icon: 'star', labelKey: 'settings.tabAbout', cards: [updatesCard, starCard, supportCard] },
+      ]
+      const projectTabs = [
+        { id: 'memory', icon: 'book', labelKey: 'settings.tabProjectMemory', cards: [projectSettingsCard] },
+        { id: 'habits', icon: 'flow', labelKey: 'settings.tabProjectHabits', cards: [projectHabitsCard] },
+        { id: 'appearance', icon: 'sliders', labelKey: 'settings.tabAppearance', cards: [appearanceCard, languageCard] },
+        { id: 'maintenance', icon: 'wrench', labelKey: 'settings.tabProjectMaintenance', cards: [tidyCopyCard, retrievalCard] },
+        { id: 'basics', icon: 'shield', labelKey: 'settings.tabProjectBasics', cards: [pluginCard, projectCard] },
+      ]
+      const settingTabs = globalMode ? globalTabs : projectTabs
+      const activeTabId = settingTabs.some((tab) => tab.id === activeSection) ? activeSection : settingTabs[0].id
+      const settingTabIds = settingTabs.map((tab) => tab.id)
+      const settingsTabBar = h('div', {
+        className: 'fm-set-tabs',
+        role: 'tablist',
+        'aria-label': t('settings.tabsLabel'),
+        onWheel: (event) => {
+          const delta = Number(event?.deltaY) || 0
+          if (Math.abs(delta) < 4) return
+          const now = Date.now()
+          if (now - __fmTabWheelAt < 280) return
+          const index = settingTabs.findIndex((tab) => tab.id === activeTabId)
+          const next = settingTabs[index + (delta > 0 ? 1 : -1)]
+          if (!next) return
+          __fmTabWheelAt = now
+          setActiveSection(next.id)
+        },
+      },
+      ...settingTabs.map((tab) => {
+        const hasUpdate = tab.id === 'about' && updateBadge.hasUpdate
+        const updateTip = hasUpdate ? t('settings.tabAboutUpdateTip', { version: updateBadge.latest }) : ''
+        return h('button', {
+          key: `set-tab-${tab.id}`,
+          type: 'button',
+          role: 'tab',
+          id: `fm-set-tab-${tab.id}`,
+          className: 'fm-set-tab',
+          'data-tab-key': tab.id,
+          'data-set-tab': tab.id,
+          'data-update': hasUpdate ? 'true' : undefined,
+          title: updateTip || undefined,
+          'aria-label': updateTip ? `${t(tab.labelKey)} · ${updateTip}` : undefined,
+          'aria-selected': activeTabId === tab.id ? 'true' : 'false',
+          'aria-controls': `fm-set-panel-${tab.id}`,
+          tabIndex: activeTabId === tab.id ? 0 : -1,
+          onClick: () => setActiveSection(tab.id),
+          onKeyDown: tabKeyDown(settingTabIds, activeTabId, setActiveSection),
+        }, h(Icon, { name: tab.icon, size: 13 }), h('span', null, t(tab.labelKey)), hasUpdate ? h('span', { className: 'fm-set-tab-dot', 'aria-hidden': 'true' }) : null)
+      }),
+      )
+      const settingsPanels = h('div', { className: 'fm-set-panels' },
+        ...settingTabs.map((tab) => h('div', {
+          key: `set-panel-${tab.id}`,
+          className: 'fm-set-panel',
+          id: `fm-set-panel-${tab.id}`,
+          role: 'tabpanel',
+          'aria-labelledby': `fm-set-tab-${tab.id}`,
+          hidden: activeTabId !== tab.id,
+        }, ...tab.cards)),
+      )
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
           ? h('button', {
@@ -10433,22 +11152,10 @@ function translateWith(dict, key, params) {
         }, h(Icon, { name: 'refresh', size: 12 }), t('settings.reset')),
       )
       return h('div', { className: 'fm-settings' },
-        updatesCard,
-        settingsNav,
-        globalMode
-          ? [
-            botStudioCard,
-            h('div', { className: 'fm-settings-stack', key: 'globalAppearanceStack' }, globalAppearanceCard, languageCard),
-            h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, retrievalCard, globalHabitsCard),
-            tidyCopyCard,
-          ]
-          : [
-            h('div', { className: 'fm-settings-masonry', key: 'projectMasonry' }, ...settingsMain, ...settingsSide),
-            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, pluginCard, retrievalCard),
-          ],
+        settingsTabBar,
+        settingsPanels,
         settingsActions,
-        starCard,
-        supportCard,
+        !globalMode ? supportCard : null,
       )
     }
 
@@ -13315,6 +14022,8 @@ function translateWith(dict, key, params) {
       const [toast, setToast] = useState(null)
       const [globalUi] = useGlobalUiPrefs()
       const [botFlash, setBotFlash] = useState('')
+      const [projectMenu, setProjectMenu] = useState(null)
+      const [projectBusy, setProjectBusy] = useState(false)
       const seq = useRef(0)
       const toastTimer = useRef(null)
       const copyTimer = useRef(null)
@@ -13326,6 +14035,7 @@ function translateWith(dict, key, params) {
         if (copyTimer.current !== null) clearTimeout(copyTimer.current)
         if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
       }, [])
+      useEffect(() => installUiSoundDelegation(), [])
 
       const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
 
@@ -13429,6 +14139,37 @@ function translateWith(dict, key, params) {
           showToast(failure?.message || t('error.network'), true)
         }
       }, [load, showToast, t])
+
+      const deleteWorkspace = useCallback(async (path) => {
+        if (typeof path !== 'string' || path === '' || projectBusy) return
+        setProjectBusy(true)
+        try {
+          await request(`${API}/memory-delete?workspace=${encodeURIComponent(path)}`, 15000, { method: 'POST' })
+          setProjectMenu(null)
+          showToast(t('hub.deleteDone'))
+          load(true, false)
+        } catch (failure) {
+          showToast(failure?.message || t('error.network'), true)
+        } finally {
+          setProjectBusy(false)
+        }
+      }, [load, projectBusy, showToast, t])
+
+      useEffect(() => {
+        if (!projectMenu || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onDown = (event) => {
+          const target = event?.target
+          if (target && typeof target.closest === 'function' && target.closest('.fm-project-actions')) return
+          setProjectMenu(null)
+        }
+        const onKey = (event) => { if (event?.key === 'Escape') setProjectMenu(null) }
+        document.addEventListener('pointerdown', onDown, true)
+        document.addEventListener('keydown', onKey, true)
+        return () => {
+          document.removeEventListener('pointerdown', onDown, true)
+          document.removeEventListener('keydown', onKey, true)
+        }
+      }, [projectMenu])
 
       const restoreHidden = useCallback(async () => {
         try {
@@ -13645,7 +14386,7 @@ function translateWith(dict, key, params) {
       const hubContext = {
         t, prefsView, updateViewPrefs, hubView, catalog, projects, sortedProjects, queueProjects,
         hasActiveFilter, stateOf, issueCodesOf, restoreHidden, hideWorkspace, setOpenIntent, setSelected,
-        copiedKey, handleCopy,
+        copiedKey, handleCopy, projectMenu, setProjectMenu, deleteWorkspace, projectBusy,
       }
 
       const noteText = refreshMeta(t, refreshNote)
@@ -13924,7 +14665,7 @@ function translateWith(dict, key, params) {
     }
 
     function hubProjectsCard(c) {
-      const { catalog, restoreHidden, hasActiveFilter, sortedProjects, projects, t, prefsView, updateViewPrefs, stateOf, setOpenIntent, setSelected, hideWorkspace, issueCodesOf } = c
+      const { catalog, restoreHidden, hasActiveFilter, sortedProjects, projects, t, prefsView, updateViewPrefs, stateOf, setOpenIntent, setSelected, hideWorkspace, issueCodesOf, projectMenu, setProjectMenu, deleteWorkspace, projectBusy } = c
       const hiddenCount = Number.isFinite(catalog?.hiddenCount) ? catalog.hiddenCount : 0
       const head = h('div', { className: 'fm-card-head' },
         h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('hub.projects')),
@@ -14092,17 +14833,74 @@ function translateWith(dict, key, params) {
                 : h('span', null, updated),
             ),
             ),
-            h('button', {
-              type: 'button',
-              className: 'fm-project-remove',
-              title: t('hub.removeHint'),
-              'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
-              onClick: (event) => {
-                event?.stopPropagation?.()
-                event?.preventDefault?.()
-                hideWorkspace(path)
+            (() => {
+              const menuOpen = projectMenu && projectMenu.path === path
+              const confirming = menuOpen && projectMenu.confirm === true
+              return h('div', {
+                className: `fm-project-actions${menuOpen ? ' is-open' : ''}`,
+                onPointerDown: (event) => { event?.stopPropagation?.() },
               },
-            }, h(Icon, { name: 'close', size: 12 })),
+              h('button', {
+                type: 'button',
+                className: 'fm-project-remove',
+                title: t('hub.removeHint'),
+                'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
+                'aria-haspopup': 'dialog',
+                'aria-expanded': menuOpen ? 'true' : 'false',
+                onClick: (event) => {
+                  event?.stopPropagation?.()
+                  event?.preventDefault?.()
+                  setProjectMenu(menuOpen ? null : { path, confirm: false })
+                },
+              }, h(Icon, { name: menuOpen ? 'close' : 'more', size: 12 })),
+              menuOpen
+                ? h('div', {
+                  className: 'fm-project-menu',
+                  role: 'dialog',
+                  'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
+                  onClick: (event) => { event?.stopPropagation?.() },
+                },
+                  confirming
+                    ? h('div', { className: 'fm-project-menu-confirm' },
+                      h('div', { className: 'fm-project-menu-warn' }, t('hub.deleteConfirmTitle')),
+                      h('p', { className: 'fm-project-menu-desc' }, t('hub.deleteConfirmDesc')),
+                      h('div', { className: 'fm-project-menu-actions' },
+                        h('button', {
+                          type: 'button',
+                          className: 'fm-btn ghost',
+                          disabled: projectBusy,
+                          onClick: () => setProjectMenu({ path, confirm: false }),
+                        }, t('action.cancel')),
+                        h('button', {
+                          type: 'button',
+                          className: 'fm-btn fm-project-menu-danger',
+                          disabled: projectBusy,
+                          onClick: () => { void deleteWorkspace(path) },
+                        }, projectBusy ? t('settings.deleting') : t('hub.deleteConfirmAction')),
+                      ),
+                    )
+                    : h('div', { className: 'fm-project-menu-list' },
+                      h('button', {
+                        type: 'button',
+                        className: 'fm-project-menu-item',
+                        onClick: () => { setProjectMenu(null); void hideWorkspace(path) },
+                      }, h(Icon, { name: 'eyeOff', size: 13 }), h('span', null,
+                        h('span', { className: 'fm-project-menu-title' }, t('hub.menuHide')),
+                        h('span', { className: 'fm-project-menu-sub' }, t('hub.menuHideDesc')),
+                      )),
+                      h('button', {
+                        type: 'button',
+                        className: 'fm-project-menu-item is-danger',
+                        onClick: () => setProjectMenu({ path, confirm: true }),
+                      }, h(Icon, { name: 'trash', size: 13 }), h('span', null,
+                        h('span', { className: 'fm-project-menu-title' }, t('hub.menuDelete')),
+                        h('span', { className: 'fm-project-menu-sub' }, t('hub.menuDeleteDesc')),
+                      )),
+                    ),
+                )
+                : null,
+              )
+            })(),
           )
           }),
         ),
@@ -14155,6 +14953,10 @@ function translateWith(dict, key, params) {
       const [rememberError, setRememberError] = useState('')
       const [copiedHint, setCopiedHint] = useState('')
       const [linkFace, setLinkFace] = useState(null)
+      const [aiFace, setAiFace] = useState(null)
+      const aiTimerRef = useRef(null)
+      const aiPrefsRef = useRef({ aiCall: globalUi?.bot?.aiCall === true, aiOutfit: globalUi?.bot?.aiOutfit === true })
+      aiPrefsRef.current = { aiCall: globalUi?.bot?.aiCall === true, aiOutfit: globalUi?.bot?.aiOutfit === true }
       const linkSeqRef = useRef(0)
       const prevWritePhaseRef = useRef('')
 
@@ -14224,6 +15026,29 @@ function translateWith(dict, key, params) {
           let payload = null
           try { payload = JSON.parse(String(event?.data ?? '')) } catch { return }
           if (payload === null || typeof payload !== 'object' || !matches(payload.workspace)) return
+          if (payload.type === 'xiaoyuan') {
+            const prefs = aiPrefsRef.current
+            if (prefs.aiCall !== true) return
+            const action = payload.action === 'emote' ? 'emote' : (payload.action === 'outfit' ? 'outfit' : (payload.action === 'say' ? 'say' : ''))
+            if (action === '') return
+            if (action === 'outfit' && prefs.aiOutfit !== true) return
+            const line = typeof payload.line === 'string' ? payload.line.trim().slice(0, 40) : ''
+            if (action === 'say' && line === '') return
+            const expression = typeof payload.expression === 'string' ? payload.expression.slice(0, 24) : ''
+            if (action === 'emote' && expression === '') return
+            const outfit = typeof payload.outfit === 'string' ? payload.outfit.slice(0, 24) : ''
+            if (action === 'outfit' && outfit === '') return
+            const raw = Number(payload.duration)
+            const duration = Number.isFinite(raw) ? Math.max(1500, Math.min(15000, Math.round(raw))) : (action === 'outfit' ? 8000 : (action === 'emote' ? 3200 : 3600))
+            const id = `ai-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+            setAiFace({ id, action, line, expression, outfit, duration })
+            if (aiTimerRef.current !== null) clearTimeout(aiTimerRef.current)
+            aiTimerRef.current = setTimeout(() => {
+              aiTimerRef.current = null
+              setAiFace((prev) => (prev !== null && prev.id === id ? null : prev))
+            }, duration + 260)
+            return
+          }
           if (payload.type === 'write-start') {
             clearWriteTimer()
             setWrite({ phase: 'writing', title: typeof payload.title === 'string' ? payload.title : '' })
@@ -14253,6 +15078,7 @@ function translateWith(dict, key, params) {
       useEffect(() => () => {
         if (menuTimer.current !== null) clearTimeout(menuTimer.current)
         if (writeTimer.current !== null) clearTimeout(writeTimer.current)
+        if (aiTimerRef.current !== null) clearTimeout(aiTimerRef.current)
         if (copiedTimer.current !== null) clearTimeout(copiedTimer.current)
       }, [])
 
@@ -14475,7 +15301,9 @@ function translateWith(dict, key, params) {
       const linkActive = statusDisplay === 'status' && activeLinkFace !== null
       const linkExiting = linkActive && activeLinkFace.exiting === true
       const linkSide = activeLinkFace?.side === -1 ? 'left' : 'right'
-      const hasBotFace = statusDisplay === 'kaomoji' || linkActive
+      const aiActive = aiFace !== null
+      const aiOnly = aiActive && statusDisplay !== 'kaomoji' && !linkActive
+      const hasBotFace = statusDisplay === 'kaomoji' || linkActive || aiActive
       let botState = 'idle'
       if (statusDisplay === 'kaomoji') {
         if (writePhase !== '') botState = writePhase
@@ -14484,12 +15312,15 @@ function translateWith(dict, key, params) {
         else botState = 'idle'
       } else if (linkActive) {
         botState = activeLinkFace.state
+      } else if (aiOnly) {
+        botState = 'idle'
       }
-      const buttonPhase = hasBotFace ? botState : 'text'
-      const buttonLabel = hasBotFace ? botState : tr('tab.memory')
+      const buttonPhase = hasBotFace ? (aiOnly ? 'text' : botState) : 'text'
+      const buttonLabel = hasBotFace ? (aiOnly ? tr('tab.memory') : botState) : tr('tab.memory')
+      const faceKey = statusDisplay === 'kaomoji' ? 'kaomoji-face' : (linkActive ? `link-face-${activeLinkFace.id}` : 'ai-face')
       const buttonFace = hasBotFace
         ? h('span', {
-          key: statusDisplay === 'kaomoji' ? 'kaomoji-face' : `link-face-${activeLinkFace.id}`,
+          key: faceKey,
           className: `fm-hbtn-face${linkActive ? (linkExiting ? ` is-exit is-exit-${linkSide}` : ' is-in') : ''}`,
           'data-state': botState,
         }, h(BotFace, {
@@ -14498,9 +15329,10 @@ function translateWith(dict, key, params) {
           variant: statusDisplay === 'status' ? 'header-bar' : 'header',
           bubblePortal: Portal || undefined,
           appearance: statusDisplay === 'status' ? { color: headerBotColor } : undefined,
+          aiAction: aiFace || undefined,
         }))
         : null
-      const buttonLabelKey = linkActive ? `face:${activeLinkFace.id}` : `${statusDisplay}:text`
+      const buttonLabelKey = linkActive ? `face:${activeLinkFace.id}` : (aiActive ? `ai-face:${aiFace.id}` : `${statusDisplay}:text`)
 
       const dismiss = () => {
         setDismissed(true)
@@ -14759,17 +15591,20 @@ function translateWith(dict, key, params) {
           'data-link-exit': linkExiting ? linkSide : 'none',
           'data-botcolor': statusDisplay === 'status' ? headerBotColor : undefined,
           style: headerColorStyle,
-          onClick: toggleMenu,
+          onClick: (event) => {
+            if (event?.target?.closest?.('.fm-hbtn-face')) return
+            toggleMenu()
+          },
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),
         h('span', { className: 'fm-hbtn-label' },
-          statusDisplay === 'status'
+          statusDisplay === 'status' || statusDisplay === 'kaomoji'
             ? [
               h('span', {
                 key: 'status-text',
                 className: 'fm-hbtn-label-in fm-hbtn-label-text',
-                'data-on': hasBotFace ? 'false' : 'true',
-                'aria-hidden': hasBotFace ? 'true' : undefined,
+                'data-on': hasBotFace && statusDisplay === 'status' ? 'false' : (statusDisplay === 'kaomoji' ? 'false' : 'true'),
+                'aria-hidden': hasBotFace && statusDisplay === 'status' ? 'true' : (statusDisplay === 'kaomoji' ? 'true' : undefined),
               }, tr('tab.memory')),
               h('span', {
                 key: 'status-face-slot',

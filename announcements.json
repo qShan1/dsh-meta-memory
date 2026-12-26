@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.2.27",
+      "date": "2026-12-26",
+      "version": "1.2.27",
+      "title": {
+        "zh": "元记忆 1.2.27 已发布",
+        "en": "Meta Memory 1.2.27 released"
+      },
+      "body": {
+        "zh": "设置与小元体验更新：全局设置整合为「小元与外观 / 基础与检索 / 习惯与维护 / 更新与关于」四页，记忆写法改为小胶囊按钮并在选中时显示说明与示例；设置页顶部分页支持滚轮切换；总览项目卡右上角改为小菜单，可隐藏项目或删除记忆（删除需二次确认）；注入预览折叠补上过渡动画。小脸正式更名「小元」，新增圣诞帽、星光、天使三套装扮与可关闭的可爱界面音效；右上角小元点击独立响应、不再误开菜单或被按钮框裁切，气泡会为弹窗让位；新增「AI 调用小元」与「AI 换装」开关（默认均关闭），AI 可让小元临时冒泡、换表情或换装扮，只影响界面、不写记忆。检索增强新增总开关、模型名搜索，并支持本机一键部署 qwen3-embedding:0.6b。写入记忆的提示词改为分层结构，按记忆边界、记录重点、写入语言、写法、写入时机与补充规则依次给出，并补充写法示例。",
+        "en": "Settings and XiaoYuan update: Global Settings is consolidated into four tabs — XiaoYuan & Appearance, Basics & Retrieval, Habits & Maintenance, and Update & About. Memory writing styles become compact chips that show their description and example beneath the selection, setting tabs switch with the mouse wheel, and the overview project menu now hides a project or deletes its memory with a second confirmation. The injection preview collapse is animated. Bot face is renamed XiaoYuan and gains three outfits — Santa, Starlight, and Angel — plus a toggleable cute interface sound set. In the header, clicking XiaoYuan no longer opens the dropdown, hover/click zoom is no longer clipped, and bubbles sit beneath dialogs. New Allow AI to call XiaoYuan and Allow AI outfit changes switches (both off by default) let the AI briefly show a bubble, emote, or change outfit without writing memory. Retrieval adds a master switch, searchable model pickers, and one-click local deployment of qwen3-embedding:0.6b. The memory-writing prompt is now layered into boundary, focus, language, style, timing, and user rules, with short style examples."
+      }
+    },
+    {
       "id": "1.2.26",
       "date": "2026-12-26",
       "version": "1.2.26",

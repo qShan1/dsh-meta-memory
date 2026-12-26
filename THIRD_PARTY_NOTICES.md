@@ -119,3 +119,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## uisfx（soft 风格 UI 音效）
+
+- 仓库：https://github.com/romainsimon/uisfx
+- 用途：界面音效 `assets/sounds/uisfx-soft/` 中的 `press.ogg`、`toggle-on.ogg`、`reaction.ogg`、`success.ogg`、`error.ogg`，分别用于点击、开关、气泡、成功与错误提示音；内联为 data URL 嵌入 `client.js`，离线可播放。
+- 许可证：音效为 CC0 1.0（公共领域），代码为 MIT。
+- 说明：本插件仅使用上述 5 个音效文件，未引入其 npm 包或运行时代码。

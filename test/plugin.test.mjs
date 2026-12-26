@@ -1,5 +1,5 @@
 // 插件注册测试：按官方契约验证注入段、工具注册、路由注册与卸载。
-// 只有一个注入段、七个工具（含需用户审批的设置工具）、四条路由，不注册直写守卫。
+// 只有一个注入段、八个工具（含需用户审批的设置工具与小元表现工具）、四条路由，不注册直写守卫。
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,6 +11,7 @@ import * as plugin from '../index.js'
 import { MEMORY_FILE, getSection, readMemory } from '../engine/store.js'
 import { updateProjectSettings } from '../engine/project-settings.js'
 import { projectHabitsPath } from '../engine/habits.js'
+import { subscribeMemoryEvents } from '../engine/events.js'
 
 const MEM = [
   '# 项目记忆',
@@ -69,14 +70,14 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 六个工具 + 二十一条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：一段注入 + 七个工具 + 二十一条路由，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
     assert.equal(typeof dispose, 'function', 'apply 返回清理函数')
     assert.deepEqual([...s.host.tools.keys()].sort(), [
       'meta_memory_habit', 'meta_memory_list', 'meta_memory_read',
-      'meta_memory_search', 'meta_memory_settings', 'meta_memory_update',
+      'meta_memory_search', 'meta_memory_settings', 'meta_memory_update', 'meta_memory_xiaoyuan',
     ])
     assert.equal(s.host.tools.has('meta_memory_health'), false, '不再提供健康检查工具')
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
@@ -251,7 +252,7 @@ test('工具：空 query、空 body、密钥、无工作区、关闭开关都返
 
     const off = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
     plugin.apply(off.ctx, { tools: false })
-    assert.equal(off.tools.size, 6, '关闭时不注销，保持设置可实时重新开启')
+    assert.equal(off.tools.size, 7, '关闭时不注销，保持设置可实时重新开启')
     const disabled = await off.tools.get('meta_memory_search').execute({ query: 'SQLite' }, exec)
     assert.equal(disabled.ok, false)
     assert.ok(disabled.message.includes('已关闭'))
@@ -292,7 +293,7 @@ test('配置关闭：inject 关闭时不注入内容；httpApi 关闭时不注�
     assert.equal(host.sections.length, 1, '注入段保留注册，便于设置实时开关')
     assert.equal(host.sections[0].text({ session: { id: 's', header: { cwd: s.workspace } } }), '')
     assert.equal(host.routes.size, 0)
-    assert.equal(host.tools.size, 6)
+    assert.equal(host.tools.size, 7)
     dispose()
   } finally { s.cleanup() }
 })
@@ -720,6 +721,45 @@ test('设置工具：get 返回设置与用户习惯，update 走 settings.updat
     s.cleanup()
   }
 })
+test('小元工具：参数校验、仅主会话、事件只发 xiaoyuan 不写记忆', async () => {
+  const s = setup()
+  try {
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace })
+    plugin.apply(host.ctx, {})
+    const tool = host.tools.get('meta_memory_xiaoyuan')
+    assert.ok(tool, '应注册 meta_memory_xiaoyuan')
+    const events = []
+    const beforeMemory = readMemory(s.workspace).sections
+    const unsubscribe = subscribeMemoryEvents((event) => events.push(event))
+    const mainExec = { agent: { session: { id: 'main-xy', header: { cwd: s.workspace } } } }
+    const subExec = { agent: { session: { id: 'sub-xy', header: { cwd: s.workspace, origin: 'subagent' } } } }
+    try {
+      const denied = await tool.execute({ action: 'say', line: '我来啦' }, subExec)
+      assert.equal(denied.ok, false)
+      assert.ok(denied.message.includes('主会话'))
+      assert.equal((await tool.execute({ action: 'say', line: '   ' }, mainExec)).ok, false)
+      assert.equal((await tool.execute({ action: 'emote', expression: 'unknown' }, mainExec)).ok, false)
+      assert.equal((await tool.execute({ action: 'outfit', outfit: 'unknown' }, mainExec)).ok, false)
+      const said = await tool.execute({ action: 'say', line: '<b>搞定了</b>', duration: 99999 }, mainExec)
+      assert.equal(said.ok, true)
+      assert.equal(events.length, 1)
+      assert.equal(events[0].type, 'xiaoyuan')
+      assert.equal(events[0].action, 'say')
+      assert.equal(events[0].line, '搞定了')
+      assert.ok(events[0].duration >= 1500 && events[0].duration <= 15000)
+      const emoted = await tool.execute({ action: 'emote', expression: 'joy' }, mainExec)
+      assert.equal(emoted.ok, true)
+      assert.equal(events[1].action, 'emote')
+      assert.equal(events[1].expression, 'joy')
+      const dressed = await tool.execute({ action: 'outfit', outfit: 'santa' }, mainExec)
+      assert.equal(dressed.ok, true)
+      assert.equal(events[2].action, 'outfit')
+      assert.equal(events[2].outfit, 'santa')
+      assert.deepEqual(readMemory(s.workspace).sections, beforeMemory, '小元调用不应写入或修改记忆')
+    } finally { unsubscribe() }
+  } finally { s.cleanup() }
+})
+
 test('子智能体记忆策略：默认只读、关闭不注入且禁用工具、继承与主会话一致', async () => {
   const s = setup()
   try {

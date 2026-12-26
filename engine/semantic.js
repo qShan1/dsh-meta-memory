@@ -401,6 +401,49 @@ function rankEmbeddingModels(models) {
   return [...models].sort((a, b) => Number(EMBED_MODEL_HINT.test(b)) - Number(EMBED_MODEL_HINT.test(a)) || a.localeCompare(b))
 }
 
+/** 一键准备本机小模型：先查 Ollama 是否已有目标模型，没有则通过 /api/pull 让本机 Ollama 拉取。 */
+export async function ensureOllamaModel(rawConfig = {}, modelInput = 'qwen3-embedding:0.6b') {
+  const cfg = semanticConfigOf({ ...rawConfig, embeddingMode: 'local' })
+  const model = textOf(modelInput, 120) || 'qwen3-embedding:0.6b'
+  const base = baseUrlOf(cfg.ollamaUrl, 'http://127.0.0.1:11434')
+  if (!/^https?:\/\//i.test(base)) {
+    return { ok: false, target: 'embedding', code: 'BAD_REQUEST', message: '本机地址必须以 http:// 或 https:// 开头。' }
+  }
+  try {
+    let models = []
+    try {
+      const tags = await requestJson(`${base}/api/tags`, { method: 'GET' }, 5000)
+      models = modelNamesOf(tags).map((name) => name.replace(/:latest$/, ''))
+    } catch (error) {
+      return {
+        ok: false, target: 'embedding', code: 'LOCAL_UNAVAILABLE',
+        message: `连不上本机 Ollama（${error instanceof Error ? error.message : String(error)}）。请确认已安装并启动 Ollama，或改填其他本机服务地址。`,
+      }
+    }
+    const present = models.some((name) => name === model || name === model.replace(/:latest$/, ''))
+    if (present) {
+      return { ok: true, target: 'embedding', deployed: true, already: true, model, message: `本机已有 ${model}，可以直接使用。` }
+    }
+    await requestJson(`${base}/api/pull`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: model, model, stream: false }),
+    }, 480000)
+    const after = await requestJson(`${base}/api/tags`, { method: 'GET' }, 5000).catch(() => null)
+    const nextModels = after === null ? [] : modelNamesOf(after).map((name) => name.replace(/:latest$/, ''))
+    return {
+      ok: true, target: 'embedding', deployed: true, already: false, model,
+      models: nextModels.length > 0 ? nextModels : [model],
+      message: `已在本机拉取 ${model}，并切到本机部署。`,
+    }
+  } catch (error) {
+    return {
+      ok: false, target: 'embedding', code: 'INSTALL_FAILED',
+      message: `拉取本机模型失败：${error instanceof Error ? error.message : String(error)}。可手动运行 ollama pull ${model}。`,
+    }
+  }
+}
+
 /** 获取语义召回可用模型：本机自动识别 Ollama / OpenAI 兼容服务；云端按 /models 列表查询，百炼接口失败时给出官方常用模型。 */
 export async function listEmbeddingModels(rawConfig = {}) {
   const cfg = semanticConfigOf(rawConfig)

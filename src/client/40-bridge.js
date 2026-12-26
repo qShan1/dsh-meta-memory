@@ -215,6 +215,15 @@
         case 'spark':
           body = [h('path', { key: 'a', d: 'M12 3.5l1.7 4.8L18.5 10l-4.8 1.7L12 16.5l-1.7-4.8L5.5 10l4.8-1.7z' }), h('path', { key: 'b', d: 'M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z' })]
           break
+        case 'more':
+          body = [h('circle', { key: 'a', cx: 5.5, cy: 12, r: 1.2, fill: 'currentColor', stroke: 'none' }), h('circle', { key: 'b', cx: 12, cy: 12, r: 1.2, fill: 'currentColor', stroke: 'none' }), h('circle', { key: 'c', cx: 18.5, cy: 12, r: 1.2, fill: 'currentColor', stroke: 'none' })]
+          break
+        case 'eyeOff':
+          body = [h('path', { key: 'a', d: 'M3.5 12s3.2-5.5 8.5-5.5c1.4 0 2.7.3 3.8.8M20.5 12s-3.2 5.5-8.5 5.5c-1.4 0-2.7-.3-3.8-.8' }), h('path', { key: 'b', d: 'M4 4l16 16' })]
+          break
+        case 'trash':
+          body = [h('path', { key: 'a', d: 'M5 7h14M9.5 7V4.8h5V7M7 7l.8 12.2h8.4L17 7M10 11v5M14 11v5' })]
+          break
         case 'book':
         case 'file':
         default:

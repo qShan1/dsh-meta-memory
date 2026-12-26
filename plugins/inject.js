@@ -72,16 +72,17 @@ function clipHandoff(text, room, language) {
 }
 
 function guidanceFor(options) {
-  // 边界说明放在最前，避免被场景/写法说明的长文本挤掉；其余偏好按场景、语言、写法、写入时机排列。
+  // 分层提示：边界 → 记录重点 → 写入语言 → 写法 → 写入时机 → 用户补充规则（放最后，优先级最高）。
+  const extra = cleanExtraGuidance(options.extraGuidance)
   const parts = [
-    memoryBoundaryInstruction(),
-    sceneGuidance(options.scene, options.customGuidance),
-    cleanExtraGuidance(options.extraGuidance),
+    `记忆边界：${memoryBoundaryInstruction()}`,
+    `记录重点：${sceneGuidance(options.scene, options.customGuidance)}`,
     memoryLanguageInstruction(options.memoryLanguage),
     memoryStyleInstruction(options.memoryStyle),
     captureModeInstruction(options.captureMode),
+    extra !== '' ? `补充规则（优先遵循）：${extra}` : '',
   ].filter((part) => typeof part === 'string' && part.trim() !== '')
-  return parts.join('；')
+  return parts.join('\n')
 }
 
 function injectionLanguage(options) {
@@ -177,18 +178,18 @@ export function buildBlockDetailed(workspace, options = {}) {
       addFixed('rules', '子智能体记忆只读：可看接手区与下方条目标题，细节用 meta_memory_search / meta_memory_read 查询；不要写入或修改记忆，需要更新时把结论交回主智能体。')
     } else {
       // 记忆用法等插件说明固定附带，不占用 maxInjectChars；预算全部留给真实记忆内容。
-      addFixed('rules', `记忆用法：细节查 meta_memory_search / meta_memory_read，有结论或用户要求时用 meta_memory_update 更新；${guidance}；接手区保持简短，整理保留有效结论。`)
+      addFixed('rules', `记忆用法：查细节用 meta_memory_search / meta_memory_read；有新结论或用户要求时用 meta_memory_update 更新；接手区只留有效结论。\n${guidance}`)
     }
   } else if (!readOnly) {
     addFixed('rules', '项目还没有 PROJECT_MEMORY.md；有长期结论或用户要求记录时用 meta_memory_update 建立。')
   }
   if (autoEvolve) defer('hygiene', hygieneText)
   if (!readOnly && projectHabitsOn && globalHabitsOn) {
-    defer('habits_instruction', `用户习惯已开（本项目与全局）：用户本人明确表达稳定的协作偏好、习惯或明确纠正时，可用 meta_memory_habit 记录（≤${USER_HABITS_LIMIT} 字符）；本项目偏好传 scope:"project"，跨项目偏好传 scope:"global"；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、项目细节、密钥或隐私一般不必写入。`)
+    defer('habits_instruction', `用户习惯已开（本项目与全局）：用户明确表达稳定偏好、习惯或纠正时，用 meta_memory_habit 记录（≤${USER_HABITS_LIMIT} 字符），scope:"project" 记本项目、scope:"global" 记跨项目；变化时更新旧说法，不并列冲突项；一次性要求、猜测、项目细节、密钥或隐私不写。`)
   } else if (!readOnly && projectHabitsOn) {
-    defer('habits_instruction', `项目级用户习惯已开：用户本人明确表达在本项目内稳定的协作偏好、习惯或明确纠正时，可用 meta_memory_habit（scope:"project"）记录（≤${USER_HABITS_LIMIT} 字符）；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、密钥或隐私一般不必写入。`)
+    defer('habits_instruction', `项目级用户习惯已开：用户明确表达本项目内的稳定偏好、习惯或纠正时，用 meta_memory_habit（scope:"project"）记录（≤${USER_HABITS_LIMIT} 字符）；变化时更新旧说法，不并列冲突项；一次性要求、猜测、项目细节、密钥或隐私不写。`)
   } else if (!readOnly && globalHabitsOn) {
-    defer('habits_instruction', `全局用户习惯已开：用户本人明确表达跨项目的稳定偏好、习惯或明确纠正时，可用 meta_memory_habit（scope:"global"）记录（≤${USER_HABITS_LIMIT} 字符）；通常记录长期偏好，变化时更新旧说法，不并列冲突项；一次性要求、助手推测、项目细节、密钥或隐私一般不必写入。`)
+    defer('habits_instruction', `全局用户习惯已开：用户明确表达跨项目的稳定偏好、习惯或纠正时，用 meta_memory_habit（scope:"global"）记录（≤${USER_HABITS_LIMIT} 字符）；变化时更新旧说法，不并列冲突项；一次性要求、猜测、项目细节、密钥或隐私不写。`)
   }
   defer('maintenance', maintenanceCue)
   if (hasProject) {

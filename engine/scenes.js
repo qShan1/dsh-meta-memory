@@ -27,17 +27,17 @@ const STYLE_ALIASES = Object.freeze({
 })
 
 const GUIDANCE = {
-  standard: '通常优先关注面向智能体的目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步',
-  dev: '通常优先关注面向智能体执行的目标、决策及原因、接口/命令、约定、坑、协作偏好与下一步；可按需要补充其他执行相关信息',
-  chat: '通常优先关注人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件、未完成话题与下一步；重要事件可保留简短来龙去脉，偏好变化时以用户最新明确说法为准',
-  design: '通常优先关注视觉与产品规则、风格与参考、设计决策及原因、组件/资产规范、限制条件、评审结论、待确认项与下一步；可按需要保留参考来源或理由',
+  standard: '面向智能体的目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步',
+  dev: '面向智能体执行的目标、决策及原因、接口/命令、约定、坑、协作偏好与下一步',
+  chat: '人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件、未完成话题与下一步；偏好变化以最新明确说法为准',
+  design: '视觉与产品规则、风格与参考、设计决策及原因、组件/资产规范、限制条件、评审结论、待确认项与下一步',
 }
 
 const STYLE_INSTRUCTIONS = {
-  minimal: '记忆写法偏好（仅影响记忆正文的详略和压缩，不限制思考、回答或工具使用）：极简。优先只留结论、约束和下一步，可用短句或关键词；命令、路径、数字原样保留，不为压缩制造歧义',
-  brief: '记忆写法偏好（仅影响记忆正文的详略和压缩，不限制思考、回答或工具使用）：简。用短句写清结论和关键原因，省略展开背景；命令、路径、数字原样保留',
-  caveman: '记忆写法偏好（仅影响记忆正文的详略和压缩，不限制思考、回答或工具使用）：穴居人式压缩。可省去客套、语气词、可省虚词和完整句法，允许短句或碎片；保留事实、原因、命令、路径、数字、技术术语和否定词；不做角色扮演，不编造缩写，压缩影响理解或安全时改用清晰表达',
-  detailed: '记忆写法偏好（仅影响记忆正文的详略和压缩，不限制思考、回答或工具使用）：详细。需要时保留背景、权衡和来龙去脉，方便后续理解；简单事实或偏好可以保持简短，不需要每条都展开，不写流水账',
+  minimal: '记忆写法偏好（仅影响记忆正文，不限制思考、回答或工具使用）：极简。只留结论、约束、下一步，可用短句或关键词；命令、路径、数字原样保留，不因压缩制造歧义。例：接口：POST /login；约束：token 7 天有效',
+  brief: '记忆写法偏好（仅影响记忆正文，不限制思考、回答或工具使用）：简。用短句写结论和关键原因，省略展开背景；命令、路径、数字原样保留。例：改用 SQLite：单文件部署更简单；旧 JSON 数据启动时自动迁移',
+  caveman: '记忆写法偏好（仅影响记忆正文，不限制思考、回答或工具使用）：穴居人式压缩。省客套、语气词、可省虚词和完整句法，允许短句碎片；保留事实、原因、命令、路径、数字、技术术语和否定词；不角色扮演，不编缩写，影响理解或安全时改清晰表达。例：数据库→SQLite。因单文件。不删旧 JSON',
+  detailed: '记忆写法偏好（仅影响记忆正文，不限制思考、回答或工具使用）：详细。保留背景、权衡和来龙去脉，方便后续理解；简单事实或偏好保持简短，不写流水账',
 }
 
 export function normalizeScene(value) {
@@ -67,14 +67,14 @@ export function cleanExtraGuidance(value) {
 
 export function memoryLanguageInstruction(value) {
   const language = normalizeMemoryLanguage(value)
-  if (language === 'en') return '记忆标题和正文使用 English，接手区标题用「Handoff」'
-  if (language === 'zh') return '记忆标题和正文使用中文，接手区标题用「接手」'
-  return '记忆语言跟随当前对话语言；已有记忆保持原语言'
+  if (language === 'en') return '写入语言：记忆标题和正文使用 English，接手区标题用「Handoff」'
+  if (language === 'zh') return '写入语言：记忆标题和正文使用中文，接手区标题用「接手」'
+  return '写入语言：跟随当前对话语言；已有记忆保持原语言'
 }
 
 export function captureModeInstruction(value) {
   return normalizeCaptureMode(value) === 'explicit'
-    ? '写入时机偏好（默认不主动写入）：用户明确要求记录，或出现会明显影响后续协作的稳定结论、约束时，可以更新记忆'
+    ? '写入时机：默认不主动写入；仅当用户明确要求记录，或出现会明显影响后续协作的稳定结论、约束时，才更新记忆'
     : ''
 }
 
@@ -93,7 +93,7 @@ export function sceneGuidance(value, customGuidance = '') {
   const scene = normalizeScene(value)
   if (scene === 'custom') {
     const custom = cleanCustomGuidance(customGuidance)
-    return custom !== '' ? custom : GUIDANCE.standard
+    return custom !== '' ? `按补充重点记录：${custom}` : `通常优先关注${GUIDANCE.standard}`
   }
-  return GUIDANCE[scene]
+  return `通常优先关注${GUIDANCE[scene]}`
 }

@@ -836,6 +836,66 @@
       bubblePos: 'auto',
       bubbleSize: 'normal',
       bubbleTempo: 'normal',
+      outfit: 'none',
+      aiCall: false,
+      aiOutfit: false,
+    }
+
+    // 小元装扮模板：全部用数据描述，渲染时按模板生成 SVG，不在各处复制样式逻辑。
+    const BOT_FACE_OUTFITS = ['none', 'santa', 'starlight', 'angel']
+
+    function botFaceNormalizeOutfit(value) {
+      return BOT_FACE_OUTFITS.includes(value) ? value : 'none'
+    }
+
+    function botFaceOutfitNode(outfitId) {
+      const id = botFaceNormalizeOutfit(outfitId)
+      if (id === 'none') return null
+      const star = (x, y, s, fill, opacity) => h('path', {
+        key: `st-${x}-${y}`,
+        d: 'M0 -9 L2.3 -2.3 L9 0 L2.3 2.3 L0 9 L-2.3 2.3 L-9 0 L-2.3 -2.3 Z',
+        transform: `translate(${x} ${y}) scale(${s})`,
+        fill,
+        opacity,
+      })
+      let parts = []
+      if (id === 'santa') {
+        parts = [
+          h('path', { key: 'hat', d: 'M25 36 C27 20 44 8 68 9 C70 20 73 28 78 34 C62 29 42 31 25 36 Z', fill: '#d93b3b' }),
+          h('path', { key: 'hat-shade', d: 'M60 11 C70 16 74 26 78 34 C72 31 65 30 58 30 C61 23 61 16 60 11 Z', fill: '#b32626', opacity: '.75' }),
+          h('rect', { key: 'brim', x: 19, y: 31, width: 60, height: 11, rx: 5.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 }),
+          h('circle', { key: 'pom', cx: 74, cy: 11, r: 7.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 }),
+          h('circle', { key: 'pom-hi', cx: 71.5, cy: 8.5, r: 2.2, fill: '#ffffff', opacity: '.9' }),
+          h('circle', { key: 'snow1', cx: 16, cy: 56, r: 2, fill: '#ffffff', opacity: '.92' }),
+          h('circle', { key: 'snow2', cx: 86, cy: 62, r: 1.6, fill: '#ffffff', opacity: '.85' }),
+          h('circle', { key: 'snow3', cx: 82, cy: 24, r: 1.4, fill: '#ffffff', opacity: '.8' }),
+        ]
+      } else if (id === 'starlight') {
+        parts = [
+          star(14, 22, 1.15, '#ffd45c', '.98'),
+          star(86, 18, 0.95, '#ffe7a3', '.98'),
+          star(92, 58, 0.7, '#ffd45c', '.9'),
+          star(8, 62, 0.62, '#ffe7a3', '.86'),
+          star(79, 88, 0.78, '#ffd45c', '.92'),
+          star(20, 84, 0.52, '#fff2c4', '.82'),
+          h('circle', { key: 'glint1', cx: 32, cy: 10, r: 1.4, fill: '#ffffff', opacity: '.9' }),
+          h('circle', { key: 'glint2', cx: 68, cy: 4, r: 1.1, fill: '#ffffff', opacity: '.8' }),
+          h('circle', { key: 'glint3', cx: 96, cy: 36, r: 1.2, fill: '#ffd45c', opacity: '.85' }),
+        ]
+      } else if (id === 'angel') {
+        parts = [
+          h('ellipse', { key: 'halo', cx: 50, cy: 6, rx: 19, ry: 5.5, fill: 'none', stroke: '#f4c84f', strokeWidth: 3.6 }),
+          h('ellipse', { key: 'halo-hi', cx: 50, cy: 6, rx: 19, ry: 5.5, fill: 'none', stroke: '#fff1b8', strokeWidth: 1.1, opacity: '.9' }),
+          h('path', { key: 'wing-l', d: 'M14 48 C4 40 2 54 8 60 C2 62 4 72 12 72 C10 80 20 84 26 76 C22 66 20 56 14 48 Z', fill: '#ffffff', stroke: '#d7e3ff', strokeWidth: 1.8 }),
+          h('path', { key: 'wing-r', d: 'M86 48 C96 40 98 54 92 60 C98 62 96 72 88 72 C90 80 80 84 74 76 C78 66 80 56 86 48 Z', fill: '#ffffff', stroke: '#d7e3ff', strokeWidth: 1.8 }),
+          star(50, 18, 0.42, '#ffe9a6', '.9'),
+          star(26, 84, 0.38, '#ffe9a6', '.85'),
+          star(76, 86, 0.34, '#ffe9a6', '.8'),
+        ]
+      }
+      return h('span', { className: 'fm-bot-outfit', 'data-outfit': id, 'aria-hidden': 'true' },
+        h('svg', { viewBox: '0 0 100 100', focusable: 'false' }, ...parts),
+      )
     }
 
     function botFaceDefaultPrefs() {
@@ -878,6 +938,9 @@
         bubblePos: botFaceNormalizeBubblePos(value.bubblePos),
         bubbleSize: botFaceNormalizeBubbleSize(value.bubbleSize),
         bubbleTempo: botFaceNormalizeBubbleTempo(value.bubbleTempo),
+        outfit: botFaceNormalizeOutfit(value.outfit),
+        aiCall: value.aiCall === true,
+        aiOutfit: value.aiOutfit === true,
       }
     }
 
@@ -901,6 +964,13 @@
       attention: { expression: 'thinking' },
     }
 
+    // AI 调用小元时的表情反应映射（仅一次性表演，不改当前记忆状态）。
+    const BOT_FACE_AI_REACTIONS = {
+      happy: 'bounce', joy: 'bounce', excited: 'boing', love: 'bounce', shy: 'wink',
+      surprised: 'pop', curious: 'nod', thinking: 'nod', focus: 'nod', sleepy: 'boing',
+      sad: 'shake', worried: 'shake', smug: 'wink', confused: 'shake', content: 'nod', relieved: 'bounce',
+    }
+
     function BotFace(props) {
       const [globalUi] = useGlobalUiPrefs()
       const overrideAppearance = props?.appearance !== null && typeof props?.appearance === 'object' ? props.appearance : null
@@ -909,6 +979,8 @@
         ...(overrideAppearance ?? {}),
       })
       const state = typeof props?.state === 'string' && BOT_FACE_STATE_MAP[props.state] ? props.state : 'idle'
+      const aiAction = props?.aiAction !== null && typeof props?.aiAction === 'object' ? props.aiAction : null
+      const aiActionId = typeof aiAction?.id === 'string' ? aiAction.id : ''
       const rawSize = Number(props?.size)
       const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 24
       const variant = typeof props?.variant === 'string' && props.variant !== '' ? props.variant : 'inline'
@@ -951,6 +1023,10 @@
       const wakeFaceRef = useRef(null)
       const pokeRef = useRef({ times: [], timer: null })
       const reactionTimerRef = useRef(null)
+      const aiOutfitTimerRef = useRef(null)
+      const aiEmoteTimerRef = useRef(null)
+      const aiEmoteUntilRef = useRef(0)
+      const [aiOutfit, setAiOutfit] = useState('')
       const triggerReaction = (name) => {
         const face = faceRef.current
         const host = hostRef.current
@@ -1227,6 +1303,56 @@
         const host = hostRef.current
         if (host) botFaceApplyMorph(host, infoRef.current.expression, morphLevel)
       }, [morphLevel, state])
+      // AI 调用小元：只做临时表演，默认关闭；装扮还受独立开关控制，永不写入持久化设置。
+      useEffect(() => {
+        if (!aiAction || !appearance.aiCall) return undefined
+        const action = typeof aiAction.action === 'string' ? aiAction.action : ''
+        const raw = Number(aiAction.duration)
+        const duration = Number.isFinite(raw) ? Math.max(1500, Math.min(15000, Math.round(raw))) : (action === 'outfit' ? 8000 : (action === 'emote' ? 3200 : 3600))
+        if (action === 'say') {
+          const line = typeof aiAction.line === 'string' ? aiAction.line.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) : ''
+          if (line !== '' && bubbleEnabled) showBubbleRef.current(line, { tone: 'ai', duration, source: 'ai-call' })
+          return undefined
+        }
+        if (action === 'emote') {
+          const expression = typeof aiAction.expression === 'string' && BOT_FACE_AI_REACTIONS[aiAction.expression] !== undefined ? aiAction.expression : ''
+          if (expression === '') return undefined
+          const face = faceRef.current
+          const host = hostRef.current
+          if (face) {
+            try { face.setExpression(expression) } catch { /* 忽略 */ }
+            try { face.talk(0) } catch { /* 忽略 */ }
+            if (host) botFaceApplyMorph(host, expression, morphRef.current)
+          }
+          if (react) triggerReaction(BOT_FACE_AI_REACTIONS[expression])
+          aiEmoteUntilRef.current = Date.now() + duration
+          if (aiEmoteTimerRef.current !== null) clearTimeout(aiEmoteTimerRef.current)
+          aiEmoteTimerRef.current = setTimeout(() => {
+            aiEmoteTimerRef.current = null
+            aiEmoteUntilRef.current = 0
+            const current = faceRef.current
+            if (!current || sleepingRef.current) return
+            try { current.setExpression(infoRef.current.expression) } catch { /* 忽略 */ }
+            botFaceApplyMorph(hostRef.current, infoRef.current.expression, morphRef.current)
+            try { current.talk(0) } catch { /* 忽略 */ }
+          }, duration)
+          if (aiEmoteTimerRef.current !== null && typeof aiEmoteTimerRef.current === 'object' && typeof aiEmoteTimerRef.current.unref === 'function') aiEmoteTimerRef.current.unref()
+          return undefined
+        }
+        if (action === 'outfit' && appearance.aiOutfit) {
+          const outfit = botFaceNormalizeOutfit(aiAction.outfit)
+          if (outfit === 'none') return undefined
+          setAiOutfit(outfit)
+          if (aiOutfitTimerRef.current !== null) clearTimeout(aiOutfitTimerRef.current)
+          aiOutfitTimerRef.current = setTimeout(() => {
+            aiOutfitTimerRef.current = null
+            setAiOutfit('')
+          }, duration)
+          if (aiOutfitTimerRef.current !== null && typeof aiOutfitTimerRef.current === 'object' && typeof aiOutfitTimerRef.current.unref === 'function') aiOutfitTimerRef.current.unref()
+        }
+        return undefined
+      }, [aiActionId])
+
 
       useEffect(() => () => {
         const pokeState = pokeRef.current
@@ -1234,6 +1360,10 @@
         pokeState.timer = null
         if (reactionTimerRef.current !== null) clearTimeout(reactionTimerRef.current)
         reactionTimerRef.current = null
+        if (aiOutfitTimerRef.current !== null) clearTimeout(aiOutfitTimerRef.current)
+        aiOutfitTimerRef.current = null
+        if (aiEmoteTimerRef.current !== null) clearTimeout(aiEmoteTimerRef.current)
+        aiEmoteTimerRef.current = null
         clearBubbleTimers()
       }, [])
 
@@ -1266,7 +1396,11 @@
           try { face.talk(0) } catch { /* 忽略嘴型重置 */ }
           botFaceApplyMorph(host, name, morphRef.current)
         }
-        applyExpression(info.expression)
+        const aiStartExpression = aiAction && appearance.aiCall && aiAction.action === 'emote'
+          && typeof aiAction.expression === 'string' && BOT_FACE_AI_REACTIONS[aiAction.expression] !== undefined
+          ? aiAction.expression
+          : ''
+        applyExpression(aiStartExpression || info.expression)
         const prev = prevStateRef.current
         prevStateRef.current = state
         if (prev !== null && prev !== state && react && info.reaction) triggerReaction(info.reaction)
@@ -1282,7 +1416,7 @@
         const ambientTick = () => {
           ambientTimer = null
           if (disposed) return
-          if (sleeping || !botFaceCanAnimate(host)) {
+          if (sleeping || Date.now() < aiEmoteUntilRef.current || !botFaceCanAnimate(host)) {
             ambientTimer = later(ambientTick, 4500)
             return
           }
@@ -1405,6 +1539,7 @@
         prevBubbleStateRef.current = state
         const moodChanged = prevBubbleMoodRef.current !== bubbleMood
         prevBubbleMoodRef.current = bubbleMood
+        if (aiActionId !== '') return undefined
         if (typeof window === 'undefined' || typeof setTimeout !== 'function') return undefined
         const config = bubbleConfigRef.current
         const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
@@ -1648,9 +1783,12 @@
           onPointerDown: (event) => { event?.stopPropagation?.() },
         }, h('span', { className: 'fm-bot-bubble-text' }, bubble.text))
         : null
+      const outfitId = botFaceNormalizeOutfit(aiOutfit !== '' ? aiOutfit : appearance.outfit)
+      const outfitNode = botFaceOutfitNode(outfitId)
       return h('span', {
         className: `fm-bot-wrap${bubbleEnabled ? '' : ' is-bubble-off'}`,
         'data-bot-variant': variant,
+        'data-bot-outfit': outfitId,
         'data-bubble-on': bubbleEnabled ? 'on' : 'off',
         'data-bubble-auto': bubbleAutoEnabled ? 'on' : 'off',
         'data-bubble-dodge': bubbleDodgeEnabled ? 'on' : 'off',
@@ -1660,7 +1798,7 @@
         'data-bubble-size': bubbleSize,
         'data-bubble-tempo': bubbleTempo,
         'data-face-act': faceAct,
-      }, hostNode, bubblePortal
+      }, hostNode, outfitNode, bubblePortal
         ? (bubbleNode && portalPos ? h(bubblePortal, null, bubbleNode) : null)
         : bubbleNode)
     }

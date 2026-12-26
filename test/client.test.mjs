@@ -597,7 +597,7 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
   assert.equal(json.includes('action.settings'), false, '项目面板顶部不再重复设置按钮，设置入口保留在标签页')
   assert.ok(json.includes('settings.memoryPersonalization'), '设置页提供记忆个性化设置')
   assert.ok(json.includes('settings.memoryLanguage'), '设置页提供记忆语言')
-  assert.ok(json.includes('settings.memoryStyle') && json.includes('fm-style-grid') && json.includes('role":"radiogroup'), '设置页用可选卡片展示记忆写法')
+  assert.ok(json.includes('settings.memoryStyle') && json.includes('fm-style-chips') && json.includes('role":"radiogroup'), '设置页用可选小按钮展示记忆写法')
   assert.ok(json.includes('settings.memoryStyleMinimal') && json.includes('settings.memoryStyleBrief') && json.includes('settings.memoryStyleCaveman') && json.includes('settings.memoryStyleDetailed'), '设置页提供五种记忆写法')
   assert.equal(json.includes('settings.memoryStyleStructured'), false, '设置页不再提供旧结构化写法')
   assert.ok(json.includes('settings.memoryStyleExampleLabel') && json.includes('fm-style-example-text') && json.includes('settings.memoryStyleExampleStandard'), '设置页实时显示当前记忆写法的写入示例')
@@ -1425,7 +1425,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
     },
   })
   const json = JSON.stringify(tree)
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal' }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false }
   assert.ok(json.includes('fm-status-card'), '全局设置包含外观与动效卡片')
   assert.ok(json.includes('fm-status-preview-pill'), '提供状态按钮预览')
   assert.ok(json.includes('settings.statusDisplayText'))
@@ -1453,11 +1453,11 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const kaomojiRadio = radios.find((node) => JSON.stringify(node.children).includes('settings.statusDisplayKaomoji'))
   assert.ok(kaomojiRadio, '状态按钮显示方式提供动态颜文字选项')
   kaomojiRadio.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'auto', glow: true, bot: defaultBot }, '状态按钮显示方式保存到全局偏好，并保留外观模式默认值')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'auto', glow: true, sound: true, bot: defaultBot }, '状态按钮显示方式保存到全局偏好，并保留外观模式默认值')
   const darkRadio = radios.find((node) => JSON.stringify(node.children).includes('settings.themeDark'))
   assert.ok(darkRadio, '全局设置提供深色外观模式')
   darkRadio.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'dark', glow: true, bot: defaultBot }, '外观模式保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'dark', glow: true, sound: true, bot: defaultBot }, '外观模式保存到全局偏好')
   const switches = []
   const collectSwitches = (node) => {
     if (Array.isArray(node)) { node.forEach(collectSwitches); return }
@@ -1469,7 +1469,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const glowSwitch = switches[0]
   assert.ok(glowSwitch, '全局设置提供背景光晕开关')
   glowSwitch.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'dark', glow: false, bot: defaultBot }, '背景光晕保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'dark', glow: false, sound: true, bot: defaultBot }, '背景光晕保存到全局偏好')
   assert.ok(source.includes("const GLOBAL_UI_KEY = 'dsh-meta-memory:ui-global'"))
   assert.ok(source.includes('function normalizeStatusDisplay'))
   assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('function BotFace(') && source.includes('BbotFaceLib.createFace'))
@@ -1506,7 +1506,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
       },
     },
   })
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal' }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false }
 
   // 1) 定制控件、实时预览与保存
   const { store, localStorage } = makeStorage()
@@ -1524,16 +1524,25 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.equal(stageFace.props['data-bot-ink'], 'auto', '五官颜色默认自动对比')
   assert.equal(stageFace.props['data-bot-pupil'], 'dot', '眼睛纹理默认是普通圆点')
   assert.equal(stageFace.props['data-bot-pupil-color'], 'follow', '瞳孔配色默认跟随小脸')
-  assert.ok(source.includes("'settings.botPupilColor': '瞳孔配色'") && source.includes("'settings.botPupilColorFollow': '跟随小脸'") && source.includes("'settings.botPupilColorCandy': '金粉糖果'"), '设置页提供瞳孔配色（跟随小脸 / 金粉糖果）')
+  assert.ok(source.includes("'settings.botPupilColor': '瞳孔配色'") && source.includes("'settings.botPupilColorFollow': '跟随小元'") && source.includes("'settings.botPupilColorCandy': '金粉糖果'"), '设置页提供瞳孔配色（跟随小脸 / 金粉糖果）')
   for (const id of ['bot-pupil-color']) {
     assert.ok(nodes.some((n) => n.props?.['aria-controls'] === `fm-select-${id}`), `小脸定制提供 ${id} 下拉选择`)
   }
   assert.equal(stageFace.props['data-bot-morph'], 'soft', '表情形变默认柔和')
+  assert.ok(source.includes('aiCall: false') && source.includes('aiOutfit: false'), 'AI 调用小元与 AI 换装默认关闭')
+  assert.ok(nodes.some((n) => n.props?.className?.includes('fm-bot-toggle-ai')), '小元行为页提供「允许 AI 调用小元」开关')
+  assert.ok(source.includes("payload.type === 'xiaoyuan'") && source.includes('aiAction: aiFace || undefined'), '右上角小元接收 AI 调用事件并传给小脸')
   assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-mood').length, 10, '气泡性格提供 10 种互不重复的预设')
   for (const id of ['bot-fun-color', 'bot-ink', 'bot-detail-mode', 'bot-morph', 'bot-pupil', 'bot-face-act', 'bot-bubble-style', 'bot-bubble-pos', 'bot-bubble-size', 'bot-bubble-tempo']) {
     assert.ok(nodes.some((n) => n.props?.['aria-controls'] === `fm-select-${id}`), `小脸定制提供 ${id} 下拉选择`)
   }
   assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-section').length, 3, '小脸定制分为外观与表情、行为与位置、聊天气泡三段')
+  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-tab').length, 3, '小脸定制三段提供内部分页标签')
+  const botPanels = nodes.filter((n) => n.props?.className === 'fm-bot-section')
+  assert.equal(botPanels[0].props.hidden, false, '默认显示外观与表情分页')
+  assert.equal(botPanels[1].props.hidden, true, '行为与位置分页默认隐藏')
+  assert.equal(botPanels[2].props.hidden, true, '聊天气泡分页默认隐藏')
+  assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-group'), '小脸定制内部按子分组收束字段')
   assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botBubbleAuto'), '气泡区提供自动冒泡开关')
   assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botBubbleDodge'), '气泡区提供躲避鼠标开关')
   assert.ok(source.includes('BOT_FACE_BUBBLE_STYLES') && source.includes('BOT_FACE_BUBBLE_POSITIONS') && source.includes('BOT_FACE_BUBBLE_SIZES') && source.includes('BOT_FACE_BUBBLE_TEMPOS'), '气泡样式/位置/大小/频率可配置')
@@ -1557,10 +1566,11 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   const stageStates = nodes.filter((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-stage-state'))
   assert.equal(stageStates.length, 3, '预览台提供空闲/写入/成功三个可点击的状态缩略预览')
   assert.ok(stageStates.every((n) => n.props?.type === 'button' && typeof n.props?.onClick === 'function'), '三个状态小脸是可点击按钮，支持临时切换表情')
-  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 6, '行为区提供跟随、状态反应、待机动画、细节表情、点击互动、闲时打盹六项开关')
-  for (const label of ['settings.botFollow', 'settings.botReact', 'settings.botAnimate', 'settings.botDetail', 'settings.botPoke', 'settings.botNap']) {
+  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 5, '行为区提供跟随、状态反应、待机动画、点击互动、闲时打盹五项开关；细节表情归入外观分页的下拉')
+  for (const label of ['settings.botFollow', 'settings.botReact', 'settings.botAnimate', 'settings.botPoke', 'settings.botNap']) {
     assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === label), `行为开关 ${label} 存在`)
   }
+  assert.equal(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botDetail'), false, '细节表情不再和行为开关重复出现，统一由外观分页的细节表情下拉控制')
   assert.equal(stageFace.props['data-bot-anim'], 'on', '默认开启待机动画')
   const stageButton = nodes.find((n) => n.props?.className === 'fm-bot-stage-face')
   assert.equal(stageButton.props.type, 'button', '预览台小脸是可聚焦按钮，支持回车/空格戳一戳')
@@ -1577,8 +1587,8 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   clickAttr('fm-switch', 'aria-label', 'settings.botNap')
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
-    statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true,
-    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal' },
+    statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, sound: true,
+    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
   assert.ok(resetButton, '小脸定制提供恢复默认按钮')
@@ -1592,12 +1602,17 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   const legacyStore = makeStorage({
     'dsh-meta-memory:ui-global': JSON.stringify({ statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, bot: legacyBot }),
   })
-  const legacyNodes = collect(mountGlobal(legacyStore.localStorage).tree)
+  const legacyView = mountGlobal(legacyStore.localStorage)
+  let legacyNodes = collect(legacyView.tree)
   const legacyFace = legacyNodes.find((n) => n.props?.className?.includes('fm-bot-face') && n.props?.['data-variant'] === 'preview')
   assert.equal(legacyFace.props['data-bot-detail'], 'none', '旧版偏好升级后细节表情默认关闭')
-  const legacyDetailSwitch = legacyNodes.find((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botDetail')
-  assert.equal(legacyDetailSwitch.props['aria-checked'], 'false', '旧版偏好的细节表情开关显示为关闭')
-  legacyDetailSwitch.props.onClick()
+  const legacyDetailTrigger = legacyNodes.find((n) => n.props?.['aria-controls'] === 'fm-select-bot-detail-mode')
+  assert.ok(legacyDetailTrigger, '外观分页提供细节表情下拉')
+  legacyDetailTrigger.props.onClick()
+  legacyNodes = collect(legacyView.render())
+  const legacyFullOption = legacyNodes.find((n) => typeof n.props?.className === 'string' && n.props.className.includes('fm-select-option') && JSON.stringify(n).includes('settings.botDetailModeFull'))
+  assert.ok(legacyFullOption, '细节表情下拉提供瞳孔 + 嘴型选项')
+  legacyFullOption.props.onClick()
   const legacySaved = JSON.parse(legacyStore.store.get('dsh-meta-memory:ui-global')).bot
   assert.equal(legacySaved.detail, true, '手动打开细节表情后保存为开启')
   assert.equal(legacySaved.detailMode, 'full', '手动打开细节表情后恢复瞳孔与嘴型')
@@ -1955,7 +1970,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.ok(!source.includes('.fm-bot-bubble:hover{border-color:var(--fm-accent);box-shadow') && !source.includes('--fm-bubble-style') && !source.includes('box-shadow:0 10px 24px -14px rgba(0,0,0,.42),0 2px 6px -4px rgba(0,0,0,.14)'), '气泡样式不再使用阴影')
   assert.ok(source.includes('BOT_FACE_BUBBLE_STYLE_COPY') && source.includes('botFaceStyleLine') && source.includes('botFaceStyleTextureDataUri') && source.includes("'data-bubble-style': bubbleStyle"), '整体样式同时驱动风格语料、气泡与小脸质感')
   assert.ok(source.includes("style: typeof style === 'string' && style !== '' ? style : 'classic'") && source.includes('botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid, config.style)'), '模型生成气泡短句时透传当前整体样式')
-  assert.ok(source.indexOf("id: 'bot-bubble-style'") > 0 && source.indexOf("id: 'bot-bubble-style'") < source.indexOf("botSection('settings.botSectionBubble'"), '整体样式选择器移动到外观与表情段，不随聊天气泡关闭而禁用')
+  assert.ok(source.indexOf("id: 'bot-bubble-style'") > source.indexOf("id: 'bot-detail-mode'") && source.indexOf("id: 'bot-bubble-style'") < source.indexOf("botGroup('settings.botGroupBehavior'"), '整体样式选择器移动到外观与表情段，不随聊天气泡关闭而禁用')
   assert.ok(source.includes('--fm-bubble-dodge-x') && source.includes('--fm-bubble-dodge-y') && source.includes('bubbleDodgeEnabled') && source.includes("'data-bubble-dodge'"), '气泡躲避鼠标可关闭并叠加在原有四向定位上')
   assert.ok(source.includes('BOT_FACE_PUPILS') && source.includes('BOT_FACE_PUPIL_SHAPES') && source.includes('botFaceApplyPupils') && source.includes('.bwface .fm-pupil-deco .fm-pupil-main{fill:var(--face-pupil') && source.includes('MutationObserver'), '瞳孔形状沿用脸部对比色（星星眼/爱心眼另有渐变高光），并通过监听内置瞳孔平移实现跟随目光')
   assert.ok(source.includes("'settings.botPupil': '瞳孔形状'") && source.includes("'settings.botPupilStar': '星星眼'") && source.includes("'settings.botPupilHeart': '爱心眼'"), '设置页提供瞳孔形状（含星星眼、爱心眼）')
@@ -2167,50 +2182,90 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.ok(JSON.stringify(settingsExpandedTree).includes('settings.announcementsHide'))
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className === 'fm-announce-list').length, 1, '展开时公告列表可滚动')
 
-  // 全局设置：外观与语言整行堆叠，不再并排留白；基础设置、检索增强与全局用户习惯独立成整块卡片
+  // 全局设置：顶级分页，每页只露出当前分类，不再单页堆叠与吸顶导航遮挡
   const settingsMain = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-col fm-settings-col-main')
   const settingsSide = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-col fm-settings-col-side')
   assert.equal(settingsMain.length, 0, '全局设置不再用左右双栏承载外观与语言')
   assert.equal(settingsSide.length, 0, '全局设置不再用左右双栏承载外观与语言')
-  const settingsStacks = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-stack')
-  assert.equal(settingsStacks.length, 2, '全局外观与语言一组、插件与检索与习惯一组，均整行堆叠')
-  const appearanceStack = settingsStacks.find((stack) => find(stack, (node) => node.props?.id === 'fm-set-appearance').length === 1)
-  const pluginStack = settingsStacks.find((stack) => find(stack, (node) => node.props?.id === 'fm-set-plugin').length === 1)
-  assert.ok(appearanceStack, '外观与动效和界面语言同处一个整行堆叠区')
-  assert.equal(find(appearanceStack, (node) => node.props?.id === 'fm-set-language').length, 1, '界面语言紧跟外观与动效整行显示，右侧不再留白')
-  assert.ok(pluginStack, '基础设置、检索增强和全局用户习惯共用整块堆叠区')
-  const pluginCard = find(pluginStack, (node) => node.props?.id === 'fm-set-plugin')
-  const retrievalCard = find(pluginStack, (node) => node.props?.id === 'fm-set-retrieval')
-  const embeddedHabits = find(pluginStack, (node) => node.props?.id === 'fm-set-habits')
-  assert.equal(pluginCard.length, 1, '插件基础设置占整块，不在窄右栏')
+  const setTabs = find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-tab')
+  assert.equal(setTabs.length, 4, '全局设置分为小元与外观、基础与检索、习惯与维护、更新与关于四个分页')
+  assert.deepEqual(setTabs.map((tab) => tab.props['data-set-tab']), ['bot', 'memory', 'habits', 'about'])
+  assert.equal(setTabs[0].props['aria-selected'], 'true', '默认打开小脸定制分页')
+  assert.ok(setTabs.every((tab) => typeof tab.props.onClick === 'function' && typeof tab.props.onKeyDown === 'function'), '设置分页可点击并支持方向键切换')
+  const setPanels = find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-panel')
+  assert.equal(setPanels.length, 4, '每个分页对应一个独立面板')
+  assert.deepEqual(setPanels.map((panel) => panel.props.id), ['fm-set-panel-bot', 'fm-set-panel-memory', 'fm-set-panel-habits', 'fm-set-panel-about'])
+  assert.equal(setPanels[0].props.hidden, false, '当前分页面板可见')
+  assert.ok(setPanels.slice(1).every((panel) => panel.props.hidden === true), '非当前分页面板隐藏，不把整页挤成长列表')
+  const panelOf = (id) => setPanels.find((panel) => panel.props.id === `fm-set-panel-${id}`)
+  assert.equal(find(panelOf('bot'), (node) => node.props?.id === 'fm-set-appearance').length, 1, '外观与动效位于小元与外观分页的独立卡片')
+  assert.equal(find(panelOf('bot'), (node) => node.props?.id === 'fm-set-language').length, 1, '界面语言与外观同页')
+  const pluginCard = find(panelOf('memory'), (node) => node.props?.id === 'fm-set-plugin')
+  const retrievalCard = find(panelOf('memory'), (node) => node.props?.id === 'fm-set-retrieval')
+  assert.equal(pluginCard.length, 1, '插件基础设置占整块')
   assert.equal(retrievalCard.length, 1, 'RAG 检索增强独立成整块卡片')
-  assert.equal(embeddedHabits.length, 1, '全局用户习惯独立成整块卡片，不再挤在插件设置内部')
   assert.ok(textOf(pluginCard[0]).includes('settings.plugin'), '基础设置保留标题')
   assert.equal(textOf(pluginCard[0]).includes('settings.retrieval'), false, '基础设置不混入检索增强')
   assert.ok(textOf(retrievalCard[0]).includes('settings.embeddingTitle') && textOf(retrievalCard[0]).includes('settings.rerankTitle'), '检索增强通过分段切换语义召回与重排')
   assert.equal(find(retrievalCard[0], (node) => node.props?.className === 'fm-retrieval-tabs').length, 1, '检索增强提供语义召回/重排分段切换，避免两列高度差留白')
   assert.equal(find(retrievalCard[0], (node) => node.props?.className === 'fm-retrieval-group').length, 1, '检索增强默认只渲染当前分段，整行铺满不留下空缺')
   assert.ok(source.includes("className: 'fm-retrieval-groups', 'data-tab': retrievalTab") && source.includes('setRetrievalTab'), 'RAG 分段切换按标签渲染单组配置')
+  const embeddedHabits = find(panelOf('habits'), (node) => node.props?.id === 'fm-set-habits')
+  assert.equal(embeddedHabits.length, 1, '全局用户习惯独立成整块卡片，不再挤在插件设置内部')
   assert.ok(textOf(embeddedHabits[0]).includes('settings.habits'), '整块卡片保留全局用户习惯标题')
   assert.ok(textOf(embeddedHabits[0]).includes('settings.autoHabits'), '全局用户习惯保留跨项目开关')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-project').length, 0, '全局设置不再重复放项目记忆卡片，项目入口统一在元记忆总览')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className?.includes('fm-global-projects')).length, 0, '不再渲染重复的全局项目记忆清单')
-  const tidyCards = find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-tidy')
-  assert.equal(tidyCards.length, 1, '记忆维护单独成整栏')
-  assert.ok(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-bot')[0].props.className.includes('fm-bot-studio-card'), '小脸定制独占整栏')
+  const tidyCards = find(panelOf('habits'), (node) => node.props?.id === 'fm-set-tidy')
+  assert.equal(tidyCards.length, 1, '记忆维护与全局习惯同页')
+  assert.ok(find(panelOf('bot'), (node) => node.props?.id === 'fm-set-bot')[0].props.className.includes('fm-bot-studio-card'), '小脸定制独占小脸定制分页整栏')
+  const aboutPanel = panelOf('about')
+  assert.equal(find(aboutPanel, (node) => node.props?.className === 'fm-announce-list').length, 1, '公告与版本更新集中到更新与关于分页')
+  assert.equal(find(aboutPanel, (node) => node.props?.className?.includes('fm-star-card')).length, 1, 'Star 卡片归入更新与关于分页')
+  assert.equal(find(aboutPanel, (node) => node.props?.className === 'fm-support').length, 1, '赞赏入口归入更新与关于分页')
 
-  // 全局设置吸顶分区导航：七个分区可一键滚动定位
-  const setNav = find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-nav')
-  assert.equal(setNav.length, 1, '全局设置提供吸顶分区导航')
-  assert.equal(setNav[0].props['aria-label'], 'settings.sectionNav')
-  const setNavLinks = find(setNav[0], (node) => node.props?.className === 'fm-set-nav-link')
-  assert.equal(setNavLinks.length, 7, '分区导航覆盖外观、语言、基础设置、检索增强、习惯、小脸定制与整理提示词')
-  assert.ok(setNavLinks.every((link) => typeof link.props.onClick === 'function'), '导航项可点击滚动到对应分区')
-  for (const id of ['fm-set-appearance', 'fm-set-bot', 'fm-set-language', 'fm-set-plugin', 'fm-set-retrieval', 'fm-set-habits', 'fm-set-tidy']) {
-    assert.ok(find(settingsExpandedTree, (node) => node.props?.id === id).length >= 1, `分区导航目标 #${id} 存在`)
-  }
-  assert.ok(source.includes('.fm-set-nav{position:sticky;top:8px'), '设置分区导航吸顶显示')
-  assert.ok(source.includes('scrollToSettingsSection') && source.includes('scrollIntoView'), '点击分区导航平滑滚动定位')
+  // 分页切换：点击外观与语言后只显示对应面板，小脸定制面板隐藏
+  const settingsView = mountClientView({
+    t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+    overrides: {
+      HubPanel: { catalog, loading: false, hubView: 'settings' },
+      UpdatesCard: { annState, annOpen: true },
+    },
+  })
+  const firstTabs = find(settingsView.tree, (node) => node.props?.className === 'fm-set-tab')
+  firstTabs.find((tab) => tab.props['data-set-tab'] === 'memory').props.onClick()
+  const switchedTree = settingsView.render()
+  assert.equal(find(switchedTree, (node) => node.props?.id === 'fm-set-panel-memory')[0].props.hidden, false, '点击分页后目标面板显示')
+  assert.equal(find(switchedTree, (node) => node.props?.id === 'fm-set-panel-bot')[0].props.hidden, true, '切换分页后原面板隐藏')
+  assert.equal(find(switchedTree, (node) => node.props?.className === 'fm-set-tab' && node.props['data-set-tab'] === 'memory')[0].props['aria-selected'], 'true', '当前分页标签高亮')
+  assert.equal(source.includes('const globalSectionNav') || source.includes('scrollToSettingsSection'), false, '旧吸顶分区导航与滚动定位已由分页结构替代')
+  assert.ok(source.includes('.fm-set-panel[hidden],.fm-bot-section[hidden]{display:none!important}'), '隐藏分页面板与隐藏小脸分页不会被布局样式覆盖显示')
+  assert.ok(source.includes('.fm-set-tabs{') && source.includes('.fm-bot-tabs{'), '顶级设置与小脸定制均使用分页标签样式')
+
+  // 更新提示：有新版本时「更新与关于」分页带红点与版本提示，不因收进分页而被藏住
+  const updateStore = new Map([['dsh-meta-memory:update-check', JSON.stringify({
+    mode: 'startup', lastCheckedAt: Date.now(), lastAnnouncements: [],
+    lastResult: { ok: true, latest: '1.9.9', current: '1.2.6', hasUpdate: true, url: 'https://example.com/release' },
+  })]])
+  const badgeTree = mountClientView({
+    t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+    clientOptions: {
+      localStorage: {
+        getItem: (key) => (updateStore.has(key) ? updateStore.get(key) : null),
+        setItem: (key, value) => updateStore.set(key, String(value)),
+        removeItem: (key) => updateStore.delete(key),
+      },
+    },
+    overrides: {
+      HubPanel: { catalog, loading: false, hubView: 'settings' },
+      UpdatesCard: { annState },
+    },
+  }).tree
+  const badgeAboutTab = find(badgeTree, (node) => node.props?.className === 'fm-set-tab' && node.props['data-set-tab'] === 'about')[0]
+  assert.equal(badgeAboutTab.props['data-update'], 'true', '有新版本时更新与关于分页带更新标记')
+  assert.ok(String(badgeAboutTab.props['aria-label']).includes('1.9.9') && String(badgeAboutTab.props.title).includes('1.9.9'), '更新提示包含可更新的版本号')
+  assert.equal(find(badgeAboutTab, (node) => node.props?.className === 'fm-set-tab-dot').length, 1, '更新与关于分页显示提醒圆点')
+  assert.equal(source.includes('.fm-set-tab-dot{'), true, '更新提醒圆点有独立样式')
 
   // 项目卡片与标签页指示条果冻反馈
   assert.ok(source.includes('.fm-projects-grid>.fm-project:active{transform:translateY(1px) scaleX(1.022) scaleY(.965)'), '项目卡片按下带果冻压扁反馈')
@@ -2428,11 +2483,23 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
   assert.ok(JSON.stringify(projectManager).includes('habits.projectManager'))
   assert.ok(JSON.stringify(projectManager).includes('habits.projectPlaceholder'))
   assert.ok(source.includes("scope: 'project'") && source.includes("scope: 'global'"), '前端按 scope 区分项目与全局习惯管理器')
-  const masonry = find(tree, (node) => node.props?.className === 'fm-settings-masonry')
-  assert.equal(masonry.length, 1, '项目设置改用双栏瀑布布局按内容高度自动平衡')
-  assert.ok(masonry[0].children.filter((child) => child?.props?.className?.includes('fm-card')).length >= 6, '项目设置所有卡片进入同一瀑布容器，窗口变化时自动重新平衡')
-  assert.equal(find(tree, (node) => node.props?.className === 'fm-settings-grid').length, 0, '项目设置不再使用会留下底部大块空白的固定双栏网格')
-  assert.ok(source.includes('.fm-settings-masonry{column-count:2;column-gap:14px') && source.includes('break-inside:avoid'), '瀑布布局避免卡片被拆开并在窄屏切换单栏')
+  const projectTabs = find(tree, (node) => node.props?.className === 'fm-set-tab')
+  assert.equal(projectTabs.length, 5, '项目设置分为项目记忆、项目习惯、外观与语言、维护与检索、基础与项目五个分页')
+  assert.deepEqual(projectTabs.map((tab) => tab.props['data-set-tab']), ['memory', 'habits', 'appearance', 'maintenance', 'basics'])
+  assert.equal(projectTabs[0].props['aria-label'], undefined, '非更新分页不显示更新提示')
+  const projectPanels = find(tree, (node) => node.props?.className === 'fm-set-panel')
+  assert.equal(projectPanels.length, 5, '项目设置每个分页对应一个独立面板')
+  assert.equal(projectPanels[0].props.hidden, false, '默认显示项目记忆分页')
+  assert.ok(projectPanels.slice(1).every((panel) => panel.props.hidden === true), '项目设置其余分页默认隐藏')
+  const projectPanelOf = (id) => projectPanels.find((panel) => panel.props.id === `fm-set-panel-${id}`)
+  assert.equal(find(projectPanelOf('memory'), (node) => node.props?.id === 'fm-set-project').length, 1, '项目记忆卡片独占项目记忆分页')
+  assert.equal(find(projectPanelOf('memory'), (node) => node.props?.id === 'fm-set-project-habits').length, 0, '项目记忆分页不再叠加项目级用户习惯卡片')
+  assert.equal(find(projectPanelOf('habits'), (node) => node.props?.id === 'fm-set-project-habits').length, 1, '项目级用户习惯独立成项目习惯分页')
+  assert.equal(find(projectPanelOf('maintenance'), (node) => node.props?.id === 'fm-set-tidy').length, 1, '记忆维护卡片归入维护与检索分页')
+  assert.equal(find(projectPanelOf('maintenance'), (node) => node.props?.id === 'fm-set-retrieval').length, 1, '检索增强卡片与维护同页')
+  assert.equal(find(projectPanelOf('basics'), (node) => node.props?.id === 'fm-set-plugin').length, 1, '插件基础设置归入基础与项目分页')
+  assert.equal(find(tree, (node) => node.props?.className === 'fm-settings-masonry').length, 0, '项目设置不再把所有卡片塞进同一个瀑布流')
+  assert.equal(source.includes('const projectTabs = ['), true, '项目设置分类由配置数组生成，便于后续增加分页')
 })
 
 test('DeepSeek 输入框桥接：提示词优先填入并聚焦当前输入框，已有草稿追加，缺失时回退剪贴板', async () => {
@@ -2626,7 +2693,7 @@ test('全插件前端交互升级：注入预览、搜索高亮、项目设置�
   assert.ok(source.includes('.fm-dir-toggle-all{') && source.includes('toggleAllGroups'), '目录支持全部展开与收起')
   assert.ok(source.includes('.fm-hub-clear{') && source.includes("updateViewPrefs({ query: '', filter: 'all' })"), '总控筛选后可直接清除全部条件')
   assert.ok(source.includes("['ArrowDown', 'ArrowUp', 'Home', 'End']") && source.includes('items[nextIndex]?.focus'), '右上角菜单支持方向键移动焦点')
-  assert.ok(source.includes("['fm-set-project-habits', 'flow', 'settings.projectHabits']"), '项目设置页增加分区快捷导航')
+  assert.ok(source.includes("{ id: 'memory', icon: 'book', labelKey: 'settings.tabProjectMemory'") && source.includes("{ id: 'habits', icon: 'flow', labelKey: 'settings.tabProjectHabits'") && source.includes("{ id: 'maintenance', icon: 'wrench', labelKey: 'settings.tabProjectMaintenance'"), '项目设置页用分页配置组织项目记忆、项目习惯、维护与检索等分类')
 
   const overview = {
     ok: true, revision: 'rev-1', workspace: 'E:/demo', file: 'PROJECT_MEMORY.md', state: 'ready',
@@ -2671,7 +2738,8 @@ test('全插件前端交互升级：注入预览、搜索高亮、项目设置�
     overrides: { Panel: { tab: 'settings', overview, loading: false, prefs: null } },
   }).tree
   const settingsJson = JSON.stringify(settingsTree)
-  assert.equal((settingsJson.match(/fm-set-nav-link/g) ?? []).length >= 6, true, '项目设置页渲染六个分区导航按钮')
+  assert.equal((settingsJson.match(/fm-set-tab/g) ?? []).length >= 4, true, '项目设置页渲染四个分页标签')
+  assert.equal((settingsJson.match(/fm-set-nav-link/g) ?? []).length, 0, '项目设置页不再使用旧吸顶导航按钮')
 
   const hubTree = mountClientView({
     slot: 'main',

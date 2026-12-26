@@ -24,6 +24,8 @@
       const [toast, setToast] = useState(null)
       const [globalUi] = useGlobalUiPrefs()
       const [botFlash, setBotFlash] = useState('')
+      const [projectMenu, setProjectMenu] = useState(null)
+      const [projectBusy, setProjectBusy] = useState(false)
       const seq = useRef(0)
       const toastTimer = useRef(null)
       const copyTimer = useRef(null)
@@ -35,6 +37,7 @@
         if (copyTimer.current !== null) clearTimeout(copyTimer.current)
         if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
       }, [])
+      useEffect(() => installUiSoundDelegation(), [])
 
       const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
 
@@ -138,6 +141,37 @@
           showToast(failure?.message || t('error.network'), true)
         }
       }, [load, showToast, t])
+
+      const deleteWorkspace = useCallback(async (path) => {
+        if (typeof path !== 'string' || path === '' || projectBusy) return
+        setProjectBusy(true)
+        try {
+          await request(`${API}/memory-delete?workspace=${encodeURIComponent(path)}`, 15000, { method: 'POST' })
+          setProjectMenu(null)
+          showToast(t('hub.deleteDone'))
+          load(true, false)
+        } catch (failure) {
+          showToast(failure?.message || t('error.network'), true)
+        } finally {
+          setProjectBusy(false)
+        }
+      }, [load, projectBusy, showToast, t])
+
+      useEffect(() => {
+        if (!projectMenu || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+        const onDown = (event) => {
+          const target = event?.target
+          if (target && typeof target.closest === 'function' && target.closest('.fm-project-actions')) return
+          setProjectMenu(null)
+        }
+        const onKey = (event) => { if (event?.key === 'Escape') setProjectMenu(null) }
+        document.addEventListener('pointerdown', onDown, true)
+        document.addEventListener('keydown', onKey, true)
+        return () => {
+          document.removeEventListener('pointerdown', onDown, true)
+          document.removeEventListener('keydown', onKey, true)
+        }
+      }, [projectMenu])
 
       const restoreHidden = useCallback(async () => {
         try {
@@ -354,7 +388,7 @@
       const hubContext = {
         t, prefsView, updateViewPrefs, hubView, catalog, projects, sortedProjects, queueProjects,
         hasActiveFilter, stateOf, issueCodesOf, restoreHidden, hideWorkspace, setOpenIntent, setSelected,
-        copiedKey, handleCopy,
+        copiedKey, handleCopy, projectMenu, setProjectMenu, deleteWorkspace, projectBusy,
       }
 
       const noteText = refreshMeta(t, refreshNote)

@@ -16,7 +16,7 @@ import { installLatestUpdate } from '../engine/update-install.js'
 import { installUpdateInHost } from '../engine/host-update.js'
 import { knownWorkspaces } from '../engine/host.js'
 import { bubbleModelCatalog, generateBubbleLine } from './bubble.js'
-import { listEmbeddingModels, listRerankModels } from '../engine/semantic.js'
+import { listEmbeddingModels, listRerankModels, ensureOllamaModel } from '../engine/semantic.js'
 import { queryRoutes } from './http-query-routes.js'
 import {
   hubPayload, failure, objectPayload, workspaceOrFailure, jsonBodyOrFailure,
@@ -147,6 +147,10 @@ function endpoints(ctx, config, queries) {
         const baseInput = text(payload.baseUrl)
         if (baseInput !== '' && !/^https?:\/\//i.test(baseInput)) {
           return [400, { ok: false, code: 'BAD_REQUEST', message: '接口地址必须以 http:// 或 https:// 开头。' }]
+        }
+        if (target === 'embedding' && payload.action === 'localSetup') {
+          const result = await ensureOllamaModel({ ollamaUrl: baseInput || config.ollamaUrl || 'http://127.0.0.1:11434' }, text(payload.model, 120) || 'qwen3-embedding:0.6b')
+          return [200, result]
         }
         const raw = {
           embeddingMode: config.embeddingMode,

@@ -29,14 +29,21 @@
       const disabled = props.disabled === true
       const [open, setOpen] = useState(false)
       const [activeIndex, setActiveIndex] = useState(-1)
+      const [query, setQuery] = useState('')
+      const searchable = props.searchable === true || options.length > 8
       const rootRef = useRef(null)
       const triggerRef = useRef(null)
       const menuId = `fm-select-${String(props.id || 'menu')}`
       const selectedIndex = Math.max(0, options.findIndex((option) => option[0] === value))
       const selected = options[selectedIndex] ?? [value, '']
+      const normalizedQuery = query.trim().toLowerCase()
+      const visibleOptions = normalizedQuery === ''
+        ? options
+        : options.filter(([optionValue, optionLabel]) => `${optionValue} ${optionLabel}`.toLowerCase().includes(normalizedQuery))
       const close = useCallback((restoreFocus = false) => {
         setOpen(false)
         setActiveIndex(-1)
+        setQuery('')
         if (restoreFocus && triggerRef.current && typeof triggerRef.current.focus === 'function') triggerRef.current.focus()
       }, [])
       useEffect(() => {
@@ -61,34 +68,35 @@
       const openMenu = (index = selectedIndex) => {
         if (disabled) return
         setOpen(true)
+        setQuery('')
         setActiveIndex(options.length > 0 ? Math.max(0, Math.min(options.length - 1, index)) : -1)
       }
       const onTriggerKeyDown = (event) => {
         if (disabled) return
         const key = event?.key
         if (key === 'Escape' && open) { event.preventDefault(); close(true); return }
-        if (options.length === 0) return
+        if (visibleOptions.length === 0) return
         if (key === 'ArrowDown' || key === 'ArrowUp') {
           event.preventDefault()
           if (!open) { openMenu(selectedIndex); return }
           const step = key === 'ArrowDown' ? 1 : -1
           setActiveIndex((index) => {
             const base = index < 0 ? selectedIndex : index
-            return (base + step + options.length) % options.length
+            return (base + step + visibleOptions.length) % visibleOptions.length
           })
           return
         }
         if (key === 'Home' || key === 'End') {
           if (!open) return
           event.preventDefault()
-          setActiveIndex(key === 'Home' ? 0 : options.length - 1)
+          setActiveIndex(key === 'Home' ? 0 : visibleOptions.length - 1)
           return
         }
         if (key === 'Enter' || key === ' ') {
           event.preventDefault()
           if (!open) openMenu(selectedIndex)
           else {
-            const picked = options[activeIndex >= 0 ? activeIndex : selectedIndex]
+            const picked = visibleOptions[activeIndex >= 0 ? activeIndex : 0]
             if (picked) choose(picked[0])
           }
         }
@@ -130,17 +138,49 @@
             id: menuId,
             role: 'listbox',
             'aria-label': label,
-          }, ...options.map(([optionValue, optionLabel, optionSwatch], index) => h('button', {
-            key: optionValue,
-            type: 'button',
-            role: 'option',
-            'aria-selected': optionValue === value ? 'true' : 'false',
-            className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
-            onMouseEnter: () => setActiveIndex(index),
-            onClick: () => choose(optionValue),
-          }, h('span', { className: 'fm-select-option-main' },
-            optionSwatch ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: optionSwatch } }) : null,
-            h('span', { className: 'fm-select-option-label' }, optionLabel)), optionValue === value ? h(Icon, { name: 'check', size: 12 }) : null)))
+          },
+          searchable
+            ? h('div', { className: 'fm-select-search' },
+              h(Icon, { name: 'search', size: 12 }),
+              h('input', {
+                type: 'search',
+                className: 'fm-select-search-input',
+                value: query,
+                placeholder: props.searchPlaceholder || '搜索…',
+                autoFocus: true,
+                'aria-label': props.searchPlaceholder || label,
+                onChange: (event) => { setQuery(String(event?.target?.value ?? '')); setActiveIndex(0) },
+                onKeyDown: (event) => {
+                  if (event?.key === 'Escape') { event.preventDefault(); close(true) }
+                  if (event?.key === 'Enter' && visibleOptions.length > 0) {
+                    event.preventDefault()
+                    choose(visibleOptions[activeIndex >= 0 && activeIndex < visibleOptions.length ? activeIndex : 0][0])
+                  }
+                  if (event?.key === 'ArrowDown') {
+                    event.preventDefault()
+                    setActiveIndex((index) => visibleOptions.length === 0 ? 0 : (index + 1) % visibleOptions.length)
+                  }
+                  if (event?.key === 'ArrowUp') {
+                    event.preventDefault()
+                    setActiveIndex((index) => visibleOptions.length === 0 ? 0 : (index - 1 + visibleOptions.length) % visibleOptions.length)
+                  }
+                },
+              }))
+            : null,
+          visibleOptions.length === 0
+            ? h('div', { className: 'fm-select-empty' }, props.emptyText || '没有匹配项')
+            : visibleOptions.map(([optionValue, optionLabel, optionSwatch], index) => h('button', {
+              key: optionValue,
+              type: 'button',
+              role: 'option',
+              'aria-selected': optionValue === value ? 'true' : 'false',
+              className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
+              onMouseEnter: () => setActiveIndex(index),
+              onClick: () => choose(optionValue),
+            }, h('span', { className: 'fm-select-option-main' },
+              optionSwatch ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: optionSwatch } }) : null,
+              h('span', { className: 'fm-select-option-label' }, optionLabel)), optionValue === value ? h(Icon, { name: 'check', size: 12 }) : null)),
+          )
           : null,
       )
     }

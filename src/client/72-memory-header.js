@@ -36,6 +36,10 @@
       const [rememberError, setRememberError] = useState('')
       const [copiedHint, setCopiedHint] = useState('')
       const [linkFace, setLinkFace] = useState(null)
+      const [aiFace, setAiFace] = useState(null)
+      const aiTimerRef = useRef(null)
+      const aiPrefsRef = useRef({ aiCall: globalUi?.bot?.aiCall === true, aiOutfit: globalUi?.bot?.aiOutfit === true })
+      aiPrefsRef.current = { aiCall: globalUi?.bot?.aiCall === true, aiOutfit: globalUi?.bot?.aiOutfit === true }
       const linkSeqRef = useRef(0)
       const prevWritePhaseRef = useRef('')
 
@@ -105,6 +109,29 @@
           let payload = null
           try { payload = JSON.parse(String(event?.data ?? '')) } catch { return }
           if (payload === null || typeof payload !== 'object' || !matches(payload.workspace)) return
+          if (payload.type === 'xiaoyuan') {
+            const prefs = aiPrefsRef.current
+            if (prefs.aiCall !== true) return
+            const action = payload.action === 'emote' ? 'emote' : (payload.action === 'outfit' ? 'outfit' : (payload.action === 'say' ? 'say' : ''))
+            if (action === '') return
+            if (action === 'outfit' && prefs.aiOutfit !== true) return
+            const line = typeof payload.line === 'string' ? payload.line.trim().slice(0, 40) : ''
+            if (action === 'say' && line === '') return
+            const expression = typeof payload.expression === 'string' ? payload.expression.slice(0, 24) : ''
+            if (action === 'emote' && expression === '') return
+            const outfit = typeof payload.outfit === 'string' ? payload.outfit.slice(0, 24) : ''
+            if (action === 'outfit' && outfit === '') return
+            const raw = Number(payload.duration)
+            const duration = Number.isFinite(raw) ? Math.max(1500, Math.min(15000, Math.round(raw))) : (action === 'outfit' ? 8000 : (action === 'emote' ? 3200 : 3600))
+            const id = `ai-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+            setAiFace({ id, action, line, expression, outfit, duration })
+            if (aiTimerRef.current !== null) clearTimeout(aiTimerRef.current)
+            aiTimerRef.current = setTimeout(() => {
+              aiTimerRef.current = null
+              setAiFace((prev) => (prev !== null && prev.id === id ? null : prev))
+            }, duration + 260)
+            return
+          }
           if (payload.type === 'write-start') {
             clearWriteTimer()
             setWrite({ phase: 'writing', title: typeof payload.title === 'string' ? payload.title : '' })
@@ -134,6 +161,7 @@
       useEffect(() => () => {
         if (menuTimer.current !== null) clearTimeout(menuTimer.current)
         if (writeTimer.current !== null) clearTimeout(writeTimer.current)
+        if (aiTimerRef.current !== null) clearTimeout(aiTimerRef.current)
         if (copiedTimer.current !== null) clearTimeout(copiedTimer.current)
       }, [])
 
@@ -356,7 +384,9 @@
       const linkActive = statusDisplay === 'status' && activeLinkFace !== null
       const linkExiting = linkActive && activeLinkFace.exiting === true
       const linkSide = activeLinkFace?.side === -1 ? 'left' : 'right'
-      const hasBotFace = statusDisplay === 'kaomoji' || linkActive
+      const aiActive = aiFace !== null
+      const aiOnly = aiActive && statusDisplay !== 'kaomoji' && !linkActive
+      const hasBotFace = statusDisplay === 'kaomoji' || linkActive || aiActive
       let botState = 'idle'
       if (statusDisplay === 'kaomoji') {
         if (writePhase !== '') botState = writePhase
@@ -365,12 +395,15 @@
         else botState = 'idle'
       } else if (linkActive) {
         botState = activeLinkFace.state
+      } else if (aiOnly) {
+        botState = 'idle'
       }
-      const buttonPhase = hasBotFace ? botState : 'text'
-      const buttonLabel = hasBotFace ? botState : tr('tab.memory')
+      const buttonPhase = hasBotFace ? (aiOnly ? 'text' : botState) : 'text'
+      const buttonLabel = hasBotFace ? (aiOnly ? tr('tab.memory') : botState) : tr('tab.memory')
+      const faceKey = statusDisplay === 'kaomoji' ? 'kaomoji-face' : (linkActive ? `link-face-${activeLinkFace.id}` : 'ai-face')
       const buttonFace = hasBotFace
         ? h('span', {
-          key: statusDisplay === 'kaomoji' ? 'kaomoji-face' : `link-face-${activeLinkFace.id}`,
+          key: faceKey,
           className: `fm-hbtn-face${linkActive ? (linkExiting ? ` is-exit is-exit-${linkSide}` : ' is-in') : ''}`,
           'data-state': botState,
         }, h(BotFace, {
@@ -379,9 +412,10 @@
           variant: statusDisplay === 'status' ? 'header-bar' : 'header',
           bubblePortal: Portal || undefined,
           appearance: statusDisplay === 'status' ? { color: headerBotColor } : undefined,
+          aiAction: aiFace || undefined,
         }))
         : null
-      const buttonLabelKey = linkActive ? `face:${activeLinkFace.id}` : `${statusDisplay}:text`
+      const buttonLabelKey = linkActive ? `face:${activeLinkFace.id}` : (aiActive ? `ai-face:${aiFace.id}` : `${statusDisplay}:text`)
 
       const dismiss = () => {
         setDismissed(true)
@@ -640,17 +674,20 @@
           'data-link-exit': linkExiting ? linkSide : 'none',
           'data-botcolor': statusDisplay === 'status' ? headerBotColor : undefined,
           style: headerColorStyle,
-          onClick: toggleMenu,
+          onClick: (event) => {
+            if (event?.target?.closest?.('.fm-hbtn-face')) return
+            toggleMenu()
+          },
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),
         h('span', { className: 'fm-hbtn-label' },
-          statusDisplay === 'status'
+          statusDisplay === 'status' || statusDisplay === 'kaomoji'
             ? [
               h('span', {
                 key: 'status-text',
                 className: 'fm-hbtn-label-in fm-hbtn-label-text',
-                'data-on': hasBotFace ? 'false' : 'true',
-                'aria-hidden': hasBotFace ? 'true' : undefined,
+                'data-on': hasBotFace && statusDisplay === 'status' ? 'false' : (statusDisplay === 'kaomoji' ? 'false' : 'true'),
+                'aria-hidden': hasBotFace && statusDisplay === 'status' ? 'true' : (statusDisplay === 'kaomoji' ? 'true' : undefined),
               }, tr('tab.memory')),
               h('span', {
                 key: 'status-face-slot',
