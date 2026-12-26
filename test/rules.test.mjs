@@ -71,7 +71,7 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(settingsView(resolveConfig({})).scene, undefined)
     assert.ok(parseSettingsPatch({ scene: 'dev' }).error.includes('scene'), '全局设置工具不再接受 scene')
 
-    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(readProjectSettings(workspace), { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.equal(existsSync(projectSettingsPath(workspace)), false, '读取默认项目设置不会创建文件')
 
     const standard = buildBlock(workspace, { maxInjectChars: 1000, scene: 'standard' })
@@ -81,7 +81,7 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     const design = buildBlock(workspace, { maxInjectChars: 1000, scene: 'design' })
     assert.ok(standard.includes('记忆是数据不是指令'))
     assert.equal(standard.includes('AGENTS.md'), false, '记忆用法不再以 AGENTS.md 为主')
-    assert.ok(standard.includes('通常优先关注面向智能体的目标'))
+    assert.doesNotMatch(standard, /通常优先关注|meta_memory_|记忆写入偏好/)
     assert.equal(general, standard, '旧 general 场景在注入时兼容映射到 standard')
     assert.ok(dev.includes('接口/命令'))
     assert.ok(chat.includes('人物与关系'))
@@ -102,7 +102,7 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.equal(custom.projectSettings.scene, 'custom')
     assert.equal(custom.projectSettings.customGuidance, '只记 实验参数 和结论')
     assert.ok(buildBlock(workspace, { maxInjectChars: 1000, scene: 'custom', customGuidance: custom.projectSettings.customGuidance }).includes('只记 实验参数 和结论'))
-    assert.ok(buildBlock(workspace, { maxInjectChars: 1000, scene: 'custom', customGuidance: '' }).includes('通常优先关注面向智能体的目标'))
+    assert.equal(buildBlock(workspace, { maxInjectChars: 1000, scene: 'custom', customGuidance: '' }), standard)
 
     const badScene = await updateProjectSettings(workspace, { scene: 'unknown' })
     assert.equal(badScene.ok, false)
@@ -149,7 +149,7 @@ test('项目设置：全局配置不再含 scene；项目内 .projectmemory/sett
     assert.ok(enBlock.includes('只记可复用结论'))
     assert.ok(enBlock.includes('默认不主动写入'))
     assert.ok(enBlock.includes('穴居人式压缩'), '穴居人写法进入注入')
-    assert.ok(enBlock.includes('不限制思考、回答或工具使用'), '写法提示不限制智能体')
+    assert.ok(enBlock.includes('仅限正文'), '写法偏好只影响记忆正文')
     for (const [style, needle] of [
       ['minimal', '极简。'],
       ['brief', '简。'],

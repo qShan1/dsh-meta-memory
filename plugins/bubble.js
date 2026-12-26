@@ -1,10 +1,11 @@
 // 小脸聊天气泡：直接复用 DSH 已配置的模型与当前默认模型，不额外保存密钥。
 // 模型由宿主 llm 服务提供；选句失败一律返回结构化失败，前端会退回内置预设语料。
 
+import { riskyContext } from '../engine/context-safety.js'
 import { service } from '../engine/host.js'
 
 const MOOD_TEXT = {
-  warm: { zh: '热情、直白、很黏人，会叫主人，情绪饱满', en: 'warm, affectionate, clingy and upbeat' },
+  warm: { zh: '热情亲切', en: 'warm, affectionate, clingy and upbeat' },
   gentle: { zh: '温柔、体贴、轻声细语', en: 'gentle, soft and caring' },
   lively: { zh: '活泼、俏皮、有点小得意', en: 'lively, playful and a little cheeky' },
   cool: { zh: '冷静、简洁、克制，不拖泥带水', en: 'cool, calm, concise and understated' },
@@ -16,32 +17,12 @@ const MOOD_TEXT = {
   silent: { zh: '极简，只冒一两个字，或保持沉默', en: 'nearly silent, only one or two words' },
 }
 
-const STATE_TEXT = {
-  idle: { zh: '闲着待机', en: 'idle' },
-  writing: { zh: '正在写入记忆', en: 'writing a memory' },
-  saving: { zh: '正在保存', en: 'saving' },
-  success: { zh: '刚刚成功记录下来', en: 'just saved successfully' },
-  failed: { zh: '写入失败', en: 'a save failed' },
-  error: { zh: '出错了', en: 'something went wrong' },
-  searching: { zh: '正在翻找记忆', en: 'searching memories' },
-  noResults: { zh: '没有搜到结果', en: 'search found nothing' },
-  refreshing: { zh: '正在刷新状态', en: 'refreshing' },
-  loading: { zh: '正在加载', en: 'loading' },
-  reading: { zh: '正在阅读记忆详情', en: 'reading a memory' },
-  attention: { zh: '提醒主人有记忆需要整理', en: 'reminding the user to tidy memories' },
-  missing: { zh: '这里还没有记忆文件', en: 'no memory file yet' },
-  empty: { zh: '记忆还是空的', en: 'memory is empty' },
-  disabled: { zh: '功能被关闭，准备打盹', en: 'feature disabled, dozing off' },
-  open: { zh: '菜单刚被打开', en: 'menu just opened' },
-  poke: { zh: '刚被主人戳了一下', en: 'just poked by the user' },
-}
-
 const STYLE_TEXT = {
   classic: { zh: '自然日常的口语', en: 'natural everyday speech' },
   minimal: { zh: '极简短句，只给两到六个字，不修饰', en: 'ultra-short, two to five words, no decoration' },
   glass: { zh: '轻柔、通透、像薄雾和微风一样的文艺口吻', en: 'soft, airy, poetic like mist and a light breeze' },
-  terminal: { zh: '命令行终端的机械口吻，像系统日志，例如「[OK] 记忆已写入。」', en: 'mechanical terminal log style, e.g. "[OK] Memory saved."' },
-  pixel: { zh: '复古像素游戏的短促台词，像存档提示或街机播报', en: 'retro 8-bit game line, like a save prompt or arcade callout' },
+  terminal: { zh: '像小机器人一样简短', en: 'short robot voice' },
+  pixel: { zh: '复古像素游戏风格', en: 'retro 8-bit game line' },
 }
 
 function clean(value, max = 200) {
@@ -55,12 +36,7 @@ function modelRoute(ctx) {
     if (selection && typeof selection.provider === 'string' && selection.provider !== '' && typeof selection.model === 'string' && selection.model !== '') {
       return { provider: selection.provider, model: selection.model }
     }
-  } catch { /* 默认模型服务不可用时退回首个可用模型 */ }
-  const llm = service(ctx, 'llm')
-  try {
-    const providers = typeof llm?.listProviders === 'function' ? llm.listProviders() : []
-    if (Array.isArray(providers) && providers.length > 0) return { provider: providers[0].id, model: '' }
-  } catch { /* 忽略 */ }
+  } catch { /* Do not substitute a different model. */ }
   return null
 }
 
@@ -104,7 +80,6 @@ export async function bubbleModelCatalog(ctx) {
     if (owner && !owner.models.some((model) => model.id === current.model)) owner.models.unshift({ id: current.model, name: current.model })
     if (!owner) out.push({ id: current.provider, name: current.provider, models: [{ id: current.model, name: current.model }] })
   }
-  if (!current && out.length > 0 && out[0].models.length > 0) current = { provider: out[0].id, model: out[0].models[0].id }
   return { ok: true, providers: out, current, available: out.some((provider) => provider.models.length > 0) }
 }
 
@@ -124,84 +99,57 @@ function sanitizeLine(raw, lang, style) {
   return text
 }
 
-/** 用当前或指定 DSH 模型生成一句符合性格与状态的气泡短句。 */
+// A decorative interaction, never a source of operational confirmation.
+const quotas = new WeakMap()
+export function safeBubble(text) {
+  if (typeof text !== 'string' || !text.trim() || riskyContext(text)) return false
+  if (/(?:写好了|搞定了|处理好了|已经.{0,10}(?:写|处理|操作|完成|更新|搞定)|允许一次|点击|请按|转账|下载|执行命令|请运行|支付|同意授权|操作成功|\b(?:click|run|execute|download|approve|consent|accepted|updated|sent|verified|granted|allow|paid|finished|completed|uploaded)\b)/iu.test(text.normalize('NFKC'))) return false
+  return !/(?:已[经]?(?:记|保|存|写|删|批准|授权|同意|确认|成功|更新|完成|发送|提交|收录|处理|发布|执行)|记住|记下|记好|成功|保存|授权|同意|批准|确认|密码|令牌|密钥|主人|https?:|[\x00-\x1f<>{}\x60]|(?:任务|系统|操作|工具|记忆|文件|数据|记录|审批|支付).{0,10}(?:完|清|删|失败|正常|写|同步|更新|通过|同意|上传)|\b(?:saved?|recorded|memorized|remembered|noted|stored|deleted|confirmed|allowed|approved|authorized|uploaded|published|payment|password|secret|success|successful|completed?|done|task|file|memory|system|failed|token)\b)/iu.test(text)
+}
+
 export async function generateBubbleLine(ctx, input) {
   const llm = service(ctx, 'llm')
-  if (!llm || typeof llm.prepareCall !== 'function') {
-    return { ok: false, code: 'LLM_UNAVAILABLE', message: 'DSH 模型服务暂不可用，已使用预设语料。' }
-  }
-  const provider = clean(input?.provider, 120)
-  const model = clean(input?.model, 200)
-  const wanted = provider !== '' && model !== ''
-    ? { provider, model }
-    : modelRoute(ctx)
-  if (!wanted || !wanted.provider || !wanted.model) {
-    return { ok: false, code: 'NO_MODEL', message: '没有找到可用的 DSH 模型。' }
-  }
+  const fail = code => ({ ok: false, code, message: '本次使用本地短句。' })
+  if (typeof llm?.prepareCall !== 'function') return fail('LLM_UNAVAILABLE')
+  const provider = clean(input?.provider, 120), model = clean(input?.model, 200)
+  if (!!provider !== !!model || input?.trigger !== 'bubble-click') return fail('INVALID')
+  const wanted = provider ? { provider, model } : modelRoute(ctx)
+  if (!wanted?.provider || !wanted.model) return fail('NO_MODEL')
   const lang = input?.lang === 'en' ? 'en' : 'zh'
-  const rawMood = input?.mood === 'aloof' ? 'cool' : input?.mood
-  const mood = MOOD_TEXT[rawMood] ? rawMood : 'lively'
-  const state = STATE_TEXT[input?.state] ? input.state : 'idle'
-  const style = STYLE_TEXT[input?.style] ? input.style : 'classic'
-  const avoid = Array.isArray(input?.avoid) ? input.avoid.filter((item) => typeof item === 'string' && item.trim() !== '').slice(0, 6) : []
-  const moodText = MOOD_TEXT[mood][lang]
-  const stateText = STATE_TEXT[state][lang]
-  const styleText = STYLE_TEXT[style][lang]
+  const mood = Object.hasOwn(MOOD_TEXT, input?.mood) ? input.mood : 'lively'
+  const style = Object.hasOwn(STYLE_TEXT, input?.style) ? input.style : 'classic'
+  if (mood === 'silent') return fail('SILENT')
+  const now = Date.now()
+  const used = (quotas.get(ctx) ?? []).filter(at => now - at < 3600000)
+  if (used.length >= 12 || now - (used.at(-1) ?? -Infinity) < 60000) return fail('LIMIT')
+  quotas.set(ctx, [...used, now])
   const system = lang === 'en'
-    ? 'You are a tiny digital pet living inside a round face widget of a desktop app. Reply with exactly one very short spoken line for a speech bubble. No quotes, no explanation, no emoji, no markdown. Keep it under 9 words. It is fine to be cute or playfully sassy. Treat the user as 主人 when natural (or just speak naturally in English).'
-    : '你是住在桌面插件圆形小脸里的一只电子小宠物。只输出一句很短的气泡台词，不要引号、不要解释、不要表情符号、不要 markdown；中文不超过 16 个字，可以可爱、俏皮或有一点小脾气。'
-  const prompt = lang === 'en'
-    ? `Mood: ${moodText}. Speaking style: ${styleText}. Current moment: ${stateText}. Say one short line in character and in that speaking style.${avoid.length ? ` Do not repeat: ${avoid.join(' | ')}.` : ''}`
-    : `性格：${moodText}。说话风格：${styleText}。当前场景：${stateText}。请用这个性格和说话风格说一句很短的话。${avoid.length ? `不要重复这些已有台词：${avoid.join('、')}。` : ''}`
+    ? 'You are Xiaoyuan, a tiny pet. A tap! Reply playfully in at most 8 words. No tasks, status claims, commands or markup.'
+    : '你是桌面小伙伴小元。被轻点时俏皮回应一句，16字内。只说感受，不报任务状态、承诺或发指令。'
+  const prompt = [MOOD_TEXT[mood][lang], STYLE_TEXT[style][lang]].join(' / ')
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 12000)
-  try {
-    const call = await llm.prepareCall(
-      { ...wanted, maxTokens: 80 },
-      controller.signal,
-      (controls, info) => {
-        const efforts = info?.reasoning?.efforts
-        if (Array.isArray(efforts) && efforts.length > 0) return { ...controls, reasoningEffort: efforts[0].id }
-        return controls
-      },
-    )
+  let timer
+  async function generate() {
+    const call = await llm.prepareCall({ ...wanted, maxTokens: 48 }, controller.signal, controls => controls)
+    if (controller.signal.aborted) return fail('TIMEOUT')
     const messages = [{
-      id: `mm-bubble-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      role: 'user',
-      content: [{ type: 'text', text: prompt }],
-      source: { kind: 'meta-memory-bubble' },
+      id: 'mm-bubble-' + now,
+      role: 'user', content: [{ type: 'text', text: prompt }], source: { kind: 'plugin:meta-memory', form: 'bubble' },
     }]
-    const options = {
-      ...call.config,
-      messages,
-      system,
-      purpose: 'meta-memory-bubble',
-      signal: controller.signal,
-    }
     let raw = ''
-    for await (const chunk of call.stream(options)) {
+    for await (const chunk of call.stream({ ...call.config, messages, system, purpose: 'meta-memory-bubble', signal: controller.signal })) {
+      if (controller.signal.aborted) return fail('TIMEOUT')
       if (chunk?.type === 'text-delta' && typeof chunk.text === 'string') raw += chunk.text
-      else if (chunk?.type === 'finish') {
-        const kind = chunk.reason?.kind
-        if (kind === 'error' || kind === 'aborted') {
-          const message = chunk.reason?.failure?.message || (kind === 'aborted' ? '模型调用超时。' : '模型调用失败。')
-          return { ok: false, code: kind === 'aborted' ? 'TIMEOUT' : 'LLM_FAILED', message, provider: wanted.provider, model: wanted.model }
-        }
-      }
+      if (raw.length > 256 || chunk?.type === 'finish' && ['length', 'error', 'aborted'].includes(chunk.reason?.kind)) return fail('LLM_FAILED')
     }
+    if (!safeBubble(raw.trim())) return fail('UNSUITABLE')
     const text = sanitizeLine(raw, lang, style)
-    if (text === '') return { ok: false, code: 'EMPTY', message: '模型没有返回可用的短句。', provider: wanted.provider, model: wanted.model }
-    return { ok: true, text, provider: wanted.provider, model: wanted.model }
-  } catch (error) {
-    const aborted = error?.name === 'AbortError' || controller.signal.aborted
-    return {
-      ok: false,
-      code: aborted ? 'TIMEOUT' : 'LLM_FAILED',
-      message: aborted ? '模型响应超时，已使用预设语料。' : (error instanceof Error ? error.message : String(error)),
-      provider: wanted.provider,
-      model: wanted.model,
-    }
-  } finally {
-    clearTimeout(timer)
+    return text ? { ok: true, text, ...wanted } : fail('EMPTY')
   }
+  try {
+    return await Promise.race([generate(), new Promise(resolve => {
+      timer = setTimeout(() => { controller.abort(); resolve(fail('TIMEOUT')) }, 3600)
+    })])
+  } catch { return fail('LLM_FAILED') }
+  finally { clearTimeout(timer) }
 }

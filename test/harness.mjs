@@ -13,6 +13,7 @@ export function fakeHost({ cwd = '', defaultDirectory = '', workspaces = [] } = 
 
   const services = {
     tools: {
+      restrict: () => { throw Error('requires agent scope') },
       register: (definition) => {
         if (tools.has(definition.name)) throw new Error(`duplicate tool ${definition.name}`)
         tools.set(definition.name, definition)
@@ -95,7 +96,18 @@ export function fakeHost({ cwd = '', defaultDirectory = '', workspaces = [] } = 
     return next()
   }
 
-  return { ctx, tools, guards, sections, routes, logs, services, settingsUpdates, listeners, preExecute }
+  function scopedAgent(session) {
+    const masks = new Set()
+    const scoped = { ...services.tools, restrict: ({ deny }) => {
+      const mask = new Set(deny)
+      masks.add(mask)
+      return () => masks.delete(mask)
+    } }
+    const agent = { session, ctx: { get: key => key === 'tools' ? scoped : services[key] } }
+    const visible = () => [...tools.keys()].filter(k => ![...masks].some(mask => mask.has(k)))
+    return { agent, visible, masks }
+  }
+  return { ctx, tools, scopedAgent, guards, sections, routes, logs, services, settingsUpdates, listeners, preExecute }
 }
 
 /** 调一个假路由；handler 自行 writeHead/res.end，这里收结果。默认模拟宿主已认证的 owner peer。 */

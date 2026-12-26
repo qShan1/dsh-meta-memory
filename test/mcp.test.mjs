@@ -70,10 +70,15 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
     assert.ok(read.result.content[0].text.includes('MCP 桥接'))
     assert.match(read.result.content[0].text, /\[revision [0-9a-f]+\]/, 'MCP 读取结果应附 revision 供 expectedRevision 使用')
 
-    const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', body: '- 使用 MCP 共享记忆' } })
+    const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', kind: 'decision', appliesTo: '生产', body: '- 使用 MCP 共享记忆' } })
     assert.equal(update.result.isError, undefined, JSON.stringify(update))
     assert.match(update.result.content[0].text, /\[revision [0-9a-f]+\]/, 'MCP 写入成功应返回新 revision')
     assert.ok(getSection(workspace, '约定')?.body.includes('使用 MCP 共享记忆'), '非接手条目应写入 .projectmemory 分片并可读回')
+    const lookup = (appliesTo) => request('tools/call', { name: 'meta_memory_search', arguments: { query: 'MCP', kind: 'decision', appliesTo } })
+    const found = (await lookup('生产')).result.content[0].text
+    assert.match(found, /来源 .projectmemory/)
+    assert.match(found, /\[revision [0-9a-f]+\]/)
+    assert.match((await lookup('测试')).result.content[0].text, /没有符合/)
     const append = await request('tools/call', { name: 'meta_memory_update', arguments: { title: '约定', mode: 'append', body: '- 追加一条约定' } })
     assert.equal(append.result.isError, undefined, JSON.stringify(append))
     assert.ok(getSection(workspace, '约定')?.body.includes('使用 MCP 共享记忆'))

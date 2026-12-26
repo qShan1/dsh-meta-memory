@@ -2,6 +2,7 @@
 
 import { existsSync } from 'node:fs'
 import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, isHandoffTitle } from '../engine/store.js'
+import { parseBoundaryMeta } from '../engine/boundaries.js'
 import { reviewMemory } from '../engine/review.js'
 import { listHistory, readHistorySnapshot, diffMemorySections, HISTORY_LIMIT, pruneHistory } from '../engine/history.js'
 import { hasProjectFiles, readProjectSettings } from '../engine/project-settings.js'
@@ -43,14 +44,18 @@ export function queryRoutes(ctx, config) {
           chars: memory.chars,
           totalLines: memory.totalLines,
           updatedAt: memory.updatedAt,
-          sections: memory.sections.map((section) => ({
-            title: section.title,
-            file: section.source,
-            lines: section.lines,
-            chars: section.chars,
-            updatedAt: section.updatedAt ?? 0,
-            preview: previewOf(section.body),
-          })),
+          sections: memory.sections.map((section) => {
+            const { kind, appliesTo } = parseBoundaryMeta(section.body)
+            return {
+              kind, appliesTo,
+              title: section.title,
+              file: section.source,
+              lines: section.lines,
+              chars: section.chars,
+              updatedAt: section.updatedAt ?? 0,
+              preview: previewOf(section.body),
+            }
+          }),
         },
         status: statusOf(config),
         habits: habitsInfo(config),

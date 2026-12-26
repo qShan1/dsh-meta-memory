@@ -27,17 +27,16 @@ const STYLE_ALIASES = Object.freeze({
 })
 
 const GUIDANCE = {
-  standard: '面向智能体的目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步',
-  dev: '面向智能体执行的目标、决策及原因、接口/命令、约定、坑、协作偏好与下一步',
-  chat: '人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件、未完成话题与下一步；偏好变化以最新明确说法为准',
-  design: '视觉与产品规则、风格与参考、设计决策及原因、组件/资产规范、限制条件、评审结论、待确认项与下一步',
+  dev: '接口/命令、技术决策及协作偏好',
+  chat: '人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）',
+  design: '视觉规则、设计决策及原因、组件/资产规范',
 }
 
 const STYLE_INSTRUCTIONS = {
-  minimal: '记忆写法偏好（仅影响记忆正文，不限制思考、回答或工具使用）：极简。只留结论、约束、下一步，可用短句或关键词；命令、路径、数字原样保留，不因压缩制造歧义。例：接口：POST /login；约束：token 7 天有效',
-  brief: '记忆写法偏好（仅影响记忆正文，不限制思考、回答或工具使用）：简。用短句写结论和关键原因，省略展开背景；命令、路径、数字原样保留。例：改用 SQLite：单文件部署更简单；旧 JSON 数据启动时自动迁移',
-  caveman: '记忆写法偏好（仅影响记忆正文，不限制思考、回答或工具使用）：穴居人式压缩。省客套、语气词、可省虚词和完整句法，允许短句碎片；保留事实、原因、命令、路径、数字、技术术语和否定词；不角色扮演，不编缩写，影响理解或安全时改清晰表达。例：数据库→SQLite。因单文件。不删旧 JSON',
-  detailed: '记忆写法偏好（仅影响记忆正文，不限制思考、回答或工具使用）：详细。保留背景、权衡和来龙去脉，方便后续理解；简单事实或偏好保持简短，不写流水账',
+  minimal: '极简。只留结论、约束、下一步。',
+  brief: '简。保留结论和关键原因。',
+  caveman: '穴居人式压缩。短句省客套，保留术语、数字和否定词。',
+  detailed: '详细。保留背景、权衡和原因。',
 }
 
 export function normalizeScene(value) {
@@ -69,12 +68,12 @@ export function memoryLanguageInstruction(value) {
   const language = normalizeMemoryLanguage(value)
   if (language === 'en') return '写入语言：记忆标题和正文使用 English，接手区标题用「Handoff」'
   if (language === 'zh') return '写入语言：记忆标题和正文使用中文，接手区标题用「接手」'
-  return '写入语言：跟随当前对话语言；已有记忆保持原语言'
+  return ''
 }
 
 export function captureModeInstruction(value) {
   return normalizeCaptureMode(value) === 'explicit'
-    ? '写入时机：默认不主动写入；仅当用户明确要求记录，或出现会明显影响后续协作的稳定结论、约束时，才更新记忆'
+    ? '默认不主动写入，仅在用户明确要求记录时保存。'
     : ''
 }
 
@@ -86,14 +85,14 @@ export function normalizeMemoryStyle(value) {
 /** 标准写法不追加额外指令以保持注入精简；其他写法只补充正文详略偏好。 */
 export function memoryStyleInstruction(value) {
   const style = normalizeMemoryStyle(value)
-  return STYLE_INSTRUCTIONS[style] ?? ''
+  return STYLE_INSTRUCTIONS[style] ? '记忆写法偏好（仅限正文）' + STYLE_INSTRUCTIONS[style] : ''
 }
 
 export function sceneGuidance(value, customGuidance = '') {
   const scene = normalizeScene(value)
   if (scene === 'custom') {
     const custom = cleanCustomGuidance(customGuidance)
-    return custom !== '' ? `按补充重点记录：${custom}` : `通常优先关注${GUIDANCE.standard}`
+    return custom ? '记忆写入偏好（参考）' + JSON.stringify(custom) : ''
   }
-  return `通常优先关注${GUIDANCE[scene]}`
+  return GUIDANCE[scene] ? '记忆写入偏好（参考）' + GUIDANCE[scene] : ''
 }

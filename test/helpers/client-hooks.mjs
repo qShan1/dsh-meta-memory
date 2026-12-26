@@ -5,9 +5,9 @@ export const STATE_SLOTS = {
   Panel: {
     locale: 0, tab: 1, overview: 2, loading: 3, refreshing: 4, error: 5,
     detail: 6, detailLoading: 7, toast: 8, copiedKey: 9, refreshNote: 10,
-    prefs: 11, catFilter: 12, dirQuery: 13, collapsed: 14,
-    settingsBusy: 15, projectSettingsBusy: 16, initializeBusy: 17,
-    globalUi: 18, scrollMode: 19, botFlash: 20,
+    prefs: 11, catFilter: 12, dirQuery: 13, fullText: 14, scopeFilter: 15, searchPage: 16, collapsed: 17,
+    settingsBusy: 18, projectSettingsBusy: 19, initializeBusy: 20,
+    globalUi: 21, scrollMode: 22, botFlash: 23,
   },
   HubPanel: {
     locale: 0, catalog: 1, loading: 2, refreshing: 3, error: 4, selected: 5,
@@ -16,7 +16,7 @@ export const STATE_SLOTS = {
   },
   SettingsView: { customDraft: 0, extraDraft: 1, tidyCopied: 2 },
   RulesCard: { previewOpen: 0, editing: 1, draft: 2, busy: 3, note: 4 },
-  UpdatesCard: { annState: 0, updating: 1, result: 2, annOpen: 3, commandCopied: 4, autoCheck: 5, annShowAll: 6 },
+  UpdatesCard: { annState: 0, updating: 1, result: 2, annOpen: 3, commandCopied: 4, autoCheck: 5, annVisibleCount: 6 },
   SelectMenu: { open: 0, activeIndex: 1 },
   HabitsManager: {
     open: 0, loading: 1, loaded: 2, body: 3, savedBody: 4, revision: 5,
@@ -32,7 +32,7 @@ export const STATE_SLOTS = {
   DecayBar: { open: 0 },
   ConflictPanel: { editing: 0, draft: 1, busy: 2, note: 3, error: 4 },
   InjectionPreviewCard: { open: 0, loading: 1, data: 2, error: 3, copied: 4 },
-  AnnouncementPopup: { locale: 0, popup: 1, activeRail: 2 },
+  AnnouncementPopup: { locale: 0, popup: 1, activeRail: 2, visibleCount: 3 },
 }
 
 function normalizeOverrides(overrides) {

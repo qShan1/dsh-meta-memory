@@ -104,7 +104,12 @@ export function recordHistory(root, memory, meta = {}) {
     const revision = String(memory.revision ?? '')
     const latestRow = latestSnapshotFile(root)
     const latest = latestRow === undefined ? undefined : cleanMeta(latestRow.snapshot)
-    if (revision !== '' && latest !== undefined && latest.revision === revision) return null
+    if (revision !== '' && latest !== undefined && latest.revision === revision) {
+      if (!meta.requireBackup) return null
+      if (JSON.stringify(cleanSections(latestRow.snapshot.sections)) === JSON.stringify(cleanSections(memory.sections))) {
+        return latestRow.snapshot
+      }
+    }
     const sections = cleanSections(memory.sections)
     const now = Date.now()
     // 同一毫秒内连续写入时也保持快照时间严格递增，避免倒序列举顺序随机

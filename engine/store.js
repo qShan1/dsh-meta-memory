@@ -26,7 +26,17 @@ function statOf(path) {
   }
 }
 
-async function saveUnderLock(root, title, mode, inputBody, expectedRevision = '') {
+function beforeChange(root, memory, reason, detail, strict = false, onBackup) {
+  if (memory.unreadable) return { ok: false, code: 'UNREADABLE', message: '记忆未能完整读取，已取消写入。' }
+  if (!memory.exists) return null
+  const requireBackup = strict || reason === 'restore'
+  const saved = recordHistory(root, memory, { reason, detail, requireBackup })
+  if (saved?.id && typeof onBackup === 'function') onBackup(saved.id)
+  if (requireBackup && !saved) return { ok: false, code: 'BACKUP_FAILED', message: '未能保存当前版本，已取消写入。' }
+  return null
+}
+
+async function saveUnderLock(root, title, mode, inputBody, expectedRevision = '', { restoring = false, beforeToolWrite, guard, requireBackup = false, onBackup } = {}) {
   cleanTempArtifacts(root)
   const rootPath = join(root, MEMORY_FILE)
   let memory = readMemory(root)
@@ -40,7 +50,28 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
       currentRevision: memory.revision,
     }
   }
-  if (memory.exists === true) recordHistory(root, memory, { reason: 'write', detail: title })
+  if (guard) {
+    const denied = guard(memory)
+    if (denied) return { ...denied, title, mode }
+  }
+  const previous = memory.sections.filter((item) => isHandoffTitle(title) ? isHandoffTitle(item.title) : item.title === title)
+  if (previous.length && typeof beforeToolWrite === 'function') {
+    const denied = beforeToolWrite(previous[0]?.title ?? title)
+    if (denied) return { ...denied, title, mode }
+  }
+  if (mode !== 'upsert' && !previous.length) {
+    return { ok: false, message: mode === 'append'
+      ? `没有找到「${title}」，不能追加；请用 mode: "upsert" 新建。`
+      : `没有找到「${title}」这一条。`, title, mode }
+  }
+  if (restoring && previous.length > 1) return { ok: false, code: 'AMBIGUOUS', message: '当前存在同名条目，请先消除重复。', title, mode }
+  if (mode === 'upsert' && !memory.unreadable && memory.layout !== 'legacy'
+    && previous.length === 1 && previous[0].body === inputBody && statOf(rootPath)?.isFile()) {
+    return { ok: true, message: '内容未变化。', title: previous[0].title, mode, lines: previous[0].lines,
+      created: false, removed: false, changed: false, revision: memory.revision }
+  }
+  const failure = beforeChange(root, memory, restoring ? 'restore' : 'write', title, requireBackup, onBackup)
+  if (failure) return { ...failure, title, mode }
   if (memory.layout === 'legacy') {
     const migrated = migrateUnderLock(root)
     if (!migrated.ok) return { ok: false, message: migrated.message, title, mode }
@@ -161,7 +192,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
  * @param {string} root
  * @param {{ title: string, body?: string, mode?: 'upsert'|'append'|'delete', expectedRevision?: string }} input
  */
-export async function saveMemory(root, input) {
+export async function saveMemory(root, input, options = {}) {
   const title = String(input?.title ?? '').trim()
   const expectedRevision = typeof input?.expectedRevision === 'string' ? input.expectedRevision.trim() : ''
   const rawMode = input?.mode
@@ -181,7 +212,7 @@ export async function saveMemory(root, input) {
   emitMemoryEvent({ type: 'write-start', workspace: root, title, mode })
   let outcome
   try {
-    outcome = await withLock(root, () => saveUnderLock(root, title, mode, body, expectedRevision))
+    outcome = await withLock(root, () => saveUnderLock(root, title, mode, body, expectedRevision, options))
   } catch (error) {
     if (error?.code === 'LOCK_TIMEOUT') outcome = { ok: false, message: error.message, title, mode }
     else outcome = { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}`, title, mode }
@@ -202,8 +233,8 @@ export async function saveMemory(root, input) {
 export async function replaceAllMemory(root, sections, options = {}) {
   if (!Array.isArray(sections) || sections.length === 0) return { ok: false, message: '没有可导入的条目。' }
   const clean = []
-    const seen = new Set()
-    let seenHandoff = false
+  const seen = new Set()
+  let seenHandoff = false
   for (const item of sections) {
     const title = String(item?.title ?? '').trim()
     const body = nl(item?.body).trim()
@@ -234,8 +265,10 @@ export async function replaceAllMemory(root, sections, options = {}) {
           message: `记忆已被其他操作修改（当前 revision ${current.revision}）；请刷新后再试。`,
         }
       }
+      if (current.unreadable) return { ok: false, code: 'UNREADABLE', message: '记忆未能完整读取，已取消替换。' }
       if (options?.skipHistory !== true && current.exists === true) {
-        recordHistory(root, current, { reason: options?.reason || 'import', detail: options?.detail || '' })
+        const failure = beforeChange(root, current, options?.reason || 'import', options?.detail || '')
+        if (failure) return failure
       }
       invalidateMemory(root)
       let oldRoot = ''
@@ -285,6 +318,20 @@ export async function replaceAllMemory(root, sections, options = {}) {
     if (error?.code === 'LOCK_TIMEOUT') return { ok: false, message: error.message }
     return { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}` }
   }
+}
+
+/** 只恢复快照中实际存在的条目。必须使用打开差异时的版本，避免覆盖后来写入。 */
+export async function restoreHistoryEntry(root, id, title, expectedRevision) {
+  if (typeof title !== 'string' || !title.trim() || typeof expectedRevision !== 'string' || !expectedRevision.trim()) {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: '单条恢复需要标题和查看差异时的版本。' }
+  }
+  const snapshot = readHistorySnapshot(root, id)
+  if (!snapshot) return { ok: false, code: 'HISTORY_NOT_FOUND', message: '历史快照不存在。' }
+  const matches = snapshot.sections.filter((entry) => entry.title === title)
+  if (matches.length !== 1) return { ok: false, code: 'INVALID_ARGUMENT', message: '快照中没有唯一对应的条目。' }
+  const result = await saveMemory(root, { title, body: matches[0].body, expectedRevision }, { restoring: true })
+  if (!result.ok) return result
+  return { ...result, restored: { id, title }, message: '已恢复所选条目，其他条目保持不变。' }
 }
 
 /** 回滚到指定历史快照：先保存当前版本，再全量替换；带 revision 防止覆盖并发写入。 */

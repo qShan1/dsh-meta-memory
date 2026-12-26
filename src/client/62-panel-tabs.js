@@ -386,7 +386,18 @@
         { id: 'all', name: t('cat.all'), count: sections.length },
         ...groups.map((group) => ({ id: group.id, name: t(group.key), count: group.sections.length })),
       ]
-      const filterBar = h('div', null,
+      const { fullText, setFullText, scope, setScopeFilter, scopes, searching, page } = c
+      const filterBar = h('div', { style: { position: 'relative', zIndex: 6 } },
+        h('div', { className: 'fm-search-mode' },
+          h('button', {
+            type: 'button', className: 'fm-chip' + (fullText ? ' on' : ''),
+            'aria-pressed': fullText, onClick: () => setFullText((value) => !value),
+          }, t('dir.full')),
+          scopes.length ? h(SelectMenu, {
+            id: 'dir-scope', value: scope, label: t('dir.scope'), onChange: setScopeFilter,
+            options: [['', t('dir.scope')], ...scopes.map((value) => [value, value])],
+          }) : null,
+        ),
         h('div', { className: 'fm-filter', style: { marginBottom: '8px' } },
           h(Icon, { name: 'search', size: 13 }),
           h('input', {
@@ -394,8 +405,8 @@
             type: 'text',
             className: 'fm-input',
             value: dirQuery ?? '',
-            placeholder: t('dir.filterPlaceholder'),
-            'aria-label': t('dir.filterPlaceholder'),
+            placeholder: t(fullText ? 'dir.fullHint' : 'dir.filterPlaceholder'),
+            'aria-label': t(fullText ? 'dir.fullHint' : 'dir.filterPlaceholder'),
             onChange: (event) => setDirQuery(String(event?.target?.value ?? '')),
             onKeyDown: (event) => {
               if (event?.key !== 'Escape') return
@@ -417,7 +428,10 @@
             }, h(Icon, { name: 'close', size: 12 }))
             : null,
         ),
-        h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
+        searching ? h('div', { className: 'fm-search-note', role: 'status' },
+          !page ? t('dir.wait') : (page.failed ? t('dir.failed') : t('dir.stats', {
+            count: page.result?.explanation?.matched ?? 0, excluded: page.result?.explanation?.excluded ?? 0,
+          }))) : h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
           ...chips.map((chip) => h('button', {
             key: chip.id,
             type: 'button',
@@ -429,7 +443,9 @@
         ),
       )
       let body
-      if (filteredGroups.length === 0) {
+      if (searching && (!page || page.failed)) {
+        body = null
+      } else if (filteredGroups.length === 0) {
         body = h('div', { className: 'fm-empty' },
           ...panelEmptyVisual('search', 'missing'),
           h('div', { className: 'fm-empty-title' }, t('dir.noMatch')),
@@ -437,7 +453,7 @@
           h('button', {
             type: 'button',
             className: 'fm-btn ghost',
-            onClick: () => { setCatFilter('all'); setDirQuery('') },
+            onClick: () => { setCatFilter('all'); setDirQuery(''); setScopeFilter('') },
           }, t('dir.clear')),
         )
       } else {
@@ -495,6 +511,8 @@
                       ),
                     ),
                     section.preview ? h('span', { className: 'fm-excerpt' }, highlightText(section.preview, dirQuery)) : null,
+                    searching || section.appliesTo ? h('span', { className: 'fm-search-source', title: section.reason || section.file },
+                      [section.appliesTo, searching ? 'BM25 · ' + section.score : ''].filter(Boolean).join('  /  '), searching ? h('span', { style: { display: 'block' } }, section.file) : null) : null,
                     )
                   }),
                 ),
@@ -520,7 +538,7 @@
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('tab.tree')),
           h('div', { className: 'fm-outline-head-side' },
-            sections.length > 1
+            !searching && sections.length > 1
               ? h('button', {
                 type: 'button',
                 className: 'fm-btn ghost fm-dir-toggle-all',
@@ -552,6 +570,8 @@
       if (detail === null) {
         return h('div', { className: 'fm-card' }, emptyState('list', t('tab.tree'), t('outline.hint')))
       }
+      const locked = (overview?.projectSettings?.protectedTitles ?? []).some(name => name === detail.title ||
+        (/^(接手|handoff)$/i.test(name) && /^(接手|handoff)$/i.test(detail.title)))
       return h('div', { className: 'fm-card fm-detail fm-anim', key: `detail-${detail.title}` },
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), h('span', { className: 'fm-detail-title' }, detail.title)),
@@ -578,5 +598,15 @@
           h('span', null, t('detail.chars', { count: detail.chars })),
         ),
         h('pre', { className: 'fm-pre' }, detail.content),
+        detail.revision ? h('div', { className: 'fm-set-row' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('protection.title')),
+            h('div', { className: 'fm-set-hint' }, t('protection.hint')),
+          ),
+          h('button', {
+            type: 'button', role: 'switch', className: 'fm-switch',
+            disabled: c.projectSettingsBusy, 'aria-label': t('protection.title'), 'aria-checked': String(locked),
+            onClick: () => c.saveProjectSettings({ entryProtection: { title: detail.title, revision: detail.revision, locked: !locked } }),
+          })) : null,
       )
     }

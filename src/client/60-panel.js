@@ -36,6 +36,10 @@
       const [prefs, updatePrefs, resetPrefs] = useUiPrefs(resolvedWorkspace)
       const [catFilter, setCatFilter] = useState('all')
       const [dirQuery, setDirQuery] = useState('')
+      const [fullText, setFullText] = useState(false)
+      const [scopeFilter, setScopeFilter] = useState('')
+      const [searchPage, setSearchPage] = useState(null)
+      useEffect(() => { setScopeFilter(''); setSearchPage(null) }, [resolvedWorkspace, sessionId])
       const [collapsed, setCollapsed] = useState({})
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [projectSettingsBusy, setProjectSettingsBusy] = useState(false)
@@ -425,19 +429,48 @@
       const sections = Array.isArray(tree.sections) ? tree.sections : []
       const groups = groupedSections(sections)
       const activeCat = CATEGORIES.some((category) => category.id === catFilter) ? catFilter : 'all'
-      const query = String(dirQuery ?? '').trim().toLowerCase()
-      const filteredGroups = groups
+      const searchText = String(dirQuery ?? '').trim()
+      const query = searchText.toLowerCase()
+      const scopes = [...new Set(sections.map((s) => s.appliesTo).filter(Boolean))].sort()
+      const scope = scopes.includes(scopeFilter) ? scopeFilter : ''
+      const searching = fullText && tab === 'tree' && query !== ''
+      const searchKey = JSON.stringify([sessionId, resolvedWorkspace, overview?.revision, searchText, scope])
+      useEffect(() => {
+        if (!searching) return
+        let active = true
+        const timer = setTimeout(async () => {
+          try {
+            const result = await request(`${API}/search${withParams()}`, 8000, {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ query: searchText, appliesTo: scope, top: 20 }),
+            })
+            if (active) setSearchPage({ key: searchKey, result })
+          } catch {
+            if (active) setSearchPage({ key: searchKey, failed: true })
+          }
+        }, 220)
+        return () => { active = false; clearTimeout(timer) }
+      }, [searching, searchKey, withParams])
+      const page = searching && searchPage?.key === searchKey ? searchPage : null
+      const byTitle = new Map(sections.map((row) => [row.title, row]))
+      const hits = (page?.result?.items ?? []).filter((hit) => byTitle.has(hit.title)).map((hit) => ({
+        ...byTitle.get(hit.title), preview: hit.excerpt, score: hit.score, reason: hit.reason,
+      }))
+      const filteredGroups = searching
+        ? (hits.length ? [{ id: 'ranked', icon: 'search', key: 'dir.ranked', sections: hits }] : [])
+        : groups
         .filter((group) => activeCat === 'all' || group.id === activeCat)
         .map((group) => ({
           ...group,
           sections: group.sections.filter((section) => {
+            if (scope && section.appliesTo !== scope) return false
             if (query === '') return true
             const haystack = `${section.title ?? ''} ${section.preview ?? ''}`.toLowerCase()
             return haystack.includes(query)
           }),
         }))
         .filter((group) => group.sections.length > 0)
-      const hasDirFilter = query !== '' || activeCat !== 'all'
+      const hasDirFilter = scope !== '' || query !== '' || activeCat !== 'all'
       const matchedCount = filteredGroups.reduce((total, group) => total + group.sections.length, 0)
       const collapsedMap = collapsed !== null && typeof collapsed === 'object' ? collapsed : {}
       const panelContext = {
@@ -445,6 +478,8 @@
         handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery,
         initializeBusy, initializeMemory, closeDetail,
         firstLoad, groups, sections, healthCodes, reviewIssues,
+        fullText, setFullText, scopes, scope, setScopeFilter, searching, page,
+        saveProjectSettings, projectSettingsBusy,
         activeCat, dirQuery, filteredGroups, detail, collapsedMap, setCollapsed, hasDirFilter, matchedCount,
       }
       const split = tab === 'tree'
@@ -501,6 +536,7 @@
             onHabitsChanged: () => { load(true, false) },
             onSaveSettings: saveSettings,
             onSaveProjectSettings: saveProjectSettings,
+            onLearning: () => selectTab('learning'),
             onInitialize: initializeMemory,
             onDeleteMemory: deleteProjectMemory,
             onBack: () => selectTab(lastTabRef.current === 'settings' ? 'overview' : lastTabRef.current),
@@ -516,6 +552,12 @@
             },
           }),
         )
+      } else if (tab === 'learning') {
+        content = h(LearningPanel, {
+          key: resolvedWorkspace || sessionId, t, uiLocale, buildParams: withParams, workspace: resolvedWorkspace,
+          revision: overview?.revision, settings: overview?.projectSettings ?? {}, onChange: refreshQuiet,
+          onSave: saveProjectSettings, saving: projectSettingsBusy, onSettings: () => selectTab('settings'), onHistory: () => selectTab('history'),
+        })
       } else if (tab === 'history') {
         content = h(HistoryPanel, {
           t,
@@ -657,7 +699,7 @@
           onClick: () => selectTab(id),
         },
         h(Icon, {
-          name: id === 'overview' ? 'home' : id === 'handoff' ? 'book' : id === 'tree' ? 'layers' : id === 'history' ? 'clock' : 'settings',
+          name: id === 'overview' ? 'home' : id === 'handoff' ? 'book' : id === 'tree' ? 'layers' : id === 'history' ? 'clock' : id === 'learning' ? 'spark' : 'settings',
           size: 13,
         }),
         h('span', null, t(`tab.${id}`)))),

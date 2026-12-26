@@ -1,7 +1,7 @@
 // dsh-meta-memory — DSH 宿主插件入口（Cordis）。
 //
-// 多文件项目记忆：注入一段极短的接手提示、七个模型工具（设置工具每次调用先向用户确认）、面板接口。
-// 没有数据目录、没有后台任务、没有磁盘索引缓存。
+// 多文件项目记忆，提供接手摘要、按会话筛选的工具及面板接口。
+// 学习功能默认停用，授权后仅在本地按项目保存候选与评估记录。
 
 export const name = 'dsh-meta-memory'
 
@@ -13,6 +13,8 @@ import { DEFAULTS, resolveConfig, resolveLiveConfig } from './engine/config.js'
 import { Config } from './engine/config-schema.js'
 import { makeLog } from './engine/host.js'
 import * as promptInject from './plugins/inject.js'
+import * as learning from './plugins/learning.js'
+import * as recall from './plugins/recall.js'
 import * as tools from './plugins/tools.js'
 import * as http from './plugins/http.js'
 
@@ -32,10 +34,10 @@ export function apply(ctx, rawConfig) {
     return () => {}
   }
 
-  const context = { ctx, config, log }
+  const context = { ctx, config, log, privacy: recall.turnPrivacy() }
   /** @type {Array<() => void>} */
   const disposers = []
-  for (const [label, plugin] of [['inject', promptInject], ['tools', tools], ['http', http]]) {
+  for (const [label, plugin] of [['inject', promptInject], ['recall', recall], ['learning', learning], ['tools', tools], ['http', http]]) {
     try {
       const result = plugin.apply(context)
       if (Array.isArray(result)) disposers.push(...result.filter((fn) => typeof fn === 'function'))

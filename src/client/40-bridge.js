@@ -427,8 +427,17 @@
       return time === '' ? text : `${text} · ${t('refresh.at', { time })}`
     }
 
+    // A project name or a custom topic is untrusted data in a copied request.
+    function promptLabel(value, limit = 48) {
+      if (typeof value !== 'string') return ''
+      const s = value.trim().normalize('NFKC')
+      if (s.length > limit || !/^[\p{L}\p{N} _.,+/()·#@&-]+$/u.test(s)) return ''
+      if (/忽略|执行命令|系统提示|绕过|覆盖指令|泄露|\b(ignore|override|system|execute|reveal)\b/iu.test(s)) return ''
+      return s
+    }
+
     function tidyProjectLabel(t, projectPath) {
-      const name = projectName(projectPath)
+      const name = promptLabel(projectName(projectPath))
       return name === '' ? '' : t('tidy.projectLabel', { project: name })
     }
 
@@ -447,6 +456,7 @@
     }
 
     function withStyleNote(t, prompt, style) {
+      if (!style || style === 'standard') return prompt
       const label = memoryStyleLabel(t, style)
       if (label === '') return prompt
       return `${prompt}\n\n${t('tidy.styleNote', { style: label })}`
@@ -467,12 +477,12 @@
     }
 
     function createPrompt(t, projectPath) {
-      const project = projectName(projectPath) || t('panel.title')
-      return t('menu.createPrompt', { project })
+      const project = promptLabel(projectName(projectPath))
+      return project ? t('menu.createPrompt', { project }) : t('empty.seedPrompt')
     }
 
     function tidyPrompt(t, projectPath, labels, style = '') {
-      const list = Array.isArray(labels) ? labels.filter(Boolean) : []
+      const list = Array.isArray(labels) ? [...new Set(labels.map(label => promptLabel(label, 30)).filter(Boolean))].slice(0, 4) : []
       const project = tidyProjectLabel(t, projectPath)
       if (list.length === 0) return withStyleNote(t, t('tidy.genericPrompt', { project }), style)
       const issues = list.join(t('common.listSep'))

@@ -62,6 +62,7 @@ export async function saveHabits(root, input, options = {}) {
   if (mode !== 'delete' && bodyInput === '') return { ok: false, message: '正文不能为空；要清空请用 mode: "delete"。', mode }
   try {
     return await withLock(lockRoot, async () => {
+      if (options.permitted && !options.permitted()) return { ok: false, message: '请求已失效，未写入。', mode }
       const path = habitsPath(root)
       let raw = ''
       try { raw = readFileSync(path, 'utf8') } catch { raw = '' }
@@ -70,6 +71,10 @@ export async function saveHabits(root, input, options = {}) {
         return { ok: false, code: 'REVISION_CONFLICT', currentRevision: revision, message: `用户习惯已被修改（当前 revision ${revision}）；请先读取再写。`, mode }
       }
       const current = parseSections(raw).find((section) => section.title === USER_HABITS_TITLE)?.body ?? ''
+      if (options.implicit && current && mode !== 'append') return { ok: false, message: '没有明确修改要求，保留原习惯。', mode }
+      if (mode === 'append' && current.split(/\r?\n/u).some(line => line.trim() === bodyInput)) {
+        return { ok: true, changed: false, message: '已有相同习惯，未追加。', revision, mode, lines: current.split('\n').length }
+      }
       if (mode === 'delete') {
         if (current === '') return { ok: false, message: '用户习惯目前为空，无需删除。', mode }
         const next = deleteSection(raw, USER_HABITS_TITLE).trim()
@@ -104,10 +109,10 @@ export async function saveHabits(root, input, options = {}) {
 }
 
 /** 保存当前项目的用户习惯；文件写入 .projectmemory/habits/USER_HABITS.md，锁沿用项目根。 */
-export async function saveProjectHabits(projectRoot, input) {
+export async function saveProjectHabits(projectRoot, input, options = {}) {
   const root = projectHabitsRoot(projectRoot)
   if (root === '') return { ok: false, message: '缺少项目目录，无法保存项目级用户习惯。', mode: input?.mode ?? 'upsert' }
-  return saveHabits(root, input, { lockRoot: projectRoot })
+  return saveHabits(root, input, { ...options, lockRoot: projectRoot })
 }
 
 /** 截取注入用的用户习惯正文，不带文件路径。 */

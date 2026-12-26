@@ -5,7 +5,9 @@
 
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { MEMORY_FILE, SHARD_DIR, handoffTitleForLanguage, readMemory, redactLocalPaths, saveMemory } from './store.js'
+import { MEMORY_FILE, SHARD_DIR, isHandoffTitle, handoffTitleForLanguage, readMemory, redactLocalPaths, saveMemory } from './store.js'
+import { transactLearning } from './learning-state.js'
+import { parseRecallAliases } from './recall-aliases.js'
 import { invalidateMemory } from './snapshot.js'
 import { atomicWrite, withLock } from './fsutil.js'
 import {
@@ -43,10 +45,20 @@ export function defaultProjectSettings() {
     autoEvolve: false,
     memoryLimitChars: 0,
     historyRetentionDays: 0,
+    autoRecall: false,
+    recallAliases: '',
+    protectedTitles: [],
     decayEnabled: true,
     tidyReminderDays: DEFAULT_TIDY_REMINDER_DAYS,
     exists: false,
   }
+}
+
+// A malformed existing file must not re-enable a disabled project.
+export function activeSettings(root) {
+  const settings = readProjectSettings(root)
+  if (!settings.enabled || !settings.exists && existsSync(projectSettingsPath(root))) return null
+  return settings
 }
 
 /** 读取项目设置；文件缺失或损坏时返回默认值并标记 exists:false。 */
@@ -57,6 +69,8 @@ export function readProjectSettings(root) {
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8'))
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return fallback
+    if (raw.protectedTitles !== undefined && (!Array.isArray(raw.protectedTitles)
+      || raw.protectedTitles.some((value) => typeof value !== 'string' || !value.trim()))) return fallback
     return {
       version: PROJECT_SETTINGS_VERSION,
       enabled: raw.enabled !== false,
@@ -72,6 +86,9 @@ export function readProjectSettings(root) {
         ? Math.max(0, Math.min(PROJECT_MEMORY_LIMIT_MAX, Math.round(raw.memoryLimitChars)))
         : 0,
       historyRetentionDays: HISTORY_RETENTION_OPTIONS.includes(raw.historyRetentionDays) ? raw.historyRetentionDays : 0,
+      autoRecall: raw.autoRecall === true,
+      recallAliases: parseRecallAliases(raw.recallAliases).error ? '' : (raw.recallAliases ?? ''),
+      protectedTitles: [...new Set((raw.protectedTitles ?? []).map((name) => name.trim()))],
       decayEnabled: raw.decayEnabled !== false,
       tidyReminderDays: TIDY_REMINDER_OPTIONS.includes(raw.tidyReminderDays) ? raw.tidyReminderDays : DEFAULT_TIDY_REMINDER_DAYS,
       exists: true,
@@ -133,6 +150,17 @@ export function parseProjectSettingsPatch(input) {
         return { error: `historyRetentionDays 只能是 ${HISTORY_RETENTION_OPTIONS.join(' / ')}（0 表示不按天清理）。` }
       }
       patch.historyRetentionDays = value
+    } else if (key === 'entryProtection') {
+      if (!value || typeof value.title !== 'string' || !value.title.trim() || typeof value.locked !== 'boolean'
+        || typeof value.revision !== 'string' || !value.revision.trim()) return { error: '保护条目需要标题、开关与当前版本。' }
+      patch.entryProtection = { title: value.title.trim(), locked: value.locked, revision: value.revision }
+    } else if (key === 'recallAliases') {
+      const parsed = parseRecallAliases(value)
+      if (parsed.error || typeof value !== 'string') return { error: parsed.error || '别名必须是字符串。' }
+      patch.recallAliases = value.trim()
+    } else if (key === 'autoRecall') {
+      if (typeof value !== 'boolean') return { error: 'autoRecall 必须是布尔值。' }
+      patch.autoRecall = value
     } else if (key === 'decayEnabled') {
       if (typeof value !== 'boolean') return { error: 'decayEnabled 必须是布尔值。' }
       patch.decayEnabled = value
@@ -159,6 +187,22 @@ export async function updateProjectSettings(root, input) {
   try {
     return await withLock(root, async () => {
       const current = readProjectSettings(root)
+      if (!current.exists && existsSync(projectSettingsPath(root))) {
+        return { ok: false, code: 'UNREADABLE', message: '项目设置不可读，已取消保存，请先检查 settings.json。' }
+      }
+      const protectedTitles = new Set(current.protectedTitles)
+      const protection = parsed.patch.entryProtection
+      if (protection) {
+        const memory = readMemory(root)
+        if (memory.revision !== protection.revision || !memory.sections.some(s => s.title === protection.title)) {
+          return { ok: false, code: 'REVISION_CONFLICT', message: '记忆已变化，请刷新后重试。' }
+        }
+        if (isHandoffTitle(protection.title)) {
+          for (const name of protectedTitles) if (isHandoffTitle(name)) protectedTitles.delete(name)
+        }
+        if (protection.locked) protectedTitles.add(protection.title)
+        else protectedTitles.delete(protection.title)
+      }
       const next = {
         version: PROJECT_SETTINGS_VERSION,
         enabled: parsed.patch.enabled !== undefined ? parsed.patch.enabled : current.enabled,
@@ -172,6 +216,9 @@ export async function updateProjectSettings(root, input) {
         autoEvolve: parsed.patch.autoEvolve !== undefined ? parsed.patch.autoEvolve : current.autoEvolve,
         memoryLimitChars: parsed.patch.memoryLimitChars !== undefined ? parsed.patch.memoryLimitChars : current.memoryLimitChars,
         historyRetentionDays: parsed.patch.historyRetentionDays !== undefined ? parsed.patch.historyRetentionDays : current.historyRetentionDays,
+        protectedTitles: [...protectedTitles],
+        recallAliases: parsed.patch.recallAliases ?? current.recallAliases,
+        autoRecall: parsed.patch.autoRecall ?? current.autoRecall,
         decayEnabled: parsed.patch.decayEnabled !== undefined ? parsed.patch.decayEnabled : current.decayEnabled,
         tidyReminderDays: parsed.patch.tidyReminderDays !== undefined ? parsed.patch.tidyReminderDays : current.tidyReminderDays,
       }
@@ -214,7 +261,7 @@ export async function deleteProjectMemory(root) {
   }
   const dir = root.trim()
   try {
-    return await withLock(dir, async () => {
+    return await transactLearning(dir, () => withLock(dir, async () => {
       let removed = 0
       const memoryPath = join(dir, MEMORY_FILE)
       const shardPath = join(dir, SHARD_DIR)
@@ -227,8 +274,8 @@ export async function deleteProjectMemory(root) {
         removed += 1
       }
       invalidateMemory(dir)
-      return { ok: true, removed, workspace: dir }
-    })
+      return { reset: true, value: { ok: true, removed, workspace: dir } }
+    }))
   } catch (error) {
     return {
       ok: false,

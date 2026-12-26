@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.0",
+      "date": "2026-12-26",
+      "version": "1.3.0",
+      "title": {
+        "zh": "元记忆 1.3.0 已发布",
+        "en": "Meta Memory 1.3.0 released"
+      },
+      "body": {
+        "zh": "按项目和当轮请求提供工具，普通任务减少写入提示。学习页的自动提取、后台蒸馏和长期评估默认关闭，可分别启用。支持自动处理、冲突核对、单条恢复、小元本地音效与窄屏优化。设置页恢复单页分区；公告栏与更新弹窗改为分批加载，减少大量公告同时渲染的卡顿。",
+        "en": "Tools now depend on the project and current request. Capture, background distillation and long-term checks are off by default. Try automatic handling, conflict checks, individual recovery, optional local sounds, and narrow-screen fixes. Settings return to a single-page layout, and announcements load in batches to reduce lag when many notes are available."
+      }
+    },
+    {
       "id": "1.2.27",
       "date": "2026-12-26",
       "version": "1.2.27",

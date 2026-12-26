@@ -206,7 +206,7 @@
       } catch { /* 存储不可用时忽略 */ }
     }
 
-    /** 弹窗按时间从旧到新展示全部公告：最新公告在最下方，打开时滚到底部，可向上滑动查看历史。 */
+    /** 弹窗按时间从新到旧展示：当前版本置顶，较早公告由用户点击后再渲染。 */
     function popupAnnouncements(items, current) {
       const list = Array.isArray(items) ? items.slice() : []
       const normalize = (value) => String(value ?? '').trim().replace(/^v/i, '')
@@ -215,7 +215,7 @@
         const [latest] = list.splice(currentIndex, 1)
         list.unshift(latest)
       }
-      return list.reverse()
+      return list
     }
 
     /** 请求主面板打开指定项目的设置页；先记下意图，再通知已挂载的总控台。 */

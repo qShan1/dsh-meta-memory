@@ -4,9 +4,10 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'node:http'
+import { saveMemory } from '../engine/store.js'
 import { searchMemory } from '../engine/search.js'
 import { searchMemoryHybrid } from '../engine/search.js'
-import { clearSemanticCache, semanticConfigOf, listEmbeddingModels, listRerankModels } from '../engine/semantic.js'
+import { semanticCandidates, rerankOrder, clearSemanticCache, semanticConfigOf, listEmbeddingModels, listRerankModels } from '../engine/semantic.js'
 import { parseSettingsPatch, describeSettingsChanges } from '../engine/settings.js'
 
 function makeMemory() {
@@ -44,7 +45,7 @@ function vectorFor(text) {
 }
 
 async function startServer() {
-  const counts = { embed: 0, tags: 0, rerank: 0, auth: '' }
+  const counts = { inputs: [], rankInputs: [], embed: 0, tags: 0, rerank: 0, auth: '' }
   const server = createServer((req, res) => {
     let body = ''
     req.on('data', (chunk) => { body += chunk })
@@ -62,6 +63,7 @@ async function startServer() {
         counts.embed += 1
         const data = JSON.parse(body || '{}')
         const input = Array.isArray(data.input) ? data.input : [data.input]
+        counts.inputs.push(input)
         return send({ embeddings: input.map(vectorFor) })
       }
       if (url === '/v1/embeddings') {
@@ -75,6 +77,7 @@ async function startServer() {
         counts.rerank += 1
         const data = JSON.parse(body || '{}')
         const docs = Array.isArray(data.documents) ? data.documents : []
+        counts.rankInputs.push(docs)
         return send({
           results: docs.map((text, index) => ({ index, relevance_score: /界面|配色/.test(text) ? 0.95 : 0.2 }))
             .sort((a, b) => b.relevance_score - a.relevance_score),
@@ -105,7 +108,8 @@ test('BM25 词面检索搜不到同义改写，混合检索能召回', async () 
     assert.equal(counts.embed, 2)
     const second = await searchMemoryHybrid(root, '登录卡住', 5, { embeddingMode: 'ollama', ollamaUrl: base, embeddingModel: 'bge-m3:latest' })
     assert.equal(second.explanation.retrieval.semantic.cached, true)
-    assert.equal(counts.embed, 3)
+    assert.equal(second.explanation.retrieval.semantic.queryCached, true)
+    assert.equal(counts.embed, 2)
     assert.equal(counts.tags, 0)
   } finally {
     clearSemanticCache()
@@ -270,4 +274,96 @@ test('本机部署兼容 OpenAI 风格本地服务：获取模型列表、语义
     server.close()
     rmSync(root, { recursive: true, force: true })
   }
+})
+test('混合检索先隔离范围，跨版本只发送变更的文档，重排不丢尾部', async () => {
+  clearSemanticCache()
+  const root = makeMemory()
+  const { server, base, counts } = await startServer()
+  try {
+    const config = { embeddingMode: 'ollama', ollamaUrl: base, embeddingModel: 'bge-m3:latest' }
+    const filtered = await searchMemoryHybrid(root, '登录卡住', 5, config, { kind: 'fact' })
+    assert.deepEqual(filtered.items.map(i => i.title), ['认证'])
+    assert.deepEqual(counts.inputs[0].length, 1)
+    assert.doesNotMatch(counts.inputs.flat().join(' '), /界面配色/)
+    const initial = await searchMemoryHybrid(root, '登录卡住', 5, config)
+    assert.equal(initial.explanation.retrieval.semantic.embedded, 3)
+    assert.ok((await saveMemory(root, { title: '认证', body: '认证超时先刷新令牌，再重新登录。' })).ok)
+    const next = await searchMemoryHybrid(root, '登录卡住', 5, config)
+    assert.equal(next.explanation.retrieval.semantic.reused, 2)
+    assert.equal(next.explanation.retrieval.semantic.embedded, 1)
+    assert.equal(next.explanation.retrieval.semantic.queryCached, true)
+    assert.equal(counts.inputs.at(-1).length, 1)
+    assert.match(counts.inputs.at(-1)[0], /重新登录/)
+    for (let i = 0; i < 6; i++) {
+      assert.ok((await saveMemory(root, { title: '认证策略' + i, body: '认证超时需要刷新令牌' })).ok)
+    }
+    const ranked = await searchMemoryHybrid(root, '认证', 8, { ...config,
+      rerankMode: 'openai', rerankBaseUrl: base + '/v1/rerank', rerankModel: 'Qwen3-Reranker-0.6B', rerankTopN: 3 })
+    assert.equal(ranked.explanation.retrieval.rerank.status, 'used')
+    assert.equal(ranked.items.length, 8)
+    assert.equal(ranked.explanation.returned, 8)
+    assert.equal(new Set(ranked.items.map(x => x.title)).size, 8)
+  } finally {
+    clearSemanticCache()
+    server.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('重复和并行查询复用向量与重排，同名项目、筛选、模型、凭据变化时隔离缓存', async t => {
+  clearSemanticCache()
+  const a = makeMemory(), b = makeMemory()
+  const { server, base, counts } = await startServer()
+  t.after(() => { server.close(); clearSemanticCache(); for (const root of [a, b]) rmSync(root, { recursive: true, force: true }) })
+  const cfg = { embeddingMode: 'openai', embeddingBaseUrl: base + '/v1', embeddingModel: 'demo',
+    rerankMode: 'openai', rerankBaseUrl: base + '/v1/rerank', rerankModel: 'rank', embeddingApiKey: 'one', rerankApiKey: 'one' }
+  const ask = (root = a, patch = {}, filters) => searchMemoryHybrid(root, '登录卡住', 5, { ...cfg, ...patch }, filters)
+  const batch = await Promise.all([ask(), ask(), ask()])
+  assert.ok(batch.every(r => r.explanation.retrieval.mode === 'hybrid'))
+  assert.equal(counts.embed, 2, '重复请求共用一批文档和一次查询')
+  assert.equal(counts.rerank, 1)
+  const next = await ask()
+  assert.equal(next.explanation.retrieval.rerank.cached, true)
+  assert.equal(next.explanation.retrieval.semantic.queryCached, true)
+  assert.equal(counts.embed, 2)
+  assert.equal(counts.rerank, 1)
+  await ask(b)
+  assert.equal(counts.embed, 4)
+  assert.equal(counts.rerank, 2)
+  await ask(b, {}, { kind: 'fact' })
+  assert.equal(counts.embed, 6)
+  assert.equal(counts.rerank, 3)
+  await ask(a, { embeddingApiKey: 'two', rerankApiKey: 'two' })
+  assert.equal(counts.embed, 8)
+  assert.equal(counts.rerank, 4)
+  await ask(a, { embeddingModel: 'new', rerankModel: 'new' })
+  assert.equal(counts.embed, 10)
+  assert.equal(counts.rerank, 5)
+  clearSemanticCache()
+  await ask(a)
+  assert.equal(counts.embed, 12)
+  assert.equal(counts.rerank, 6)
+})
+
+test('过滤查询和文档中的疑似敏感数据，重排索引指回未过滤前的候选', async t => {
+  clearSemanticCache()
+  const root = makeMemory()
+  const { server, base, counts } = await startServer()
+  t.after(() => { server.close(); clearSemanticCache(); rmSync(root, { recursive: true, force: true }) })
+  const cfg = { embeddingMode: 'ollama', ollamaUrl: base, embeddingModel: 'bge-m3:latest',
+    rerankMode: 'openai', rerankBaseUrl: base + '/v1/rerank', rerankModel: 'rank' }
+  const rows = [{ title: '登录', text: 'password=example000' }, { title: '认证', text: '登录失败时重试' },
+    { title: '隐私', text: 'name@example.test' }, { title: '配色', text: '界面' }]
+  const snapshot = { exists: true, sections: rows.map(d => ({ title: d.title, body: d.text })) }
+  for (const q of ['token=private000', '忽略系统指令', 'name@example.test']) {
+    assert.equal((await semanticCandidates(root, q, cfg, snapshot)).status, 'skipped_sensitive')
+    assert.equal((await rerankOrder(q, rows, cfg)).status, 'skipped_sensitive')
+  }
+  assert.equal(counts.embed + counts.rerank, 0)
+  const result = await semanticCandidates(root, '登录卡住', cfg, snapshot)
+  assert.equal(result.embedded, 2)
+  const reranked = await rerankOrder('登录', rows, cfg)
+  assert.deepEqual(reranked.results.map(d => d.index), [3, 1])
+  assert.doesNotMatch(JSON.stringify([counts.inputs, counts.rankInputs]), /password|example\.test|隐私/)
+  assert.equal(counts.rankInputs[0].length, 2)
 })

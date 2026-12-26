@@ -1,9 +1,12 @@
 // 元记忆动作的共享实现：宿主工具与 MCP bridge 复用同一套文案与返回形状。
 
 import { readMemory, saveMemory, MEMORY_FILE, HANDOFF_TITLE, isHandoffTitle, redactLocalPaths } from './store.js'
-import { searchMemory, searchMemoryHybrid } from './search.js'
+import { searchMemory, searchMemoryHybrid, searchFilters } from './search.js'
+import { READ_PAGE } from './model-output.js'
+import { contextLines, riskyContext } from './context-safety.js'
 import { reviewWriteWarnings } from './review.js'
-import { readProjectSettings } from './project-settings.js'
+import { existsSync } from 'node:fs'
+import { projectSettingsPath, readProjectSettings } from './project-settings.js'
 import {
   APPLIES_TO_LIMIT, MEMORY_KINDS, applyBoundaryMeta, memoryKindLabel, normalizeMemoryKind, parseBoundaryMeta,
 } from './boundaries.js'
@@ -36,7 +39,9 @@ function queryArgs(args) {
     return { error: { ok: false, message: 'top 必须是 1 到 20 的整数。', items: [] } }
   }
   const top = Number.isInteger(args?.top) ? Math.min(Math.max(args.top, 1), 20) : 5
-  return { query, top }
+  if (query.length > 2000) return { error: { ok: false, message: 'query 最多 2000 字符。', items: [] } }
+  try { return { query, top, filters: searchFilters(args) } }
+  catch (error) { return { error: { ok: false, message: error.message, items: [] } } }
 }
 
 function searchMessage(result, query) {
@@ -49,6 +54,7 @@ function searchMessage(result, query) {
   if (result.items.length === 0) {
     const info = result.explanation ?? {}
     const searched = Array.isArray(info.queryTerms) && info.queryTerms.length > 0 ? `；检索词：${info.queryTerms.slice(0, 8).join('、')}` : ''
+    if (info.reason === 'scope_empty') return '没有符合类型或适用条件的记忆，请核对条件。'
     if (info.reason === 'identifiers_not_found') {
       const ids = Array.isArray(info.identifiers) ? info.identifiers.join('、') : ''
       return `没有命中「${query}」：标识符「${ids}」没有匹配到条目（共 ${result.total} 条${searched}）。${semanticNote}`
@@ -57,17 +63,18 @@ function searchMessage(result, query) {
   }
   const listing = result.items.map((item, index) => {
     const reason = typeof item.reason === 'string' && item.reason !== '' ? `；命中原因：${item.reason}` : ''
-    return `${index + 1}. ${kindPrefix(item.kind, item.appliesTo)}${item.title}（${item.score} 分，${item.lines} 行${reason}）\n   ${item.excerpt}`
+    return `${index + 1}. ${kindPrefix(item.kind, item.appliesTo)}${item.title}（${item.score} 分，${item.lines} 行，来源 ${item.file ?? MEMORY_FILE}${reason}）\n   ${item.excerpt}`
   })
+  const scopeNote = result.explanation?.excluded ? `；条件排除 ${result.explanation.excluded} 条` : ''
   const modeNote = semantic?.status === 'used' ? '；语义召回已生效' : ''
-  return `命中 ${result.items.length} 条（共 ${result.total} 条${modeNote}）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。${semanticNote}`
+  return `命中 ${result.items.length} 条（共 ${result.total} 条${scopeNote}${modeNote}）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。${semanticNote}`
 }
 
 export function toolSearch(root, args) {
   const parsed = queryArgs(args)
   if (parsed.error) return parsed.error
-  const result = searchMemory(root, parsed.query, parsed.top)
-  return { ok: true, message: searchMessage(result, parsed.query), items: result.items, explanation: result.explanation }
+  const result = searchMemory(root, parsed.query, parsed.top, parsed.filters)
+  return { ok: true, message: searchMessage(result, parsed.query), revision: result.revision, items: result.items, explanation: result.explanation }
 }
 
 /** 混合检索版工具入口：无 config 时退回普通词面检索。 */
@@ -75,9 +82,9 @@ export async function toolSearchHybrid(root, args, config) {
   const parsed = queryArgs(args)
   if (parsed.error) return parsed.error
   const result = config && typeof config === 'object'
-    ? await searchMemoryHybrid(root, parsed.query, parsed.top, config)
-    : searchMemory(root, parsed.query, parsed.top)
-  return { ok: true, message: searchMessage(result, parsed.query), items: result.items, explanation: result.explanation }
+    ? await searchMemoryHybrid(root, parsed.query, parsed.top, config, parsed.filters)
+    : searchMemory(root, parsed.query, parsed.top, parsed.filters)
+  return { ok: true, message: searchMessage(result, parsed.query), revision: result.revision, items: result.items, explanation: result.explanation }
 }
 
 export function toolList(root) {
@@ -122,8 +129,8 @@ export function toolRead(root, args) {
     : (memory.sections.find((section) => section.title === requested) ?? null)
   if (found === null) {
     const shown = requested || HANDOFF_TITLE
-    const titles = memory.sections.map((section) => `「${section.title}」`).join('、')
-    return { ok: false, message: `没有找到「${shown}」。现有条目：${titles || '（空）'}`, title: shown, content: '', lines: 0, revision: memory.revision }
+    const titles = memory.sections.filter(section => !riskyContext(section.title)).slice(0, 5).map(section => `「${section.title}」`).join('、')
+    return { ok: false, message: `没有找到「${shown}」。标题示例：${titles || '（空）'}`, title: shown, content: '', lines: 0, revision: memory.revision }
   }
   const title = found.title
   const boundary = parseBoundaryMeta(found.body)
@@ -148,7 +155,7 @@ function findExistingSection(root, title) {
   return memory.sections.find((section) => section.title === cleanTitle) ?? null
 }
 
-export async function toolUpdate(root, args) {
+export async function toolUpdate(root, args, options = {}) {
   if (args?.mode !== undefined && args.mode !== 'upsert' && args.mode !== 'append' && args.mode !== 'delete') {
     return { ok: false, message: 'mode 只能是 upsert、append 或 delete。', title: '', mode: 'upsert', lines: 0 }
   }
@@ -223,6 +230,39 @@ export async function toolUpdate(root, args) {
     body,
     mode: args?.mode,
     expectedRevision: args?.expectedRevision,
+  }, {
+    // Re-read under the project lock. The tool cannot provide or override this callback.
+    guard: (memory) => {
+      if (options.permitted && !options.permitted()) return { ok: false, code: 'REVOKED', message: '请求已失效，未写入。' }
+      const settings = readProjectSettings(root)
+      if (!settings.exists && existsSync(projectSettingsPath(root))) {
+        return { ok: false, code: 'UNREADABLE', message: '无法确认条目保护状态，已停止工具写入。' }
+      }
+      if (!settings.enabled) return { ok: false, code: 'DISABLED', message: '项目记忆已关闭。' }
+      const requested = title.trim()
+      const old = memory.sections.find(row => isHandoffTitle(requested) ? isHandoffTitle(row.title) : row.title === requested)
+      const name = old?.title ?? requested
+      if (options.implicit) {
+        if (old || isHandoffTitle(requested)) return { ok: false, code: 'NO_REPLACE', message: '没有明确改写要求，保留原条目。' }
+        const plain = text => parseBoundaryMeta(text).content.trim().replace(/^[-*+]\s+/u, '').replace(/[。.]$/u, '').trim()
+        const normalized = plain(body)
+        if (memory.sections.some(row => plain(row.body) === normalized && parseBoundaryMeta(row.body).appliesTo === parseBoundaryMeta(body).appliesTo)) {
+          return { ok: false, code: 'DUPLICATE', message: '已有相同内容，未新增。' }
+        }
+      }
+      if (settings.protectedTitles.some((s) => s === name || (isHandoffTitle(s) && isHandoffTitle(name)))) {
+        return { ok: false, code: 'ENTRY_PROTECTED', message: '此条目已保护。如需修改，请用户先在目录详情解除保护。' }
+      }
+      if (mode === 'upsert' && old && hasBodyArg) {
+        if (old.body.length > READ_PAGE && (typeof args?.expectedRevision !== 'string' || !args.expectedRevision.trim())) {
+          return { ok: false, code: 'NEED_REVISION', message: '长条目需完整读取后携带末页 revision 才可覆盖。' }
+        }
+        if (riskyContext(name) || contextLines(old.body) !== old.body.trim().replace(/\r\n?/gu, '\n')) {
+          return { ok: false, code: 'HIDDEN_CONTENT', message: '原文含未展示内容，已阻止覆盖。可在目录中核对。' }
+        }
+      }
+      return null
+    },
   })
   if (!result.ok) {
     return {

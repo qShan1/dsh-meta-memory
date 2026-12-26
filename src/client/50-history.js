@@ -199,7 +199,7 @@
         }
       }, [busy, buildParams, clearing, list, t])
 
-      const restoreSnapshot = useCallback(async (id) => {
+      const restoreSnapshot = useCallback(async (id, title) => {
         if (busy || id === '') return
         setBusy(true)
         setDetailError('')
@@ -208,13 +208,13 @@
           await request(`${API}/history-restore${buildParams()}`, 15000, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ id, expectedRevision: revision }),
+            body: JSON.stringify({ id, title, expectedRevision: detail?.currentRevision ?? revision }),
           })
           setConfirmId('')
           detailSeq.current += 1
           setSelectedId('')
           setDetail(null)
-          setNote(t('history.restored'))
+          setNote(t(title ? 'history.oneDone' : 'history.restored'))
           setRefreshTick((value) => value + 1)
           onRestored()
         } catch (failure) {
@@ -222,7 +222,7 @@
         } finally {
           setBusy(false)
         }
-      }, [busy, buildParams, onRestored, revision, t])
+      }, [busy, buildParams, onRestored, revision, detail, t])
 
       const renderSummary = (diff) => {
         const summary = diff?.summary ?? {}
@@ -391,12 +391,21 @@
           changeEntries.length > 0
             ? h('div', { className: 'fm-hist-changes' },
               ...changeEntries.map((entry, index) => {
+                const confirmKey = JSON.stringify([selected, entry.title])
+                const confirmOne = confirmTarget === confirmKey
                 const rawLines = Array.isArray(entry.lines) ? entry.lines : []
                 const visibleLines = onlyChanges ? rawLines.filter((line) => line.type !== 'same') : rawLines
                 return h('div', { className: 'fm-hist-change', key: `${entry.title}-${index}` },
                   h('div', { className: 'fm-hist-change-head' },
                     h('span', { className: 'fm-hist-status', 'data-status': entry.status }, t(`history.status.${entry.status}`)),
                     h('span', { className: 'fm-hist-change-title' }, entry.title),
+                    entry.status !== 'added' && detail.currentRevision
+                      ? h('button', {
+                        type: 'button', className: confirmOne ? 'fm-btn danger' : 'fm-btn ghost', disabled: busy,
+                        onClick: () => confirmOne ? restoreSnapshot(selected, entry.title) : setConfirmId(confirmKey),
+                      }, t(confirmOne ? 'history.oneConfirm' : 'history.oneRestore'))
+                      : null,
+                    confirmOne ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => setConfirmId('') }, t('action.cancel')) : null,
                   ),
                   h('pre', { className: 'fm-hist-diff' },
                     ...visibleLines.map((line, lineIndex) => h('div', {

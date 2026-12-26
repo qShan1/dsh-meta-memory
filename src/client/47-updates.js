@@ -10,9 +10,24 @@
     const MARKET_UPDATE_TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'rolled-back'])
     const MARKET_UPDATE_POLL_MS = 650
     const ANNOUNCEMENT_PREVIEW_COUNT = 3
+    const ANNOUNCEMENT_POPUP_BATCH = 4
 
     function wait(ms) {
       return new Promise((resolve) => setTimeout(resolve, ms))
+    }
+
+    /** 仅比较数字主版本，用于识别本地源码版本高于 npm 最新发布版本的情况。 */
+    function versionAhead(current, latest) {
+      const parse = (value) => String(value ?? '').trim().replace(/^v/i, '').split('-')[0].split('.').map(Number)
+      const a = parse(current)
+      const b = parse(latest)
+      if (a.length === 0 || b.length === 0 || a.some((part) => !Number.isFinite(part)) || b.some((part) => !Number.isFinite(part))) return false
+      for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+        const left = a[index] ?? 0
+        const right = b[index] ?? 0
+        if (left !== right) return left > right
+      }
+      return false
     }
 
     /** 优先使用 DSH 插件市场提供的公共更新 API，让更新在当前宿主内完成，不再要求用户先完全退出 DSH。 */
@@ -202,7 +217,7 @@
         : { phase: 'idle', message: '', version: '' }
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
       const [annOpen, setAnnOpen] = useState(false)
-      const [annShowAll, setAnnShowAll] = useState(false)
+      const [annVisibleCount, setAnnVisibleCount] = useState(ANNOUNCEMENT_PREVIEW_COUNT)
       const [commandCopied, setCommandCopied] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
       const annExpanded = annOpen === true
@@ -371,7 +386,9 @@
       else if (updateResult !== null && updateResult.ok === true) {
         statusText = updateResult.hasUpdate
           ? t('settings.updateAvailable', { version: updateResult.latest || '', current: updateResult.current || current || '' })
-          : t('settings.updateLatest', { version: updateResult.latest || current || '' })
+          : (versionAhead(updateResult.current || current, updateResult.latest)
+            ? t('settings.updateAhead', { current: updateResult.current || current || '', latest: updateResult.latest || '' })
+            : t('settings.updateLatest', { version: updateResult.latest || current || '' }))
       } else if (updateResult !== null && updateResult.ok === false) {
         const code = updateResult.code
         statusText = code === 'UPDATE_TIMEOUT' || code === 'TIMEOUT'
@@ -422,8 +439,9 @@
       else if (annFailed) announceContent = h('div', { className: 'fm-announce-empty bad' }, t('settings.announcementsFailed'))
       else if (items.length === 0) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsEmpty'))
       else {
-        const visibleItems = annShowAll ? items : items.slice(0, ANNOUNCEMENT_PREVIEW_COUNT)
+        const visibleItems = items.slice(0, Math.max(ANNOUNCEMENT_PREVIEW_COUNT, annVisibleCount))
         const remainingItems = Math.max(0, items.length - visibleItems.length)
+        const showingAll = remainingItems === 0
         announceContent = [
           ...visibleItems.map((item, index) => {
           const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
@@ -450,11 +468,13 @@
             ? h('button', {
               type: 'button',
               className: 'fm-announce-more',
-              'aria-expanded': annShowAll ? 'true' : 'false',
-              onClick: () => setAnnShowAll((value) => !value),
+              'aria-expanded': showingAll ? 'true' : 'false',
+              onClick: () => setAnnVisibleCount((count) => showingAll
+                ? ANNOUNCEMENT_PREVIEW_COUNT
+                : Math.min(items.length, Math.max(ANNOUNCEMENT_PREVIEW_COUNT, count) + ANNOUNCEMENT_PREVIEW_COUNT)),
             },
-            h(Icon, { name: annShowAll ? 'up' : 'down', size: 12 }),
-            h('span', null, annShowAll
+            h(Icon, { name: showingAll ? 'up' : 'down', size: 12 }),
+            h('span', null, showingAll
               ? t('settings.announcementsLess')
               : t('settings.announcementsMore', { count: remainingItems })),
             )
@@ -479,7 +499,7 @@
               onClick: () => {
                 const next = !annExpanded
                 setAnnOpen(next)
-                if (!next) setAnnShowAll(false)
+                setAnnVisibleCount(ANNOUNCEMENT_PREVIEW_COUNT)
               },
             },
               h('span', { className: 'fm-announce-toggle-text' }, t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow')),
@@ -622,6 +642,7 @@
       const [tr, uiLocale] = usePluginT(props?.t)
       const [popup, setPopup] = useState(null)
       const [activeRail, setActiveRail] = useState(-1)
+      const [visibleCount, setVisibleCount] = useState(ANNOUNCEMENT_POPUP_BATCH)
       const dialogRef = useRef(null)
       const bodyRef = useRef(null)
       useEffect(() => {
@@ -640,6 +661,7 @@
             settled = true
             if (readAnnouncementSeen() === current) return
             markAnnouncementSeen(current)
+            setVisibleCount(ANNOUNCEMENT_POPUP_BATCH)
             setPopup({ current, items })
           } catch {
             settled = true
@@ -667,7 +689,7 @@
         const body = bodyRef.current
         let onScroll = null
         if (body) {
-          body.scrollTop = body.scrollHeight
+          body.scrollTop = 0
           if (typeof body.addEventListener === 'function') {
             onScroll = () => {
               const nodes = typeof body.querySelectorAll === 'function' ? body.querySelectorAll('.fm-announce-item') : null
@@ -701,6 +723,8 @@
       const english = uiLocale === 'en' || (uiLocale !== 'zh' && tr('meta.title') === 'Meta Memory')
       const current = typeof popup.current === 'string' && popup.current !== '' ? popup.current : PLUGIN_VERSION
       const items = popupAnnouncements(popup.items, current)
+      const visibleItems = items.slice(0, Math.max(ANNOUNCEMENT_POPUP_BATCH, visibleCount))
+      const remainingItems = Math.max(0, items.length - visibleItems.length)
       const currentNorm = current.replace(/^v/i, '')
       const jumpToAnnouncement = (index) => {
         setActiveRail(index)
@@ -714,7 +738,7 @@
         } catch { /* 无法读取媒体查询时使用默认平滑滚动 */ }
         target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
       }
-      const timelineItems = items.map((item, index) => {
+      const timelineItems = visibleItems.map((item, index) => {
         const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
         return {
           index,
@@ -725,7 +749,7 @@
       const currentIndex = timelineItems.findIndex((entry) => entry.isCurrent)
       const highlightedIndex = activeRail >= 0 && activeRail < timelineItems.length
         ? activeRail
-        : (currentIndex >= 0 ? currentIndex : Math.max(0, timelineItems.length - 1))
+        : (currentIndex >= 0 ? currentIndex : 0)
       return h('dialog', {
         ref: dialogRef,
         className: 'fm-announce-root',
@@ -760,29 +784,40 @@
             h('div', { className: 'fm-announce-modal-body', ref: bodyRef, tabIndex: 0, role: 'region', 'aria-label': tr('announce.popupTitle', { version: current }) },
               items.length === 0
                 ? h('div', { className: 'fm-announce-empty' }, tr('announce.popupEmpty', { version: current }))
-                : items.map((item, index) => {
-                  const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
-                  const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
-                  const isCurrent = itemVersion !== '' && itemVersion === currentNorm
-                  const title = pickAnnouncementText(item?.title, english)
-                  const body = pickAnnouncementText(item?.body, english)
-                  const meta = [
-                    typeof item?.version === 'string' && item.version !== '' ? `v${item.version.replace(/^v/i, '')}` : '',
-                    typeof item?.date === 'string' ? item.date : '',
-                  ].filter(Boolean).join(' · ')
-                  return h('article', { className: 'fm-announce-item', key, 'data-current': isCurrent ? 'true' : 'false', style: { '--fm-i': Math.min(index, 8) } },
-                    h('div', { className: 'fm-announce-top' },
-                      h('div', { className: 'fm-announce-title-wrap' },
-                        h('div', { className: 'fm-announce-title' }, title),
-                        isCurrent ? h('span', { className: 'fm-announce-latest' }, tr('announce.latestTag')) : null,
+                : [
+                  ...visibleItems.map((item, index) => {
+                    const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
+                    const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
+                    const isCurrent = itemVersion !== '' && itemVersion === currentNorm
+                    const title = pickAnnouncementText(item?.title, english)
+                    const body = pickAnnouncementText(item?.body, english)
+                    const meta = [
+                      typeof item?.version === 'string' && item.version !== '' ? `v${item.version.replace(/^v/i, '')}` : '',
+                      typeof item?.date === 'string' ? item.date : '',
+                    ].filter(Boolean).join(' · ')
+                    return h('article', { className: 'fm-announce-item', key, 'data-current': isCurrent ? 'true' : 'false', style: { '--fm-i': Math.min(index, 8) } },
+                      h('div', { className: 'fm-announce-top' },
+                        h('div', { className: 'fm-announce-title-wrap' },
+                          h('div', { className: 'fm-announce-title' }, title),
+                          isCurrent ? h('span', { className: 'fm-announce-latest' }, tr('announce.latestTag')) : null,
+                        ),
+                        meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
                       ),
-                      meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
-                    ),
-                    body !== '' ? h(AnnouncementBody, { text: body }) : null,
-                  )
-                }),
+                      body !== '' ? h(AnnouncementBody, { text: body }) : null,
+                    )
+                  }),
+                  remainingItems > 0
+                    ? h('button', {
+                      type: 'button',
+                      className: 'fm-announce-more fm-announce-popup-more',
+                      onClick: () => setVisibleCount((count) => Math.min(items.length, Math.max(ANNOUNCEMENT_POPUP_BATCH, count) + ANNOUNCEMENT_POPUP_BATCH)),
+                    },
+                      h(Icon, { name: 'down', size: 12 }),
+                      h('span', null, tr('settings.announcementsMore', { count: remainingItems })))
+                    : null,
+                ],
             ),
-            items.length > 1
+            timelineItems.length > 1
               ? h('nav', { className: 'fm-announce-rail', 'aria-label': tr('announce.timeline') },
                 ...timelineItems.map((entry) => h('button', {
                   key: `rail-${entry.index}`,

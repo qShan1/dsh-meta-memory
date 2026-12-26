@@ -22,7 +22,7 @@
         source.onmessage = (event) => {
           let payload = null
           try { payload = JSON.parse(String(event?.data ?? '')) } catch { return }
-          if (payload === null || typeof payload !== 'object' || payload.type !== 'write-end' || payload.ok !== true) return
+          if (payload === null || typeof payload !== 'object' || !(payload.type === 'write-end' && payload.ok === true || payload.type === 'learning-end' && payload.changed === true)) return
           if (workspace !== '' && payload.workspace && normalizedWorkspacePath(String(payload.workspace)) !== normalizedWorkspacePath(workspace)) return
           setPulse((value) => (Number.isFinite(value) ? value : 0) + 1)
           if (timerRef.current !== null) clearTimeout(timerRef.current)

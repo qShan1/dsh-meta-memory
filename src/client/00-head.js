@@ -1,9 +1,9 @@
 /**
- * 元记忆（dsh-meta-memory）— 浏览器侧只读面板。
+ * 元记忆（dsh-meta-memory）— 浏览器侧管理面板。
  *
  * 加载契约：window.__ModuleLoader__.load({ id, factory })；exports = { name, inject, apply }。
  * 展示：项目总控 + 单项目概览 / 接手区 / 分类目录 / 设置；状态用静态符号与文字表示，不用红绿状态色。
- * 定位：记忆写入、检索、整理由智能体通过工具完成；面板负责查看、分类浏览、复制提示词与界面偏好。
+ * 定位：智能体通过工具读写记忆；面板负责查看、分类浏览、复制提示词与界面偏好。
  * 数据来自 /dsh-meta-memory/api/*，不轮询、不驻留后台任务。
  *
  * 座位：
@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.27'
+    const PLUGIN_VERSION = '1.3.0'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -59,7 +59,7 @@ window.__ModuleLoader__.load({
       try { window.dispatchEvent(new CustomEvent(UI_LOCALE_EVENT, { detail: next })) } catch { /* 忽略 */ }
       return next
     }
-    const TAB_IDS = ['overview', 'handoff', 'tree', 'history', 'settings']
+    const TAB_IDS = ['overview', 'handoff', 'tree', 'history', 'learning', 'settings']
     const STATES = {
       missing: 'state.missing',
       empty: 'state.empty',

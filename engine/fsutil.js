@@ -9,11 +9,11 @@ import { sha1 } from './format.js'
 
 export const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
-export function atomicWrite(path, text) {
+export function atomicWrite(path, text, mode = 0o666) {
   mkdirSync(dirname(path), { recursive: true })
   const temp = `${path}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`
   try {
-    writeFileSync(temp, text, 'utf8')
+    writeFileSync(temp, text, { encoding: 'utf8', mode, flag: 'wx' })
     for (let attempt = 0; ; attempt += 1) {
       try {
         renameSync(temp, path)
@@ -80,6 +80,11 @@ export async function withLock(root, fn) {
       acquired = true
       break
     } catch (error) {
+      // Windows can report access denied while another process closes a deleted lock.
+      if (process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(error?.code) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        continue
+      }
       if (error?.code !== 'EEXIST') throw error
       try {
         const pid = lockPid(readFileSync(lock, 'utf8'))

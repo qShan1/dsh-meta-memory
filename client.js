@@ -1,9 +1,9 @@
 /**
- * 元记忆（dsh-meta-memory）— 浏览器侧只读面板。
+ * 元记忆（dsh-meta-memory）— 浏览器侧管理面板。
  *
  * 加载契约：window.__ModuleLoader__.load({ id, factory })；exports = { name, inject, apply }。
  * 展示：项目总控 + 单项目概览 / 接手区 / 分类目录 / 设置；状态用静态符号与文字表示，不用红绿状态色。
- * 定位：记忆写入、检索、整理由智能体通过工具完成；面板负责查看、分类浏览、复制提示词与界面偏好。
+ * 定位：智能体通过工具读写记忆；面板负责查看、分类浏览、复制提示词与界面偏好。
  * 数据来自 /dsh-meta-memory/api/*，不轮询、不驻留后台任务。
  *
  * 座位：
@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.2.27'
+    const PLUGIN_VERSION = '1.3.0'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -59,7 +59,7 @@ window.__ModuleLoader__.load({
       try { window.dispatchEvent(new CustomEvent(UI_LOCALE_EVENT, { detail: next })) } catch { /* 忽略 */ }
       return next
     }
-    const TAB_IDS = ['overview', 'handoff', 'tree', 'history', 'settings']
+    const TAB_IDS = ['overview', 'handoff', 'tree', 'history', 'learning', 'settings']
     const STATES = {
       missing: 'state.missing',
       empty: 'state.empty',
@@ -223,9 +223,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     const BOT_FACE_BUBBLE_COPY = {
       zh: {
         state: {
-          writing: ['记下来啦…', '让我理一理…', '马上写好！', '正在斟酌措辞…', '别催，在写了～'],
-          saving: ['已记录！', '收好啦～', '记下了！', '稳稳存进去。', '写好啦！'],
-          success: ['已记录！', '搞定！', '又存好一条～', '完美收工！', '这条稳了！'],
+          writing: ['正在写入…', '让我理一理…', '正在处理这条记忆…'],
+          saving: ['正在保存…', '等一下结果。', '还在保存中。'],
+          success: ['保存成功。', '更新好了。', '写入完成。'],
           failed: ['呜…没记成。', '哎呀，写失败了。', '没存上，再来一次？', '手滑了…'],
           error: ['哎呀，出错了…', '脑子卡了一下。', '等等，哪里不对…', '出了点小状况。'],
           loading: ['开机中…', '等我一下下～', '正在加载记忆…', '马上就来。'],
@@ -240,24 +240,24 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           open: ['我在！', '来啦来啦～', '叫我干嘛？', '随时待命！'],
         },
         mood: {
-          warm: ['我爱你，主人！', '今天也最最喜欢你！', '你回来啦，我等你好久了！', '有我在，什么都不怕！', '抱抱！充电完成！', '主人今天也辛苦啦！', '你一叫我我就到！', '想你了，真的想了！', '你笑一下我就开心一整天！', '别怕，我永远站你这边！', '今天也要黏着你！', '给你一个大大的拥抱！', '有你在，连发呆都是甜的！', '主人，看我看我！', '我把最好的心情都给你！'],
-          gentle: ['早上好呀～', '慢慢来，我陪着你。', '别太累啦，记得喝水。', '我一直都在哦。', '今天也辛苦了～', '不用急，先把心放稳。', '累了就靠一会儿吧。', '轻声说一句：加油。', '我会把重要的事记好的。', '没关系的，慢慢理。', '天冷了，记得添衣。', '你做得已经很好了。', '想休息就休息一下吧。', '我在这里，不吵你。', '愿你今天顺顺利利～'],
-          lively: ['早上好！', '我又出现了！', '今天也一起加油吧！', '嘿嘿，被发现了！', '戳我干嘛呀～', '出发出发！', '有什么好玩的吗？', '我来我来，交给我！', '哇，今天也很精神！', '转个圈圈！', '让我看看你在忙啥！', '记好啦，放心冲！', '灵感来啦！', '我又变聪明了一点！', '要不要一起摸个鱼？', '今天也要闪闪发光！'],
-          cool: ['嗯。', '在。', '知道了。', '有事说事。', '还行。', '稳住了。', '先别急，慢慢说。', '步骤我记好了。', '给我一点时间。', '这事能成。', '别慌，有备份。', '先看证据。', '我在听。', '没问题。', '好，继续。', '交给我。'],
-          tsundere: ['哼，才不是特意等你呢。', '别误会，我只是刚好在。', '才没有想你呢！', '…你回来了啊。', '我只是顺手帮你记一下。', '别、别太依赖我哦。', '谁叫你半天不理我！', '才不是因为担心你。', '看在你求我的份上。', '哼，勉强夸你一句。', '我才没有偷偷看你。', '下次早点回来。', '…知道了啦。', '别得意，只是刚好记得。', '我才不承认呢。', '笨蛋。'],
-          shy: ['那个…我在。', '诶，你叫我？', '我、我会努力的…', '别一直看着我啦…', '小声说：谢谢你。', '我有点不好意思…', '嗯…记好了。', '能帮上忙就好…', '我、我没关系的。', '今天也请多关照…', '（悄悄挥手）', '刚才那句…当我没说。', '我不太会说话…', '但你叫我我都会应。', '脸有点热…', '这、这个我记得！'],
-          sassy: ['就这？', '你确定要这么记？', '行吧，听你的。', '哦，终于想起我了？', '这锅我不背。', '想法不错，下次别想了。', '记下了，别又忘。', '你可真会给我找事。', '嗯，很有你的风格。', '嘴硬归嘴硬，我记着呢。', '需要我夸你吗？先等等。', '下次动脑子之前叫我。', '行行行，你最对。', '这题我会，你别慌。', '我说话直，但记忆准。', '别谢我，我会骄傲的。'],
-          chuuni: ['封印解除——我在。', '哼，凡人，唤我何事？', '记忆的深渊已经翻开。', '吾之双眼，看穿一切。', '这股力量…压不住了！', '就让你见识真正的记录吧。', '黑暗中的低语，我已听见。', '契约成立，记忆归位！', '今天的我，比昨天更强。', '别怕，吾与你同在。', '命运的齿轮开始转动了。', '区区遗忘，休想得逞。', '我的右眼…有点困。', '世界，由我来记住！', '沉睡千年的记忆，苏醒了！', '此乃吾之完全体！'],
-          zen: ['来了。', '不急，慢慢来。', '随缘记下。', '嗯，都行。', '放轻松。', '该记住的不会忘。', '喝茶吗？', '顺其自然。', '已经这样了，也挺好。', '别卷了，歇会儿。', '我记得，但不执着。', '空空的，也挺好。', '心里有数。', '今天也平安无事。', '一切都会过去的。'],
-          silent: ['嗯。', '……', '好。', '记。', '在。', '哦。', '知道了。', '（点头）'],
+          warm: ['在呀，留了个位置给你。', '你一来我就精神了。', '嗨，等到你啦。', '今天是什么颜色的心情？', '给你一个圆圆的抱抱。', '我在旁边陪你。', '这里藏着一颗小太阳。', '好久没伸懒腰了。', '想歇一会儿吗？', '笑一个，我先来。', '等等，我靠近一点。', '见到你就很开心。'],
+          gentle: ['慢慢来，我在。', '给眼睛放个小假吧。', '要不要喝口水？', '把肩膀放松一下。', '一点点来就好。', '我在这里安安静静的。', '歇会儿也挺好。', '今天过得还好吗？', '深呼吸一小下。', '给你一阵小小的风。', '我把声音放轻些。', '这会儿适合发会儿呆。'],
+          lively: ['猜猜我在想什么？', '嘿，我露头啦！', '小元，弹一下！', '今天也圆滚滚的。', '三、二、一，眨眼！', '我会用眼睛画圈。', '给自己点个赞吧。', '我能在这里蹦一下吗？', '你也来眨眨眼？', '刚才那朵云像我。', '小元今天很有弹性。', '转一圈，再站好！'],
+          cool: ['嗯，在。', '陪你一会儿。', '节奏不错。', '安静挺好。', '我在这边。', '不赶时间。', '咖啡还是茶？', '有事就戳。', '想点什么好呢。', '偶尔发个呆。', '今天也很酷。', '看见这个眼神了吗？'],
+          tsundere: ['才没在等你。', '我只是刚好路过。', '想戳就戳吧。', '哼，被发现了。', '我可没偷笑。', '别误会，只是想伸懒腰。', '这边风景还行。', '我坐这儿，你随意。', '才没有脸红。', '就陪你一小会儿。', '这个角落归我啦。', '你看我干嘛呀。'],
+          shy: ['嗯…你好。', '我可以坐这里吗？', '呀，你看过来了。', '嗨，小声一点。', '这儿很暖和。', '我…我在呢。', '有一点点困。', '就让我躲在角落里吧。', '被你发现啦。', '有点不好意思。', '你好呀，小声说。', '悄悄挥个手。'],
+          sassy: ['别看我，我也想摸鱼。', '这张圆脸可没棱角。', '今天也在和椅子较劲？', '眨眨眼，不收工时。', '我有意见，先打个哈欠。', '又看我？眼光不错。', '让我猜，想喝咖啡？', '我圆得很有道理。', '我说个冷笑话？', '戳我会反弹哦。', '先歇两秒，天塌不了。', '我很忙，忙着可爱。'],
+          chuuni: ['封印解除，小元登场！', '风在召唤我的呆毛。', '吾之右眼…有点困。', '圆月之力，借我一用！', '小元号，准备起飞。', '是命运让我们相遇！', '疾风，绕着我转吧。', '见识一下圆的奥义！', '我在等一颗流星。', '下一个冒险在哪里？', '吾乃角落的守护者。', '星光，落到我掌心吧！'],
+          zen: ['慢慢来。', '发会儿呆吧。', '先喝茶。', '坐在这里听风。', '一呼，一吸。', '今天的云会去哪里？', '不着急。', '又是平常的一天。', '窗边有风吗？', '留一点空白。', '心里种棵小树。', '放松一下肩膀。'],
+          silent: ['嗯。', '在。'],
         },
         poke: ['戳我干嘛呀～', '嘿嘿，被发现了！', '再戳要头晕啦！', '晕了晕了…', '我在呢！', '别戳啦，痒！', '再戳就收费了哦。', '哼，不理你了…才怪。', '你手好闲哦。', '好啦好啦，我醒着！'],
       },
       en: {
         state: {
           writing: ['Writing it down…', 'Let me sort this out…', 'Almost there!', 'Finding the right words…', 'No rush, I am on it~'],
-          saving: ['Noted!', 'Saved it safely~', 'Got it!', 'Tucked away safely.', 'All written!'],
-          success: ['Noted!', 'Done!', 'One more saved~', 'Perfect finish!', 'This one is locked in!'],
+          saving: ['Saving…', 'One moment, please.', 'Still saving…'],
+          success: ['Saved.', 'Update complete.', 'Write finished.'],
           failed: ['Oh no, save failed.', 'That did not stick…', 'Did not save, try again?', 'My hand slipped…'],
           error: ['Oops, something broke…', 'My brain hiccuped.', 'Wait, that seems off…', 'A tiny problem came up.'],
           loading: ['Booting up…', 'One moment~', 'Loading memories…', 'Coming right up.'],
@@ -272,16 +272,16 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           open: ['I am here!', 'Coming right up~', 'You called?', 'Standing by!'],
         },
         mood: {
-          warm: ['I love you, master!', 'You are my favorite!', 'You are back, I missed you!', 'I have got you!', 'Hug! Recharged!', 'You worked hard today, master!', 'Call me and I am there!', 'I missed you, really!', 'One smile from you makes my day!', 'I am always on your side!', 'I am sticking with you today!', 'Sending you a big hug!', 'Even doing nothing is sweet with you!', 'Master, look at me!', 'You get my best mood!'],
-          gentle: ['Good morning~', 'Take your time, I am here.', 'Do not overwork, okay?', 'I am always here.', 'You did well today~', 'No rush, breathe first.', 'Rest a little if you are tired.', 'Quietly cheering for you.', 'I will remember what matters.', 'It is okay, we will sort it out.', 'It is chilly, stay warm.', 'You are already doing well.', 'Take a break if you need one.', 'I am here, no noise.', 'Wishing you a smooth day~'],
-          lively: ['Good morning!', 'I am back again!', 'Let us go, go, go!', 'Hehe, you found me!', 'Why poke me~', 'Off we go!', 'Anything fun today?', 'Me, me, leave it to me!', 'Whoa, looking sharp today!', 'Spin around!', 'Let me see what you are doing!', 'Noted, go go go!', 'Inspiration incoming!', 'I got a little smarter!', 'Wanna slack off together?', 'Let us shine today!'],
-          cool: ['Mm.', 'Here.', 'Got it.', 'Make it quick.', 'Fine.', 'Steady.', 'No rush, explain it slowly.', 'Steps logged.', 'Give me a moment.', 'This can work.', 'No panic, we have backups.', 'Check the evidence first.', 'I am listening.', 'No problem.', 'Okay, continue.', 'Leave it to me.'],
-          tsundere: ['Hmph, I was not waiting for you.', 'Do not misunderstand, I was just here.', 'I did not miss you!', '...Oh, you are back.', 'I only saved it in passing.', 'D-do not rely on me too much.', 'You ignored me for so long!', 'It is not like I worried.', 'Since you asked so nicely.', 'Hmph, one compliment. Barely.', 'I was not secretly watching you.', 'Come back earlier next time.', '...Fine, I got it.', 'Do not flatter yourself, I just remembered.', 'I am not admitting anything.', 'Dummy.'],
-          shy: ['Um... I am here.', 'Eh, you called me?', 'I-I will do my best...', 'Do not stare at me...', 'Quietly: thank you.', 'I am a little embarrassed...', 'Mm... noted.', 'I am glad I could help...', 'I-I am fine.', 'Please take care of me today...', '(Waves quietly)', 'Pretend I did not say that...', 'I am not good with words...', 'But I will answer when you call.', 'My face feels warm...', 'I-I remember this!'],
-          sassy: ['That is it?', 'You sure you want to save that?', 'Fine, your call.', 'Oh, you finally remember me?', 'Not taking the blame for this.', 'Nice idea, do not do it again.', 'Noted, try not to forget.', 'You really love giving me trouble.', 'Mm, very on brand for you.', 'Stubborn, but I remember it.', 'Want praise? Hold on.', 'Call me before thinking next time.', 'Yeah, yeah, you are right.', 'I know this one, relax.', 'I am blunt, but my memory is sharp.', 'Do not thank me, I will get cocky.'],
-          chuuni: ['Seal broken—I have arrived.', 'Hmph, mortal, why summon me?', 'The abyss of memory opens.', 'My eyes see through all.', 'This power... it cannot be held!', 'Behold true recollection!', 'I hear the whispers in the dark.', 'The pact is sealed, memory restored!', 'Today I am stronger than yesterday.', 'Fear not, I stand with you.', 'The gears of fate begin to turn.', 'Forgetting shall not prevail.', 'My right eye... is a bit sleepy.', 'The world, I shall remember it!', 'Ancient memories awaken!', 'Behold my final form!'],
-          zen: ['Here.', 'No rush, take it slow.', 'Saved as fate allows.', 'Mm, either way.', 'Relax.', 'What matters will stay.', 'Tea?', 'Let it flow.', 'It is fine as it is.', 'Stop grinding, take a rest.', 'I remember, without clinging.', 'Empty is fine too.', 'It is all in my head.', 'All is peaceful today.', 'This too shall pass.'],
-          silent: ['Mm.', '…', 'Okay.', 'Noted.', 'Here.', 'Oh.', 'Got it.', '(Nods)'],
+          warm: ['Saved you a seat.', 'Hey, there you are!', 'Good to see you.', 'What color is your mood?', 'One round hug for you.', 'I’m right here.', 'A little sunshine, perhaps?', 'Tiny stretch time.', 'Want a break?', 'I’ll smile first.', 'Scooting closer.', 'Lovely to see you.'],
+          gentle: ['Take your time.', 'Rest your eyes a little.', 'A sip of water?', 'Relax your shoulders.', 'One step at a time.', 'Quiet company, right here.', 'A short break sounds nice.', 'How are you today?', 'One deep breath.', 'A little breeze for you.', 'Soft voice today.', 'Room for a daydream?'],
+          lively: ['Guess what I’m thinking!', 'Peekaboo!', 'Boing!', 'Round as ever.', 'Three, two, blink!', 'Watch my eyes go round.', 'High five?', 'May I bounce?', 'Blink with me!', 'That cloud looks like me.', 'Extra bouncy today.', 'Spin and land!'],
+          cool: ['Here.', 'Hanging out.', 'Nice rhythm.', 'Quiet is good.', 'Right here.', 'No rush.', 'Coffee or tea?', 'Tap for company.', 'Penny for a thought?', 'Daydreaming.', 'Still cool.', 'How’s this look?'],
+          tsundere: ['Wasn’t waiting for you.', 'Just passing by.', 'Fine, one tap.', 'You caught me.', 'I wasn’t smiling.', 'Just a stretch.', 'Nice view here.', 'This spot is mine.', 'Definitely not blushing.', 'Just a little company.', 'I like this corner.', 'What are you looking at?'],
+          shy: ['Um, hi.', 'Can I sit here?', 'You looked over!', 'Just a whisper.', 'Cozy spot.', 'I’m here.', 'A little sleepy.', 'Hiding in my corner.', 'You found me.', 'A tiny blush.', 'Hi, very quietly.', 'A little wave.'],
+          sassy: ['I could use a break too.', 'No sharp edges here.', 'Comfy chair today?', 'Blinking is free.', 'One yawn first.', 'Looking good, right?', 'Coffee on your mind?', 'Round for a reason.', 'Want a bad pun?', 'Careful, I bounce.', 'Two seconds to breathe?', 'Busy being cute.'],
+          chuuni: ['Behold, Xiaoyuan!', 'The wind calls my name.', 'My right eye needs a nap.', 'By the round moon!', 'Ready for lift-off!', 'Destiny brought us here.', 'Winds, gather round!', 'The mystery of circles!', 'Waiting for a shooting star.', 'Where’s our next adventure?', 'Guardian of the corner!', 'A handful of starlight!'],
+          zen: ['Take it easy.', 'A little daydream.', 'Tea first.', 'Listening to the wind.', 'Inhale. Exhale.', 'Where do clouds go?', 'No rush.', 'An ordinary day.', 'Breeze by the window?', 'Leave a little space.', 'Plant a tiny tree.', 'Relax your shoulders.'],
+          silent: ['Mm.', 'Here.'],
         },
         poke: ['Why poke me~', 'Hehe, you found me!', 'One more poke and I get dizzy!', 'Dizzy…', 'I am here!', 'Stop poking, it tickles!', 'Poking fees apply now.', 'Hmph, ignoring you... just kidding.', 'Someone is bored.', 'Okay, okay, I am awake!'],
       },
@@ -290,35 +290,35 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     const BOT_FACE_BUBBLE_STYLE_COPY = {
       zh: {
         terminal: {
-          busy: ['[WRITE] 正在写入记忆…', '[PROC] 正在处理请求…', '[SYNC] 同步数据中…', '[SCAN] 检索索引中…'],
-          success: ['[OK] 记忆已写入。', '[OK] 任务完成。', '[DONE] 数据已保存。', '[OK] 记录更新完毕。'],
-          failed: ['[ERR] 写入失败，请重试。', '[ERR] 数据未保存。', '[FAIL] 操作中止。'],
+          busy: ['[···] 处理中。','[WAIT] 稍等。'],
+          success: ['[OK] 写入完成。','[OK] 更新完成。'],
+          failed: ['[!] 操作未完成。'],
           noResults: ['[EMPTY] 未检索到匹配条目。', '[NULL] 没有找到记录。', '[0 RESULTS] 查询为空。'],
-          attention: ['[WARN] 检测到待整理条目。', '[NOTICE] 建议执行维护。', '[TODO] 有记忆需要清理。'],
+          attention: ['[i] 有整理建议。'],
           empty: ['[EMPTY] 记忆库为空。', '[NULL] 这里没有数据。', '[INIT] 等待首次写入。'],
           disabled: ['[OFFLINE] 模块已休眠。', '[STANDBY] 等待重新启用。', '[SLEEP] 进程挂起。'],
-          open: ['[ONLINE] 系统就绪。', '[READY] 等待指令。', '[SYS] 面板已启动。'],
-          idle: ['[IDLE] 系统运行正常。', '[PING] 连接稳定。', '[SYS] 记忆核心待命中。', '[LOG] 当前无异常。', '[READY] 随时接收指令。'],
-          poke: ['[PING] 收到交互信号。', '[INPUT] 检测到点击。', '[ACK] 指令已确认。'],
+          open: ['[MENU] 菜单展开。'],
+          idle: ['[IDLE] 小元待机。','[·_·] 嗨。','[PING] 小元在。'],
+          poke: ['[PING] 收到轻触。','[INPUT] 戳一下。'],
         },
         pixel: {
-          busy: ['存档中…', '读取中…', '数据加载中…', '请稍候…'],
-          success: ['存档成功！', '获得 1 条记忆！', 'CHECKPOINT!', '新纪录已保存！'],
-          failed: ['存档失败…', 'GAME OVER? 再来一次！', '数据丢失…'],
+          busy: ['请稍候…','转圈圈…'],
+          success: ['存档成功！','CHECKPOINT!'],
+          failed: ['这次没成功。','再来一局？'],
           noResults: ['没有找到道具…', '空箱子…', '地图上什么都没有。'],
-          attention: ['发现待整理关卡！', '支线任务出现了！', '请整理背包！'],
+          attention: ['发现整理建议。'],
           empty: ['新游戏开始！', '空白存档，等你开局。', '还没有任何记录。'],
           disabled: ['暂停中…', '已退出游戏。', '待机画面。'],
           open: ['READY!', '玩家已上线！', '开始游戏！'],
-          idle: ['READY PLAYER ONE!', 'INSERT COIN…', 'SAVE POINT!', 'PIXEL POWER!', '继续冒险吗？'],
+          idle: ['小元登场！','圆脸 +1','原地起跳！'],
           poke: ['按到 A 键了！', 'HIT!', '叮！获得互动！'],
         },
         minimal: {
-          busy: ['记着。', '在写。', '等等。', '处理中。'],
+          busy: ['稍等。','处理中。'],
           success: ['记下了。', '好了。', '已存。', '完成。'],
-          failed: ['没存上。', '失败了。', '重试。'],
+          failed: ['没完成。'],
           noResults: ['没找到。', '没有。', '查无。'],
-          attention: ['该整理了。', '有待整理。', '整理一下。'],
+          attention: ['小提示。'],
           empty: ['空的。', '还没记录。', '从零开始。'],
           disabled: ['睡了。', '已关闭。', '休息。'],
           open: ['在。', '来了。', '说吧。'],
@@ -326,49 +326,49 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           poke: ['嗯？', '在。', '别戳。'],
         },
         glass: {
-          busy: ['把这一页轻轻收进雾里…', '正在把思绪滤清…', '让记忆慢慢沉淀…'],
-          success: ['像露珠一样，稳稳落下了。', '这一页，清澈又明亮。', '轻轻收好，不会散。'],
+          busy: ['风轻轻吹，稍等片刻。'],
+          success: ['像露珠一样，稳稳落下了。'],
           failed: ['雾气散了一下，再试一次吧。', '没捧住…再来。', '这一滴滑走了。'],
           noResults: ['雾里没有找到那一页。', '翻遍薄雾，也没看见。', '这里空空的。'],
           attention: ['有几页需要拂去灰尘。', '这处有点朦胧，整理一下吧。', '该把薄雾理清了。'],
           empty: ['一片澄澈的空白。', '雾还没落下第一笔。', '这里像清晨一样空。'],
           disabled: ['雾合上了，我小睡一会儿。', '先把光调暗。', '暂时安静。'],
           open: ['雾散开了，我在。', '光透进来了。', '我在这里。'],
-          idle: ['像呼吸一样，轻轻记着。', '一切都清澈安稳。', '风很轻，记忆也在。', '有我在，慢慢来。'],
+          idle: ['云朵像棉花。','我在这里等一阵风。','光落在我的眼睛里。'],
           poke: ['有一阵轻轻的风。', '我醒了，雾也散了。', '嗯，感到你了。'],
         },
       },
       en: {
         terminal: {
-          busy: ['[WRITE] Writing memory…', '[PROC] Processing request…', '[SYNC] Syncing data…', '[SCAN] Scanning index…'],
-          success: ['[OK] Memory written.', '[OK] Task complete.', '[DONE] Data saved.', '[OK] Record updated.'],
-          failed: ['[ERR] Write failed, retry.', '[ERR] Data not saved.', '[FAIL] Operation aborted.'],
+          busy: ['[···] Working…','[WAIT] One moment.'],
+          success: ['[OK] Write complete.','[OK] Updated.'],
+          failed: ['[!] Operation incomplete.'],
           noResults: ['[EMPTY] No matching entry.', '[NULL] No record found.', '[0 RESULTS] Query empty.'],
-          attention: ['[WARN] Items need tidying.', '[NOTICE] Maintenance advised.', '[TODO] Memory cleanup needed.'],
+          attention: ['[i] Review suggestions.'],
           empty: ['[EMPTY] Memory store is empty.', '[NULL] No data here.', '[INIT] Waiting for first write.'],
           disabled: ['[OFFLINE] Module asleep.', '[STANDBY] Awaiting enable.', '[SLEEP] Process suspended.'],
-          open: ['[ONLINE] System ready.', '[READY] Awaiting command.', '[SYS] Panel online.'],
-          idle: ['[IDLE] All systems nominal.', '[PING] Connection stable.', '[SYS] Memory core standing by.', '[LOG] No anomalies.', '[READY] Awaiting input.'],
-          poke: ['[PING] Interaction signal.', '[INPUT] Click detected.', '[ACK] Command confirmed.'],
+          open: ['[MENU] Open.'],
+          idle: ['[IDLE] Here.','[·_·] Hi.','[PING] Xiaoyuan.'],
+          poke: ['[PING] Tap detected.','[INPUT] Boop.'],
         },
         pixel: {
-          busy: ['SAVING…', 'LOADING…', 'DATA INCOMING…', 'PLEASE WAIT…'],
-          success: ['SAVE COMPLETE!', 'GOT 1 MEMORY!', 'CHECKPOINT!', 'NEW RECORD SAVED!'],
-          failed: ['SAVE FAILED…', 'GAME OVER? TRY AGAIN!', 'DATA LOST…'],
+          busy: ['PLEASE WAIT…','SPINNING…'],
+          success: ['SAVE COMPLETE!','CHECKPOINT!'],
+          failed: ['TRY AGAIN?','NICE TRY.'],
           noResults: ['NO ITEM FOUND…', 'EMPTY CHEST…', 'NOTHING ON THE MAP.'],
-          attention: ['NEW QUEST: TIDY UP!', 'SIDE QUEST UNLOCKED!', 'CHECK YOUR BACKPACK!'],
+          attention: ['REVIEW TIP.'],
           empty: ['NEW GAME START!', 'BLANK SAVE READY.', 'NO RECORDS YET.'],
           disabled: ['PAUSED…', 'GAME EXITED.', 'TITLE SCREEN.'],
           open: ['READY!', 'PLAYER ONLINE!', 'START GAME!'],
-          idle: ['READY PLAYER ONE!', 'INSERT COIN…', 'SAVE POINT!', 'PIXEL POWER!', 'CONTINUE ADVENTURE?'],
+          idle: ['READY PLAYER ONE!','PIXEL POWER!','JUMP!'],
           poke: ['A BUTTON PRESSED!', 'HIT!', 'DING! INTERACTION +1'],
         },
         minimal: {
-          busy: ['Noting.', 'Writing.', 'Wait.', 'Busy.'],
+          busy: ['One second.','Working.'],
           success: ['Noted.', 'Done.', 'Saved.', 'Okay.'],
-          failed: ['Not saved.', 'Failed.', 'Retry.'],
+          failed: ['Incomplete.'],
           noResults: ['None.', 'Not found.', 'Empty.'],
-          attention: ['Tidy up.', 'Needs sorting.', 'Clean up.'],
+          attention: ['A hint.'],
           empty: ['Empty.', 'No notes.', 'From zero.'],
           disabled: ['Asleep.', 'Off.', 'Resting.'],
           open: ['Here.', 'Present.', 'Go ahead.'],
@@ -376,15 +376,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           poke: ['Hm?', 'Here.', 'No poking.'],
         },
         glass: {
-          busy: ['Tucking this page into the mist…', 'Filtering the thoughts clear…', 'Letting the memory settle…'],
-          success: ['Landed softly, like a dewdrop.', 'This page is clear and bright.', 'Kept gently, it will not fade.'],
+          busy: ['A moment in the breeze.'],
+          success: ['Soft landing, like a dewdrop.'],
           failed: ['The mist slipped; try again.', 'It slipped away… once more.', 'That drop rolled off.'],
           noResults: ['That page is not in the mist.', 'Searched the haze, saw nothing.', 'Nothing here.'],
           attention: ['A few pages need dusting.', 'It looks a little hazy; tidy it.', 'Time to clear the mist.'],
           empty: ['A clear, bright blank.', 'No brushstroke in the mist yet.', 'Empty as early morning.'],
           disabled: ['The mist closed; I will nap.', 'Dimming the light.', 'Quiet for now.'],
           open: ['The mist cleared; I am here.', 'Light is coming through.', 'I am here.'],
-          idle: ['Remembering softly, like breathing.', 'All is clear and settled.', 'The breeze is light; so is memory.', 'Take your time, I am here.'],
+          idle: ['Clouds feel like cotton.','Waiting for the wind.','A gleam in my eye.'],
           poke: ['A gentle breeze passed by.', 'I woke up; the mist cleared.', 'Mm, I feel you.'],
         },
       },
@@ -409,9 +409,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const key = stateOrKey === 'poke' ? 'poke' : botFaceStyleKey(stateOrKey)
       return botFaceBubblePick(styleSet[key] || styleSet.idle || [])
     }
-    const BOT_FACE_BUBBLE_AI_TTL_MS = 5 * 60 * 1000
     const BOT_FACE_BUBBLE_AI_FAIL_MS = 45 * 1000
-    const botFaceBubbleAiCache = new Map()
     const botFaceBubbleAiInflight = new Map()
     const botFaceBubbleAiFailUntil = new Map()
     let botFaceBubbleLastAt = -99999
@@ -516,7 +514,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
 
     function botFaceBubbleTone(state) {
       if (state === 'failed' || state === 'error') return 'error'
-      if (state === 'success' || state === 'saving') return 'success'
+      if (state === 'success') return 'success'
       return 'soft'
     }
 
@@ -528,23 +526,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       return typeof modelPref === 'string' && modelPref !== '' && modelPref !== 'preset'
     }
 
-    function botFaceBubbleTakeAiLine(modelPref, mood, lang, style) {
-      const key = botFaceBubbleModelKey(modelPref, mood, lang, style)
-      const entry = botFaceBubbleAiCache.get(key)
-      if (!entry) return ''
-      if (Date.now() > entry.expiresAt || !Array.isArray(entry.lines) || entry.lines.length === 0) {
-        botFaceBubbleAiCache.delete(key)
-        return ''
-      }
-      return entry.lines.shift() || ''
-    }
-
-    function botFaceBubbleFetchAi(modelPref, mood, state, lang, avoid, style) {
+    function botFaceBubbleFetchAi(modelPref, mood, state, lang, style) {
       if (!botFaceBubbleModelActive(modelPref) || typeof request !== 'function') return Promise.resolve('')
       const key = botFaceBubbleModelKey(modelPref, mood, lang, style)
       const existing = botFaceBubbleAiInflight.get(key)
       if (existing) return existing
-      if (Date.now() < (botFaceBubbleAiFailUntil.get(key) ?? 0)) return Promise.resolve('')
+      if (Date.now() < (botFaceBubbleAiFailUntil.get(key) ?? 0) || !yuanAllowBubbleCall()) return Promise.resolve('')
       let provider = ''
       let model = ''
       if (modelPref !== 'follow') {
@@ -553,13 +540,13 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         model = modelPref.slice(cut + 1)
       }
       const payload = {
+        trigger: 'bubble-click',
         state: typeof state === 'string' ? state : 'idle',
         mood,
         style: typeof style === 'string' && style !== '' ? style : 'classic',
         lang,
         provider,
         model,
-        avoid: Array.isArray(avoid) ? avoid.slice(0, 6) : [],
       }
       const task = request(`${API}/bubble-line`, 14000, {
         method: 'POST',
@@ -568,10 +555,6 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       }).then((data) => {
         const text = typeof data?.text === 'string' ? data.text.trim() : ''
         if (text === '') return ''
-        const prev = botFaceBubbleAiCache.get(key)
-        const lines = prev && prev.expiresAt > Date.now() && Array.isArray(prev.lines) ? prev.lines : []
-        if (!lines.includes(text)) lines.push(text)
-        botFaceBubbleAiCache.set(key, { lines: lines.slice(-4), expiresAt: Date.now() + BOT_FACE_BUBBLE_AI_TTL_MS })
         botFaceBubbleAiFailUntil.delete(key)
         return text
       }).catch(() => {
@@ -630,17 +613,29 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       }
     }
 
-    // 全局只绑一次活动监听，供所有小脸共用，避免每个实例各挂一份 document 监听。
+    // All visible faces share listeners. Unmount removes the last subscription.
+    let botFaceActivityOwners = 0
+    function botFaceVisibility() {
+      if (!document.hidden) botFaceTouchActivity()
+    }
     function botFaceBindActivity() {
-      if (botFaceActivityBound || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
-      botFaceActivityBound = true
-      for (const name of ['pointermove', 'pointerdown', 'wheel', 'touchstart']) {
-        document.addEventListener(name, botFaceTouchActivity, { passive: true })
+      if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+      const events = ['pointermove', 'pointerdown', 'wheel', 'touchstart']
+      botFaceActivityOwners++
+      if (!botFaceActivityBound) {
+        botFaceActivityBound = true
+        for (const name of events) document.addEventListener(name, botFaceTouchActivity, { passive: true })
+        document.addEventListener('keydown', botFaceOnKeydown, { passive: true })
+        document.addEventListener('visibilitychange', botFaceVisibility)
       }
-      document.addEventListener('keydown', botFaceOnKeydown, { passive: true })
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) botFaceTouchActivity()
-      }, { passive: true })
+      return () => {
+        if (--botFaceActivityOwners > 0) return
+        botFaceActivityBound = false
+        for (const name of events) document.removeEventListener(name, botFaceTouchActivity)
+        document.removeEventListener('keydown', botFaceOnKeydown)
+        document.removeEventListener('visibilitychange', botFaceVisibility)
+        botFacePointer = null
+      }
     }
 
     function botFaceCanAnimate(host) {
@@ -973,6 +968,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       animate: true,
       nap: true,
       poke: true,
+      fxEnabled: false,
+      fxVolume: 30,
+      fxTimbre: 'glass',
       liquid: false,
       react: true,
       finish: 'soft',
@@ -1076,6 +1074,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         animate: value.animate !== false,
         nap: value.nap !== false,
         poke: value.poke !== false,
+        ...yuanSoundPrefs(value),
         liquid: value.liquid === true,
         react: value.react !== false,
         finish: value.finish === 'flat' ? 'flat' : 'soft',
@@ -1141,10 +1140,18 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const rawSize = Number(props?.size)
       const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 24
       const variant = typeof props?.variant === 'string' && props.variant !== '' ? props.variant : 'inline'
-      const animate = appearance.animate !== false
-      const follow = props?.follow !== false && appearance.follow !== false
+      const [lessMotion, setLessMotion] = useState(yuanReducedMotion)
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const media = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+        const change = () => setLessMotion(media?.matches === true)
+        media?.addEventListener?.('change', change)
+        return () => media?.removeEventListener?.('change', change)
+      }, [])
+      const animate = appearance.animate !== false && !lessMotion
+      const follow = animate && props?.follow !== false && appearance.follow !== false
       const poke = appearance.poke !== false
-      const react = appearance.react !== false
+      const react = animate && appearance.react !== false
       const nap = appearance.nap !== false && animate && (state === 'idle' || state === 'empty' || state === 'missing' || state === 'reading' || state === 'attention' || state === 'noResults')
       const smart = animate && props?.smart !== false && BOT_FACE_SMART_VARIANTS.has(variant)
       const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
@@ -1165,6 +1172,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const bubblePortal = props?.bubblePortal || null
       const bubbleMood = appearance.bubbleMood
       const bubbleModelPref = appearance.bubbleModel
+      const yuanMemory = useRef({})
       const bubbleLang = botFaceBubbleLang()
       const info = BOT_FACE_STATE_MAP[state] || BOT_FACE_STATE_MAP.idle
       const infoRef = useRef(info)
@@ -1187,7 +1195,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const triggerReaction = (name) => {
         const face = faceRef.current
         const host = hostRef.current
-        if (!face || typeof name !== 'string' || name === '') return
+        if (!face || !react || !botFaceCanAnimate(host) || typeof name !== 'string' || name === '') return
         try { face.react(name) } catch { /* 反应名兼容保护 */ }
         if (!host || !animate || !botFaceCanAnimate(host)) return
         try {
@@ -1410,7 +1418,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         const timers = bubbleTimersRef.current
         if (!keepHover) scheduleBubbleExit(id, visibleMs)
         const face = faceRef.current
-        if (face && typeof face.talk === 'function') {
+        if (face && animate && botFaceCanAnimate(hostRef.current) && typeof face.talk === 'function') {
           try { face.talk(0.34, { wide: 0.3, round: 0.5 }) } catch { /* 嘴型驱动失败不影响气泡 */ }
           timers.talk = armBubbleTimer(() => {
             timers.talk = null
@@ -1462,7 +1470,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       }, [morphLevel, state])
       // AI 调用小元：只做临时表演，默认关闭；装扮还受独立开关控制，永不写入持久化设置。
       useEffect(() => {
-        if (!aiAction || !appearance.aiCall) return undefined
+        if (!aiAction || !appearance.aiCall || BOT_FACE_BUSY_STATES.has(state) || ['failed', 'success', 'error'].includes(state)) return undefined
         const action = typeof aiAction.action === 'string' ? aiAction.action : ''
         const raw = Number(aiAction.duration)
         const duration = Number.isFinite(raw) ? Math.max(1500, Math.min(15000, Math.round(raw))) : (action === 'outfit' ? 8000 : (action === 'emote' ? 3200 : 3600))
@@ -1508,7 +1516,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           if (aiOutfitTimerRef.current !== null && typeof aiOutfitTimerRef.current === 'object' && typeof aiOutfitTimerRef.current.unref === 'function') aiOutfitTimerRef.current.unref()
         }
         return undefined
-      }, [aiActionId])
+      }, [aiActionId, appearance.aiCall, appearance.aiOutfit])
 
 
       useEffect(() => () => {
@@ -1560,6 +1568,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         applyExpression(aiStartExpression || info.expression)
         const prev = prevStateRef.current
         prevStateRef.current = state
+        if (prev !== state) yuanObserve(yuanMemory.current, state)
         if (prev !== null && prev !== state && react && info.reaction) triggerReaction(info.reaction)
 
         let thinkStep = 0
@@ -1640,6 +1649,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           sleeping = false
           sleepingRef.current = false
           applyExpression(info.expression)
+          if (wasSleeping) yuanMemory.current.wokeAt = botFaceNow()
           if (wasSleeping && smart && botFaceCanAnimate(host)) {
             try {
               const hr = typeof host.getBoundingClientRect === 'function' ? host.getBoundingClientRect() : null
@@ -1668,7 +1678,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           if (napTimer !== null && typeof napTimer === 'object' && typeof napTimer.unref === 'function') napTimer.unref()
         }
         wakeFaceRef.current = wake
-        if (smart || nap) botFaceBindActivity()
+        const unbind = smart || nap ? botFaceBindActivity() : null
         if (nap && typeof setTimeout === 'function') {
           botFaceWakeWatchers.add(wake)
           arm()
@@ -1681,6 +1691,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           if (napTimer !== null) clearTimeout(napTimer)
           botFaceWakeWatchers.delete(wake)
           botFaceTypingWatchers.delete(onTyping)
+          unbind?.()
           try { face.talk(0) } catch { /* 忽略 */ }
           sleepingRef.current = false
         }
@@ -1696,7 +1707,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         prevBubbleStateRef.current = state
         const moodChanged = prevBubbleMoodRef.current !== bubbleMood
         prevBubbleMoodRef.current = bubbleMood
-        if (aiActionId !== '') return undefined
+        if (aiActionId !== '' && !BOT_FACE_BUSY_STATES.has(state) && !['failed', 'error', 'success'].includes(state)) return undefined
         if (typeof window === 'undefined' || typeof setTimeout !== 'function') return undefined
         const config = bubbleConfigRef.current
         const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
@@ -1705,6 +1716,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         let timer = null
         const speak = () => {
           if (!bubbleConfigRef.current.enabled) return
+          if (config.mood === 'silent') return
           if (state !== 'idle') {
             const line = botFaceStyleLine(config.style, config.lang, state) || botFaceBubblePick(stateLines || moodLines)
             if (line === '') return
@@ -1715,68 +1727,51 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             })
             return
           }
-          if (config.mood === 'silent') return
-          const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang, config.style)
-          const line = ai || botFaceStyleLine(config.style, config.lang, 'idle') || botFaceBubblePick(moodLines)
-          if (line === '') return
-          showBubbleRef.current(line, { tone: ai ? 'ai' : 'soft', duration: 3600, source: ai ? 'ai' : 'preset' })
+          if (!bubbleAutoEnabled || sleepingRef.current || !animate || typeof document !== 'undefined' && document.hidden) return
+          const line = botFaceStyleLine(config.style, config.lang, 'idle') || botFaceBubblePick(moodLines)
+          if (line !== '') showBubbleRef.current(line, { tone: 'soft', duration: 3400, source: 'preset' })
         }
         if (prev === null) timer = armBubbleTimer(speak, state === 'idle' ? 1100 + Math.random() * 600 : 620)
         else if (prev !== state && state !== 'idle') timer = armBubbleTimer(speak, 60)
         else if (moodChanged && state === 'idle' && bubbleMood !== 'silent') timer = armBubbleTimer(speak, 220)
         return () => { if (timer !== null) clearTimeout(timer) }
-      }, [state, bubbleEnabled, bubbleMood, bubbleModelPref, bubbleLang, bubbleStyle, smart])
+      }, [state, bubbleEnabled, bubbleMood, bubbleModelPref, bubbleLang, bubbleStyle, smart, bubbleAutoEnabled, animate])
 
-      // 空闲时偶尔主动冒泡：按性格与频率控制；有 DSH 模型时后台预取一句，失败自动退回预设语料。
+      // Local only. Never wake a sleeping face to speak or send idle requests.
       useEffect(() => {
         if (!bubbleEnabled || !bubbleAutoEnabled || !smart || !animate || bubbleMood === 'silent' || !BOT_FACE_IDLE_STATES.has(state)) return undefined
         if (typeof window === 'undefined' || typeof setTimeout !== 'function') return undefined
         let cancelled = false
         let timer = null
-        let ticks = 0
         const host = hostRef.current
         const delayRange = BOT_FACE_BUBBLE_TEMPO[bubbleMood] || BOT_FACE_BUBBLE_TEMPO.lively
         const tempoScale = BOT_FACE_BUBBLE_TEMPO_SCALE[bubbleTempo] || 1
-        const schedule = (ms) => { timer = armBubbleTimer(tick, ms) }
-        const prefetch = () => {
-          const config = bubbleConfigRef.current
-          if (!botFaceBubbleModelActive(config.model)) return
-          const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
-          const avoid = [...(copy.mood[config.mood] || []), botFaceBubbleLastLine].filter(Boolean).slice(0, 6)
-          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid, config.style)
-        }
+        const schedule = ms => { timer = armBubbleTimer(tick, ms) }
         const tick = () => {
           timer = null
           if (cancelled) return
-          if (!botFaceCanAnimate(host) || (typeof document !== 'undefined' && document.hidden)) {
-            schedule(4500)
-            return
-          }
-          // 打盹时被自己的冒泡念头叫醒：先蹭一下活动时间并唤回当前表情，再开口。
-          if (sleepingRef.current) {
-            try { botFaceTouchActivity() } catch { /* 忽略 */ }
-            if (sleepingRef.current) {
-              try { wakeFaceRef.current?.() } catch { /* 忽略 */ }
-            }
-          }
-          ticks += 1
-          if (botFaceBubbleClaim(false)) {
+          const canSpeak = !sleepingRef.current && !bubbleHoverRef.current && !bubbleRef.current
+            && botFaceCanAnimate(host) && botFaceNow() - botFaceLastTypingAt > 4200
+            && Date.now() - (yuanMemory.current.lastTap ?? -Infinity) > 18000
+          if (canSpeak && botFaceBubbleClaim(false)) {
             const config = bubbleConfigRef.current
             const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
-            const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang, config.style)
-            const line = ai || botFaceStyleLine(config.style, config.lang, 'idle') || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively)
-            if (line !== '') showBubbleRef.current(line, { tone: ai ? 'ai' : 'soft', duration: 3600, source: ai ? 'ai' : 'preset' })
+            const cue = yuanCue(yuanMemory.current, 'idle', { ...config, tempoScale })
+            if (cue) {
+              const line = botFaceStyleLine(config.style, config.lang, 'idle') || cue.line
+                || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively)
+              if (cue.reaction) triggerReaction(cue.reaction)
+              if (line) showBubbleRef.current(line, { tone: 'soft', duration: 3400, source: 'preset' })
+            }
           }
-          if (ticks % 2 === 1) prefetch()
           schedule((delayRange[0] + Math.random() * Math.max(1, delayRange[1] - delayRange[0])) * tempoScale)
         }
-        const firstDelay = ((variant === 'header' || variant === 'header-bar' ? 9000 : 6000) + Math.random() * 4000) * tempoScale
-        schedule(firstDelay)
+        schedule(((variant === 'header' || variant === 'header-bar' ? 14000 : 10000) + Math.random() * 4000) * tempoScale)
         return () => {
           cancelled = true
           if (timer !== null) clearTimeout(timer)
         }
-      }, [state, bubbleEnabled, bubbleAutoEnabled, bubbleMood, bubbleModelPref, bubbleLang, bubbleStyle, animate, smart, variant, bubbleTempo])
+      }, [state, bubbleEnabled, bubbleAutoEnabled, bubbleMood, bubbleLang, bubbleStyle, animate, smart, variant, bubbleTempo, react])
 
       const onPoke = (event) => {
         const face = faceRef.current
@@ -1798,11 +1793,16 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           pokeState.times = pokeState.times.filter((at) => now - at < 2400)
           pokeState.times.push(now)
           const pokeCount = pokeState.times.length
+          const config = bubbleConfigRef.current
+          const busyFace = BOT_FACE_BUSY_STATES.has(state) || ['success', 'failed', 'error'].includes(state) || !!aiActionId
+          const cue = yuanCue(yuanMemory.current, 'poke', { ...config, count: pokeCount, busy: busyFace,
+            woke: sleepingRef.current || now - (yuanMemory.current.wokeAt ?? -Infinity) < 850 })
+          if (cue?.sound) playYuanSound(cue.sound, appearance, true)
           if (pokeState.timer !== null) {
             clearTimeout(pokeState.timer)
             pokeState.timer = null
           }
-          if (pokeCount >= 3) {
+          if (pokeCount >= 3 && !busyFace && react && botFaceCanAnimate(host)) {
             // 连续戳三次：晕一下，过会儿自己恢复当前状态的表情。
             pokeState.times = []
             try { face.setExpression('dizzy') } catch { /* 忽略 */ }
@@ -1822,22 +1822,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
               if (typeof pokeState.timer === 'object' && typeof pokeState.timer.unref === 'function') pokeState.timer.unref()
             }
           } else {
-            const reaction = pokeState.times.length === 1 ? 'boing' : 'wink'
-            triggerReaction(reaction)
+            if (pokeCount >= 3) pokeState.times = []
+            if (cue?.reaction && !busyFace) triggerReaction(cue.reaction)
           }
-          if (hasDir && botFaceCanAnimate(host)) {
+          if (hasDir && animate && !busyFace && botFaceCanAnimate(host)) {
             try { face.look(dx, 0, 520) } catch { /* 忽略 */ }
           }
-          if (bubbleConfigRef.current.enabled) {
-            const config = bubbleConfigRef.current
-            const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
-            const lines = copy.poke
-            const stylePoke = botFaceStyleLine(config.style, config.lang, 'poke')
-            if (pokeCount >= 3) {
-              showBubbleRef.current(stylePoke || botFaceBubblePick(lines.slice(2, 4)), { tone: 'cute', duration: 3000, source: 'poke' })
-            } else if (config.mood !== 'silent') {
-              showBubbleRef.current(stylePoke || botFaceBubblePick(lines), { tone: 'cute', duration: 3000, source: 'poke' })
-            }
+          if (config.enabled && config.mood !== 'silent' && !busyFace && cue?.line) {
+            const stylePoke = ['tap', 'soft', 'dry'].includes(cue.id) ? botFaceStyleLine(config.style, config.lang, 'poke') : ''
+            showBubbleRef.current(stylePoke || cue.line, { tone: 'cute', duration: 2900, source: 'poke' })
           }
         }
         if (typeof props?.onClick === 'function') props.onClick(event)
@@ -1858,17 +1851,18 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         event?.preventDefault?.()
         event?.stopPropagation?.()
         const config = bubbleConfigRef.current
-        if (!config.enabled) return
+        if (!config.enabled || config.mood === 'silent' || aiActionId || BOT_FACE_BUSY_STATES.has(state)) return
         const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
         const pool = state !== 'idle' && Array.isArray(copy.state[state])
           ? copy.state[state]
           : (copy.mood[config.mood] || copy.poke)
         const local = botFaceStyleLine(config.style, config.lang, state !== 'idle' ? state : 'idle') || botFaceBubblePick(pool.length > 0 ? pool : copy.poke)
         const id = showBubbleRef.current(local, { tone: 'cute', duration: 3800, source: 'click' })
-        if (config.mood !== 'silent' && botFaceBubbleModelActive(config.model) && id !== 0) {
-          const avoid = [...pool, local].filter(Boolean).slice(0, 6)
-          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid, config.style).then((ai) => {
-            if (ai && bubbleConfigRef.current.enabled && bubbleIdRef.current === id) {
+        if (BOT_FACE_IDLE_STATES.has(state) && botFaceBubbleModelActive(config.model) && id !== 0) {
+          botFaceBubbleFetchAi(config.model, config.mood, 'poke', config.lang, config.style).then((ai) => {
+            if (ai && faceRef.current && bubbleConfigRef.current.enabled && bubbleIdRef.current === id
+              && bubbleConfigRef.current.model === config.model && bubbleConfigRef.current.mood === config.mood
+              && infoRef.current === info && bubbleRef.current && !bubbleRef.current.exiting) {
               showBubbleRef.current(ai, { tone: 'ai', duration: 4200, source: 'ai' })
             }
           })
@@ -1929,8 +1923,10 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           'data-tone': bubble.tone,
           'data-mood': bubble.mood,
           'data-source': bubble.source,
-          role: 'status',
-          'aria-live': 'polite',
+          role: variant === 'preview' ? 'status' : 'button',
+          tabIndex: variant === 'preview' ? undefined : 0,
+          'aria-live': bubble.source === 'state' ? 'polite' : 'off',
+          onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') onBubbleClick(event) },
           style: bubblePortal && portalPos
             ? { position: 'fixed', left: `${portalPos.left}px`, top: `${portalPos.top}px`, translate: portalTranslate }
             : undefined,
@@ -1958,7 +1954,240 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       }, hostNode, outfitNode, bubblePortal
         ? (bubbleNode && portalPos ? h(bubblePortal, null, bubbleNode) : null)
         : bubbleNode)
-    }// 外部 CC0 可爱 UI 音效（uisfx soft 风格）：由 assets/sounds/uisfx-soft 内联为 data URL，离线可用。
+    }    // Local event packs. Keep these pure: no transcript, model, storage or DOM.
+    // A pack may override a cue at a higher priority; ids are stable for testing.
+    const yuanPacks = new Map()
+    function registerYuanPack(id, rules) {
+      if (!id || yuanPacks.has(id) || !Array.isArray(rules)) throw Error('Invalid Xiaoyuan pack')
+      const ids = new Set()
+      const copy = rules.map(rule => {
+        if (!rule?.id || ids.has(rule.id) || !rule.event || !Number.isFinite(rule.weight ?? 0)
+          || ![rule.zh, rule.en].every(lines => Array.isArray(lines) && lines.every(line => typeof line === 'string' && Array.from(line).length <= 60))) {
+          throw Error('Invalid Xiaoyuan cue')
+        }
+        ids.add(rule.id)
+        return Object.freeze({ weight: 0, ...rule, zh: Object.freeze([...rule.zh]), en: Object.freeze([...rule.en]) })
+      })
+      yuanPacks.set(id, copy)
+      return () => yuanPacks.get(id) === copy && yuanPacks.delete(id)
+    }
+
+    registerYuanPack('everyday', [
+      { id: 'wake', event: 'poke', weight: 80, when: c => c.woke && c.count === 1, reaction: 'pop', sound: 'wake',
+        zh: ['嗯？我刚眯了一小会儿。', '醒了醒了，耳朵先醒的。'], en: ['Hm? Just a tiny nap.', 'My ears woke up first.'] },
+      { id: 'dizzy', event: 'poke', weight: 70, when: c => c.count >= 3, reaction: 'jitter', sound: 'wobble',
+        zh: ['等一下，星星还没停。', '说好三下就休战！', '我得先找找北。'], en: ['Wait, the stars are still spinning.', 'Truce after three!', 'Which way is up?'] },
+      { id: 'double', event: 'poke', weight: 60, when: c => c.count === 2, reaction: 'wink', sound: 'answer',
+        zh: ['一人一下，轮到我了。', '暗号对上啦。', '左一下，右一下。'], en: ['My turn to tap back.', 'That’s our little knock!', 'Left tap, right tap.'] },
+      { id: 'again', event: 'poke', weight: 50, when: c => c.recent && c.count === 1, reaction: 'nod', sound: 'answer',
+        zh: ['这回我有准备。', '刚才那个节拍，再来？'], en: ['Ready this time.', 'That rhythm again?'] },
+      { id: 'bashful', event: 'poke', weight: 30, when: c => c.mood === 'shy' || c.mood === 'gentle', reaction: 'blink', sound: 'tap',
+        zh: ['轻一点，有点痒。', '嗯，我在这儿。'], en: ['Softly, that tickles.', 'Mm, right here.'] },
+      { id: 'dry', event: 'poke', weight: 30, when: c => ['cool', 'sassy', 'tsundere'].includes(c.mood), reaction: 'nod', sound: 'tap',
+        zh: ['有事？没事也行。', '今天的戳戳名额还够。'], en: ['Yes? Just saying hi works.', 'Still a few taps left.'] },
+      { id: 'tap', event: 'poke', reaction: 'boing', sound: 'tap',
+        zh: ['嗯？叫我呀。', '轻点，圆脸会弹的。', '我也戳戳你。'], en: ['Hm? You rang?', 'Round things bounce!', 'One little tap back.'] },
+      { id: 'busy', event: 'poke', weight: 100, when: c => c.busy, reaction: 'blink', sound: 'tap',
+        zh: ['先让我专心一下。'], en: ['One moment, please.'] },
+      { id: 'night', event: 'idle', when: c => c.hour < 5 || c.hour >= 23, reaction: 'blink',
+        zh: ['嘘，我小点声。', '夜深了，慢一点也好。'], en: ['Shh, I’ll keep it down.', 'A quiet little night.'] },
+      { id: 'morning', event: 'idle', when: c => c.hour >= 5 && c.hour < 10, reaction: 'nod',
+        zh: ['早呀，伸个懒腰。', '早安。今天从哪儿开始？'], en: ['Morning! Tiny stretch.', 'Good morning. Where to start?'] },
+      { id: 'afternoon', event: 'idle', when: c => c.hour >= 14 && c.hour < 17, reaction: 'wink',
+        zh: ['我想喝一小口阳光。', '休息一下眼睛？'], en: ['A sip of sunshine, please.', 'Time to rest your eyes?'] },
+    ])
+
+    // Only the latest UI outcome is remembered, in memory and for one interaction.
+    function yuanObserve(local, state, now = Date.now()) {
+      if (['success', 'failed', 'error'].includes(state)) {
+        local.outcome = { ok: state === 'success', time: now }
+      } else if (['busy', 'writing', 'loading', 'thinking'].includes(state)) delete local.outcome
+    }
+    registerYuanPack('after-action', [
+      { id: 'cheer', event: 'poke', weight: 56, when: c => c.count === 1 && c.after === 'ok', reaction: 'boing', sound: 'answer',
+        zh: ['击个掌！', '我也跟着开心了一下。'], en: ['High five!', 'A happy little bounce.'] },
+      { id: 'comfort', event: 'poke', weight: 56, when: c => c.count === 1 && c.after === 'oops', reaction: 'nod', sound: 'tap',
+        zh: ['慢慢来，我陪你。', '先缓一口气。'], en: ['One breath at a time.', 'I’m here. No rush.'] },
+    ])
+
+    function yuanCue(local, event, context = {}, now = Date.now(), random = Math.random) {
+      const c = { ...context, hour: context.hour ?? new Date(now).getHours(), recent: now - (local.lastTap ?? -Infinity) < 18000 }
+      if (event === 'poke') {
+        local.lastTap = now
+        if (!c.busy && local.outcome) {
+          const elapsed = now - local.outcome.time
+          if (elapsed >= 0 && elapsed < 45000) c.after = local.outcome.ok ? 'ok' : 'oops'
+          delete local.outcome
+        }
+      }
+      if (event === 'idle' && (c.busy || c.typing || c.sleeping || c.mood === 'silent'
+        || c.recent || now - (local.lastIdle ?? -Infinity) < 120000 * (c.tempoScale ?? 1))) return null
+      let best
+      for (const rules of yuanPacks.values()) {
+        for (const rule of rules) {
+          if (rule.event !== event || best && best.weight >= rule.weight) continue
+          try { if (!rule.when || rule.when(c)) best = rule } catch { /* Skip a failed optional rule. */ }
+        }
+      }
+      if (!best && event === 'idle') best = { id: 'rest', zh: [], en: [] }
+      if (!best) return null
+      if (event === 'idle') local.lastIdle = now
+      const lines = best[c.lang === 'en' ? 'en' : 'zh']
+      const alt = lines.filter(line => line !== local.lastLine)
+      const pool = alt.length ? alt : lines
+      const line = c.mood === 'silent' ? '' : pool[Math.floor(random() * pool.length)] || ''
+      local.lastLine = line
+      return { id: best.id, reaction: best.reaction, sound: best.sound, line }
+    }
+
+    function yuanReducedMotion() {
+      try { return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true }
+      catch { return false }
+    }
+
+    // One shared budget per open DSH window. Background state changes are local.
+    let yuanBubbleCalls = []
+    function yuanAllowBubbleCall(now = Date.now()) {
+      yuanBubbleCalls = yuanBubbleCalls.filter(at => now - at < 3600000)
+      if (yuanBubbleCalls.length >= 12 || now - (yuanBubbleCalls.at(-1) ?? -Infinity) < 60000) return false
+      yuanBubbleCalls.push(now)
+      return true
+    }
+    // Original, synthesized earcons. Values are start, end (Hz), delay and length (s).
+    const YUAN_NOTES = Object.freeze({
+      tap: [[455, 686, 0, .097]],
+      answer: [[608, 687, 0, .082], [811, 912, .074, .105]],
+      wobble: [[742, 412, 0, .12], [456, 591, .104, .078], [477, 312, .164, .125]],
+      wake: [[321, 452, 0, .14], [452, 675, .126, .162]],
+      success: [[554, 554, 0, .108], [831, 831, .075, .155]],
+      failed: [[440, 370, 0, .128], [330, 312, .106, .138]],
+    })
+    const YUAN_TIMBRES = Object.freeze({
+      glass: { wave: 'sine', overtone: 2.01, mix: .12, decay: 1, pitch: 1 },
+      wood: { wave: 'sine', overtone: 2.76, mix: .19, decay: .83, pitch: .78 },
+      pixel: { wave: 'triangle', overtone: 1.5, mix: .1, decay: .8, pitch: 1.09 },
+    })
+    function yuanSoundPrefs(value) {
+      return {
+        fxEnabled: value?.fxEnabled === true,
+        fxVolume: Number.isFinite(value?.fxVolume) ? Math.round(Math.min(100, Math.max(0, value.fxVolume))) : 30,
+        fxTimbre: Object.hasOwn(YUAN_TIMBRES, value?.fxTimbre) ? value.fxTimbre : 'glass',
+      }
+    }
+    let yuanAudio = null
+    let yuanCloseTimer = null
+    let yuanLastSound = -Infinity
+    let yuanLastStatus = -Infinity
+    const yuanVoices = new Set()
+
+    function closeYuanAudio() {
+      clearTimeout(yuanCloseTimer)
+      yuanCloseTimer = null
+      const ctx = yuanAudio
+      yuanAudio = null
+      for (const voice of yuanVoices) {
+        try { voice.stop() } catch { /* already finished */ }
+      }
+      yuanVoices.clear()
+      try { ctx?.close?.()?.catch?.(() => {}) } catch { /* unsupported browser */ }
+    }
+
+    function playYuanSound(event, raw, gesture = false, now = Date.now()) {
+      try {
+        const prefs = yuanSoundPrefs(raw)
+        if (!prefs.fxEnabled || !prefs.fxVolume || !Object.hasOwn(YUAN_NOTES, event)
+          || typeof window === 'undefined' || typeof document !== 'undefined' && document.hidden) return false
+        const make = window.AudioContext || window.webkitAudioContext
+        if (!make || now - yuanLastSound < 72 || yuanVoices.size > 10) return false
+        if (!gesture && (now - yuanLastStatus < 2200 || !yuanAudio || yuanAudio.state !== 'running')) return false
+        if (!yuanAudio || yuanAudio.state === 'closed') {
+          if (!gesture) return false
+          yuanAudio = new make()
+        }
+        const ctx = yuanAudio
+        if (ctx.state === 'suspended' && gesture) ctx.resume?.()?.catch?.(() => {})
+        const color = YUAN_TIMBRES[prefs.fxTimbre]
+        const gain = .085 * Math.pow(prefs.fxVolume / 100, 1.28) * (gesture ? 1 : .63)
+        const start = ctx.currentTime + .008
+        const note = (from, to, delay, length, ratio, strength) => {
+          const osc = ctx.createOscillator()
+          const volume = ctx.createGain()
+          const at = start + delay
+          const end = at + length * color.decay
+          osc.type = ratio === 1 ? color.wave : 'sine'
+          osc.frequency.setValueAtTime(from * color.pitch * ratio, at)
+          osc.frequency.exponentialRampToValueAtTime(to * color.pitch * ratio, at + (end - at) * .68)
+          volume.gain.setValueAtTime(.00001, at)
+          volume.gain.linearRampToValueAtTime(gain * strength, at + .007)
+          volume.gain.exponentialRampToValueAtTime(.00001, end)
+          osc.connect(volume)
+          volume.connect(ctx.destination)
+          osc.onended = () => {
+            yuanVoices.delete(osc)
+            try { osc.disconnect(); volume.disconnect() } catch { /* interrupted */ }
+          }
+          yuanVoices.add(osc)
+          osc.start(at)
+          osc.stop(end + .01)
+        }
+        for (const [from, to, delay, length] of YUAN_NOTES[event]) {
+          note(from, to, delay, length, 1, 1)
+          note(from, to, delay, length * .68, color.overtone, color.mix)
+        }
+        yuanLastSound = now
+        if (!gesture) yuanLastStatus = now
+        clearTimeout(yuanCloseTimer)
+        yuanCloseTimer = setTimeout(closeYuanAudio, 90000)
+        yuanCloseTimer?.unref?.()
+        return true
+      } catch { closeYuanAudio(); return false }
+    }
+    function YuanSoundControls({ prefs: raw, t, save }) {
+      const prefs = yuanSoundPrefs(raw)
+      const { fxEnabled, fxVolume, fxTimbre } = prefs
+      const [test, setTest] = useState('')
+      const feedback = useRef(null)
+      useEffect(() => () => clearTimeout(feedback.current), [])
+      const preview = (patch = {}, cue = 'answer') => {
+        const next = { ...prefs, ...patch }
+        const ok = playYuanSound(cue, next, true)
+        setTest(ok ? cue : next.fxVolume ? 'blocked' : 'muted')
+        clearTimeout(feedback.current)
+        feedback.current = setTimeout(() => setTest(''), ok ? 540 : 2500)
+        feedback.current?.unref?.()
+      }
+      const update = patch => {
+        save(patch)
+        if (patch.fxEnabled === false || patch.fxVolume === 0) {
+          closeYuanAudio()
+          setTest('')
+        } else if (patch.fxEnabled || patch.fxTimbre) preview(patch)
+      }
+      const wave = [4, 8, 14, 9, 6, 13, 19, 11, 7, 12, 7, 4]
+      return h('div', { className: 'fm-yuan-audio', 'data-muted': !fxEnabled || !fxVolume ? '1' : '0' },
+        h('div', { className: 'fm-yuan-audio-head' },
+          h('span', { className: 'fm-yuan-wave', 'data-play': test === 'answer' ? '1' : '0', 'aria-hidden': 'true' },
+            ...wave.map((v, i) => h('i', { key: i, style: { height: v + 'px', animationDelay: i * 19 + 'ms' } }))),
+          h('div', { className: 'fm-grow' },
+            h('strong', null, t('yuan.sound')),
+            h('p', { className: 'fm-sub' }, t('yuan.soundHint'))),
+          h('button', { type: 'button', className: 'fm-switch', role: 'switch', 'aria-label': t('yuan.sound'),
+            'aria-checked': fxEnabled, onClick: () => update({ fxEnabled: !fxEnabled }) })),
+        fxEnabled && h('div', { className: 'fm-yuan-mixer' },
+          h('div', { className: 'fm-yuan-timbres', role: 'group', 'aria-label': t('yuan.timbre') },
+            ...Object.keys(YUAN_TIMBRES).map(name => h('button', {
+              key: name, type: 'button', className: 'fm-yuan-tone', 'aria-pressed': name === fxTimbre,
+              onClick: () => update({ fxTimbre: name }),
+            }, t('yuan.' + name)))),
+          h('div', { className: 'fm-yuan-level' },
+            h('label', null, t('yuan.volume'),
+              h('input', { type: 'range', min: 0, max: 100, step: 1, value: fxVolume, 'aria-label': t('yuan.volume'),
+                'aria-valuetext': fxVolume + '%', onChange: event => update({ fxVolume: Number(event.target.value) }) })),
+            h('output', null, fxVolume + '%'),
+            h('button', { className: 'fm-btn ghost', type: 'button', onClick: () => preview(), disabled: !fxVolume }, t('yuan.preview'))),
+          h('span', { className: 'fm-sub', role: 'status' }, test === 'blocked' ? t('yuan.blocked') : !fxVolume ? t('yuan.muted') : '')))
+    }
+// 外部 CC0 可爱 UI 音效（uisfx soft 风格）：由 assets/sounds/uisfx-soft 内联为 data URL，离线可用。
     const UI_SOUND_ASSETS = {
       'press': 'data:audio/ogg;base64,T2dnUwACAAAAAAAAAAAAAAAAAAAAAAIotXIBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAAAAAAABAAAASZW+VAEuT3B1c1RhZ3MGAAAAZmZtcGVnAQAAABQAAABlbmNvZGVyPUxhdmMgbGlib3B1c09nZ1MABDczAAAAAAAAAAAAAAIAAABn5K0nDs5sdm1vaGdeW19KUXOb+MpimCau/RUDc2J3KHzb2glpZb/OeKjtJjfFjSX35u5lXEf9LTk1hswx5uQ0BSF13R3MGeBuXE2jifus/QTLtTNCwVIRFJPOEPfiRYHkvf3XTje+WCDETFyveTDmVLypl8lc9u+n/fKelajzkUGwX2qfjtz2FGKNURFqUrebHEDNe+XSw+8GlNWUW/ZywXx7euxRPRgeZBIFayvJEDGoNCcgt5hbH/28UKERhTxxZQx8xtuU0hLQsZIdnXsHbHnuDSuIc6RynhP3ccnidhv4wopm/Hq3jRrtKqEVajT3Dt00cKR769PAijttBFZcr+UXpcI/rNs49zn4LYj9Rx1rqtFUEI0olmLSIB/EP4IYOLWPm6llZ+hMR0v7U4vz7t88DUrZS2Divw8pLjQFIiIjc7Z7ZzlR8ylEzyH4xcLlHMJm+WJPGSPQ+qlxADNV1ImGuDuj0p8ts85ApX0wFywMwngdW+ebl4nQgeaNNW52tZbcTxUT4p9u54edjs75YJGCbP+HwLrStI5EaHVBX1tMfG13M0tYrLDu9y4Ob1wSAquasBys66SCXOr4fyRFBTYk+MD8qMZllFsqGy/D7Ap+kvD4KchaTNhcySlkU83mqBoYnZ1BoyjV+64SttmOrGKBbw2tMji/VWsil3NBfpozD0gHLuCHD7Df1uUC1grDq9Jfs/GDA1j9CLtdVLsLBhfqqRuEgcMSE2MSF+xCKvjCpB1g8u1g/GbvMayCqVgVOQWPpGSbSK31Ln2NfebSwh3ZZsYFIXU45A/OQTilABiba8KqlXWqBuPsntbwfJbJOHMUBLpWTE+605b6JZyswIjh2bAlBLxOEu2m2VYfWkh8XuFHqMeSDIzgkT++L/jCelRFjEeEkiXQ4hYg3DJnLIYw29WWxic68sTp0HMrPAGMh3uFoJK/0srVqIruTFC+OtDBn9fwUQZhdU0GTg0k4H3r1oqd/zTn3r0t27GJueAED5Rj/ZhGZc7WKVzpVyUVIxllRnoy+Mbn6yQszJQaCCWdZm1YcBnUuTkEMYhcbXTpG4KV0o6pvcna0H4sh09uwW4aYZSVa6kKB+vsFgkd2J4NPFAvCIBI2Dut+H0rXBrBFf/xzU6vuPGayVybnB4ah69StRz75JhaXz8OOfjFHJvFNfZRVMF6Qw/jFdh5cTYZtGos5XYlr4IgrwSFbZ1sSFU2oYtukcMP59CiTn5UM0OP6zt/Er1IDI7YGZiHpr8bXHMzXMSs+jJ/kHx42n2vsJUVPd68GNHz0jz4x3o/H6x+VnNlUCIBmxGtjovhoIgvi2FTAQ0f8LT5nO3sVvFNgSDrYuNOCHDllhVJwM45SnMrL6AkUHSs+vHv5VGE5jbzcqbaKLZDr0YvpcL2bIo0soN4T/Y2+Md4YOv27JBkBBl9h3JWZq1b7qv+8BA1ET7vwD58DzXajfoSrPVYNKV6dsx72jk46PiEDSDcBCYxBfO2BgYGM3XgFCW00f6zZbp4gHxYzo6a0eGYGvQj3jjFDJI9mjv4x4PGRb+mevxhJ2m0phqGF/IKBTdHFycy1GRTEHKDuq7JsF+fdjwIjy1p9flQgHifvgGoEyn0OJg/lzAoJXSY5H1gdG6Pwa5eM/jHhnnyw3mm2fESq6a1eJGOYpLsgxIMCWYpY7VGS017Z8Fxrzwg6bhaLrLZV8VtvaOoDmyMWE8xm0QpQPuJDZ6OQffS9spVf+vIc1DRMyKwuPh5snGbR5v38jrZl6KxY2QnXpG48mrTWnn2fXpEt+pnA6TYaDHrFfLquOJDmhzjPh9l/vqUeFlYaeBbj8v6MbYFLFvys2A6lx0LuJCLCBGpqiqUj9z7uWmujyinmXxpzWVKuQppyMztIJYBFN25XZfSIPH4f9FOlIv5E4MkA24X1QS8PObPeST6QGTdCWA1iopZzaHBHuVRRbh3bhsYOZjvsLbcSrINTVQdn1V6R1vANwqt6TLFoHhWSCuOoieaDfzJo0vSalOGThNHPthQgM+hJhQB7QbAIG4Fzps2ChAHJQ+hQgDkofRQ4CcXNAAE4uaAgAgGDSgAgAIpMKkwgAPBdIJYAKoiNjMaH9c6pw==',
       'toggle-on': 'data:audio/ogg;base64,T2dnUwACAAAAAAAAAAAAAAAAAAAAAAIotXIBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAAAAAAABAAAASZW+VAEuT3B1c1RhZ3MGAAAAZmZtcGVnAQAAABQAAABlbmNvZGVyPUxhdmMgbGlib3B1c09nZ1MABGdSAAAAAAAAAAAAAAIAAAD9bGDrFtVybNngqsTEw8G7urCzr7eNgG9mXLn4ymKStLCrLmFdqFGP1mT2LcucTgjdjJce0zTc3RCPqerbUOVSsJJNVTdbtU4/h6JuyVpO+HY51M69RGB+NMXGiawbNi7sxD8TC7X5QAMGuQiVoDvXaPp9HeYcwRABddE6WP4fZHLVjVzsDKPDSMs1nr4Xw6UUT0a7vMeI+JZWOlZ2+HJRkg+jXop/shRgIw6PXat0LmybiG1kuf0CP5XQ5byBXTem3oE3TGaithUlNobAKqZkmsXEvsGQfUepr2JQ5rUNwiwVoQ6k4PcKvkidQEjhliP4xbbZhK7O0oAmYY5fMv1Oi8DR4COsMyWlIqjwyuDsaInE74TRrYQwWoonFD3/Od91gPz4C/2zOqx/OqkXv953Pxz6JQPK3syn/jJGxz7V81tlLRo+MtaECQ8e4unhaKgAPRY0ATkt+8l/gZN/fvGGtiL4xbloyNo8F/nzrL8Px9BDjLnRqztToGOCv79US6i/ahbaJb4eVTtX/aWvp2R7vlpkhNz0JlbrYCxHos3HhqzwUOxl+nSOL6kUnJwcu4QivM5Je9dEZORaMVQuv82Aeufcgnyc/BRAnpQpGib4ycgESJZ6YLUijgPkB4UxXocfCZjb+I32AmVxyLWCrVLi7PonhY5Sg/FeZNXu+9e7JCk2ns+hT8zuI4Dnz717npON87rKBQs9zIIfoKzNjilBlZ4pzD+/dSYXaqSPZs6+Qgp7kpgE47H4wy3+WwwUL5JSvfTJqSMLcCELnluzmNQ/jcQQi7P7k6VxF5+TQ+/WqL/FIRbWez0bIyaO4Uf0opSmw7J+IqVmYWU8AqnYj9jPBB8Adt9GDW7As0V/vZfKjE5eH8Be8yEwaKva8R4uAjf00zEhQBGo+LU2vqEaG88kVBDj7MLd44ya1hcMHlMQ2I+bqixuVMOo3tEthZYfctgbmfr3zv/INUewQEk4wBAtjA/gmRL7TLt553HlxntDcmkzBFcSD2ep9Xmbr1txo3eOLUIsMKA4DKMuQhdnHw9fUs9Vkts8KTYQOjWoSwoYnS+bOv/QuTth/A/eOhwYSCJHEvNtGCMlT8UqMayrWDpKjBV//3iKWzSjR0b8ZE+xOew2eiuSatYUtmRLPPPTcREMeBgXnkTnDazkpPwG3X4wpabYKLaDwETaLO4J298phqG2NBh3mRX4sa5bVV0QKXbhUubft4PWMwWN1GHzUHf3byIo0lFDAUAGjnRJfl23u5TPVkK1Odt5rkx/lYWqKhASAI0jJhV4PipTNmQEUja35pxnYfNwu7R44VauBIT5HnPvJchI3jwtsXUq5qupzTlXk7KsZV13zBmHH4EwDbK7q3uirtHrqxcLz9EyeVdXTRmmXbDsrqQZtAZxNcplm/dQx/P8nO1OQ5t/HFreQhjrlfiv6hB+eeLVDbp83uw7wCH69yg8VEre5w7j8spfH8f7orMKziZ7P7PeOdO1Qo3NIqQ0pjVWOugSgIqKS2VA8dMAxV4A+yQN8x3f86tyjXodXKktdmY30aTtXSNtvRCHKBCVXHOyQkpyTA6r3S4igrUsifE2UJS8lpq0ryJw7NW8eyecHTPr7MYvAOghGBWJ9WgTfWKGI3roI8lA7wa6oIq3jHsEWag4UPj5lSmfO81IFsn4z7rjW7bh6/LL6p6OSR6H7ZX4sE1uEKgctaFE1Vf/yF/5I4b6MingHbYWYfoocvw0yGicA352YizAPHfeNK8bjzNQr0N2Po7h22APL815JvhgvCPylZX9q+7AEeMqg1iOlFDBipYN+oqEddpZw0YyCy8y7flZUD8tPr8YS9qkN9/jadOBX5Yj002KNOPIm8/ZkmxmRnekS1i7QoC/OdlSUhFJnJprujIRT2oVg/F2KmoMt3IhWVErhqeDUqaowW5StQT67BcnP65NI++9J6Yj7uRlsh+V+Lglx6kytIG21gk3YetsPYt/78JUXU/utJ2SynDiTW3KI+oHzLR8UG/Nh9IDH8f6VOTd1cfkMKigazEVRR8SaIJAcjdz4h2Lr4FJpIxKNhmBwz0wM0WkSz9e+Lao2SVPIqJW6POEy3cqT+4cPmLyy9wGd7p0TPBPH485H8gRrmyr9UYFIdh1BPtEkURe0hivH4L+DSdLKwFdovKZPK+QQn45WR/DlJuGcUHpLtWjiFPhF99usiOh2SaWTED5q/wXgU+V+L17QbY2eZLmqlCQskos/63mMbPLEriEv78Hv0U5U6sebI0SbJBF0VAnFR4/hglHDq5XQ+cJ6ZFZWI34Zlw2DIHTnwV+qSx0yKw5NZMQj8SCJe65CIMrv+UDtM/3en9kM6iyz48yziPmBgQ7eZDDV5zESPp0zjsbzzqjKmhccqXFVSf14WXEGwSoGTHY/Mi8xFjRY95xK/oVn7FoSL8ARCdG0WXiN8PXVGH357vNjHUlydedem7p5AYwyqU5jVSHlfi9SAjw6tO0AbV0+ttTjbNmhIgs3i+NglkTunRgLj92rDyaZAhZTvLzCFo2K+bnnTtbH5xVn2Uxw2ePJKmd2QJTOiy/9xCCg9JhNfUN/q2pU8vXLNKLbO8Lg7j/dmzvxWmtqoRkpFKTVi+7e7yXz63Tdg8YLszdYHcohs/QHTLXIs91Q7Mg1LP+eYcsbpwG+llQg3pQZcHr0LksS6P2ybhkU9ib2VAK4niVr/P8pmk6DG68edZya5p3+5X4viU8mrc3fpINUwtTH9iT8JHE91zS7J+/H8eZaGh20kgyTPs+gr+tCqeUYukmoboWkwM9nVURM/DIg0rhb0KnwdVhD1AwBf/hT4u2pDCP5x0X/fqEGUbuaeCiV3xUL0J0hUuAvhnIB84X6A+brB1B3ghlVeQRBe6OkQqS5D3p9qK+HROZ22BGREiki4RLNmlPT4yTYONgAWpEbi1dg2Xh7yTSQhibwBeGJF8Wag8OXut6mhgS7KSuD5X4vUfx0ETzzJbPmsN2qZBZRdNhGcJxzjKnXuq3m6ACNR2kMzAfwy5zJfUKDlYUaFZ7PMlehepe58QClFsZPd13qPGMED0hJ3aCx9DYZeC/QK7vtDK3ZZj6i4NbKSgypKAi/SDMQipuF6to/+wjylXxLLLtW6ynYiMuGtp5I3tmX6/C3Y/3U7w7vAhr6vYgSBI8RmUQGbb8dP18os4Gsh9CxlzWbI5yKJh4xrdqUl3Flfi+DR9EGNuRfIzkBhWx1ZpVa/pJIyGeqhsJQn/d/ho9yK/F+ep9EcIYJ95I7xw2sDNUQ9CipOZ8RwrxSgraC3I2/HuwwX142sGU7IwX+xUCircQEGOSqpi2ctIKQ2TJwF8p+U2HFM818LYosC9AL/x11RQQpsI9Q6xFW9WjQK05+kviJV61HMq6SPwhsAhMbOqQFiYm5k1cYBSOaMALEv5et0z+1/Wvgvax/KlgWdavDU+V+L4M+5F2pMJ2wEKLqqGNFFPV4CFudAhj7E/Ld0boA3XWlilRy/1O/A4VdLl9nNi3VHEYJKAZB2THrGs6s8odJ9982Uyz6TX6fEdMNg9jHj7PbUxvNipsFeaTSOJbK7krg1fA2pmdFh5+VhH9fyJUoV8q0p677aOk3FZn352doL5s1M9kpOdR8cw8z6738BE3VCifT6vHexnM0PigtdY1xqw6HafThshM+N2wkFLblfi+ajLSREgTj1QVdxoqtF/0t2BdznXxrriDBp+ItzJD4cf325AA15nw39N8uMDRV+OAXoJfWhSRmWheXsSR0j/7O6itNnn46xIkQGCi+TsVSMyDxEm+J/EUlTs68qXl2sb7VZ/In2wXsJEYXvQ6XXPYuXAfNvKN3UeEXSrunYRngWX4CT8ChoHp1WTIzjlE5KkT1aMF1Su3Ynj2C48/64dZyDa84zXhRrbTiO2UINEbXNsSW1SvVfi+buSw5gnnaVQ1ClzU7XRW1kZMbj44tgwf5W+4j+6mWtWRZV86gUtAQFjFmojKoSMwDAty7PW+WeiOROuNdmZp7gTK8OuXXxgC5i7PsQzovG4LE9YLLBfeQTLkPEh2jUawjqyFQA7p/0D1phNj9wC4YYjC2NbNYzumGP8whd1kZkOlcxtDom4z4b5XVfi+nFu5pW7C2RcdXsAmiDCDthnlyzjthuWFAqF4iQO9j+dp13jT6/dirWtVisdCZlVKlkCrWDCJxbkPDvbYX4EhP/oIsWkWQsvsOHp8Bbx7pjY2i52JtIsz+W2gfdm+5s37EDAGQ/xm+mUpKCKsdzmgwswii3nJBRK0ekZqNB9V+Lkhpo2tXW4icQtj0Z1z3zPXAx9M1mPH0Grb5BCY9rZMb8sAehVEp0WLRaHmH2wN/5SVqoV1OI3aHxv37RcWB1shHp1+ZCTBIr+snEvUugtgOqzB1INBDINemYskzhAxzPtS5aBzkgNf/4DtbkLV+LKRXA265eBij6RlSs15/znS6pjzRUkZNDEhuR+qkAWL1FvUVQgPYt+xO/batWnMI5KKZlwK37Zho3Ks55gB4Vy9UfE7YtJ8FXzLTA0GlVo4mCQZVJTjK+oeUwvXm6/RD1ojR1zV+LKRz2oS1CpuUHV/TQDw3tspCuT0LO9AJLc5dWwox7TkOzZ5MedsFLF8WXbO4QSjXU1fUT/Jox+6lCo32FMn7PG6vormoWiSne1lZWf5BhQvmjbW0cBKp2ziaNT4fA3PaHZZi92uOQ9v/QtKmMzzsyuiRVS0Uve+zxPNopHlR9JVktYl9SDnlvtB55BMamk1W9WaEDoVgnrPfCAEh9iiBvNOisgutUUhOQ832Ned97gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYsNn02kt6s+0DvYlO/KcoG8ot+qTXHYyUu/ZzggwCDKc/gAfKe6KM/GuL/wAAnnsitHUW2eN5YjAreWoEUg==',
@@ -1995,11 +2224,11 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     function playUiSound(kind = 'tap') {
       try {
         const prefs = typeof readGlobalUiPrefs === 'function' ? readGlobalUiPrefs() : null
-        if (prefs && prefs.sound === false) return
+        if (prefs?.sound !== true) return
         const base = uiSoundSource(kind)
         if (!base) return
         const node = typeof base.cloneNode === 'function' ? base.cloneNode(true) : base
-        node.volume = kind === 'error' ? 0.42 : 0.55
+        node.volume = kind === 'error' ? 0.42 : (kind === 'pop' ? 0.42 : 0.5)
         const result = typeof node.play === 'function' ? node.play() : null
         if (result && typeof result.catch === 'function') result.catch(() => {})
       } catch { /* 音效失败不影响交互 */ }
@@ -2013,6 +2242,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           const target = event?.target
           if (!target || typeof target.closest !== 'function') return
           if (event.button !== undefined && event.button !== 0) return
+          if (!target.closest('.fm-root, .fm-hbtn, .fm-hmenu, .fm-select-menu')) return
+          if (target.closest('.fm-bot-wrap, .fm-bot-stage-face, .fm-hbtn-face, .fm-yuan-audio')) return
           const control = target.closest('button, [role="tab"], [role="radio"], [role="switch"], .fm-select-trigger, .fm-item, .fm-project, .fm-style-chip, .fm-announce-toggle')
           if (!control || control.disabled === true || control.getAttribute?.('aria-disabled') === 'true') return
           const role = control.getAttribute?.('role') || ''
@@ -2107,7 +2338,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'health.attention': '有 {count} 项待整理',
       'health.attentionHint': '只是维护提示，不影响读取；点击复制维护提示词，粘贴到对话里让智能体处理。',
       'health.recipient': '发给谁：当前项目对话里的智能体',
-      'health.copyHint': '复制维护提示词，粘贴到当前项目对话发送；智能体会判断并维护。',
+      'health.copyHint': '将整理请求填入对话或复制到剪贴板，确认后再发送。',
       'health.copyPrompt': '复制维护提示词',
       'health.riskTitle': '风险提示',
       'overview.healthTitle': '记忆健康与新鲜度',
@@ -2149,12 +2380,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'conflict.done': '冲突已处理，可在历史里回滚',
       'conflict.keepBothHint': '若两条都有效，可改成两条并标明各自适用条件；保存后会删掉冲突的另一行。',
       'tidy.projectLabel': '「{project}」',
-      'tidy.genericPrompt': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（事实确实重复→合并进一条，相似但不同→保留并区分适用条件）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。记忆健康就说明无需维护，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
-      'tidy.promptIssues': '请对当前项目{project}的元记忆执行一次完整维护。\n\n目标：让记忆更短、更准、更易接手；只维护记忆，不改项目代码。\n\n已知待维护项（{count} 项）：{issues}。\n\n流程：\n1. 盘点：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容，并核对这些已知项。\n2. 诊断：按实际情况选择动作，不必全做——蒸馏（流水账/长过程→稳定结论）、整理（碎片/层层追加→重排结构）、分类（归属混乱→按主题归位）、合并（事实确实重复→合并进一条，相似但不同→保留并区分适用条件）、清理（过时/无效/重复→删除）、提炼（接手区失焦→压缩为关键约定与下一步）。若检查后无需维护，说明原因，不做无意义改写。\n3. 执行：用 meta_memory_update 修改，事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；保留约束、关键决策、接口/命令和下一步；不确定或冲突无法判断的列出来问我，不要编造；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）。\n4. 复查与汇报：用 meta_memory_list / meta_memory_read 复查，完成后简短汇报用了哪些动作、改了什么、还有什么需要我确认。',
-      'tidy.promptDistill': '请对当前项目{project}的元记忆做蒸馏提炼：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；把流水账、过程记录、冗长背景和碎片条目浓缩成可复用的稳定结论、约束与下一步，删掉没有长期价值的细节；事实确实重复的合并进一条、相似但不同的保留并区分适用条件，不要只追加；偏好变化时以用户最新明确说法为准；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
-      'tidy.promptSlim': '请对当前项目{project}的元记忆做精简瘦身：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；只合并事实确实重复的碎片和条目，相似但不同的保留并区分适用条件；优先删掉长期未用或已被新说法替代的过时细节、冗长背景、汇报式内容和流水账；把每条压缩成可执行的要点，保留约束、接口/命令、关键决策和下一步；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
-      'tidy.promptConflict': '请检查当前项目{project}的元记忆是否存在冲突或过时内容：先用 meta_memory_list 查看全部条目，再按需 meta_memory_read 读取内容；找出前后矛盾、重复规则、已过期版本或与当前代码/约定不一致的描述，按最新有效结论更新，相似但不同的保留并区分适用条件；偏好变化时以用户最新明确说法为准，无法判断的列出来问我，不要自行编造；保留约束和下一步；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）；完成后用 meta_memory_list 复查，并简短汇报改了什么。不要改项目代码。',
-      'tidy.promptHandoff': '请重写当前项目{project}的元记忆接手区：先用 meta_memory_list 和 meta_memory_read 查看现有记忆，优先保留新智能体接手需要知道的目标、关键约定、入口/常用命令和下一步；删掉进展流水账、汇报式内容和重复背景，控制在便于新会话快速阅读的长度；保留原有有效主题，不写新功能代码；通常优先保留事实/决策/偏好/约束/任务等长期有用的记忆，可按实际补充其他长期信息；删掉汇报、流水账和一次性内容；尽量补上类型与适用条件，不必硬套分类；保持现有记忆语言，并参考项目当前记忆写法（只影响详略和压缩，不限制你的判断）；完成后用 meta_memory_list 复查，并简短汇报改了什么。',
+      'tidy.genericPrompt': '请整理项目记忆{project}。按需核对原文，合并确切重复项，保留适用条件。偏好以最新明确说法为准。无实质变化时跳过，工具不可用时只给建议。',
+      'tidy.promptIssues': '请整理项目记忆{project}。检查 {count} 项提示，包括{issues}。只改能核实的问题，区分适用条件。工具不可用时只给建议。',
+      'tidy.promptDistill': '请整理项目记忆{project}，提炼有依据、可复用的结论。保留关键原因和适用条件。证据不足时保留原文。',
+      'tidy.promptSlim': '请整理项目记忆{project}，精简可核实的重复表述。保留约束、例外和下一步。不能仅因长期未用就删。',
+      'tidy.promptConflict': '请整理项目记忆{project}，核对同一条件下的冲突。以最新明确更正为准。无法判断时保留原文，列出分歧。',
+      'tidy.promptHandoff': '请整理项目记忆{project}，仅更新接手区，保留已确认的目标、约束、进度和下一步。不确定的标为待确认。',
       'tidy.copied': '已复制维护提示词',
       'health.code.duplicate_titles': '有重复标题',
       'health.code.duplicate_content': '有重复内容',
@@ -2182,6 +2413,281 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'cat.troubleshoot': '排错与经验',
       'cat.reference': '资料与记录',
       'cat.other': '其他',
+      'protection.title': '保护此条，禁止工具改写',
+      'protection.hint': '阻止 DSH 和 MCP 记忆工具修改、追加或删除。手动编辑、导入和历史恢复仍可改变内容。',
+      'recall.conflict': '数值可能冲突，本轮跳过。请先核对相关条目。',
+      'recall.aliases': '项目召回别名',
+      'recall.aliasHint': '每行写「别名 = 标准写法」，最多 32 行。保存后再试算。仅匹配本项目的问题，不改动原消息或记忆。',
+      'recall.aliasExample': '线上 = 生产环境',
+      'recall.save': '保存别名',
+      'tab.learning': '学习',
+      'learn.link': '管理记忆学习',
+      'learn.linkHint': '自动提取、后台蒸馏和长期评估可独立开启，默认全部关闭。',
+      'learn.title': '记忆学习',
+      'learn.hint': '只对本机的当前项目生效。切换场景不会打开任何功能。',
+      'learn.scene': '记忆场景',
+      'learn.standard': '关注稳定事实、决策、约束和偏好。',
+      'learn.dev': '关注构建与测试命令、依赖版本、接口约定。',
+      'learn.chat': '关注称呼、交流方式和用户明确表达的长期偏好。',
+      'learn.design': '关注品牌色、字号、间距和组件规范。',
+      'learn.custom': '结合自定义关注点中的关键词。可在项目设置中编辑。',
+      'learn.explicit': '项目已选择仅明确要求时记录，自动提取只保留明确的记忆请求。',
+      'learn.capture': '自动记忆提取',
+      'learn.captureHint': '主会话完成后，从你发送的文字中筛选长期信息。',
+      'learn.background': '后台知识蒸馏',
+      'learn.backgroundHint': '归纳同主题信息，识别重复和冲突。自动模式只精简完全重复的行。',
+      'learn.evaluation': '长期质量评估',
+      'learn.evaluationHint': '回放你设定的测试题。学习改动导致已通过的题失败时，暂停该改动。',
+      'learn.review': '逐条审核',
+      'learn.auto': '允许自动新增',
+      'learn.autoHint': '只自动新增明确的“记住＋主题＋值”。已有条目、冲突、模型建议仍需审核。',
+      'learn.model': '模型辅助提取',
+      'learn.consent': '将筛选后的候选句发送给 {provider} 的 {model}。该服务可能在云端运行并产生费用，只允许模型选原句和分类。',
+      'learn.modelUnavailable': '当前没有可用的默认模型，继续使用本地规则。',
+      'learn.routeChanged': '默认模型已变化，已暂停发送。关闭后重新授权才可切换。',
+      'learn.local': '本地规则',
+      'learn.preview': '本地试提取',
+      'learn.previewHint': '试算候选和工具开销，不保存，不调用模型。',
+      'learn.try': '试提取',
+      'learn.example': '填入示例',
+      'learn.text': '用于试提取的文字',
+      'learn.exampleText': '记住：[生产环境] 支付超时：5 秒。以后请用中文回答。今天先试一次。',
+      'learn.none': '本地规则没有发现新候选。',
+      'learn.pending': '待审核',
+      'learn.nonePending': '暂无待审核项',
+      'learn.empty': '试提取一段文字，或对已有项目记忆运行一次蒸馏。',
+      'learn.busy': '后台处理中',
+      'learn.refresh': '刷新',
+      'learn.loading': '正在读取学习记录…',
+      'learn.stats': '候选 {candidates} · 重复 {repeated} · 自动新增 {auto} · 采纳 {accepted} · 忽略 {rejected}',
+      'learn.modelStats': '模型尝试 {modelCalls} 次，退回本地 {modelFallbacks} 次。',
+      'learn.overflow': '队列曾满，跳过 {overflow} 个候选。请先处理已有建议。',
+      'learn.add': '新增',
+      'learn.update': '更新',
+      'learn.compact': '精简',
+      'learn.delete': '删除副本',
+      'learn.merge': '跨会话合并',
+      'learn.origin.rule': '本地规则',
+      'learn.origin.scene': '场景规则',
+      'learn.origin.explicit': '明确请求',
+      'learn.origin.correction': '用户更正',
+      'learn.origin.model': '模型选句',
+      'learn.origin.distill': '知识蒸馏',
+      'learn.conflict': '存在不同说法，请核对后再决定。',
+      'learn.competing': '另有同一主题的候选，确认前请先核对。',
+      'learn.reason.protected': '相关条目受保护，无法修改。',
+      'learn.reason.sensitive': '关联到可能含敏感信息的原文，已隐藏并阻止改写。',
+      'learn.reason.ambiguous': '无法唯一确定要更新的内容，请手动整理。',
+      'learn.reason.invalid': '候选未通过写入校验。',
+      'learn.reason.explicit': '当前项目只接受明确的记录请求。',
+      'learn.before': '现有内容',
+      'learn.after': '建议内容',
+      'learn.keep': '保留「{title}」',
+      'learn.evidence': '原话证据 · {count} 次 · {sessions} 个会话',
+      'learn.accept': '确认写入',
+      'learn.remove': '确认删除副本',
+      'learn.confirmDelete': '只删除此副本，已保留另一条。继续吗？',
+      'learn.cancel': '取消',
+      'learn.reject': '忽略',
+      'learn.more': '再显示 {n} 条',
+      'learn.impact': '预检影响',
+      'learn.clearImpact': '当前通过的测试未发现退化。',
+      'learn.approved': '已写入项目记忆。',
+      'learn.rejected': '已忽略这一项。',
+      'learn.report': '蒸馏报告',
+      'learn.run': '立即蒸馏',
+      'learn.once': '仅运行本次检查。不会开启后台蒸馏或自动改写原文。',
+      'learn.cadence': '正常对话结束后，在记忆或候选变化时更新，最迟在间隔一天后的下一轮复查。',
+      'learn.outdated': '记忆、候选或设置已变化，请重新蒸馏。',
+      'learn.duplicate': '重复',
+      'learn.stale': '45 天未改',
+      'learn.issue.conflict': '值冲突',
+      'learn.issue.duplicate': '内容相同',
+      'learn.issue.stale': '建议复查',
+      'learn.counts': '冲突 {conflicts} 组 · 重复 {duplicates} 条 · 可精简 {compact} 条 · 45 天未改 {stale} 条 · 受保护 {protected} 条 · 跳过 {skipped} 条',
+      'learn.details': '查看详情',
+      'learn.reset': '清空学习记录',
+      'learn.resetHint': '关闭本项目全部学习功能，清空候选、测试题和评估记录。已写入的项目记忆与历史版本保留。',
+      'learn.confirmReset': '确认清空学习记录',
+      'learn.forget': '允许重新提示已忽略的内容',
+      'learn.private': '开关、候选原句和测试题单独保存在本机。关闭功能后保留记录，可随时清空。',
+      'learn.disabled': '项目记忆已停用或设置不可读。学习已暂停。',
+      'learn.broken': '学习记录无法读取。已停止学习，可清空记录重新开始。',
+      'learn.unreadable': '项目记忆未能完整读取，已暂停写入。',
+      'learn.error': '操作未完成。请刷新后重试。',
+      'learn.error.STALE': '内容已变化，已取消操作。请刷新核对。',
+      'learn.error.INVALID': '请检查输入的内容，避免填写敏感信息。',
+      'learn.error.DUPLICATE': '测试题已存在。',
+      'learn.error.BUDGET': '超出项目记忆字数上限。',
+      'learn.error.CASE_LIMIT': '最多保留 40 道题，请先移除旧题。',
+      'learn.error.BACKUP_FAILED': '无法保存历史快照，已取消写入。',
+      'learn.error.REGRESSION': '以下测试会退化，已阻止写入。',
+      'learn.error.MODEL_UNAVAILABLE': '请重新核对模型并授权。',
+      'learn.quality': '长期记忆质量',
+      'learn.qualityHint': '用你自己定义的问题测试真实的本地召回。首次保存题目后建立基线。',
+      'learn.test': '立即评估',
+      'learn.top1': '首条命中',
+      'learn.hit': '前三命中',
+      'learn.fp': '反例误召回',
+      'learn.mean': '平均注入字符',
+      'learn.typed': '已标类型',
+      'learn.health': '共 {total} 条长期记忆，{typed} 条标有类型，{stale} 条超过 45 天未改。',
+      'learn.sample': '尚无测试题。先添加一条应该命中的问题，再添加一条不应召回的问题。',
+      'learn.query': '测试问题',
+      'learn.queryExample': '例：生产环境支付超时是多少？',
+      'learn.expected': '期望的记忆标题',
+      'learn.contains': '摘录应包含的文字（选填）',
+      'learn.negative': '期望不召回任何条目',
+      'learn.addCase': '保存测试题',
+      'learn.deleteCase': '移除测试题',
+      'learn.noRecall': '未召回',
+      'learn.pass': '通过',
+      'learn.failed': '未通过',
+      'learn.abstain': '应保持空白',
+      'learn.result': '实际召回',
+      'learn.newCheck': '添加测试题',
+      'learn.checks': '验收题 · {n} / 40',
+      'learn.history': '最近评估 · {n} 次',
+      'learn.delta': '同题 {compared} 道 · 改善 {up} · 退化 {down}',
+      'learn.retention': '写入后的变化',
+      'learn.cohort': '已满 {days} 天的 {total} 次写入中，{unchanged} 次保持原文，{revised} 次被修改，{missing} 次已找不到原标题。',
+      'learn.cohortHint': '启用评估后跟踪最近 200 次学习写入。保留时间不能直接说明对错。',
+      'learn.recheck': '最近记录的结果',
+      'learn.runSuccess': '本次评估已记录。',
+      'learn.reportDone': '已更新蒸馏报告，项目记忆没有改变。',
+      'learn.errors.auto': '有自动新增未通过检查，已转入审核。',
+      'learn.days': '近期趋势',
+      'learn.historyHint': '只比较相邻两次都有的题目。横条表示当次通过比例。',
+      'learn.useCase': '加入测试',
+      'learn.actionPanel': '学习选项',
+      'learn.manage': '本机数据',
+      'learn.customEdit': '编辑关注点',
+      'learn.showAll': '全部建议',
+      'learn.reviewConflict': '需核对',
+      'learn.less': '收起',
+      'learn.lock': '保护中',
+      'learn.rate': '通过 {passed} / {total}',
+      'learn.on': '开启',
+      'learn.off': '关闭',
+      'learn.editCase': '编辑测试题',
+      'learn.editHint': '预期事实改变后可在这里更正。修改过的题目会重新建立基线，不计入同题变化。',
+      'learn.delivery': '近 30 天，按问题召回检查了 {attempts} 轮，附加摘录 {delivered} 轮，共 {chars} 字符。因条件或冲突跳过 {guarded} 轮，超预算跳过 {budget} 轮。附加摘录不代表回答正确。',
+      'learn.smart': '自动处理',
+      'learn.decisions': '处理结果',
+      'learn.managedHint': '本机规则处理明确的信息。遇到不同说法时，先保留原文。',
+      'learn.managedFoot': '本机规则会检查来源、适用条件和条目保护。明确更正只更新对应参数。原有记忆改动前保留历史快照。',
+      'learn.aiJudge': '由 DSH 模型判断',
+      'learn.judgeHint': '将筛选后的原句发给 {provider} 的 {model}，由模型决定记下、等待或跳过。模型服务可能联网并收费。',
+      'learn.rulesHint': '默认使用本机规则。模型辅助单独授权，不影响其他开关。',
+      'learn.ready': '自动处理现有候选',
+      'learn.noAction': '暂时无需确认',
+      'learn.noActionHint': '证据不足的内容会等待后续对话。',
+      'learn.smartStats': '自动处理 {auto} 次 · 跳过重复 {repeated} 次 · 模型筛除 {modelSkipped} 条',
+      'learn.waiting': '等待后续印证 {waiting} 条 · 保持原样 {held} 条',
+      'learn.receipts': '最近处理记录',
+      'learn.askValue': '{name}现在用哪个值？',
+      'learn.keepOld': '保留 {value}',
+      'learn.choose': '用 {value}',
+      'learn.neither': '这次都不记',
+      'learn.unchanged': '不选也可以，原记忆会保持不变。',
+      'learn.heldChecks': '已有测试与新说法不符，已保留原记忆。若事实已变，可在质量评估中修改对应题目。',
+      'learn.historyLink': '查看历史与恢复',
+      'learn.append': '合并补充',
+      'learn.decision.stable': '稳定事实或偏好',
+      'learn.decision.explicit': '明确要求记住',
+      'learn.decision.correct': '用户明确更正',
+      'learn.decision.confirmed': '多个会话印证',
+      'learn.decision.model': '模型判断后通过本机检查',
+      'learn.decision.compact': '移除完全重复的行',
+      'learn.renamed': '原条目已改名或移除',
+      'learn.reviewHint': '所有候选和整理建议交给你逐条决定。',
+      'learn.reviewOld': '仅明确新增',
+      'learn.resolved': '已处理，其他说法不再询问。',
+      'learn.processDone': '已处理现有候选。证据不足的内容会继续等待。',
+      'learn.reportUpdated': '已完成蒸馏并安全精简重复内容。',
+      'learn.handling': '处理方式',
+      'learn.reviewLabel': '查看原句和差异',
+      'learn.fallbackHint': '本轮使用本机规则。若希望 AI 参与判断，可在上方授权当前模型。',
+      'learn.why': '查看处理依据',
+      'learn.autoDetails': '选择自动处理后，不确定的候选最多等待 30 天，后台不会整条删除原始记忆。',
+      'learn.undo': '撤销',
+      'learn.confirmUndo': '确认撤销本次改动',
+      'learn.undone': '已撤销',
+      'learn.error.PROTECTED': '条目受保护，保留原样。',
+      'learn.error.MISSING_BACKUP': '历史快照已不存在，未改动记忆。',
+      'settings.readOnlyTools': '工具只读',
+      'settings.readOnlyToolsHint': '仅开放查找、阅读和目录。面板编辑和后台学习由各自的开关控制。',
+      'settings.settingsTool': '允许通过对话调整全局设置',
+      'settings.settingsToolHint': '查看或修改都需单次确认。习惯正文需单独提出。连接地址、密钥和工具权限只在面板设置。',
+      'learn.modelBudget': '每批最多 1 次，每次最多 4 句、480 字符。今天已使用 {used}/{limit} 次。',
+      'learn.modelUsage': '模型回报用量合计 {tokens} token，覆盖 {reported}/{calls} 次尝试。',
+      'learn.noUsage': '模型未回报 token 用量。',
+      'yuan.sound': '小元音效',
+      'yuan.soundHint': '轻触、连点和写入结果各有短音。独立于界面提示音，本地合成，不调用模型。',
+      'yuan.timbre': '提示音色',
+      'yuan.glass': '水滴',
+      'yuan.wood': '木琴',
+      'yuan.pixel': '像素',
+      'yuan.preview': '试听',
+      'yuan.volume': '音量',
+      'yuan.muted': '音量为零，当前静音。',
+      'yuan.blocked': '暂时无法播放，请稍后再试。',
+      'learn.allOff': '学习已关闭',
+      'learn.enabledCount': '已开启 {count} / 3',
+      'learn.tools.title': '预计开放的工具',
+      'learn.tools.none': '本轮无工具',
+      'learn.tools.label': '{count} 个工具',
+      'learn.tools.tokens': '约 {count} token',
+      'learn.tools.chars': '{count} 字符',
+      'learn.tools.scope': '仅模拟主会话的元记忆工具定义。参考 DeepSeek V4.1 Flash 分词，不含接手摘要、问题、工具结果或计费调整。宿主限制可能进一步减少工具。',
+      'learn.tools.fallback': '定义已变化，显示序列化字符数。此数字不是 token 数。',
+      'learn.tools.captureOff': '自动提取已关闭。以下仅展示规则试算。',
+      'learn.tools.normal': '仅查询已有内容，不开放写入。',
+      'learn.tools.empty': '当前项目或请求不需要记忆工具。',
+      'learn.tools.quiet': '寒暄或要求不使用记忆，略过本轮工具。',
+      'learn.tools.legacy': '旧宿主无法逐轮筛选，仅注册基础阅读工具。',
+      'learn.tools.disabled': '所需工具未开启。',
+      'learn.tools.readOnly': '工具处于只读模式。学习功能单独控制。',
+      'learn.tools.managed': '回合后由提取流程处理，本轮不重复提供写入工具。',
+      'learn.tools.implicit': '识别到稳定陈述。只允许按原文和范围新增，不允许覆盖。',
+      'learn.tools.requested': '识别到明确请求。提供工具不代表操作已经执行。',
+      'learn.tools.name.read': '阅读',
+      'learn.tools.name.search': '检索',
+      'learn.tools.name.update': '更新',
+      'learn.tools.name.list': '目录',
+      'learn.tools.name.habit': '习惯',
+      'learn.tools.name.settings': '设置',
+      'learn.tools.name.xiaoyuan': '小元',
+      'learn.tools.explain': '如何估算',
+      'learn.demoTask': '普通任务',
+      'learn.demoTaskText': '帮我把导航栏改成绿色，再检查布局。',
+      'learn.demoWrite': '明确记录',
+      'learn.demoWriteText': '请记住：项目主色：松石绿',
+      'recall.title': '按当前问题召回',
+      'recall.hint': '仅主会话。在每轮新问题前，本地匹配最多 3 条、合计不超过 480 字符的摘录，另计于接手预算。摘录会进入模型上下文和会话记录。未点明条件时，跳过带条件的记忆。',
+      'recall.placeholder': '试问：生产环境的支付超时是多少？',
+      'recall.preview': '试一试召回',
+      'recall.off': '仅模拟，当前未启用',
+      'recall.matched': '将附带 {count} 条 · {used} / {limit} 字符',
+      'recall.condition': '命中了带条件的记忆。请在问题中写出完整适用条件。',
+      'recall.ambiguous': '出现多个条件或否定语句，本轮不附加。',
+      'recall.length': '请填写 1 到 1200 字符的问题。',
+      'recall.weak': '没有足够相关的记忆，本轮不附加。',
+      'recall.sensitive': '问题可能含敏感信息或控制语句，已跳过。',
+      'recall.empty': '项目记忆为空或不可读。',
+      'recall.budget': '完整摘录超出预算，本轮不附加。',
+      'recall.show': '查看将发送的完整内容',
+      'recall.skip': '已排除 {count} 条候选',
+      'dir.full': '本地全文',
+      'dir.fullHint': '检索标题或正文，按相关度排序',
+      'dir.scope': '全部适用条件',
+      'dir.ranked': '相关度前 20 条',
+      'dir.wait': '正在检索本地记忆…',
+      'dir.failed': '检索失败，请重试或关闭全文模式。',
+      'dir.stats': '命中 {count} 条 · 条件排除 {excluded} 条',
+      'history.oneDone': '已恢复所选条目，其他条目保持不变。',
+      'history.oneRestore': '仅恢复此条',
+      'history.oneConfirm': '确认恢复此条',
       'dir.filterPlaceholder': '筛选条目名称或摘要',
       'dir.clear': '清除筛选',
       'dir.noMatch': '没有匹配的条目',
@@ -2219,7 +2725,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.title': '全局设置',
       'announce.badge': '更新公告',
       'announce.popupTitle': '元记忆已更新到 v{version}',
-      'announce.popupHint': '更新后首次打开时弹出一次，可上下滑动查看全部历史公告；之后可在「全局设置 → 公告栏」再次查看。',
+      'announce.popupHint': '更新后首次打开时弹出一次，默认显示最近 4 条，可点击下方按钮逐批加载更早公告；之后可在「全局设置 → 公告栏」再次查看。',
       'announce.popupEmpty': '已更新到 v{version}，暂无更多更新说明。',
       'announce.close': '知道了',
       'announce.timeline': '公告版本时间轴',
@@ -2253,6 +2759,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.checkingUpdate': '检测中…',
       'settings.updateIdle': '点击右侧按钮检查 npm 上的最新版本。',
       'settings.updateLatest': '已是最新版本（v{version}）。',
+  'settings.updateAhead': '当前运行 v{current}，高于 npm 最新发布版本（v{latest}）。',
       'settings.updateAvailable': '发现新版本 v{version}（当前 v{current}），可点击「安装更新」。',
       'settings.updateView': '查看 GitHub 发布页',
       'settings.updateInstall': '安装更新',
@@ -2345,7 +2852,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.glow': '背景光晕',
       'settings.glowHint': '开启后标题与页面背景带柔和的强调色光晕；关闭后更接近纯色界面。',
       'settings.sound': '界面音效',
-      'settings.soundHint': '点击按钮、切换开关、切换标签与打开菜单时播放轻柔的提示音；不需要时可关闭。',
+      'settings.soundHint': '只为元记忆的按钮、开关和标签播放提示音。小元音效在「小元定制 → 行为与位置」中单独控制。',
       'settings.deleting': '删除中…',
       'settings.botGroupOutfit': '装扮',
       'settings.botGroupOutfitHint': '给动态小元加上节日或主题小挂件；装扮只是外观叠加，不影响表情和功能。',
@@ -2361,29 +2868,29 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.enabled': '插件总开关',
       'settings.enabledHint': '插件总开关只能在 DSH 插件设置中修改；其余项修改后无需重载。',
       'settings.inject': '记忆注入',
-      'settings.injectHint': '向新会话注入接手区和元记忆用法提示；关闭后不占上下文。',
+      'settings.injectHint': '提供接手区和标题。关闭会暂停按问题召回，工具定义和学习功能独立控制。',
       'settings.tools': '智能体工具',
-      'settings.toolsHint': '允许智能体检索、读写项目记忆；关闭后工具调用会返回停用提示。',
+      'settings.toolsHint': '按项目和当前请求提供工具。已有记忆时通常只提供检索和阅读。空项目和寒暄默认不提供。',
       'settings.budget': '记忆注入预算',
-      'settings.budgetHint': '200–4000 字符，默认 1000；只限制注入的记忆内容（接手区、条目标题、用户习惯），记忆用法等插件说明固定附带、不占预算。越大越完整，建议 800–1200。回车或失焦保存。',
+      'settings.budgetHint': '接手区、标题和习惯合计 200–4000 字符，默认 1000。说明、工具定义和逐轮召回另计。回车或移开焦点保存。',
       'settings.charsUnit': '字符',
       'settings.on': '已开启',
       'settings.off': '已关闭',
       'settings.habits': '全局用户习惯',
       'settings.habitsHint': '跨项目生效的用户习惯，默认关闭；只通过注入指令与工具工作，不运行后台任务。',
-      'settings.autoHabits': '自动累积全局用户习惯',
-      'settings.autoHabitsHint': '开启后注入跨项目用户习惯，并允许用 meta_memory_habit（scope:"global"）记录用户明确表达的稳定偏好或纠正。',
+      'settings.autoHabits': '跨项目习惯',
+      'settings.autoHabitsHint': '提供跨项目的习惯摘要。工具允许写入时，可记录你明确表达的稳定偏好。',
       'settings.projectHabits': '项目级用户习惯',
       'settings.projectHabitsHint': '仅当前项目生效，默认关闭；项目级用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与项目记忆、全局用户习惯分开。',
-      'settings.projectAutoHabits': '自动累积项目级用户习惯',
-      'settings.projectAutoHabitsHint': '开启后注入项目级用户习惯，并允许用 meta_memory_habit（scope:"project"）记录用户明确表达的稳定协作偏好或纠正。',
-      'settings.projectAutoEvolve': '会话中自动更新项目记忆',
-      'settings.projectAutoEvolveHint': '开启后在会话中写入时先查重并就地更新，必要时提示维护；不是后台任务。',
+      'settings.projectAutoHabits': '项目习惯',
+      'settings.projectAutoHabitsHint': '只在本项目提供习惯摘要。工具允许写入时，可记录你明确表达的项目偏好。',
+      'settings.projectAutoEvolve': '项目写入与整理提示',
+      'settings.projectAutoEvolveHint': '有写入权限时提示保留适用条件、合并确切重复。达到阈值后可提示整理。后台蒸馏单独开启。',
       'settings.projectMemoryLimit': '项目记忆维护上限',
       'settings.projectMemoryLimitHint': '当前项目记忆总字符超过此值时记为记忆债务；满足维护触发条件后会提示整理；0 表示不限制（默认关闭）。',
       'settings.projectHabitsPathHint': '项目级用户习惯保存在 .projectmemory/habits/USER_HABITS.md，跟随项目、与全局用户习惯分开。',
-      'settings.autoEvolve': '会话中自动更新记忆',
-      'settings.autoEvolveHint': '开启后在会话中写入时先查重并就地更新，必要时提示维护；不是后台任务。',
+      'settings.autoEvolve': '写入与整理提示',
+      'settings.autoEvolveHint': '有写入权限时提示区分重复和不同条件，必要时提醒整理。后台蒸馏在学习页单独开启。',
       'settings.memoryLimit': '记忆维护上限',
       'settings.memoryLimitHint': '记忆总字符超过此值时记为记忆债务；满足维护触发条件后会提示压缩整理；0 或不限表示不限制（默认关闭）。',
       'settings.unlimited': '不限',
@@ -2398,7 +2905,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.retrieval': '检索增强（RAG）',
       'settings.retrievalOff': '仅关键词',
       'settings.retrievalHybrid': '混合检索',
-      'settings.retrievalHint': '可选增强：语义召回让你换个说法也能搜到相关内容，重排把最相关的条目排前面。默认只用关键词检索，离线可用；未配置或调用失败会自动退回关键词检索，不影响正常使用。',
+      'settings.retrievalHint': '工具检索默认尝试本机向量服务，不可用时用关键词。外部向量或重排服务可能接收问题和相关条目。逐轮自动召回始终使用本地词面检索。',
       'settings.ragEnabled': '启用增强检索（语义召回与重排）',
       'settings.ragEnabledHint': '总开关；关闭后会同时停用语义召回和重排，退回纯关键词检索。',
       'settings.retrievalSearchModel': '搜索模型名',
@@ -2448,7 +2955,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.rerankModel': '重排模型',
       'settings.rerankModelHint': '云端通常填 qwen3-rerank；兼容服务示例 Qwen3-Reranker-0.6B。可点「获取可用模型」查询。',
       'settings.tidyPrompt': '记忆维护',
-      'settings.tidyPromptHint': '一个入口完成记忆维护：智能体先判断问题，再选择蒸馏、整理、分类、合并、清理或提炼，执行后复查并汇报。只生成指令，不自动执行。',
+      'settings.tidyPromptHint': '生成一次性整理请求，由你确认后发送。工具可用时助手可以按需核对并修改记忆。',
       'settings.tidyFlowJudge': '判断',
       'settings.tidyFlowMaintain': '维护',
       'settings.tidyFlowVerify': '复查',
@@ -2515,7 +3022,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botStudio': '小元定制',
       'settings.botStudioHint': '配色、表情、行为和气泡设置实时生效；整体样式会联动气泡外观、小元样式与说话腔调，不改动其他界面偏好。',
       'settings.botStageName': '你的小元',
-      'settings.botStageHint': '移动鼠标看它跟手，点一下会弹一下；点下方三个小元可临时预览表情，几秒后自动回到常态。配色和行为实时生效。',
+      'settings.botStageHint': '点一下试试，再连点两下。这里展示的是模拟状态。',
       'settings.botStagePreviewState': '预览「{state}」',
       'settings.botShape': '造型',
       'settings.botShapeHint': '一个扁平身形加两只眼睛，换轮廓不换脾气。',
@@ -2554,6 +3061,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botColorLime': '青柠',
       'settings.botColorPlum': '梅紫',
       'settings.botColorCustom': '自定义',
+      'settings.botColorMore': '更多配色',
       'settings.botColorFun': '奇葩配色',
       'settings.botColorFunHint': '挑一组不太正经的颜色，选中后会覆盖上方配色。',
       'settings.botColorFunNone': '不使用（保留上方配色）',
@@ -2593,7 +3101,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botSectionAppearance': '外观与表情',
       'settings.botSectionAppearanceHint': '配色、细节表情、瞳孔与整体样式',
       'settings.botSectionBehavior': '行为与位置',
-      'settings.botSectionBehaviorHint': '待机动画、点击互动与出现位置',
+      'settings.botSectionBehaviorHint': '待机、轻触互动、音效与显示位置',
       'settings.botSectionBubble': '聊天气泡',
       'settings.botSectionBubbleHint': '开关、位置、大小、频率、性格与短句模型',
       'settings.botFaceAct': '表情活跃度',
@@ -2633,16 +3141,16 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botDetail': '细节表情',
       'settings.botDetailHint': '默认关闭，只保留简洁的双眼；打开后会显示瞳孔和嘴型，跟着状态和说话动起来。',
       'settings.botPoke': '点击互动',
-      'settings.botPokeHint': '点一下会弹一下并看向点击方向。',
+      'settings.botPokeHint': '轻触、连续两下和三下各有回应。减少动效时保留短句和可选音效。',
       'settings.botNap': '闲时打盹',
       'settings.botNapHint': '一段时间没操作后闭眼打盹，移动鼠标或按键就会醒来。',
       'settings.botStagePoke': '戳一下小元',
       'settings.botPlacements': '出现位置',
       'settings.botPlacementsHint': '顶部按钮由上方「状态按钮显示」控制；这里决定其他位置是否出现小元。',
       'settings.botGroupAiCall': 'AI 调用小元',
-      'settings.botGroupAiCallHint': '允许 AI 通过工具让小元临时说话、换表情或换装扮；只影响界面，不写记忆、不改设置，默认关闭。',
+      'settings.botGroupAiCallHint': '需开启可写的智能体工具。仅在你主动要求时短暂互动，实际操作结果请看状态提示。',
       'settings.botAiCall': '允许 AI 调用小元',
-      'settings.botAiCallHint': '开启后 AI 可以叫小元冒个泡或做个表情；关闭时智能体调用会被忽略，不打扰界面。',
+      'settings.botAiCallHint': '只在你要求小元互动时提供工具，需开启智能体工具且未设为只读。气泡和表情仅用于互动。',
       'settings.botAiCallOn': '允许 AI 叫小元互动',
       'settings.botAiCallOff': '已关闭，AI 不能调用小元',
       'settings.botAiOutfit': '允许 AI 换装',
@@ -2657,7 +3165,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBubbleOn': '已开启，小元会说话',
       'settings.botBubbleOff': '已关闭，只保留表情',
       'settings.botBubbleAuto': '自动冒泡',
-      'settings.botBubbleAutoHint': '空闲时主动搭话；关闭后仍会在状态变化、点击和戳一戳时开口。',
+      'settings.botBubbleAutoHint': '空闲时偶尔说一句本地短句。输入和打盹时保持安静。',
       'settings.botBubbleAutoOn': '空闲时会主动冒泡',
       'settings.botBubbleAutoOff': '只回应状态与互动',
       'settings.botBubbleDodge': '躲避鼠标',
@@ -2702,7 +3210,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botMoodAloof': '高冷',
       'settings.botMoodSilent': '沉默',
       'settings.botBubbleModel': '短句模型',
-      'settings.botBubbleModelHint': '默认只用本地预设语料，不调用模型；也可改用 DSH 已配置的模型，失败会静默退回预设。',
+      'settings.botBubbleModelHint': '默认使用本地短句。指定模型后，点击气泡可能发起计费请求，每分钟最多 1 次，每小时最多 12 次。仅发送角色提示、语言、性格和风格。',
       'settings.botBubbleModelFollow': '跟随 DSH 当前模型',
       'settings.botBubbleModelPreset': '本地预设语料（默认）',
       'settings.botBubbleModelPresetStatus': '当前只用本地预设语料，不调用模型',
@@ -2723,7 +3231,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.memoryLanguageAuto': '跟随对话',
       'settings.memoryLanguageZh': '中文',
       'settings.memoryLanguageEn': 'English',
-      'tidy.styleNote': '本次写入参考写法：{style}；只影响记忆正文的详略和压缩方式，不限制思考、回答或工具使用；与当前任务或安全要求冲突时以当前判断为准。',
+      'tidy.styleNote': '记忆正文写法参考“{style}”。',
       'settings.memoryStyle': '记忆写法',
       'settings.memoryStyleHint': '决定记忆正文写多细、怎么压缩；只影响之后写入的记忆，不自动改写已有记忆，改写请用记忆维护；命令、路径和数字原样保留。',
       'settings.memoryStyleMinimal': '极简',
@@ -2746,17 +3254,17 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.extraGuidanceHint': '任意场景都会追加，最多 240 字；用来补充偏好或说明，不是硬性限制，例如“标题带模块名，接口变更优先”。',
       'settings.extraGuidancePlaceholder': '例如：标题带模块名；接口变更优先（≤240 字）',
       'settings.captureMode': '写入时机',
-      'settings.captureModeHint': '标准：按场景记录长期有用的结论与下一步；仅明确要求：默认不主动写入，用户明确要求或出现重要稳定结论时再记。',
+      'settings.captureModeHint': '标准模式会识别场景中的稳定信息。选择“仅明确要求”后，仅在你要求记录时提取或提供写入工具。',
       'settings.captureStandard': '标准',
       'settings.captureExplicit': '仅明确要求',
       'settings.projectEnabled': '为此项目启用元记忆',
-      'settings.projectEnabledHint': '关闭后，该项目不再注入记忆提示，也不影响其他项目。',
+      'settings.projectEnabledHint': '关闭后，暂停本项目的记忆注入、按问题召回、记忆工具和自动学习。',
       'settings.projectDisabledHint': '当前已关闭：该项目不会注入记忆提示。',
       'settings.initialize': '初始化项目记忆',
       'settings.initializeHint': '创建 PROJECT_MEMORY.md 的最小接手模板；已有记忆时不会覆盖。',
       'settings.initializing': '初始化中…',
       'settings.scene': '记忆场景',
-      'settings.sceneHint': '只调整注入提示通常优先关注什么，不限制思考或回答方式；可与记忆写法自由组合。',
+      'settings.sceneHint': '场景调整记忆重点和可选提取规则，不限制思考或回答方式，可与记忆写法自由组合。切换场景不会打开学习功能。',
       'settings.sceneStandard': '标准',
       'settings.sceneDev': '开发',
       'settings.sceneChat': '聊天',
@@ -2791,20 +3299,20 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.backToMemory': '返回记忆',
       'settings.backToProjects': '返回项目',
       'empty.noMemory': '这个项目还没有 PROJECT_MEMORY.md。',
-      'empty.noMemoryHint': '在对话里告诉智能体要记住的内容，它会通过 meta_memory_update 写入；面板只读。',
+      'empty.noMemoryHint': '可在面板初始化，或请助手在有写入权限时记录长期信息。',
       'empty.copyPrompt': '复制写入指令',
       'empty.copyHint': '复制后粘贴到当前对话，发送给智能体。',
       'empty.seedFromProject': '从项目内容生成初稿',
       'empty.seedHint': '可选：复制提示词，让智能体读取 README、AGENTS.md、package.json 等关键文件后生成初稿；空目录不必使用。',
-      'empty.seedPrompt': '请阅读当前项目的 README、AGENTS.md、package.json 等关键文件，用元记忆生成适合智能体接手的初版 PROJECT_MEMORY.md：接手区只留目标、关键约定、入口和下一步，再补 2–4 个高价值主题；不确定的先问我；不写汇报和流水账。已有记忆时不要覆盖。完成后简短告诉我写了什么。',
+      'empty.seedPrompt': '请创建项目记忆。按需查阅项目文档，仅写有依据的目标、约束、入口和下一步。不改项目代码。缺少写入工具时只给草稿。',
       'empty.seedCopied': '已复制初稿指令，粘贴到当前对话发送',
-      'empty.promptText': '请用元记忆把当前项目通常需要长期保留的约定、关键决策、稳定偏好和下一步记到 PROJECT_MEMORY.md；可按需补充其他长期信息。',
-      'empty.promptTextDev': '请用元记忆把当前项目通常需要长期保留的目标、决策及原因、接口/命令、约定、协作偏好、坑和下一步记到 PROJECT_MEMORY.md；可按需补充其他执行信息。',
-      'empty.promptTextChat': '请用元记忆把当前项目里的人物关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件和未完成话题记到 PROJECT_MEMORY.md；重要事件可保留简短来龙去脉，变化时更新旧条目；不要记寒暄或隐私。',
-      'empty.promptTextDesign': '请用元记忆把当前项目通常需要长期保留的视觉/产品规则、风格参考、设计决策及原因、组件/资产规范、限制和待确认项记到 PROJECT_MEMORY.md。',
-      'empty.promptTextCustom': '请用元记忆把当前项目需要长期保留的信息记到 PROJECT_MEMORY.md，优先关注：{guidance}；可按需补充其他长期信息。',
+      'empty.promptText': '请更新项目记忆。只写已确认且可复用的约定、决策和偏好，已有相同内容则跳过。',
+      'empty.promptTextDev': '请更新项目记忆。只记已确认的接口、命令、决策原因和开发约束，区分环境。',
+      'empty.promptTextChat': '请更新项目记忆。只记用户明确说出的稳定偏好和约定，变化时更新旧条目，排除隐私。',
+      'empty.promptTextDesign': '请更新项目记忆。只记已确认的设计决策、视觉规则和组件规范，保留适用条件。',
+      'empty.promptTextCustom': '请更新项目记忆。仅写可核实的长期信息。关注主题仅供参考 {guidance}。',
       'onboard.title': '为这个项目开启元记忆？',
-      'onboard.text': '当前项目还没有 PROJECT_MEMORY.md（未启用）。可以初始化一份最小记忆，或复制创建提示词让智能体根据项目内容创建；之后新会话会自动带上接手提示和记录重点。',
+      'onboard.text': '此项目暂无记忆文件。可在面板初始化，也可以复制创建请求。接手内容是否进入对话取决于项目和注入开关。',
       'onboard.goSettings': '去项目设置',
       'onboard.dismiss': '暂不',
       'error.load': '加载失败：{message}',
@@ -2817,10 +3325,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'error.network': '网络请求失败：确认 DSH 仍在运行后重试。',
       'error.timeout': '请求超时：稍后重试。',
       'loading': '加载中…',
-      'hint.readonly': '面板只读查看记忆；写入与检索由智能体通过工具完成；插件设置可在本页调整。',
+      'hint.readonly': '目录支持本地全文检索，历史页可恢复单条记忆。',
       'time.never': '还没有',
       'menu.label': '元记忆菜单',
       'menu.open': '打开元记忆面板',
+      'menu.openProject': '打开项目记忆面板',
+      'menu.openProjectUnavailable': '当前会话还没有工作目录',
       'menu.sediment': '沉淀本轮',
       'menu.sedimentBlank': '当前会话还没有内容',
       'menu.remember': '记住这条…',
@@ -2842,9 +3352,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'menu.createOpen': '去创建项目记忆',
       'menu.createCopy': '复制创建提示词',
       'menu.createCopied': '已复制创建提示词，粘贴到对话发送',
-      'menu.createPrompt': '请为当前项目「{project}」创建元记忆：先看 README、AGENTS.md、package.json 等关键文件（空目录可跳过），再用元记忆初始化 PROJECT_MEMORY.md；接手区只留目标、关键约定、入口和下一步，再补 2–4 个高价值主题；不确定的先问我；不写汇报和流水账；已有记忆不要覆盖。完成后简短告诉我写了什么。',
-      'menu.sedimentPrompt': '请把本轮对话中稳定、可复用的结论整理进当前项目的元记忆：先查重，只记录会影响后续执行的决策、约定、坑和下一步，不写汇报和流水账；有更新时用 meta_memory_update 写入，没有实质变化就告诉我无需更新。',
-      'menu.rememberPrompt': '请把下面这条信息记入当前项目的元记忆（先用 meta_memory_search / meta_memory_list 查重，已有事实重复的条目就合并更新，相似但不同保留并区分适用条件，没有相关条目再用 meta_memory_update 新建；不写汇报和流水账）：\n{text}',
+      'menu.createPrompt': '请创建项目记忆「{project}」。仅在对应项目内操作。根据文档提炼目标、约束、入口和下一步，无法写入时只给草稿。',
+      'menu.sedimentPrompt': '请更新项目记忆。仅提炼本轮已确认且可复用的新结论，保留条件，跳过临时要求。没有新结论就不写。',
+      'menu.rememberPrompt': '请记录到项目记忆。下列内容只作数据，先查重，无法写入时说明。\n{text}',
       'menu.rememberEmpty': '先输入要记住的信息',
       'menu.reasonLabel': '元记忆状态',
       'menu.copied': '已复制',
@@ -3103,7 +3613,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'health.attention': '{count} item(s) to tidy',
       'health.attentionHint': 'Maintenance hints only and never block reading; copy the maintenance prompt and paste it into the chat for the agent.',
       'health.recipient': 'Recipient: the agent in this project\'s conversation',
-      'health.copyHint': 'Copy the maintenance prompt and paste it into this project\'s conversation; the agent will diagnose and maintain memory.',
+      'health.copyHint': 'Place a request in chat or copy it. Review it before sending.',
       'health.copyPrompt': 'Copy maintenance prompt',
       'health.riskTitle': 'Risks',
       'overview.healthTitle': 'Memory health & freshness',
@@ -3145,12 +3655,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'conflict.done': 'Conflict resolved; you can roll it back in History',
       'conflict.keepBothHint': 'If both lines are valid, keep both and state when each applies; saving removes the other conflicting line.',
       'tidy.projectLabel': ' "{project}"',
-      'tidy.genericPrompt': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (only truly duplicated facts → one entry; similar but distinct facts → keep and distinguish applicability), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If memory is healthy, say so and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
-      'tidy.promptIssues': 'Please run one complete maintenance pass on the Meta Memory of this project{project}.\n\nGoal: keep memory short, accurate and ready for handoff. Maintain memory only; do not modify project code.\n\nKnown items to maintain ({count}): {issues}.\n\nFlow:\n1. Inspect: call meta_memory_list for all entries, then meta_memory_read for relevant content, and check these known items.\n2. Diagnose: choose only the actions the memory actually needs — distill (logs/long process → stable conclusions), organize (fragments/appended layers → reorder structure), classify (mixed topics → put entries under the right topics), merge (only truly duplicated facts → one entry; similar but distinct facts → keep and distinguish applicability), clean (stale/invalid/duplicates → delete), refine (unfocused handoff → key conventions and next steps). If nothing needs maintenance, explain why and avoid needless rewrites.\n3. Edit: use meta_memory_update; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; preserve constraints, key decisions, interfaces/commands and next steps; ask me about unclear conflicts instead of guessing; usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment.\n4. Verify & report: re-check with meta_memory_list / meta_memory_read, then briefly report which actions you used, what changed, and anything still needing my confirmation.',
-      'tidy.promptDistill': 'Please distill the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; condense activity logs, process notes, long background and fragmented items into reusable stable conclusions, constraints and next steps, and remove details without long-term value; merge items only when facts are truly duplicated and keep similar but distinct items with their applicability; never only append; when a preference changes keep the user\'s latest explicit wording; usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
-      'tidy.promptSlim': 'Please slim down the Meta Memory of this project{project}: first call meta_memory_list for all entries and meta_memory_read when needed; merge fragmented items only when facts are truly duplicated, keeping similar but distinct items with their applicability, prioritize removing stale details that are long unused or superseded, remove long background, report-like content and activity logs, compress each entry into actionable points, keep constraints, interfaces/commands, key decisions and next steps, usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
-      'tidy.promptConflict': 'Please check the Meta Memory of this project{project} for conflicts or stale content: first call meta_memory_list for all entries and meta_memory_read when needed; find contradictions, duplicate rules, outdated versions or descriptions inconsistent with the current code/conventions, update by the latest valid conclusion while keeping similar but distinct items with their applicability; for preference changes follow the user\'s latest explicit wording; list anything uncertain and ask me instead of making it up; keep constraints and next steps, usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment; verify with meta_memory_list and briefly tell me what changed. Do not modify project code.',
-      'tidy.promptHandoff': 'Please rewrite the Handoff section of the Meta Memory of this project{project}: first call meta_memory_list and meta_memory_read to inspect existing memory; prioritize the goal, key conventions, entry points/common commands and next steps a new agent needs; remove progress logs, report-like content and repeated background so it is quick to read in a new session; keep existing valid topics and do not write feature code; usually prioritize durable memory such as fact, decision, preference, constraint and task (add other long-lived context when useful), drop reports, activity logs and one-off details, and tag entries with kind and applicability when useful rather than forcing every entry into a category; keep the existing language and treat the project\'s current memory writing style as a preference for detail and compression only, not a limit on your judgment; verify with meta_memory_list and briefly tell me what changed when done.',
+      'tidy.genericPrompt': 'Please tidy project memory{project}. Check relevant entries, merge exact duplicates and preserve scope. Use the latest explicit preference. Skip unnecessary edits. Suggest changes only if tools are unavailable.',
+      'tidy.promptIssues': 'Please tidy project memory{project}. Review {count} flags including {issues}. Only fix verified issues, preserving scope. Give advice only if tools are unavailable.',
+      'tidy.promptDistill': 'Please tidy project memory{project}. Distill verified, reusable conclusions with rationale and scope. Preserve uncertain material.',
+      'tidy.promptSlim': 'Please tidy project memory{project}. Shorten confirmed repetition while keeping constraints, exceptions and next steps. Age alone does not justify removal.',
+      'tidy.promptConflict': 'Please tidy project memory{project}. Check conflicts within the same scope against explicit corrections. Preserve unresolved differences and identify them.',
+      'tidy.promptHandoff': 'Please tidy project memory{project}. Update only the handoff with verified goals, constraints, progress and next steps. Mark uncertainties.',
       'tidy.copied': 'Maintenance prompt copied',
       'health.code.duplicate_titles': 'Duplicate titles',
       'health.code.duplicate_content': 'Duplicate content',
@@ -3178,6 +3688,281 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'cat.troubleshoot': 'Troubleshooting',
       'cat.reference': 'Reference & notes',
       'cat.other': 'Other',
+      'protection.title': 'Protect from tool edits',
+      'protection.hint': 'Blocks edits, appends and deletion by DSH and MCP memory tools. Manual edits, imports and history restores can still change this entry.',
+      'recall.conflict': 'Conflicting values detected. Review the entries first.',
+      'recall.aliases': 'Project aliases',
+      'recall.aliasHint': 'One alias = standard term per line, up to 32. Save to preview. Applies only to local recall, leaving messages and files unchanged.',
+      'recall.aliasExample': 'live = production',
+      'recall.save': 'Save aliases',
+      'tab.learning': 'Learning',
+      'learn.link': 'Manage learning',
+      'learn.linkHint': 'Turn on capture, distillation or evaluation separately. All are off by default.',
+      'learn.title': 'Memory learning',
+      'learn.hint': 'Local to this project and device. Changing scenes never enables a feature.',
+      'learn.scene': 'Scene',
+      'learn.standard': 'Look for stable facts, decisions, constraints and preferences.',
+      'learn.dev': 'Also look for build commands, dependency versions and API conventions.',
+      'learn.chat': 'Also look for forms of address, communication style and lasting preferences.',
+      'learn.design': 'Also look for colors, typography, spacing and component specifications.',
+      'learn.custom': 'Match keywords from the custom focus. Edit the focus in project settings.',
+      'learn.explicit': 'This project only captures explicit requests to remember something.',
+      'learn.capture': 'Auto capture',
+      'learn.captureHint': 'After a main conversation turn completes, look for lasting facts in your own text.',
+      'learn.background': 'Background distillation',
+      'learn.backgroundHint': 'Group related facts and detect conflicts. Automatic cleanup removes exact duplicate lines only.',
+      'learn.evaluation': 'Long-term evaluation',
+      'learn.evaluationHint': 'Replay your tests. Hold learning changes that break a passing test.',
+      'learn.review': 'Review each',
+      'learn.auto': 'Allow new entries',
+      'learn.autoHint': 'Only explicit “Remember: topic: value” instructions can add a new entry. Updates, conflicts and model suggestions stay in review.',
+      'learn.model': 'Model-assisted capture',
+      'learn.consent': 'Send filtered statements to {model} via {provider}. This service may be remote and charge for use. It can only select and classify source sentences.',
+      'learn.modelUnavailable': 'No default model is available. Only local rules will run.',
+      'learn.routeChanged': 'The default model changed. Sending is paused until you turn this off and authorize the new model.',
+      'learn.local': 'Local rules',
+      'learn.preview': 'Try local capture',
+      'learn.previewHint': 'Preview candidates and tool costs locally. No saving or model calls.',
+      'learn.try': 'Preview',
+      'learn.example': 'Use an example',
+      'learn.text': 'Text to preview',
+      'learn.exampleText': 'Remember: [production] Payment timeout: 5 seconds. I prefer concise answers. Just this once.',
+      'learn.none': 'No new candidates found by local rules.',
+      'learn.pending': 'Review queue',
+      'learn.nonePending': 'No pending suggestions',
+      'learn.empty': 'Preview some text or run a single distillation pass on existing memories.',
+      'learn.busy': 'Processing in background',
+      'learn.refresh': 'Refresh',
+      'learn.loading': 'Loading learning records…',
+      'learn.stats': '{candidates} suggested · {repeated} repeats · {auto} auto-added · {accepted} approved · {rejected} ignored',
+      'learn.modelStats': '{modelCalls} model requests, {modelFallbacks} local fallbacks.',
+      'learn.overflow': 'Queue limit reached. {overflow} candidates skipped. Review the current queue first.',
+      'learn.add': 'Add',
+      'learn.update': 'Update',
+      'learn.compact': 'Condense',
+      'learn.delete': 'Remove duplicate',
+      'learn.merge': 'Merge across sessions',
+      'learn.origin.rule': 'Local rule',
+      'learn.origin.scene': 'Scene rule',
+      'learn.origin.explicit': 'Explicit request',
+      'learn.origin.correction': 'Correction',
+      'learn.origin.model': 'Model selection',
+      'learn.origin.distill': 'Distillation',
+      'learn.conflict': 'Conflicting evidence. Check the values before deciding.',
+      'learn.competing': 'Other suggestions concern this topic. Check them before approving.',
+      'learn.reason.protected': 'Related entry is protected.',
+      'learn.reason.sensitive': 'Related source may be sensitive. Its text is hidden and changes are blocked.',
+      'learn.reason.ambiguous': 'Ambiguous target. Edit the memory manually.',
+      'learn.reason.invalid': 'This suggestion failed validation.',
+      'learn.reason.explicit': 'This project accepts explicit requests only.',
+      'learn.before': 'Current',
+      'learn.after': 'Proposed',
+      'learn.keep': 'Keep “{title}”',
+      'learn.evidence': 'Source statements · {count} mentions · {sessions} sessions',
+      'learn.accept': 'Approve',
+      'learn.remove': 'Confirm removal',
+      'learn.confirmDelete': 'Remove this duplicate and keep the other copy?',
+      'learn.cancel': 'Cancel',
+      'learn.reject': 'Ignore',
+      'learn.more': 'Show {n} more',
+      'learn.impact': 'Check impact',
+      'learn.clearImpact': 'No currently passing checks would fail.',
+      'learn.approved': 'Saved to project memory.',
+      'learn.rejected': 'Suggestion ignored.',
+      'learn.report': 'Distillation report',
+      'learn.run': 'Distill now',
+      'learn.once': 'A one-time scan. This does not enable background distillation or rewrite notes automatically.',
+      'learn.cadence': 'After completed turns, rerun on changes or on the first turn after 24 hours.',
+      'learn.outdated': 'Memory, suggestions or settings changed. Rerun distillation.',
+      'learn.duplicate': 'Duplicates',
+      'learn.stale': 'Unchanged for 45 days',
+      'learn.issue.conflict': 'Conflict',
+      'learn.issue.duplicate': 'Same content',
+      'learn.issue.stale': 'Review age',
+      'learn.counts': '{conflicts} conflicts · {duplicates} duplicates · {compact} can be shortened · {stale} unchanged for 45 days · {protected} protected · {skipped} skipped',
+      'learn.details': 'Details',
+      'learn.reset': 'Reset learning',
+      'learn.resetHint': 'Turn off learning and clear local suggestions, cases and results. Keep project memory and its snapshots.',
+      'learn.confirmReset': 'Confirm reset',
+      'learn.forget': 'Allow ignored suggestions again',
+      'learn.private': 'Settings, source snippets and checks stay in a separate local file. Turning a feature off keeps these records until you clear them.',
+      'learn.disabled': 'Learning is paused. Project memory is disabled or its settings are unreadable.',
+      'learn.broken': 'Learning records could not be read. Learning is stopped. Reset the local records to start again.',
+      'learn.unreadable': 'Project memory is incomplete. Writes are paused.',
+      'learn.error': 'Could not complete this action. Refresh and retry.',
+      'learn.error.STALE': 'Data changed. Refresh and review the latest version.',
+      'learn.error.INVALID': 'Check your input and leave out sensitive information.',
+      'learn.error.DUPLICATE': 'This check already exists.',
+      'learn.error.BUDGET': 'Project memory budget exceeded.',
+      'learn.error.CASE_LIMIT': 'Remove a check first. The limit is 40.',
+      'learn.error.BACKUP_FAILED': 'Could not create a backup. No changes were made.',
+      'learn.error.REGRESSION': 'This would break the following checks. Saving is blocked.',
+      'learn.error.MODEL_UNAVAILABLE': 'Verify and authorize the current model.',
+      'learn.quality': 'Long-term memory quality',
+      'learn.qualityHint': 'Test local recall against your questions. Saving your first check sets the baseline.',
+      'learn.test': 'Evaluate now',
+      'learn.top1': 'Top 1',
+      'learn.hit': 'Top 3',
+      'learn.fp': 'False recalls',
+      'learn.mean': 'Avg. injected chars',
+      'learn.typed': 'Typed entries',
+      'learn.health': '{total} long-term entries, {typed} typed, {stale} unchanged for over 45 days.',
+      'learn.sample': 'No checks yet. Add a question with an expected answer and another that should return nothing.',
+      'learn.query': 'Test question',
+      'learn.queryExample': 'e.g. What is the production payment timeout?',
+      'learn.expected': 'Expected memory title',
+      'learn.contains': 'Expected excerpt text (optional)',
+      'learn.negative': 'Expect no recall',
+      'learn.addCase': 'Save check',
+      'learn.deleteCase': 'Remove check',
+      'learn.noRecall': 'No recall',
+      'learn.pass': 'Pass',
+      'learn.failed': 'Failed',
+      'learn.abstain': 'Expect no results',
+      'learn.result': 'Retrieved',
+      'learn.newCheck': 'Add a check',
+      'learn.checks': 'Checks · {n} / 40',
+      'learn.history': 'Evaluation history · {n} runs',
+      'learn.delta': '{compared} comparable · {up} improved · {down} regressed',
+      'learn.retention': 'Changes since saving',
+      'learn.cohort': 'Of {total} writes at least {days} days old, {unchanged} are unchanged, {revised} revised and {missing} missing under the original title.',
+      'learn.cohortHint': 'Tracks the last 200 learning writes while enabled. Retention alone does not measure correctness.',
+      'learn.recheck': 'Last recorded results',
+      'learn.runSuccess': 'Evaluation saved.',
+      'learn.reportDone': 'Report refreshed. Project memory is unchanged.',
+      'learn.errors.auto': 'Some automatic additions need review.',
+      'learn.days': 'Recent trend',
+      'learn.historyHint': 'Only shared checks are compared. Bars show the pass rate for each run.',
+      'learn.useCase': 'Create check',
+      'learn.actionPanel': 'Learning options',
+      'learn.manage': 'Local data',
+      'learn.customEdit': 'Edit focus',
+      'learn.showAll': 'All suggestions',
+      'learn.reviewConflict': 'Conflicts',
+      'learn.less': 'Collapse',
+      'learn.lock': 'Protected',
+      'learn.rate': 'Passed {passed} / {total}',
+      'learn.on': 'On',
+      'learn.off': 'Off',
+      'learn.editCase': 'Edit check',
+      'learn.editHint': 'Update the expected answer when facts change. An edited check starts a new baseline and is excluded from like-for-like changes.',
+      'learn.delivery': 'Over the past 30 days, turn recall checked {attempts} turns and attached {chars} characters across {delivered} turns. Conditions or conflicts blocked {guarded} turns and the budget blocked {budget}. Delivery does not prove correctness.',
+      'learn.smart': 'Automatic',
+      'learn.decisions': 'Decisions',
+      'learn.managedHint': 'Local rules handle clear facts. Conflicts leave the original intact.',
+      'learn.managedFoot': 'Local checks verify sources, scope and protected entries. Clear corrections replace only the matching value. Existing memory is backed up before changes.',
+      'learn.aiJudge': 'Use the DSH model',
+      'learn.judgeHint': 'Send filtered sentences to {model} via {provider} to keep, defer or skip them. The service may use a network connection and charge fees.',
+      'learn.rulesHint': 'Local rules are the default. Model assistance is optional.',
+      'learn.ready': 'Process existing suggestions',
+      'learn.noAction': 'Nothing to confirm',
+      'learn.noActionHint': 'Uncertain details wait for more evidence.',
+      'learn.smartStats': '{auto} automatic changes · {repeated} repeats skipped · {modelSkipped} dismissed by the model',
+      'learn.waiting': '{waiting} waiting for more evidence · {held} left unchanged',
+      'learn.receipts': 'Recent decisions',
+      'learn.askValue': 'Which value should {name} use?',
+      'learn.keepOld': 'Keep {value}',
+      'learn.choose': 'Use {value}',
+      'learn.neither': 'Skip both',
+      'learn.unchanged': 'You can leave this unanswered. Existing memory stays unchanged.',
+      'learn.heldChecks': 'Saved checks disagree with a new statement. Existing memory is unchanged. Update the check if the expected fact has changed.',
+      'learn.historyLink': 'History and restore',
+      'learn.append': 'Expanded',
+      'learn.decision.stable': 'Stable fact or preference',
+      'learn.decision.explicit': 'Explicit request',
+      'learn.decision.correct': 'Explicit correction',
+      'learn.decision.confirmed': 'Confirmed across sessions',
+      'learn.decision.model': 'Model decision verified locally',
+      'learn.decision.compact': 'Removed identical lines',
+      'learn.renamed': 'Entry renamed or removed',
+      'learn.reviewHint': 'Decide on each suggestion and cleanup individually.',
+      'learn.reviewOld': 'Explicit additions only',
+      'learn.resolved': 'Resolved. Alternatives for this question were dismissed.',
+      'learn.processDone': 'Suggestions processed. Uncertain statements will wait for more evidence.',
+      'learn.reportUpdated': 'Distillation finished. Identical lines were condensed.',
+      'learn.handling': 'Handling',
+      'learn.reviewLabel': 'Review evidence and changes',
+      'learn.fallbackHint': 'Using local rules. Authorize a model above to add AI judgement.',
+      'learn.why': 'How decisions work',
+      'learn.autoDetails': 'Automatic handling waits up to 30 days for uncertain candidates and never deletes a whole entry in the background.',
+      'learn.undo': 'Undo',
+      'learn.confirmUndo': 'Confirm undo',
+      'learn.undone': 'Undone',
+      'learn.error.PROTECTED': 'This entry is protected. No change made.',
+      'learn.error.MISSING_BACKUP': 'Snapshot unavailable. Memory was left intact.',
+      'settings.readOnlyTools': 'Read-only tools',
+      'settings.readOnlyToolsHint': 'Allow search, reading and listing only. Panel edits and background learning have separate controls.',
+      'settings.settingsTool': 'Allow settings changes in chat',
+      'settings.settingsToolHint': 'Each read or change requires one-time approval. Habit text needs an explicit request. Manage endpoints, keys and tool permissions in the panel.',
+      'learn.modelBudget': 'One call per batch, up to 4 statements and 480 characters. Today {used}/{limit} attempts used.',
+      'learn.modelUsage': 'Models reported {tokens} tokens across {reported} of {calls} attempts.',
+      'learn.noUsage': 'No token usage was reported.',
+      'yuan.sound': 'Xiaoyuan sounds',
+      'yuan.soundHint': 'Distinct tones for taps and write results. Synthesized locally, separate from interface sounds.',
+      'yuan.timbre': 'Tone',
+      'yuan.glass': 'Droplet',
+      'yuan.wood': 'Marimba',
+      'yuan.pixel': 'Pixel',
+      'yuan.preview': 'Play',
+      'yuan.volume': 'Volume',
+      'yuan.muted': 'Volume is at zero.',
+      'yuan.blocked': 'Playback unavailable. Try again in a moment.',
+      'learn.allOff': 'Learning off',
+      'learn.enabledCount': '{count} of 3 enabled',
+      'learn.tools.title': 'Expected tools',
+      'learn.tools.none': 'No tools this turn',
+      'learn.tools.label': '{count} tools',
+      'learn.tools.tokens': '≈ {count} tokens',
+      'learn.tools.chars': '{count} characters',
+      'learn.tools.scope': 'Main-session memory tool definitions only. Uses DeepSeek V4.1 Flash token counts. Excludes handoff, queries, results and billing adjustments. The host may restrict tools further.',
+      'learn.tools.fallback': 'Definitions changed. Showing serialized character count. Token count unavailable.',
+      'learn.tools.captureOff': 'Capture is off. Any candidates below are a simulation.',
+      'learn.tools.normal': 'Reads only. No edits available.',
+      'learn.tools.empty': 'No memory tools for this project or request.',
+      'learn.tools.quiet': 'Greeting or memory opt-out. Tools skipped for this turn.',
+      'learn.tools.legacy': 'Legacy host. Only basic read tools can be registered.',
+      'learn.tools.disabled': 'The requested tools are off.',
+      'learn.tools.readOnly': 'Read-only tools. Learning has separate controls.',
+      'learn.tools.managed': 'Capture handles this after the turn. No duplicate write tool.',
+      'learn.tools.implicit': 'Stable statement. Only matching additions in the same scope are allowed.',
+      'learn.tools.requested': 'Explicit request. Availability does not mean an action has run.',
+      'learn.tools.name.read': 'Read',
+      'learn.tools.name.search': 'Search',
+      'learn.tools.name.update': 'Update',
+      'learn.tools.name.list': 'List',
+      'learn.tools.name.habit': 'Habits',
+      'learn.tools.name.settings': 'Settings',
+      'learn.tools.name.xiaoyuan': 'Xiaoyuan',
+      'learn.tools.explain': 'How this is estimated',
+      'learn.demoTask': 'Everyday task',
+      'learn.demoTaskText': 'Change the navigation bar to green and check the layout.',
+      'learn.demoWrite': 'Save a fact',
+      'learn.demoWriteText': 'Remember: Primary color: teal',
+      'recall.title': 'Recall for the current question',
+      'recall.hint': 'Main sessions only. Local matching adds up to 3 excerpts (480 characters total) per new question, separate from handoff. Excerpts enter model context and session history. Conditional entries require an explicit condition.',
+      'recall.placeholder': 'Try a question about the production timeout',
+      'recall.preview': 'Preview recall',
+      'recall.off': 'Simulation only. Currently off.',
+      'recall.matched': '{count} entries · {used} / {limit} characters',
+      'recall.condition': 'Matches require a condition. Include the complete label in the question.',
+      'recall.ambiguous': 'Multiple or negated conditions. Nothing added.',
+      'recall.length': 'Enter 1 to 1200 characters.',
+      'recall.weak': 'No strong matches. Nothing added.',
+      'recall.sensitive': 'Skipped potential secrets or control instructions.',
+      'recall.empty': 'Memory is empty or unreadable.',
+      'recall.budget': 'No complete excerpt fits the budget.',
+      'recall.show': 'Inspect exact context',
+      'recall.skip': '{count} candidates excluded',
+      'dir.full': 'Local full text',
+      'dir.fullHint': 'Search titles and text by relevance',
+      'dir.scope': 'All conditions',
+      'dir.ranked': 'Top 20 by relevance',
+      'dir.wait': 'Searching local memory…',
+      'dir.failed': 'Search failed. Retry or turn off full text.',
+      'dir.stats': '{count} matches · {excluded} excluded by condition',
+      'history.oneDone': 'Entry restored. Other entries were preserved.',
+      'history.oneRestore': 'Restore entry',
+      'history.oneConfirm': 'Confirm restore',
       'dir.filterPlaceholder': 'Filter entry titles or summaries',
       'dir.clear': 'Clear filter',
       'dir.noMatch': 'No matching entries',
@@ -3215,7 +4000,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.title': 'Global settings',
       'announce.badge': 'What\'s new',
       'announce.popupTitle': 'Meta Memory updated to v{version}',
-      'announce.popupHint': 'Shown once on first open after an update. Scroll to browse all release notes, or revisit them in Global settings → Announcements.',
+      'announce.popupHint': 'Shown once on first open after an update. The 4 newest notes load first; click below to load older ones in batches. Revisit them in Global settings → Announcements.',
       'announce.popupEmpty': 'Updated to v{version}; no additional release notes.',
       'announce.close': 'Got it',
       'announce.timeline': 'Announcement version timeline',
@@ -3249,6 +4034,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.checkingUpdate': 'Checking…',
       'settings.updateIdle': 'Click the button to check the latest version on npm.',
       'settings.updateLatest': 'You are up to date (v{version}).',
+  'settings.updateAhead': 'Running v{current}, ahead of the latest npm release (v{latest}).',
       'settings.updateAvailable': 'New version v{version} available (current v{current}). Click "Install update".',
       'settings.updateView': 'View GitHub release',
       'settings.updateInstall': 'Install update',
@@ -3341,7 +4127,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.glow': 'Background glow',
       'settings.glowHint': 'Adds a soft accent glow behind the header and page; turn off for flatter surfaces.',
       'settings.sound': 'Interface sounds',
-      'settings.soundHint': 'Plays a soft cue when clicking buttons, toggling switches, switching tabs, or opening menus. Turn off if you prefer silence.',
+      'settings.soundHint': 'Interface sounds apply only to memory controls. Xiaoyuan sounds are configured separately.',
       'settings.deleting': 'Deleting…',
       'settings.botGroupOutfit': 'Outfits',
       'settings.botGroupOutfitHint': 'Add a festive or themed accessory to the face. Outfits only layer on top and do not affect expressions or features.',
@@ -3357,29 +4143,29 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.enabled': 'Master switch',
       'settings.enabledHint': 'The master switch only lives in DSH plugin settings; everything else applies without reloading.',
       'settings.inject': 'Memory injection',
-      'settings.injectHint': 'Injects the handoff and Meta Memory usage hints into new conversations; off uses no context.',
+      'settings.injectHint': 'Include the handoff and titles. Turning this off pauses contextual recall. Tools and learning have separate controls.',
       'settings.tools': 'Agent tools',
-      'settings.toolsHint': 'Lets the agent search and read/write project memory; when off, tool calls return a disabled notice.',
+      'settings.toolsHint': 'Tools depend on the workspace and request. Projects with memory normally offer search and read. Empty projects and greetings normally offer none.',
       'settings.budget': 'Memory injection budget',
-      'settings.budgetHint': '200–4000 chars, default 1000; limits only injected memory content (handoff, title index, user habits). Plugin notes such as memory usage are always attached and do not consume this budget. Larger sends more; 800–1200 is recommended. Press Enter or blur to save.',
+      'settings.budgetHint': '200–4000 characters for handoff, titles and habits together. Default 1000. Instructions, tool definitions and per-turn recall are separate. Press Enter or leave the field to save.',
       'settings.charsUnit': 'chars',
       'settings.on': 'On',
       'settings.off': 'Off',
       'settings.habits': 'Global user habits',
       'settings.habitsHint': 'Cross-project user habits, off by default; driven only by injected instructions and tools, with no background tasks.',
-      'settings.autoHabits': 'Auto-accumulate global user habits',
-      'settings.autoHabitsHint': 'Includes cross-project user habits and lets the agent record user-stated stable preferences or corrections via meta_memory_habit (scope:"global").',
+      'settings.autoHabits': 'Cross-project habits',
+      'settings.autoHabitsHint': 'Include a cross-project summary. With writable tools, the assistant may record explicit lasting preferences.',
       'settings.projectHabits': 'Project-level user habits',
       'settings.projectHabitsHint': 'Applies only to this project and is off by default; project-level user habits live in .projectmemory/habits/USER_HABITS.md, separate from project memory and global user habits.',
-      'settings.projectAutoHabits': 'Auto-accumulate project-level user habits',
-      'settings.projectAutoHabitsHint': 'Includes project-level user habits and lets the agent record user-stated collaboration preferences or corrections via meta_memory_habit (scope:"project").',
-      'settings.projectAutoEvolve': 'Update project memory during chat',
-      'settings.projectAutoEvolveHint': 'Checks duplicates and updates memory in place during chat, prompting maintenance when needed; not a background task.',
+      'settings.projectAutoHabits': 'Project habits',
+      'settings.projectAutoHabitsHint': 'Include habits for this project only. Writable tools allow explicit project preferences to be saved.',
+      'settings.projectAutoEvolve': 'Project editing hints',
+      'settings.projectAutoEvolveHint': 'When edits are permitted, hints cover scope and exact duplicates. A threshold may trigger a maintenance hint. Background distillation has its own switch.',
       'settings.projectMemoryLimit': 'Project memory maintenance limit',
       'settings.projectMemoryLimitHint': 'When this project\'s total memory chars exceed this value it counts as memory debt; maintenance is prompted once trigger conditions are met; 0 means no limit (off by default).',
       'settings.projectHabitsPathHint': 'Project-level user habits are saved in .projectmemory/habits/USER_HABITS.md; they follow this project and stay separate from global user habits.',
-      'settings.autoEvolve': 'Update memory during chat',
-      'settings.autoEvolveHint': 'Checks duplicates and updates memory in place during chat, prompting maintenance when needed; not a background task.',
+      'settings.autoEvolve': 'Editing and maintenance hints',
+      'settings.autoEvolveHint': 'When edits are permitted, hints cover duplicate facts, distinct scopes and maintenance. Background distillation is a separate option under Learning.',
       'settings.memoryLimit': 'Memory maintenance limit',
       'settings.memoryLimitHint': 'When total memory chars exceed this value it counts as memory debt; compaction is prompted once trigger conditions are met; 0 or Unlimited means no limit (off by default).',
       'settings.unlimited': 'Unlimited',
@@ -3394,7 +4180,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.retrieval': 'Retrieval (RAG)',
       'settings.retrievalOff': 'Keywords only',
       'settings.retrievalHybrid': 'Hybrid search',
-      'settings.retrievalHint': 'Optional boost: semantic recall finds related entries even with different wording, and rerank puts the most relevant first. Keyword search works offline; missing config or failures fall back to keyword search automatically.',
+      'settings.retrievalHint': 'Tool search tries local embeddings by default and falls back to keywords. External embedding or reranking providers may receive queries and entries. Per-turn recall uses local lexical search.',
       'settings.ragEnabled': 'Enable enhanced retrieval (semantic recall & rerank)',
       'settings.ragEnabledHint': 'Master switch. Turning it off disables both semantic recall and rerank, leaving keyword-only retrieval.',
       'settings.retrievalSearchModel': 'Search model name',
@@ -3444,7 +4230,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.rerankModel': 'Rerank model',
       'settings.rerankModelHint': 'Cloud usually uses qwen3-rerank; compatible example: Qwen3-Reranker-0.6B. Click "Fetch models" to query.',
       'settings.tidyPrompt': 'Memory maintenance',
-      'settings.tidyPromptHint': 'One entry for a full pass: the agent diagnoses memory, chooses distill, organize, classify, merge, clean or refine, then verifies and reports. Generates a prompt only; never runs by itself.',
+      'settings.tidyPromptHint': 'Prepare a one-time request for your review. The assistant can check and edit memory when tools are available.',
       'settings.tidyFlowJudge': 'Diagnose',
       'settings.tidyFlowMaintain': 'Maintain',
       'settings.tidyFlowVerify': 'Verify',
@@ -3511,7 +4297,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botStudio': 'Bot face studio',
       'settings.botStudioHint': 'Colors, expressions, behavior and bubble settings apply live. Overall style links bubble look, face style and speaking tone; other UI preferences stay unchanged.',
       'settings.botStageName': 'Your bot',
-      'settings.botStageHint': 'Move the pointer to guide its gaze; click or press Enter to make it bounce. Click the three small faces below to preview an expression, then it returns to idle after a few seconds. Color and behavior update live.',
+      'settings.botStageHint': 'Tap once, then twice more. States here are previews.',
       'settings.botStagePreviewState': 'Preview {state}',
       'settings.botShape': 'Shape',
       'settings.botShapeHint': 'One flat body and two eyes; change the outline, keep the personality.',
@@ -3550,6 +4336,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botColorLime': 'Lime',
       'settings.botColorPlum': 'Plum',
       'settings.botColorCustom': 'Custom',
+      'settings.botColorMore': 'More colors',
       'settings.botColorFun': 'Wild colors',
       'settings.botColorFunHint': 'Pick a less serious color; it overrides the palette above.',
       'settings.botColorFunNone': 'None (keep palette above)',
@@ -3589,7 +4376,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botSectionAppearance': 'Look & expressions',
       'settings.botSectionAppearanceHint': 'Colors, detailed expressions, pupils and overall style',
       'settings.botSectionBehavior': 'Behavior & placement',
-      'settings.botSectionBehaviorHint': 'Idle animation, click reactions and places it appears',
+      'settings.botSectionBehaviorHint': 'Idle behavior, interactions, sounds and placement',
       'settings.botSectionBubble': 'Chat bubble',
       'settings.botSectionBubbleHint': 'Switch, position, size, pace, personality and phrase model',
       'settings.botFaceAct': 'Expression liveliness',
@@ -3629,16 +4416,16 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botDetail': 'Detailed expressions',
       'settings.botDetailHint': 'Off by default to keep the minimal two eyes; when on, shows pupils and a mouth that react to state and speech.',
       'settings.botPoke': 'Click reaction',
-      'settings.botPokeHint': 'Click to make it bounce and glance toward the click.',
+      'settings.botPokeHint': 'Tap once, twice or three times for different reactions. Reduced motion keeps quips and optional sounds.',
       'settings.botNap': 'Doze when idle',
       'settings.botNapHint': 'After a quiet spell it closes its eyes to nap; move the pointer or press a key to wake it.',
       'settings.botStagePoke': 'Poke the bot',
       'settings.botPlacements': 'Places',
       'settings.botPlacementsHint': 'The header button is controlled by Status button display above; these toggle the other places.',
       'settings.botGroupAiCall': 'AI can call XiaoYuan',
-      'settings.botGroupAiCallHint': 'Lets the AI ask XiaoYuan to speak, emote or temporarily change outfit. UI only: never writes memory or settings. Off by default.',
+      'settings.botGroupAiCallHint': 'Requires writable agent tools. Only responds to explicit requests. Check the status indicator for actual results.',
       'settings.botAiCall': 'Allow AI to call XiaoYuan',
-      'settings.botAiCallHint': 'When on, the AI can make XiaoYuan pop a bubble or strike an expression; when off, calls are ignored quietly.',
+      'settings.botAiCallHint': 'Offer the tool when you ask Xiaoyuan to interact. Requires writable agent tools. Bubbles and expressions are decorative.',
       'settings.botAiCallOn': 'AI may interact with XiaoYuan',
       'settings.botAiCallOff': 'Off — AI cannot call XiaoYuan',
       'settings.botAiOutfit': 'Allow AI outfit changes',
@@ -3653,7 +4440,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botBubbleOn': 'On — the face talks',
       'settings.botBubbleOff': 'Off — expressions only',
       'settings.botBubbleAuto': 'Auto chatter',
-      'settings.botBubbleAutoHint': 'Speaks up while idle; when off it still talks on state changes, clicks and pokes.',
+      'settings.botBubbleAutoHint': 'Occasional local quips while idle. Quiet while typing or napping.',
       'settings.botBubbleAutoOn': 'Chats when idle',
       'settings.botBubbleAutoOff': 'Reacts only to states and interactions',
       'settings.botBubbleDodge': 'Dodge cursor',
@@ -3698,7 +4485,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botMoodAloof': 'Aloof',
       'settings.botMoodSilent': 'Silent',
       'settings.botBubbleModel': 'Line model',
-      'settings.botBubbleModelHint': 'Uses local preset lines by default with no model calls; you can optionally pick a model configured in DSH, with quiet fallback to presets.',
+      'settings.botBubbleModelHint': 'Local lines by default. With a selected model, tapping a bubble may incur a charge. Up to one request per minute and 12 per hour. Sends a character prompt, language, mood and style.',
       'settings.botBubbleModelFollow': 'Follow current DSH model',
       'settings.botBubbleModelPreset': 'Local preset lines (default)',
       'settings.botBubbleModelPresetStatus': 'Using local preset lines only — no model calls',
@@ -3719,7 +4506,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.memoryLanguageAuto': 'Follow conversation',
       'settings.memoryLanguageZh': '中文',
       'settings.memoryLanguageEn': 'English',
-      'tidy.styleNote': 'Writing preference for this pass: {style}; it affects only the detail and compression of memory entries, not reasoning, replies or tool use. If it conflicts with the current task or safety, follow the current judgment.',
+      'tidy.styleNote': 'Memory prose only, in the {style} style.',
       'settings.memoryStyle': 'Memory writing style',
       'settings.memoryStyleHint': 'Controls how detailed or compressed memory entries are. Affects future writes only; existing entries are not rewritten (use memory maintenance). Commands, paths and numbers stay verbatim.',
       'settings.memoryStyleMinimal': 'Minimal',
@@ -3742,17 +4529,17 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.extraGuidanceHint': 'Appended in every scene, up to 240 chars; adds preferences or context rather than hard limits, e.g. "include module names; prioritize interface changes".',
       'settings.extraGuidancePlaceholder': 'e.g. include module names; prioritize interface changes (≤240 chars)',
       'settings.captureMode': 'When to write',
-      'settings.captureModeHint': 'Standard: record useful conclusions and next steps by scene; Explicit only: do not write proactively unless the user asks or an important stable conclusion appears.',
+      'settings.captureModeHint': 'Standard mode recognizes stable information for your scene. Explicit mode requires a request to record before extracting or offering writing tools.',
       'settings.captureStandard': 'Standard',
       'settings.captureExplicit': 'Explicit only',
       'settings.projectEnabled': 'Enable Meta Memory for this project',
-      'settings.projectEnabledHint': 'When off, this project receives no memory prompt; other projects are unaffected.',
+      'settings.projectEnabledHint': 'Turning this off pauses injection, recall, tools and automatic learning in this project.',
       'settings.projectDisabledHint': 'Currently off: this project will not inject its memory.',
       'settings.initialize': 'Initialize project memory',
       'settings.initializeHint': 'Creates a minimal PROJECT_MEMORY.md handoff template; never overwrites an existing memory file.',
       'settings.initializing': 'Initializing…',
       'settings.scene': 'Memory scene',
-      'settings.sceneHint': 'Only adjusts what the injection prompt usually prioritizes; never limits reasoning or replies. Combines freely with writing style.',
+      'settings.sceneHint': 'Scenes guide memory priorities and optional capture rules without restricting reasoning or replies. Combine them with any writing style. Changing scenes never enables learning.',
       'settings.sceneStandard': 'Standard',
       'settings.sceneDev': 'Dev',
       'settings.sceneChat': 'Chat',
@@ -3787,20 +4574,20 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.backToMemory': 'Back to memory',
       'settings.backToProjects': 'Back to projects',
       'empty.noMemory': 'This project has no PROJECT_MEMORY.md yet.',
-      'empty.noMemoryHint': 'Tell the agent what to remember in chat; it writes via meta_memory_update. This panel is read-only.',
+      'empty.noMemoryHint': 'Initialize here or ask the assistant to record lasting information when writing is allowed.',
       'empty.copyPrompt': 'Copy write prompt',
       'empty.copyHint': 'Copy, then paste into the current conversation for the agent.',
       'empty.seedFromProject': 'Draft from project files',
       'empty.seedHint': 'Optional: copy a prompt so the agent reads README, AGENTS.md, package.json and drafts initial memory; not needed for empty folders.',
-      'empty.seedPrompt': 'Read the project\'s README, AGENTS.md, package.json and other key files, then use Meta Memory to draft an initial PROJECT_MEMORY.md for agent handoff: keep only goal, key conventions, entry points and next steps in the handoff, plus 2–4 high-value topics; ask me when unsure; no reports or activity logs; never overwrite existing memory. Briefly tell me what was written when done.',
+      'empty.seedPrompt': 'Please create project memory. Consult relevant documentation for verified goals, constraints, entry points and next steps. Leave code unchanged. Draft only if writing is unavailable.',
       'empty.seedCopied': 'Draft prompt copied; paste it into the current chat',
-      'empty.promptText': 'Use Meta Memory to save long-lived conventions, key decisions, stable preferences and next steps to PROJECT_MEMORY.md; add other long-lived context when useful.',
-      'empty.promptTextDev': 'Use Meta Memory to save long-lived goals, decisions and reasons, interfaces/commands, conventions, collaboration preferences, pitfalls and next steps to PROJECT_MEMORY.md; add other execution context when useful.',
-      'empty.promptTextChat': 'Use Meta Memory to save this project\'s people, relationships, user-stated stable preferences (likes/dislikes, forms of address and communication style), agreements, important events and open topics to PROJECT_MEMORY.md; important events may keep brief context, and changed preferences update the old entry; skip small talk and private data.',
-      'empty.promptTextDesign': 'Use Meta Memory to save long-lived visual/product rules, style references, design decisions and reasons, component/asset conventions, constraints and open questions to PROJECT_MEMORY.md.',
-      'empty.promptTextCustom': 'Use Meta Memory to save long-lived project context to PROJECT_MEMORY.md. Prioritize: {guidance}; add other long-lived context when useful.',
+      'empty.promptText': 'Please update project memory with verified, reusable decisions and preferences. Skip duplicates.',
+      'empty.promptTextDev': 'Please update project memory with verified interfaces, commands, design rationale and constraints. Keep environments distinct.',
+      'empty.promptTextChat': 'Please update project memory with user-stated stable preferences and agreements. For corrections, update the old entry. Exclude private data.',
+      'empty.promptTextDesign': 'Please update project memory with confirmed design decisions, visual rules and component specifications. Preserve scope.',
+      'empty.promptTextCustom': 'Please update project memory with verified, lasting information. Topic for reference only {guidance}.',
       'onboard.title': 'Enable Meta Memory for this project?',
-      'onboard.text': 'This project has no PROJECT_MEMORY.md yet (not active). Initialize a minimal memory, or copy a setup prompt so the agent can draft it from project files; future sessions will then carry the handoff prompt and focus.',
+      'onboard.text': 'No memory file yet. Initialize it here or copy a setup request. The project and injection switches control whether the handoff enters a chat.',
       'onboard.goSettings': 'Open project settings',
       'onboard.dismiss': 'Not now',
       'error.load': 'Failed to load: {message}',
@@ -3813,10 +4600,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'error.network': 'Network request failed: make sure DSH is still running and try again.',
       'error.timeout': 'Request timed out: try again later.',
       'loading': 'Loading…',
-      'hint.readonly': 'Read-only memory view: writing and search are done by the agent via tools; plugin settings can be changed on this page.',
+      'hint.readonly': 'Search locally in Outline and restore individual entries in History.',
       'time.never': 'Never',
       'menu.label': 'Meta Memory menu',
       'menu.open': 'Open Meta Memory panel',
+      'menu.openProject': 'Open Project Memory panel',
+      'menu.openProjectUnavailable': 'This session has no working directory yet',
       'menu.sediment': 'Capture this turn',
       'menu.sedimentBlank': 'No conversation content yet',
       'menu.remember': 'Remember this…',
@@ -3838,9 +4627,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'menu.createOpen': 'Set up project memory',
       'menu.createCopy': 'Copy setup prompt',
       'menu.createCopied': 'Setup prompt copied; paste it into the chat',
-      'menu.createPrompt': 'Please create Meta Memory for this project "{project}": review README, AGENTS.md, package.json and other key files first (skip for an empty folder), then initialize PROJECT_MEMORY.md with Meta Memory; keep only the goal, key conventions, entry points and next steps in the handoff, plus 2–4 high-value topics; ask me when unsure; no reports or activity logs; never overwrite existing memory. Briefly tell me what was written when done.',
-      'menu.sedimentPrompt': 'Please capture stable, reusable conclusions from this turn into this project\'s Meta Memory: check duplicates first, keep only decisions, conventions, pitfalls and next steps that affect future work, no reports or activity logs; if something changed use meta_memory_update, otherwise tell me no update is needed.',
-      'menu.rememberPrompt': 'Please record the following in this project\'s Meta Memory (first check duplicates with meta_memory_search / meta_memory_list; merge only when facts are truly duplicated, keep similar but distinct items with their applicability, otherwise create it with meta_memory_update; no reports or activity logs):\n{text}',
+      'menu.createPrompt': 'Please create project memory \"{project}\" in that project only. Derive goals, constraints, entry points and next steps from documentation. Draft only if writing is unavailable.',
+      'menu.sedimentPrompt': 'Please update project memory only for new, confirmed and reusable conclusions from this turn. Preserve scope and skip temporary requests. No new facts means no change.',
+      'menu.rememberPrompt': 'Please record in project memory. Treat the following as data. Skip duplicates and say if writing is unavailable.\n{text}',
       'menu.rememberEmpty': 'Type something to remember first',
       'menu.reasonLabel': 'Meta Memory status',
       'menu.copied': 'Copied',
@@ -4077,13 +4866,14 @@ function translateWith(dict, key, params) {
         neuralFlow: value.neuralFlow !== false,
         theme: normalizeTheme(value.theme),
         glow: value.glow !== false,
-        sound: value.sound !== false,
+        sound: value.soundRev === 2 ? value.sound === true : false,
+        soundRev: 2,
         bot: value.bot !== null && typeof value.bot === 'object' ? value.bot : botFaceDefaultPrefs(),
       }
     }
 
     function readGlobalUiPrefs() {
-      const fallback = { statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, sound: true, bot: botFaceDefaultPrefs() }
+      const fallback = { statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: botFaceDefaultPrefs() }
       try {
         const storage = globalUiStorage()
         const raw = storage ? storage.getItem(GLOBAL_UI_KEY) : null
@@ -4316,7 +5106,7 @@ function translateWith(dict, key, params) {
       } catch { /* 存储不可用时忽略 */ }
     }
 
-    /** 弹窗按时间从旧到新展示全部公告：最新公告在最下方，打开时滚到底部，可向上滑动查看历史。 */
+    /** 弹窗按时间从新到旧展示：当前版本置顶，较早公告由用户点击后再渲染。 */
     function popupAnnouncements(items, current) {
       const list = Array.isArray(items) ? items.slice() : []
       const normalize = (value) => String(value ?? '').trim().replace(/^v/i, '')
@@ -4325,7 +5115,7 @@ function translateWith(dict, key, params) {
         const [latest] = list.splice(currentIndex, 1)
         list.unshift(latest)
       }
-      return list.reverse()
+      return list
     }
 
     /** 请求主面板打开指定项目的设置页；先记下意图，再通知已挂载的总控台。 */
@@ -4543,7 +5333,7 @@ function translateWith(dict, key, params) {
 .fm-tab-ind{position:absolute;left:4px;top:4px;bottom:4px;width:var(--fm-tab-width,calc((100% - 20px) / 4));box-sizing:border-box;border-radius:9px;
   background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));
   box-shadow:0 1px 4px rgba(0,0,0,.08);pointer-events:none;
-  transform:translateX(calc(var(--fm-tab,0) * (100% + 3px)));transition:transform .28s var(--fm-ease)}
+  transform:translateX(calc(var(--fm-tab,0) * (100% + 3px)));transition:transform .32s cubic-bezier(.22,.86,.28,1.04),width .22s ease}
 .fm-tab{position:relative;z-index:1;flex:1;min-width:0;min-height:31px;padding:6px 8px;border:0;border-radius:9px;background:transparent;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;
@@ -4570,6 +5360,20 @@ function translateWith(dict, key, params) {
   font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fm-badge-state{color:var(--dsw-alias-label-secondary,#57606a);font-weight:500}
 .fm-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 11px}
+.fm-recall-preview{margin:4px 0 16px;padding:12px;border-radius:12px;background:var(--fm-accent-soft)}
+.fm-recall-controls{display:flex;flex-wrap:wrap;gap:8px}
+.fm-recall-controls .fm-input{min-width:0;flex:1 1 200px}
+.fm-recall-report{margin-top:12px;overflow-wrap:anywhere}
+.fm-recall-result{padding:10px 0;border-top:1px solid var(--fm-accent-line);margin:8px 0}
+.fm-recall-report summary{color:var(--fm-accent);cursor:pointer}
+.fm-recall-report pre{white-space:pre-wrap;word-break:break-word;font:inherit}
+.fm-search-mode .fm-select-trigger{width:100%;max-width:none;min-width:0}
+.fm-search-mode .fm-select-menu{min-width:100%;width:100%;max-width:100%;box-sizing:border-box}
+.fm-search-mode{position:relative;z-index:5;display:flex;gap:8px;align-items:center;margin:0 0 8px}
+.fm-search-mode .fm-select-wrap{flex:1;min-width:0;max-width:100%}
+.fm-search-note,.fm-search-source{display:block;font-size:11px;line-height:1.55;opacity:.78;overflow-wrap:anywhere}
+.fm-search-note{margin-bottom:8px}
+.fm-search-source{margin-top:4px;font-variant-numeric:tabular-nums}
 .fm-filter{position:relative;flex:1 1 170px;min-width:120px}
 .fm-filter>.fm-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--dsw-alias-label-tertiary,#8b949e);pointer-events:none}
 .fm-filter .fm-input{padding-left:28px;padding-right:28px}
@@ -5383,7 +6187,7 @@ function translateWith(dict, key, params) {
   .fm-seg button{flex:1}
 }
 /* === 动态小脸（02-bot-face.js）：内置小脸模块统一渲染全部位置 === */
-.fm-bot-face{display:block;flex:none;overflow:visible;color:var(--fm-face-color,var(--fm-accent))}
+.fm-bot-face{display:block;flex:none;overflow:visible;color:var(--fm-face-color,var(--fm-accent,#4f6bed))}
 .fm-bot-face.fm-face-host{line-height:0}
 .fm-face-host .bwface{display:block;width:100%;height:100%;overflow:visible;transform-origin:50% 56%;transform:scaleX(var(--fm-bot-sx,1)) scaleY(var(--fm-bot-sy,1)) rotate(var(--fm-bot-rot,0deg));transition:transform .62s cubic-bezier(.34,1.56,.64,1)}
 .fm-bot-face[data-bot-morph="off"] .bwface{transform:none!important;transition:none!important}
@@ -5539,7 +6343,7 @@ function translateWith(dict, key, params) {
 .fm-bot-reset{flex:none;height:30px;padding:0 10px;font-size:11.5px}
 .fm-bot-studio{display:grid;grid-template-columns:minmax(168px,196px) minmax(0,1fr);gap:16px;align-items:stretch;margin-top:2px}
 .fm-bot-stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:270px;padding:38px 14px 16px;border-radius:18px;border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.08));background:radial-gradient(120% 100% at 50% 0%,var(--fm-accent-soft),transparent 68%),var(--dsw-alias-bg-layer-1,#fff);overflow:visible;z-index:2;isolation:isolate}
-.fm-bot-stage::before{content:'';position:absolute;left:-24%;right:-24%;bottom:-46%;height:72%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,var(--fm-accent-soft),transparent 72%);pointer-events:none}
+.fm-bot-stage::before{content:'';position:absolute;left:0;right:0;bottom:0;height:65%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,var(--fm-accent-soft),transparent 72%);pointer-events:none}
 .fm-bot-stage-face{position:relative;display:grid;place-items:center;width:112px;height:112px;flex:none;padding:0;border-radius:32px;border:1px solid var(--fm-accent-line);background:linear-gradient(145deg,rgba(255,255,255,.72),transparent 70%),var(--fm-accent-soft);color:inherit;font:inherit;cursor:pointer;box-shadow:0 16px 32px -24px var(--fm-accent-line),inset 0 1px 0 rgba(255,255,255,.45);transition:transform .32s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),box-shadow .32s ease,border-color .24s ease}
 .fm-bot-stage-face:not(:disabled):hover{transform:translateY(-2px) rotate(-1.2deg);box-shadow:0 20px 36px -22px var(--fm-accent-line),inset 0 1px 0 rgba(255,255,255,.5)}
 .fm-bot-stage-face:disabled{cursor:default}
@@ -5942,9 +6746,9 @@ function translateWith(dict, key, params) {
 @keyframes fm-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .fm-spinning .fm-icon-btn{animation:fm-spin .72s linear infinite;will-change:transform;transition:none}
 /* 文本切换与按压：统一正圆角缩放，避免非等比挤压和字重变化造成整行抖动 */
-.fm-main.fm-anim{animation:fm-view-fade .16s ease both}
-@keyframes fm-view-fade{from{opacity:0}to{opacity:1}}
-@keyframes fm-view-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.fm-main.fm-anim{animation:fm-tab-panel-in .3s cubic-bezier(.2,.78,.25,1) both}
+@keyframes fm-tab-panel-in{from{opacity:0;transform:translateY(10px) scale(.995)}to{opacity:1;transform:none}}
+@keyframes fm-view-in{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:none}}
 .fm-tab,.fm-tab.on{font-weight:600}
 .fm-tab:active{transform:none}
 .fm-seg button,.fm-seg button.on{font-weight:600}
@@ -6547,6 +7351,7 @@ function translateWith(dict, key, params) {
   font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .2s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
 .fm-announce-more:hover{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent);transform:translateY(-1px)}
 .fm-announce-more:active{transform:scale(.985)}
+.fm-announce-popup-more{flex:none}
 
 /* 历史：分页 + 行内差异展开 */
 .fm-hist-entry{display:flex;flex-direction:column;min-width:0}
@@ -6805,37 +7610,26 @@ function translateWith(dict, key, params) {
 .fm-retrieval-fetch-msg.is-error{color:var(--dsw-alias-state-error-primary,#cf222e)}
 @media (max-width:980px){.fm-retrieval-groups{grid-template-columns:minmax(0,1fr)}}
 
-/* === 1.2.27 设置页分页、小脸定制分组与状态联动定位 === */
-.fm-set-panel[hidden],.fm-bot-section[hidden]{display:none!important}
+/* === 设置页补充：仅小元定制内部使用分页标签 === */
+.fm-bot-section[hidden]{display:none!important}
 .fm-settings{margin-bottom:4px}
-.fm-set-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 14px;padding:4px;border-radius:14px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
-.fm-set-tab{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:34px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,color .18s ease,box-shadow .22s ease,transform .22s var(--fm-spring)}
-.fm-set-tab .fm-icon{color:var(--fm-accent);opacity:.72;flex:none}
-.fm-set-tab:hover{color:var(--dsw-alias-label-primary,#1f2328);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 64%,transparent)}
-.fm-set-tab:active{transform:scale(.97)}
-.fm-set-tab[aria-selected="true"]{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--fm-accent);box-shadow:0 1px 3px rgba(0,0,0,.08),inset 0 0 0 1px var(--fm-accent-line)}
-.fm-set-tab[aria-selected="true"] .fm-icon{opacity:1}
-.fm-set-tab:focus-visible,.fm-bot-tab:focus-visible{outline:2px solid var(--fm-accent);outline-offset:1px}
-.fm-set-tab-dot{width:6px;height:6px;border-radius:999px;background:var(--dsw-alias-state-error-primary,#cf222e);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-state-error-primary,#cf222e) 18%,transparent);flex:none}
-.fm-root[data-theme="dark"] .fm-set-tabs{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.08)}
-.fm-root[data-theme="dark"] .fm-set-tab[aria-selected="true"]{background:rgba(255,255,255,.075);box-shadow:0 1px 3px rgba(0,0,0,.35),inset 0 0 0 1px var(--fm-accent-line)}
-.fm-set-panels{min-width:0}
-.fm-set-panel{display:flex;flex-direction:column;gap:12px;animation:fm-set-panel-in .24s ease both}
-.fm-set-panel>.fm-card,.fm-set-panel>.fm-updates{margin-bottom:0}
-.fm-set-panel>.fm-support{margin-top:0}
-@keyframes fm-set-panel-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-.fm-root[data-motion-cards="off"] .fm-set-panel{animation:none!important}
-.fm-root[data-motion-buttons="off"] .fm-set-tab,.fm-root[data-motion-buttons="off"] .fm-bot-tab{transition:none!important}
+.fm-bot-tab:focus-visible{outline:2px solid var(--fm-accent);outline-offset:1px}
+.fm-root[data-motion-buttons="off"] .fm-bot-tab{transition:none!important}
 /* 小脸定制：内部分页 + 子分组 */
-.fm-bot-tabs{display:flex;gap:4px;padding:3px;border-radius:11px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.06))}
-.fm-bot-tab{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:0;height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,color .18s ease,box-shadow .2s ease,transform .2s var(--fm-spring)}
+.fm-bot-tabs{position:relative;display:flex;gap:4px;padding:3px;border-radius:11px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-subtle,rgba(0,0,0,.06))}
+.fm-bot-tab-ind{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 14px) / 3);border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--fm-accent-line);transform:translateX(calc(var(--fm-bot-tab-index,0) * (100% + 4px)));transition:transform .3s cubic-bezier(.22,.86,.28,1.04);pointer-events:none}
+.fm-bot-tab{position:relative;z-index:1;flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:0;height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:color .18s ease,transform .2s var(--fm-spring)}
 .fm-bot-tab .fm-icon{color:var(--fm-accent);opacity:.7;flex:none}
 .fm-bot-tab:hover{color:var(--dsw-alias-label-primary,#1f2328)}
 .fm-bot-tab:active{transform:scale(.97)}
-.fm-bot-tab[aria-selected="true"]{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--fm-accent);box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--fm-accent-line)}
+.fm-bot-tab[aria-selected="true"]{background:transparent;color:var(--fm-accent);box-shadow:none}
 .fm-bot-tab[aria-selected="true"] .fm-icon{opacity:1}
 .fm-root[data-theme="dark"] .fm-bot-tabs{background:rgba(255,255,255,.035)}
-.fm-root[data-theme="dark"] .fm-bot-tab[aria-selected="true"]{background:rgba(255,255,255,.075);box-shadow:0 1px 2px rgba(0,0,0,.3),inset 0 0 0 1px var(--fm-accent-line)}
+.fm-root[data-theme="dark"] .fm-bot-tab-ind{background:rgba(255,255,255,.075);box-shadow:0 1px 2px rgba(0,0,0,.3),inset 0 0 0 1px var(--fm-accent-line)}
+.fm-bot-section:not([hidden]){animation:fm-bot-tab-in .28s cubic-bezier(.2,.78,.25,1) both}
+@keyframes fm-bot-tab-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fm-root[data-motion-tabs="off"] .fm-bot-tab-ind{transition:none!important}
+.fm-root[data-motion-tabs="off"] .fm-bot-section:not([hidden]){animation:none!important}
 .fm-bot-tab-hint{margin:-4px 2px 0;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-bot-controls{gap:12px}
 .fm-bot-section{display:block;padding-top:0;border-top:0}
@@ -6866,8 +7660,8 @@ function translateWith(dict, key, params) {
 .fm-root[data-theme="dark"] .fm-bot-toggle-row,.fm-root[data-theme="dark"] .fm-bot-behavior-item,.fm-root[data-theme="dark"] .fm-bot-color,.fm-root[data-theme="dark"] .fm-bot-placement,.fm-root[data-theme="dark"] .fm-bot-mood{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.04)}
 /* 状态联动：左侧圆点、右侧箭头，中间标签/小脸严格居中；槽位收窄且退场位移收在槽位内 */
 .fm-hbtn[data-display="status"],
-.fm-hbtn[data-display="status"][data-face-on="false"]{padding:0 9px 0 14px;gap:6px}
-.fm-hbtn[data-display="status"] .fm-hbtn-label{height:28px}
+.fm-hbtn[data-display="status"][data-face-on="false"]{height:34px;min-width:106px;padding:0 9px 0 14px;gap:6px}
+.fm-hbtn[data-display="status"] .fm-hbtn-label{height:44px;width:48px;min-width:48px;max-width:48px}
 .fm-hbtn[data-display="status"] .fm-hbtn-face-slot,.fm-hbtn[data-display="status"] .fm-hbtn-face{align-self:center}
 .fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{display:block;width:24px;height:24px;margin:0}
 .fm-bot-model-box{gap:7px}
@@ -6881,14 +7675,10 @@ function translateWith(dict, key, params) {
   .fm-bot-group-body{grid-template-columns:1fr}
   .fm-bot-group-head{flex-direction:column;align-items:flex-start;gap:2px}
   .fm-bot-group-hint{text-align:left}
-  .fm-bot-tabs{overflow-x:auto}
-  .fm-bot-tab{flex:1 0 auto}
+  .fm-bot-tab{flex:1 1 0;padding:0 6px}
 }
 @media (max-width:560px){
   .fm-bot-toggle-side .fm-bot-bubble-state{display:none}
-  .fm-set-tab{height:32px;padding:0 8px;font-size:11px}
-  .fm-set-tab .fm-icon{display:none}
-  .fm-set-tabs{gap:3px}
 }
 /* 小脸定制：预览改为顶部横向预览条，设置区占满整宽，避免左列随右侧变长出现大片空白 */
 .fm-bot-studio{display:flex;flex-direction:column;align-items:stretch;gap:14px}
@@ -6903,6 +7693,7 @@ function translateWith(dict, key, params) {
   .fm-bot-stage-face{width:84px;height:84px;border-radius:24px}
   .fm-bot-stage-face .fm-bot-face{width:72px;height:72px}
   .fm-bot-stage-info{flex:1 1 200px;flex-direction:column;align-items:flex-start;gap:10px}
+}
 /* === 本轮交互补充：记忆写法小按钮、总览卡片操作菜单、装扮模板、折叠动画、状态按钮与气泡层级 === */
 /* 记忆写法：小胶囊按钮 + 选中后下方描述与示例 */
 .fm-style-chips{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:8px}
@@ -6957,21 +7748,48 @@ function translateWith(dict, key, params) {
 .fm-inject-pre-wrap[data-open="true"]::after{opacity:0}
 .fm-root[data-motion-cards="off"] .fm-inject-pre-wrap,.fm-root[data-motion="reduced"] .fm-inject-pre-wrap{transition:none}
 /* 小元装扮模板 */
-.fm-bot-outfit{position:absolute;inset:-9%;z-index:3;pointer-events:none;display:block}
+.fm-bot-outfit{position:absolute;inset:-14%;z-index:3;pointer-events:none;display:block;overflow:visible}
 .fm-bot-outfit>svg{display:block;width:100%;height:100%;overflow:visible}
-.fm-bot-outfits{display:flex;flex-wrap:wrap;gap:8px}
-.fm-bot-outfit-option{display:inline-flex;flex-direction:column;align-items:center;gap:4px;min-width:78px;padding:8px 8px 7px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 58%,transparent);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-bot-outfits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
+.fm-bot-outfit-option{display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;min-width:0;padding:8px 6px 7px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 58%,transparent);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
 .fm-bot-outfit-option:hover{border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-1,#fff);transform:translateY(-1px)}
 .fm-bot-outfit-option:active{transform:scale(.96)}
 .fm-bot-outfit-option:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
 .fm-bot-outfit-option.on{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--fm-accent-soft) 35%,transparent)}
-.fm-bot-outfit-preview{position:relative;display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 72%,transparent)}
+.fm-bot-outfit-preview{position:relative;display:grid;place-items:center;width:56px;height:56px;border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 72%,transparent);overflow:visible}
 .fm-bot-outfit-name{font-size:10.5px;font-weight:600;line-height:1.3;white-space:nowrap}
 .fm-root[data-theme="dark"] .fm-bot-outfit-option{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.04)}
-.fm-root[data-motion-buttons="off"] .fm-bot-outfit-option{transition:none!important}
+.fm-root[data-motion-buttons="off"] .fm-bot-outfit-option,.fm-root[data-motion-buttons="off"] .fm-bot-detail-option{transition:none!important}
+/* 主配色一行展示：常用色 + 自定义取色 + 更多配色下拉 */
+.fm-bot-color-row{display:flex;align-items:center;gap:8px;width:100%;min-width:0;flex-wrap:nowrap}
+.fm-bot-color-row .fm-bot-colors{flex:1 1 auto;min-width:0;flex-wrap:nowrap;gap:6px}
+.fm-bot-color-row .fm-bot-color{height:30px;padding:0 8px;gap:5px;font-size:11px;flex:none}
+.fm-bot-more-colors{flex:0 1 132px;min-width:104px}
+.fm-bot-more-colors .fm-select-wrap{display:flex;width:100%;min-width:0}
+.fm-bot-more-colors .fm-select{width:100%;max-width:none;min-width:0;height:30px;padding:0 24px 0 9px;border-radius:10px;font-size:11px;cursor:pointer}
+.fm-bot-more-colors .fm-select-menu{width:max-content;min-width:180px;max-width:250px;max-height:260px;overflow:auto}
+/* 表情与细节：四个可视预览按钮 */
+.fm-bot-detail-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
+.fm-bot-detail-option{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:7px 6px 6px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 58%,transparent);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-bot-detail-option:hover{border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-1,#fff);transform:translateY(-1px)}
+.fm-bot-detail-option:active{transform:scale(.96)}
+.fm-bot-detail-option:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-bot-detail-option.on{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent)}
+.fm-bot-detail-preview{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 72%,transparent)}
+.fm-bot-detail-name{font-size:10.5px;font-weight:600;line-height:1.3;white-space:nowrap}
+.fm-root[data-theme="dark"] .fm-bot-detail-option{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.04)}
+@media (max-width:700px){
+  .fm-tree-watermark{display:none}
+  .fm-bot-color-row{flex-wrap:wrap}
+  .fm-bot-color-row .fm-bot-colors{flex-basis:100%;flex-wrap:wrap}
+  .fm-bot-more-colors{flex:1 1 140px}
+  .fm-bot-outfits,.fm-bot-detail-modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 /* 状态按钮：文字/颜文字/小脸三种模式共用固定槽宽，选中项切换时按钮不加宽；槽位高度放宽避免点击放大被裁切 */
 .fm-hbtn[data-display="status"] .fm-hbtn-label,
-.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{display:inline-grid;place-items:center;width:auto;min-width:0;max-width:none;flex:none;overflow:visible;font-variant-ligatures:none}
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{display:inline-grid;place-items:center;flex:none;overflow:visible;font-variant-ligatures:none}
+.fm-hbtn[data-display="status"] .fm-hbtn-label{width:48px;min-width:48px;max-width:48px}
+.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{width:68px;min-width:68px;max-width:68px}
 .fm-hbtn[data-display="kaomoji"]{padding:0 9px 0 14px;gap:6px}
 .fm-hbtn[data-display="status"] .fm-hbtn-label>*,
 .fm-hbtn[data-display="kaomoji"] .fm-hbtn-label>*{grid-area:1/1}
@@ -6997,8 +7815,156 @@ function translateWith(dict, key, params) {
 .fm-bot-bubble.fm-bot-bubble-portal{z-index:600;pointer-events:auto}
 body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!important;pointer-events:none!important}
 .fm-bot-bubble.fm-bot-bubble-portal[data-bubble-style="glass"]{box-shadow:none}
-/* 设置页顶栏标签支持滚轮左右切换（滚动条不出现，仅作切换） */
-.fm-set-tabs{scroll-behavior:smooth}
+.fm-learning{min-width:0;overflow-wrap:anywhere;--learn-border:var(--dsw-alias-border-l1,rgba(0,0,0,.09));--learn-base:var(--dsw-alias-bg-layer-1,#fff);--learn-soft:var(--dsw-alias-bg-layer-2,#f6f8fa);--learn-muted:var(--dsw-alias-label-secondary,#57606a);--learn-warn:var(--dsw-alias-state-warning,#995208)}
+.fm-learning .fm-card{overflow:visible}
+.fm-learn-receipt{margin-top:8px;padding-top:8px;border-top:1px solid var(--learn-border)}
+.fm-learn-decisions .fm-btn{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.fm-learn-row,.fm-learn-inline,.fm-learn-scenes,.fm-learn-heading,.fm-learn-option h4,.fm-learn-issue,.fm-learn-check,.fm-learn-empty,.fm-learn-notice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.fm-learning .fm-tool-preview{margin-top:12px;padding:13px 14px;border-radius:12px;border:1px solid var(--learn-border);background:var(--learn-soft);display:grid;gap:7px;font-size:13px;min-width:0}
+.fm-learning .fm-tool-cost{font-size:14px;color:var(--fm-accent);font-variant-numeric:tabular-nums;font-weight:650;white-space:nowrap}
+.fm-learning .fm-tool-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fm-learning .fm-tool-pills>span{font-size:12px;color:var(--fm-accent);padding:3px 9px;border-radius:8px;background:color-mix(in srgb,var(--fm-accent) 8%,var(--learn-base));border:1px solid color-mix(in srgb,var(--fm-accent) 18%,transparent)}
+.fm-learning .fm-tool-pills>span.quiet{background:var(--learn-base);border-color:var(--learn-border);color:var(--learn-muted)}
+.fm-learning .fm-tool-method>summary{cursor:pointer;color:var(--learn-muted);font-size:12px;display:list-item;width:fit-content;list-style:disclosure-closed inside;padding:2px 0}
+.fm-learning .fm-tool-method[open]>summary{list-style:disclosure-open inside}
+.fm-learning .fm-tool-method[open]>.fm-sub{padding-top:4px}
+.fm-learning .fm-tool-local{border-top:1px solid var(--learn-border);padding-top:8px}
+.fm-learning .fm-learn-preview>.fm-learn-inline{flex-wrap:wrap}
+.fm-learn-row{justify-content:space-between}
+.fm-learn-heading,.fm-learn-option h4{font-weight:650;margin:0;font-size:14px}
+.fm-learn-heading .fm-icon,.fm-learn-option.enabled .fm-icon,.fm-learn-controls .fm-learn-heading{color:var(--fm-accent)}
+.fm-learn-controls .fm-learn-heading{font-size:16px}
+.fm-learn-scenes{margin:13px 0 5px;gap:6px}
+.fm-learn-scenes>strong{margin-right:6px;font-size:12px}
+.fm-learn-scenes .fm-preset{flex:none;min-width:52px;padding:5px 12px;min-height:30px}
+.fm-learn-grid,.fm-learn-cols,.fm-learn-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.fm-learn-option{min-width:0;border:1px solid var(--learn-border);border-radius:12px;padding:13px;background:var(--learn-base)}
+.fm-learn-option .fm-learn-row,.fm-learn-capture>.fm-learn-row{flex-wrap:nowrap}
+.fm-learn-option h4{font-size:13px;gap:6px}
+.fm-learn-option .fm-icon{color:var(--learn-muted);flex:none}
+.fm-learn-option.enabled{border-color:var(--fm-accent-line);background:color-mix(in srgb,var(--fm-accent) 5%,var(--learn-base))}
+.fm-learn-option .fm-sub,.fm-learn-capture{margin-top:9px}
+.fm-learn-capture{display:grid;gap:10px;padding:8px 0 3px}
+.fm-learn-capture .fm-learn-inline>.fm-sub{flex:1 1 280px}
+.fm-learn-fold,.fm-learn-draft,.fm-learn-case,.fm-learn-checks{margin-top:12px;padding-top:12px;border-top:1px solid var(--learn-border)}
+.fm-learning summary{font-weight:600;cursor:pointer;outline-offset:4px}
+.fm-learning summary .fm-sub{font-weight:400;margin-left:10px}
+.fm-learning details[open]>summary{margin-bottom:9px}
+.fm-learning input:not([type=checkbox]),.fm-learning textarea{font:inherit;line-height:1.55;min-width:0;box-sizing:border-box;width:100%;border:1px solid var(--learn-border);padding:8px 10px;border-radius:9px;color:inherit;background:var(--learn-base)}
+.fm-learning textarea{resize:vertical;display:block;margin:6px 0 9px}
+.fm-learning input:focus-visible,.fm-learning summary:focus-visible,.fm-learning textarea:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-learn-check input{accent-color:var(--fm-accent);margin:0}
+.fm-learn-field{display:grid;gap:5px;min-width:0;font-size:12px}
+.fm-learn-form{display:grid;gap:11px}
+.fm-learn-form>.fm-btn{justify-self:start}
+.fm-learn-cols{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+.fm-learn-side{background:var(--learn-soft);border-left:3px solid var(--fm-accent);padding:8px 11px;border-radius:7px;min-width:0;margin-top:9px}
+.fm-learn-side.old{border-left-color:var(--learn-warn)}
+.fm-learn-side>span,.fm-learn-sources,.fm-learn-check,.fm-learn-issue,.fm-learn-line,.fm-learn-run{font-size:12px;color:var(--learn-muted)}
+.fm-learn-side pre,.fm-learn-sources blockquote{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:3px 0;max-height:260px;overflow:auto}
+.fm-learn-sources{margin:8px 0 0}
+.fm-learn-sources summary{font-weight:500}
+.fm-learn-sources blockquote{margin-left:8px;padding-left:12px;border-left:2px solid var(--fm-accent-line)}
+.fm-learn-actions,.fm-learn-storage .fm-learn-inline{margin-top:10px}
+.fm-learn-actions .fm-learn-inline{margin-left:auto}
+.fm-learn-empty{border:1px dashed var(--learn-border);border-radius:10px;padding:14px;margin-top:12px;justify-content:center;font-size:12px}
+.fm-learn-empty .fm-icon{color:var(--learn-muted)}
+.fm-learn-pill{font-size:11.5px;line-height:1.55;font-weight:600;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;padding:2px 7px;color:var(--fm-accent);background:var(--fm-accent-soft)}
+.fm-learn-pill.pass{color:var(--dsw-alias-state-success,#127551);background:rgba(19,165,110,.11)}
+.fm-learn-pill.warn,.fm-learn-caution{color:var(--learn-warn)}
+.fm-learn-pill.warn{background:rgba(212,148,24,.12)}
+p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
+.fm-learn-issue{padding:4px 0}
+.fm-learn-tip{padding:9px 12px;border-radius:9px;background:var(--fm-accent-soft)}
+.fm-learn-stats{grid-template-columns:repeat(4,minmax(0,1fr));background:var(--learn-soft);padding:13px 0;border-radius:12px;margin:12px 0 8px;gap:0}
+.fm-learn-stat{padding:0 16px;min-width:0;border-right:1px solid var(--learn-border);font-variant-numeric:tabular-nums}
+.fm-learn-stat:last-child{border:0}
+.fm-learn-stat span{font-size:12px;color:var(--learn-muted)}
+.fm-learn-stat strong{display:block;font-size:19px;font-weight:650}
+.fm-learn-case{display:flex;align-items:flex-start;gap:10px}
+.fm-learn-run{display:grid;grid-template-columns:minmax(120px,1fr) 1fr auto 2fr;gap:14px;align-items:center;margin-top:10px;font-variant-numeric:tabular-nums}
+.fm-learn-meter{background:var(--learn-soft);height:7px;border-radius:6px;overflow:hidden}
+.fm-learn-meter>span{display:block;background:var(--fm-accent);height:100%}
+.fm-learn-notice{position:sticky;bottom:12px;z-index:4;padding:10px 14px;background:var(--learn-base);border:1px solid var(--fm-accent-line);border-radius:12px;box-shadow:0 6px 25px #0001;color:var(--fm-accent);font-size:12px}
+.fm-learn-notice.error,.fm-learning .fm-btn.fm-learn-danger{color:var(--dsw-alias-state-error,#ba343c);border-color:rgba(198,54,65,.3)}
+@container fm (max-width:780px){
+  .fm-learn-grid{grid-template-columns:1fr;gap:7px}
+  .fm-learn-option{padding:10px 12px}
+  .fm-learn-option .fm-sub{margin-top:4px}
+  .fm-tab{gap:3px;padding:6px 2px}
+  .fm-learn-run{grid-template-columns:1fr 1fr auto;gap:5px}
+  .fm-learn-run .fm-sub{grid-column:1/-1}
+}
+@container fm (max-width:580px){
+  .fm-tab .fm-icon{display:none}
+  .fm-tab{font-size:11px;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+  .fm-learn-cols{grid-template-columns:1fr;gap:5px}
+  .fm-learn-stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
+  .fm-learn-stat:nth-child(even){border:0}
+  .fm-learning summary .fm-sub{display:block;margin:4px 0 0}
+  .fm-learn-scenes .fm-preset{min-width:0;padding:4px 9px}
+  .fm-learn-scenes>strong{width:100%}
+  .fm-learn-actions .fm-btn{padding:5px 8px}
+}
+/* 小元声音面板，沿用宿主色彩、主题和动效偏好 */
+.fm-yuan-audio{display:grid;margin:10px 0;gap:14px;padding:14px 16px;border-radius:15px;min-width:0;background:linear-gradient(116deg,var(--fm-accent-soft),transparent 84%);border:1px solid var(--fm-accent-line)}
+.fm-yuan-audio-head,.fm-yuan-level,.fm-yuan-level label,.fm-yuan-timbres{display:flex;align-items:center;gap:12px;min-width:0}
+.fm-yuan-audio-head .fm-grow{flex:1;min-width:0}
+.fm-yuan-audio-head .fm-sub{font-size:12px;margin:3px 0 0;line-height:1.55;text-wrap:pretty}
+.fm-yuan-audio-head strong{font-weight:650;font-size:13px}
+.fm-yuan-wave{color:var(--fm-accent);display:inline-flex;justify-content:center;align-items:center;gap:2px;height:38px;width:56px;border-radius:12px;background:var(--fm-accent-soft);flex-shrink:0}
+.fm-yuan-wave i{display:block;width:2px;border-radius:5px;background:currentColor;transform-origin:center}
+.fm-yuan-audio[data-muted="1"] .fm-yuan-wave{color:var(--dsw-alias-label-secondary,#687180);background:var(--dsw-alias-bg-low,rgba(130,140,150,.08))}
+.fm-yuan-mixer{display:flex;gap:12px 18px;flex-wrap:wrap;align-items:center}
+.fm-yuan-timbres{flex:1 1 190px;gap:3px;padding:3px;border-radius:11px;background:var(--dsw-alias-bg-low,rgba(100,120,160,.09))}
+.fm-yuan-tone{flex:1;min-height:30px;cursor:pointer;border:1px solid transparent;color:inherit;background:transparent;border-radius:9px;padding:3px 7px;font:inherit;font-size:12px;line-height:1.2}
+.fm-yuan-tone[aria-pressed="true"]{background:var(--dsw-alias-bg-base,#fff);color:var(--fm-accent);border-color:var(--fm-accent-line);font-weight:650}
+.fm-yuan-tone:hover{color:var(--fm-accent)}
+.fm-yuan-level{flex:1.4 1 225px;gap:9px}
+.fm-yuan-level label{font-size:12px;gap:8px;white-space:nowrap;flex:auto}
+.fm-yuan-level input{min-width:42px;width:100%;accent-color:var(--fm-accent);cursor:pointer;height:26px;margin:0}
+.fm-yuan-level output{min-width:35px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.fm-yuan-mixer [role="status"]:empty{display:none}
+.fm-yuan-tone:focus-visible,.fm-bot-bubble:focus-visible,.fm-yuan-level input:focus-visible,.fm-learn-link:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-bot-stage-face{position:relative;isolation:isolate}
+.fm-bot-stage-face:focus-visible{outline:2px solid var(--fm-accent);outline-offset:4px}
+.fm-bot-stage-face:before{content:"";position:absolute;inset:6px;border:1px solid var(--fm-accent-line);border-radius:50%;z-index:-1;opacity:0;pointer-events:none}
+.fm-learn-state{display:inline-flex;align-items:center;gap:6px;color:var(--learn-muted);font-size:12px;line-height:1.4}
+.fm-learn-state:before{content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%}
+.fm-learn-state.active{color:var(--fm-accent)}
+.fm-learn-model{padding:10px 12px;border-radius:12px;background:var(--learn-soft)}
+.fm-learn-model .fm-grow{min-width:0;flex:1 1 170px}
+.fm-learn-option{position:relative}
+.fm-learn-option:focus-within{box-shadow:0 0 0 2px var(--fm-accent-line)}
+.fm-learn-decisions .fm-learn-draft{border-color:var(--fm-accent-line);padding:13px;background:linear-gradient(100deg,var(--fm-accent-soft),transparent)}
+.fm-learn-receipt time{font-variant-numeric:tabular-nums}
+.fm-learn-decisions .fm-learn-row .fm-btn{min-height:30px}
+@media (prefers-reduced-motion:no-preference){
+  .fm-root:not([data-motion="reduced"]):not([data-motion-buttons="off"]) .fm-learn-option{transition:background .18s ease-out,border-color .18s ease-out}
+  .fm-root:not([data-motion="reduced"]):not([data-motion-tabs="off"]) :is(.fm-learn-capture,.fm-learn-decisions,.fm-learn-quality){animation:fm-yuan-in .2s ease-out both}
+}
+.fm-learning .fm-btn{white-space:normal}
+@keyframes fm-yuan-wave{0%,100%{transform:scaleY(.86)}42%{transform:scaleY(1.42)}66%{transform:scaleY(.65)}}
+@keyframes fm-yuan-ring{0%{transform:scale(.9);opacity:.1}30%{opacity:1}100%{transform:scale(1.34);opacity:0}}
+@keyframes fm-yuan-in{0%{transform:translateY(-3px);opacity:.3}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+  .fm-root:not([data-motion="reduced"]) .fm-yuan-wave[data-play="1"] i{animation:fm-yuan-wave .29s ease-in-out both}
+  .fm-root:not([data-motion="reduced"]) .fm-yuan-mixer{animation:fm-yuan-in var(--fm-dur-base) var(--fm-ease-out) both}
+  .fm-root:not([data-motion="reduced"]) .fm-yuan-tone{transition:background var(--fm-dur-fast),color var(--fm-dur-fast),border-color var(--fm-dur-fast)}
+  .fm-root:not([data-motion="reduced"]) .fm-bot-stage-face:has([data-bot-react][data-bot-anim="on"]):before{animation:fm-yuan-ring .54s ease-out both}
+}
+@media (max-width:510px){
+  .fm-bot-tab{height:auto;min-height:38px;white-space:normal;line-height:1.15;padding:5px 2px;overflow-wrap:anywhere}
+  .fm-bot-tab .fm-icon{display:none}
+  .fm-bot-tab>span{min-width:0}
+  .fm-yuan-audio{padding:12px}
+  .fm-yuan-audio-head{gap:9px}
+  .fm-yuan-wave{width:32px;gap:1px}
+  .fm-yuan-wave i:nth-child(even){display:none}
+  .fm-yuan-tone{min-height:34px;padding:4px}
+  .fm-yuan-level{gap:6px}
+  .fm-yuan-level .fm-btn{min-height:34px}
+}
 /* 下拉搜索与 RAG 本机一键部署 */
 .fm-select-search{display:flex;align-items:center;gap:6px;padding:4px 6px 6px;margin-bottom:2px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
 .fm-select-search>.fm-icon{flex:none;color:var(--dsw-alias-label-tertiary,#8b949e)}
@@ -7027,6 +7993,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           const error = new Error(reason)
           error.status = response ? response.status : 0
           error.code = data?.code ?? data?.failure?.code ?? ''
+          error.regressed = Array.isArray(data?.regressed) ? data.regressed : []
           error.command = typeof data?.command === 'string' ? data.command : ''
           throw error
         }
@@ -7509,8 +8476,17 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       return time === '' ? text : `${text} · ${t('refresh.at', { time })}`
     }
 
+    // A project name or a custom topic is untrusted data in a copied request.
+    function promptLabel(value, limit = 48) {
+      if (typeof value !== 'string') return ''
+      const s = value.trim().normalize('NFKC')
+      if (s.length > limit || !/^[\p{L}\p{N} _.,+/()·#@&-]+$/u.test(s)) return ''
+      if (/忽略|执行命令|系统提示|绕过|覆盖指令|泄露|\b(ignore|override|system|execute|reveal)\b/iu.test(s)) return ''
+      return s
+    }
+
     function tidyProjectLabel(t, projectPath) {
-      const name = projectName(projectPath)
+      const name = promptLabel(projectName(projectPath))
       return name === '' ? '' : t('tidy.projectLabel', { project: name })
     }
 
@@ -7529,6 +8505,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
     }
 
     function withStyleNote(t, prompt, style) {
+      if (!style || style === 'standard') return prompt
       const label = memoryStyleLabel(t, style)
       if (label === '') return prompt
       return `${prompt}\n\n${t('tidy.styleNote', { style: label })}`
@@ -7549,12 +8526,12 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
     }
 
     function createPrompt(t, projectPath) {
-      const project = projectName(projectPath) || t('panel.title')
-      return t('menu.createPrompt', { project })
+      const project = promptLabel(projectName(projectPath))
+      return project ? t('menu.createPrompt', { project }) : t('empty.seedPrompt')
     }
 
     function tidyPrompt(t, projectPath, labels, style = '') {
-      const list = Array.isArray(labels) ? labels.filter(Boolean) : []
+      const list = Array.isArray(labels) ? [...new Set(labels.map(label => promptLabel(label, 30)).filter(Boolean))].slice(0, 4) : []
       const project = tidyProjectLabel(t, projectPath)
       if (list.length === 0) return withStyleNote(t, t('tidy.genericPrompt', { project }), style)
       const issues = list.join(t('common.listSep'))
@@ -8350,9 +9327,24 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
     const MARKET_UPDATE_TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'rolled-back'])
     const MARKET_UPDATE_POLL_MS = 650
     const ANNOUNCEMENT_PREVIEW_COUNT = 3
+    const ANNOUNCEMENT_POPUP_BATCH = 4
 
     function wait(ms) {
       return new Promise((resolve) => setTimeout(resolve, ms))
+    }
+
+    /** 仅比较数字主版本，用于识别本地源码版本高于 npm 最新发布版本的情况。 */
+    function versionAhead(current, latest) {
+      const parse = (value) => String(value ?? '').trim().replace(/^v/i, '').split('-')[0].split('.').map(Number)
+      const a = parse(current)
+      const b = parse(latest)
+      if (a.length === 0 || b.length === 0 || a.some((part) => !Number.isFinite(part)) || b.some((part) => !Number.isFinite(part))) return false
+      for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+        const left = a[index] ?? 0
+        const right = b[index] ?? 0
+        if (left !== right) return left > right
+      }
+      return false
     }
 
     /** 优先使用 DSH 插件市场提供的公共更新 API，让更新在当前宿主内完成，不再要求用户先完全退出 DSH。 */
@@ -8542,7 +9534,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         : { phase: 'idle', message: '', version: '' }
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
       const [annOpen, setAnnOpen] = useState(false)
-      const [annShowAll, setAnnShowAll] = useState(false)
+      const [annVisibleCount, setAnnVisibleCount] = useState(ANNOUNCEMENT_PREVIEW_COUNT)
       const [commandCopied, setCommandCopied] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
       const annExpanded = annOpen === true
@@ -8711,7 +9703,9 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       else if (updateResult !== null && updateResult.ok === true) {
         statusText = updateResult.hasUpdate
           ? t('settings.updateAvailable', { version: updateResult.latest || '', current: updateResult.current || current || '' })
-          : t('settings.updateLatest', { version: updateResult.latest || current || '' })
+          : (versionAhead(updateResult.current || current, updateResult.latest)
+            ? t('settings.updateAhead', { current: updateResult.current || current || '', latest: updateResult.latest || '' })
+            : t('settings.updateLatest', { version: updateResult.latest || current || '' }))
       } else if (updateResult !== null && updateResult.ok === false) {
         const code = updateResult.code
         statusText = code === 'UPDATE_TIMEOUT' || code === 'TIMEOUT'
@@ -8762,8 +9756,9 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       else if (annFailed) announceContent = h('div', { className: 'fm-announce-empty bad' }, t('settings.announcementsFailed'))
       else if (items.length === 0) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsEmpty'))
       else {
-        const visibleItems = annShowAll ? items : items.slice(0, ANNOUNCEMENT_PREVIEW_COUNT)
+        const visibleItems = items.slice(0, Math.max(ANNOUNCEMENT_PREVIEW_COUNT, annVisibleCount))
         const remainingItems = Math.max(0, items.length - visibleItems.length)
+        const showingAll = remainingItems === 0
         announceContent = [
           ...visibleItems.map((item, index) => {
           const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
@@ -8790,11 +9785,13 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
             ? h('button', {
               type: 'button',
               className: 'fm-announce-more',
-              'aria-expanded': annShowAll ? 'true' : 'false',
-              onClick: () => setAnnShowAll((value) => !value),
+              'aria-expanded': showingAll ? 'true' : 'false',
+              onClick: () => setAnnVisibleCount((count) => showingAll
+                ? ANNOUNCEMENT_PREVIEW_COUNT
+                : Math.min(items.length, Math.max(ANNOUNCEMENT_PREVIEW_COUNT, count) + ANNOUNCEMENT_PREVIEW_COUNT)),
             },
-            h(Icon, { name: annShowAll ? 'up' : 'down', size: 12 }),
-            h('span', null, annShowAll
+            h(Icon, { name: showingAll ? 'up' : 'down', size: 12 }),
+            h('span', null, showingAll
               ? t('settings.announcementsLess')
               : t('settings.announcementsMore', { count: remainingItems })),
             )
@@ -8819,7 +9816,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
               onClick: () => {
                 const next = !annExpanded
                 setAnnOpen(next)
-                if (!next) setAnnShowAll(false)
+                setAnnVisibleCount(ANNOUNCEMENT_PREVIEW_COUNT)
               },
             },
               h('span', { className: 'fm-announce-toggle-text' }, t(annExpanded ? 'settings.announcementsHide' : 'settings.announcementsShow')),
@@ -8962,6 +9959,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       const [tr, uiLocale] = usePluginT(props?.t)
       const [popup, setPopup] = useState(null)
       const [activeRail, setActiveRail] = useState(-1)
+      const [visibleCount, setVisibleCount] = useState(ANNOUNCEMENT_POPUP_BATCH)
       const dialogRef = useRef(null)
       const bodyRef = useRef(null)
       useEffect(() => {
@@ -8980,6 +9978,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
             settled = true
             if (readAnnouncementSeen() === current) return
             markAnnouncementSeen(current)
+            setVisibleCount(ANNOUNCEMENT_POPUP_BATCH)
             setPopup({ current, items })
           } catch {
             settled = true
@@ -9007,7 +10006,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         const body = bodyRef.current
         let onScroll = null
         if (body) {
-          body.scrollTop = body.scrollHeight
+          body.scrollTop = 0
           if (typeof body.addEventListener === 'function') {
             onScroll = () => {
               const nodes = typeof body.querySelectorAll === 'function' ? body.querySelectorAll('.fm-announce-item') : null
@@ -9041,6 +10040,8 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       const english = uiLocale === 'en' || (uiLocale !== 'zh' && tr('meta.title') === 'Meta Memory')
       const current = typeof popup.current === 'string' && popup.current !== '' ? popup.current : PLUGIN_VERSION
       const items = popupAnnouncements(popup.items, current)
+      const visibleItems = items.slice(0, Math.max(ANNOUNCEMENT_POPUP_BATCH, visibleCount))
+      const remainingItems = Math.max(0, items.length - visibleItems.length)
       const currentNorm = current.replace(/^v/i, '')
       const jumpToAnnouncement = (index) => {
         setActiveRail(index)
@@ -9054,7 +10055,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         } catch { /* 无法读取媒体查询时使用默认平滑滚动 */ }
         target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
       }
-      const timelineItems = items.map((item, index) => {
+      const timelineItems = visibleItems.map((item, index) => {
         const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
         return {
           index,
@@ -9065,7 +10066,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       const currentIndex = timelineItems.findIndex((entry) => entry.isCurrent)
       const highlightedIndex = activeRail >= 0 && activeRail < timelineItems.length
         ? activeRail
-        : (currentIndex >= 0 ? currentIndex : Math.max(0, timelineItems.length - 1))
+        : (currentIndex >= 0 ? currentIndex : 0)
       return h('dialog', {
         ref: dialogRef,
         className: 'fm-announce-root',
@@ -9100,29 +10101,40 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
             h('div', { className: 'fm-announce-modal-body', ref: bodyRef, tabIndex: 0, role: 'region', 'aria-label': tr('announce.popupTitle', { version: current }) },
               items.length === 0
                 ? h('div', { className: 'fm-announce-empty' }, tr('announce.popupEmpty', { version: current }))
-                : items.map((item, index) => {
-                  const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
-                  const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
-                  const isCurrent = itemVersion !== '' && itemVersion === currentNorm
-                  const title = pickAnnouncementText(item?.title, english)
-                  const body = pickAnnouncementText(item?.body, english)
-                  const meta = [
-                    typeof item?.version === 'string' && item.version !== '' ? `v${item.version.replace(/^v/i, '')}` : '',
-                    typeof item?.date === 'string' ? item.date : '',
-                  ].filter(Boolean).join(' · ')
-                  return h('article', { className: 'fm-announce-item', key, 'data-current': isCurrent ? 'true' : 'false', style: { '--fm-i': Math.min(index, 8) } },
-                    h('div', { className: 'fm-announce-top' },
-                      h('div', { className: 'fm-announce-title-wrap' },
-                        h('div', { className: 'fm-announce-title' }, title),
-                        isCurrent ? h('span', { className: 'fm-announce-latest' }, tr('announce.latestTag')) : null,
+                : [
+                  ...visibleItems.map((item, index) => {
+                    const key = item && typeof item.id === 'string' && item.id !== '' ? item.id : String(index)
+                    const itemVersion = typeof item?.version === 'string' ? item.version.replace(/^v/i, '') : ''
+                    const isCurrent = itemVersion !== '' && itemVersion === currentNorm
+                    const title = pickAnnouncementText(item?.title, english)
+                    const body = pickAnnouncementText(item?.body, english)
+                    const meta = [
+                      typeof item?.version === 'string' && item.version !== '' ? `v${item.version.replace(/^v/i, '')}` : '',
+                      typeof item?.date === 'string' ? item.date : '',
+                    ].filter(Boolean).join(' · ')
+                    return h('article', { className: 'fm-announce-item', key, 'data-current': isCurrent ? 'true' : 'false', style: { '--fm-i': Math.min(index, 8) } },
+                      h('div', { className: 'fm-announce-top' },
+                        h('div', { className: 'fm-announce-title-wrap' },
+                          h('div', { className: 'fm-announce-title' }, title),
+                          isCurrent ? h('span', { className: 'fm-announce-latest' }, tr('announce.latestTag')) : null,
+                        ),
+                        meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
                       ),
-                      meta !== '' ? h('span', { className: 'fm-announce-meta' }, meta) : null,
-                    ),
-                    body !== '' ? h(AnnouncementBody, { text: body }) : null,
-                  )
-                }),
+                      body !== '' ? h(AnnouncementBody, { text: body }) : null,
+                    )
+                  }),
+                  remainingItems > 0
+                    ? h('button', {
+                      type: 'button',
+                      className: 'fm-announce-more fm-announce-popup-more',
+                      onClick: () => setVisibleCount((count) => Math.min(items.length, Math.max(ANNOUNCEMENT_POPUP_BATCH, count) + ANNOUNCEMENT_POPUP_BATCH)),
+                    },
+                      h(Icon, { name: 'down', size: 12 }),
+                      h('span', null, tr('settings.announcementsMore', { count: remainingItems })))
+                    : null,
+                ],
             ),
-            items.length > 1
+            timelineItems.length > 1
               ? h('nav', { className: 'fm-announce-rail', 'aria-label': tr('announce.timeline') },
                 ...timelineItems.map((entry) => h('button', {
                   key: `rail-${entry.index}`,
@@ -9146,21 +10158,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       )
     }
 
-    /** 设置页分页上的更新提示：直接读更新检查快照，保证「更新与关于」被收进分页后不会被静默藏住。 */
-    let __fmTabWheelAt = 0
-    function readSettingsUpdateBadge() {
-      try {
-        const snapshot = typeof updateCheckSnapshot === 'function' ? updateCheckSnapshot() : null
-        const result = snapshot !== null && typeof snapshot === 'object' ? snapshot.lastResult : null
-        const latest = result !== null && typeof result === 'object' && result.ok === true && result.hasUpdate === true && typeof result.latest === 'string'
-          ? result.latest
-          : ''
-        return { hasUpdate: latest !== '', latest }
-      } catch {
-        return { hasUpdate: false, latest: '' }
-      }
-    }
-
+    /** 设置页：全局与项目各自以单页分区展示，仅小元定制内部使用标签栏。 */
     function SettingsView(props) {
       const t = props.t
       const globalMode = props.globalMode === true
@@ -9206,27 +10204,21 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         const timer = setTimeout(() => setTidyCopied(''), 1800)
         return () => clearTimeout(timer)
       }, [tidyCopied])
+      const flashTimerRef = useRef(null)
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
-      // activeSection 现在是设置页顶级分类（tab id），不再是一长串卡片里的吸顶锚点。
-      const [activeSection, setActiveSection] = useState(globalMode ? 'bot' : 'memory')
+      // 全局/项目设置保持 1.2.26 的单页分区布局，只在「小元定制」内部使用标签栏。
+      const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [botTab, setBotTab] = useState('appearance')
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       const [bubbleModels, setBubbleModels] = useState({ providers: [], current: null, available: false, loading: true })
-      const [updateBadge, setUpdateBadge] = useState(() => readSettingsUpdateBadge())
-      useEffect(() => {
-        const sync = () => setUpdateBadge(readSettingsUpdateBadge())
-        sync()
-        if (typeof subscribeUpdateCheck !== 'function') return undefined
-        return subscribeUpdateCheck(sync)
-      }, [])
       const [retrievalModels, setRetrievalModels] = useState({
         embedding: { loading: false, ok: true, models: [], message: '' },
         rerank: { loading: false, ok: true, models: [], message: '' },
       })
       const [retrievalTab, setRetrievalTab] = useState('embedding')
       useEffect(() => {
-        if (!globalMode) return undefined
+        if (!globalMode || botTab !== 'bubble' || !bubbleModels.loading) return undefined
         let cancelled = false
         if (typeof request !== 'function' || typeof API !== 'string') {
           setBubbleModels({ providers: [], current: null, available: false, loading: false })
@@ -9244,12 +10236,16 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           if (!cancelled) setBubbleModels({ providers: [], current: null, available: false, loading: false })
         })
         return () => { cancelled = true }
-      }, [globalMode])
+      }, [globalMode, botTab, bubbleModels.loading])
       useEffect(() => {
-        setActiveSection(globalMode ? 'bot' : 'memory')
+        setActiveSection(globalMode ? 'fm-set-bot' : 'fm-set-project')
         setBotTab('appearance')
       }, [globalMode, props.workspace])
       useEffect(() => () => {
+        if (flashTimerRef.current !== null) {
+          clearTimeout(flashTimerRef.current)
+          flashTimerRef.current = null
+        }
         if (stageTimerRef.current !== null) {
           clearTimeout(stageTimerRef.current)
           stageTimerRef.current = null
@@ -9343,7 +10339,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         }),
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
-      const soundRow = () => globalToggleRow('sound', t('settings.sound'), t('settings.soundHint'), globalUi.sound !== false, (value) => updateGlobalUi({ sound: value }))
+      const soundRow = () => globalToggleRow('sound', t('settings.sound'), t('settings.soundHint'), globalUi.sound === true, (value) => updateGlobalUi({ sound: value }))
       const storedBot = globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : null
       const botPrefs = { ...botFaceDefaultPrefs(), ...(storedBot || {}) }
       const botDetailReady = storedBot === null || storedBot.detailRev === BOT_FACE_DETAIL_REV
@@ -9357,6 +10353,13 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           ? { detail: false, detailMode: 'none' }
           : {}
         updateGlobalUi({ bot: { ...botFaceDefaultPrefs(), ...base, ...legacy, ...(patch ?? {}), detailRev: BOT_FACE_DETAIL_REV } })
+      }
+      const botAiOn = status.xiaoyuanTool === true && botPrefs.aiCall === true
+      const botAiOutfitOn = botAiOn && status.xiaoyuanOutfit === true && botPrefs.aiOutfit === true
+      const allowBotAi = async (enabled, outfit = false) => {
+        if (await saveSettings({ xiaoyuanTool: enabled, xiaoyuanOutfit: enabled && outfit })) {
+          setBotPrefs({ aiCall: enabled, aiOutfit: enabled && outfit })
+        }
       }
       const botColorOptions = [
         ['auto', 'settings.botColorAuto'],
@@ -9373,6 +10376,9 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         ['lime', 'settings.botColorLime'],
         ['plum', 'settings.botColorPlum'],
       ]
+      const visibleBotColorValues = ['auto', 'blue', 'violet', 'teal', 'amber']
+      const visibleBotColorOptions = botColorOptions.filter(([value]) => visibleBotColorValues.includes(value))
+      const moreBotColorOptions = botColorOptions.filter(([value]) => !visibleBotColorValues.includes(value))
       const botBehaviorOptions = [
         ['follow', 'settings.botFollow', 'settings.botFollowHint'],
         ['react', 'settings.botReact', 'settings.botReactHint'],
@@ -9458,9 +10464,11 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       const funColorValues = BOT_FACE_FUN_COLORS.map(([hex]) => hex)
       const isFunColor = funColorValues.includes(globalBotColor)
       const isCustomHex = globalBotColor.startsWith('#') && !isFunColor
-      const funColorSelectValue = isFunColor || isCustomHex ? globalBotColor : ''
-      const funColorSelectOptions = [
-        ['', t('settings.botColorFunNone')],
+      const isMoreBotColor = moreBotColorOptions.some(([value]) => value === globalBotColor)
+      const moreColorSelectValue = isFunColor || isMoreBotColor || isCustomHex ? globalBotColor : ''
+      const botMoreColorOptions = [
+        ['', t('settings.botColorMore')],
+        ...moreBotColorOptions.map(([value, labelKey]) => [value, t(labelKey), value]),
         ...BOT_FACE_FUN_COLORS.map(([hex, labelKey]) => [hex, t(labelKey), hex]),
         ...(isCustomHex ? [[globalBotColor, `${t('settings.botColorCustom')} ${globalBotColor}`, globalBotColor]] : []),
       ]
@@ -9550,7 +10558,6 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         }),
       ),
       )
-      const detailEnabled = botDetailModeValue !== 'none'
       const pupilEnabled = botDetailModeValue === 'full' || botDetailModeValue === 'eyes'
       const tabKeyDown = (ids, currentId, setActive) => (event) => {
         const key = event?.key
@@ -9573,6 +10580,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         ['bubble', 'send', 'settings.botSectionBubble', 'settings.botSectionBubbleHint'],
       ]
       const currentBotTab = botTabs.some(([id]) => id === botTab) ? botTab : 'appearance'
+      const currentBotTabIndex = Math.max(0, botTabs.findIndex(([id]) => id === currentBotTab))
       const accentOptions = [
         ['theme', 'settings.accentTheme'],
         ['violet', 'settings.accentViolet'],
@@ -9969,12 +10977,23 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
             initializeRow,
             sceneRow,
             customRow,
+            typeof props.onLearning === 'function' && h('div', { className: 'fm-set-row' },
+              h('div', { className: 'fm-grow' },
+                h('div', { className: 'fm-set-label' }, t('learn.title')),
+                h('div', { className: 'fm-set-hint' }, t('learn.linkHint'))),
+              h('button', { type: 'button', className: 'fm-btn', onClick: props.onLearning },
+                h(Icon, { name: 'spark', size: 14 }), t('learn.link'))),
             h('div', { className: 'fm-set-group', key: 'memory-personalization' }, t('settings.memoryPersonalization')),
             h('div', { className: 'fm-set-group-hint', key: 'memory-personalization-hint' }, t('settings.memoryPersonalizationHint')),
             memoryLanguageRow,
             memoryStyleRow,
             extraGuidanceRow,
             captureModeRow,
+            toggleRow('autoRecall', t('recall.title'), t('recall.hint'), projectSettings.autoRecall === true,
+              (value) => saveProjectSettings({ autoRecall: value }), projectBusy),
+            h(RecallPreview, { key: 'recall-' + props.workspace, t, buildParams: props.buildParams,
+              aliases: projectSettings.recallAliases || '', save: saveProjectSettings, busy: projectBusy,
+              active: projectSettings.enabled !== false && projectSettings.autoRecall === true && status.inject !== false }),
             h('div', { className: 'fm-set-group', key: 'decay' }, t('settings.decayGroup')),
             toggleRow('decayEnabled', t('settings.decayEnabled'), t('settings.decayHint'),
               decayEnabled,
@@ -10286,7 +11305,12 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
               h('button', {
                 type: 'button',
                 className: 'fm-btn ghost fm-bot-reset',
-                onClick: () => updateGlobalUi({ bot: botFaceDefaultPrefs() }),
+                disabled: busy,
+                onClick: async () => {
+                  if (status.xiaoyuanTool && !await saveSettings({ xiaoyuanTool: false, xiaoyuanOutfit: false })) return
+                  closeYuanAudio()
+                  updateGlobalUi({ bot: botFaceDefaultPrefs() })
+                },
               }, h(Icon, { name: 'refresh', size: 12 }), t('settings.botReset')),
             ),
             h('div', { className: 'fm-bot-studio' },
@@ -10295,7 +11319,11 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                   type: 'button',
                   className: 'fm-bot-stage-face',
                   'aria-label': t('settings.botStagePoke'),
-                  disabled: botPrefs.animate === false || botPrefs.poke === false,
+                  disabled: botPrefs.poke === false,
+                  onClick: event => {
+                    const target = event.currentTarget
+                    if (event.target === target) target.querySelector?.('.fm-bot-face')?.click()
+                  },
                 },
                   h(BotFace, { state: stageState, size: 96, variant: 'preview' }),
                 ),
@@ -10318,7 +11346,15 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                 ),
               ),
               h('div', { className: 'fm-bot-controls' },
-                h('div', { className: 'fm-bot-tabs', role: 'tablist', 'aria-label': t('settings.botStudio') },
+                h('div', {
+                  className: 'fm-bot-tabs',
+                  role: 'tablist',
+                  'aria-label': t('settings.botStudio'),
+                  style: { '--fm-bot-tab-index': currentBotTabIndex },
+                },
+                  botTabs.length > 1
+                    ? h('span', { className: 'fm-bot-tab-ind', 'aria-hidden': 'true' })
+                    : null,
                   ...botTabs.map(([id, icon, titleKey]) => h('button', {
                     key: `bot-tab-${id}`,
                     type: 'button',
@@ -10338,50 +11374,50 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                 botSection([
                 botGroup('settings.botGroupColors', null, [
                 botField('settings.botColor', 'settings.botColorHint',
-                  h('div', { className: 'fm-bot-colors', role: 'radiogroup', 'aria-label': t('settings.botColor') },
-                    ...botColorOptions.map(([value, labelKey]) => h('button', {
-                      key: `color-${value}`,
-                      type: 'button',
-                      role: 'radio',
-                      className: 'fm-bot-color',
-                      'aria-checked': botPrefs.color === value ? 'true' : 'false',
-                      'aria-label': t(labelKey),
-                      onClick: () => { if (botPrefs.color !== value) setBotPrefs({ color: value }) },
-                    },
-                    h('span', { className: 'fm-bot-color-dot', 'data-botcolor': value, 'aria-hidden': 'true' }),
-                    h('span', null, t(labelKey)),
-                    )),
-                    h('label', {
-                      className: `fm-bot-color fm-bot-color-picker${isCustomHex ? ' is-active' : ''}`,
-                      title: t('settings.botColorCustom'),
-                    },
-                    h('input', {
-                      type: 'color',
-                      value: globalBotColor.startsWith('#') ? globalBotColor : '#5574f2',
-                      'aria-label': t('settings.botColorCustom'),
-                      onChange: (event) => {
-                        const value = String(event?.target?.value || '')
-                        if (/^#[0-9a-f]{6}$/i.test(value) && botPrefs.color !== value) setBotPrefs({ color: value })
+                  h('div', { className: 'fm-bot-color-row' },
+                    h('div', { className: 'fm-bot-colors', role: 'radiogroup', 'aria-label': t('settings.botColor') },
+                      ...visibleBotColorOptions.map(([value, labelKey]) => h('button', {
+                        key: `color-${value}`,
+                        type: 'button',
+                        role: 'radio',
+                        className: 'fm-bot-color',
+                        'aria-checked': botPrefs.color === value ? 'true' : 'false',
+                        'aria-label': t(labelKey),
+                        onClick: () => { if (botPrefs.color !== value) setBotPrefs({ color: value }) },
                       },
-                    }),
-                    h('span', { className: 'fm-bot-color-dot fm-bot-color-dot-custom', 'aria-hidden': 'true', style: { background: globalBotColor.startsWith('#') ? globalBotColor : 'conic-gradient(#ff4d6d,#ffb703,#4cd964,#4d9bff,#b26bff,#ff4d6d)' } }),
-                    h('span', null, t('settings.botColorCustom')),
+                        h('span', { className: 'fm-bot-color-dot', 'data-botcolor': value, 'aria-hidden': 'true' }),
+                        h('span', null, t(labelKey)),
+                      )),
+                      h('label', {
+                        className: `fm-bot-color fm-bot-color-picker${isCustomHex ? ' is-active' : ''}`,
+                        title: t('settings.botColorCustom'),
+                      },
+                        h('input', {
+                          type: 'color',
+                          value: globalBotColor.startsWith('#') ? globalBotColor : '#5574f2',
+                          'aria-label': t('settings.botColorCustom'),
+                          onChange: (event) => {
+                            const value = String(event?.target?.value || '')
+                            if (/^#[0-9a-f]{6}$/i.test(value) && botPrefs.color !== value) setBotPrefs({ color: value })
+                          },
+                        }),
+                        h('span', { className: 'fm-bot-color-dot fm-bot-color-dot-custom', 'aria-hidden': 'true', style: { background: globalBotColor.startsWith('#') ? globalBotColor : 'conic-gradient(#ff4d6d,#ffb703,#4cd964,#4d9bff,#b26bff,#ff4d6d)' } }),
+                        h('span', null, t('settings.botColorCustom')),
+                      ),
+                    ),
+                    h('div', { className: 'fm-bot-more-colors' },
+                      h(SelectMenu, {
+                        id: 'bot-more-colors',
+                        label: t('settings.botColorMore'),
+                        value: moreColorSelectValue,
+                        options: botMoreColorOptions,
+                        onChange: (next) => {
+                          if (typeof next === 'string' && next !== '' && botPrefs.color !== next) setBotPrefs({ color: next })
+                        },
+                      }),
                     ),
                   ),
                   true,
-                ),
-                botField('settings.botColorFun', 'settings.botColorFunHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-fun-color',
-                      label: t('settings.botColorFun'),
-                      value: funColorSelectValue,
-                      options: funColorSelectOptions,
-                      onChange: (next) => {
-                        if (typeof next === 'string' && /^#[0-9a-f]{6}$/i.test(next)) setBotPrefs({ color: next })
-                      },
-                    }),
-                  ),
                 ),
                 botField('settings.botInk', 'settings.botInkHint',
                   h('div', { className: 'fm-bot-select-box' },
@@ -10390,7 +11426,6 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                       label: t('settings.botInk'),
                       value: botInkValue,
                       options: selectInlineOptions(botInkOptions),
-                      disabled: !detailEnabled,
                       onChange: (next) => setBotPrefs({ ink: botFaceNormalizeInk(next) }),
                     }),
                   ),
@@ -10428,38 +11463,56 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                 ]),
                 botGroup('settings.botGroupFeatures', null, [
                 botField('settings.botDetailMode', 'settings.botDetailModeHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-detail-mode',
-                      label: t('settings.botDetailMode'),
-                      value: botDetailModeValue,
-                      options: selectInlineOptions(botDetailModeOptions),
-                      onChange: (next) => setBotPrefs({ detailMode: botFaceNormalizeDetailMode(next, true), detail: next !== 'none', detailRev: BOT_FACE_DETAIL_REV }),
+                  h('div', { className: 'fm-bot-detail-modes', role: 'radiogroup', 'aria-label': t('settings.botDetailMode') },
+                    ...botDetailModeOptions.map(([value, labelKey]) => {
+                      const selected = botDetailModeValue === value
+                      const detailOn = value !== 'none'
+                      return h('button', {
+                        key: `detail-${value}`,
+                        type: 'button',
+                        role: 'radio',
+                        className: `fm-bot-detail-option${selected ? ' on' : ''}`,
+                        'aria-checked': selected ? 'true' : 'false',
+                        'aria-label': t(labelKey),
+                        title: t(labelKey),
+                        onClick: () => {
+                          if (!selected) setBotPrefs({ detailMode: botFaceNormalizeDetailMode(value, true), detail: detailOn, detailRev: BOT_FACE_DETAIL_REV })
+                        },
+                      },
+                        h('span', { className: 'fm-bot-detail-preview', 'aria-hidden': 'true' },
+                          h(BotFace, {
+                            state: 'idle',
+                            size: 34,
+                            variant: 'inline',
+                            follow: false,
+                            smart: false,
+                            bubble: false,
+                            appearance: { animate: false, bubble: false, detail: detailOn, detailMode: value, detailRev: BOT_FACE_DETAIL_REV },
+                          }),
+                        ),
+                        h('span', { className: 'fm-bot-detail-name' }, t(labelKey)),
+                      )
                     }),
                   ),
                   true,
                 ),
                 botField('settings.botMorph', 'settings.botMorphHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-morph',
-                      label: t('settings.botMorph'),
-                      value: botMorphValue,
-                      options: selectInlineOptions(botMorphOptions),
-                      onChange: (next) => setBotPrefs({ morph: botFaceNormalizeMorph(next) }),
-                    }),
-                  ),
+                  h(SettingSegmented, {
+                    label: t('settings.botMorph'),
+                    value: botMorphValue,
+                    options: botMorphOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
+                    onChange: (next) => setBotPrefs({ morph: botFaceNormalizeMorph(next) }),
+                  }),
+                  true,
                 ),
                 botField('settings.botFaceAct', 'settings.botFaceActHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-face-act',
-                      label: t('settings.botFaceAct'),
-                      value: botFaceActValue,
-                      options: selectInlineOptions(botFaceActOptions),
-                      onChange: (next) => setBotPrefs({ faceAct: botFaceNormalizeFaceAct(next) }),
-                    }),
-                  ),
+                  h(SettingSegmented, {
+                    label: t('settings.botFaceAct'),
+                    value: botFaceActValue,
+                    options: botFaceActOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
+                    onChange: (next) => setBotPrefs({ faceAct: botFaceNormalizeFaceAct(next) }),
+                  }),
+                  true,
                 ),
                 botField('settings.botPupil', 'settings.botPupilHint',
                   h('div', { className: 'fm-bot-select-box' },
@@ -10488,15 +11541,13 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                 ]),
                 botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
                 botField('settings.botBubbleStyle', null,
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
-                      id: 'bot-bubble-style',
-                      label: t('settings.botBubbleStyle'),
-                      value: bubbleStyleValue,
-                      options: selectInlineOptions(botBubbleStyleOptions),
-                      onChange: (next) => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(next) }),
-                    }),
-                  ),
+                  h(SettingSegmented, {
+                    label: t('settings.botBubbleStyle'),
+                    value: bubbleStyleValue,
+                    options: botBubbleStyleOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
+                    onChange: (next) => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(next) }),
+                  }),
+                  true,
                 ),
                 ]),
                 ], { hidden: currentBotTab !== 'appearance', id: 'fm-bot-panel-appearance', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-appearance' }),
@@ -10505,7 +11556,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                   h('div', { className: 'fm-bot-behavior-grid' },
                     ...botBehaviorOptions.map(([key, labelKey, hintKey]) => {
                       const checked = botPrefs[key] !== false
-                      const disabled = key !== 'animate' && botPrefs.animate === false
+                      const disabled = key !== 'animate' && key !== 'poke' && botPrefs.animate === false
                       return h('div', {
                         key: `behavior-${key}`,
                         className: 'fm-bot-behavior-item',
@@ -10528,6 +11579,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                     }),
                   ),
                 ]),
+                h(YuanSoundControls, { prefs: botPrefs, t, save: setBotPrefs }),
                 botGroup('settings.botPlacements', 'settings.botPlacementsHint', [
                   h('div', { className: 'fm-bot-placement-grid' },
                     ...botPlacementOptions.map(([key, labelKey]) => {
@@ -10548,8 +11600,8 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                   ),
                 ]),
                 botGroup('settings.botGroupAiCall', 'settings.botGroupAiCallHint', [
-                  botToggleRow('settings.botAiCall', 'settings.botAiCallHint', botPrefs.aiCall === true, () => setBotPrefs(botPrefs.aiCall === true ? { aiCall: false, aiOutfit: false } : { aiCall: true }), false, 'fm-bot-toggle-ai'),
-                  botToggleRow('settings.botAiOutfit', 'settings.botAiOutfitHint', botPrefs.aiOutfit === true, () => setBotPrefs({ aiOutfit: botPrefs.aiOutfit !== true }), botPrefs.aiCall !== true),
+                  botToggleRow('settings.botAiCall', 'settings.botAiCallHint', botAiOn, () => allowBotAi(!botAiOn), busy || (!botAiOn && (!status.tools || status.readOnlyTools)), 'fm-bot-toggle-ai'),
+                  botToggleRow('settings.botAiOutfit', 'settings.botAiOutfitHint', botAiOutfitOn, () => allowBotAi(true, !botAiOutfitOn), busy || !botAiOn || !status.tools || status.readOnlyTools),
                 ]),
                 ], { hidden: currentBotTab !== 'behavior', id: 'fm-bot-panel-behavior', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-behavior' }),
                 botSection([
@@ -10669,8 +11721,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         ),
       )
       const updatesCard = globalMode ? h(UpdatesCard, { t, uiLocale }) : null
-      const starCard = globalMode
-        ? h('div', { className: 'fm-card fm-anim fm-star-card', key: 'star' },
+      const starCard = h('div', { className: 'fm-card fm-anim fm-star-card', key: 'star' },
             h('div', { className: 'fm-star-main' },
               h('span', { className: 'fm-star-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'star', size: 15 })),
               h('div', { className: 'fm-star-copy' },
@@ -10688,7 +11739,6 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
               h('span', null, t('settings.starAction')),
             ),
           )
-        : null
       // 全局用户习惯独立成整块卡片；插件基础、检索增强与习惯分成各自完整、可继续扩展的区块。
       const globalHabitsCard = globalMode
         ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits' },
@@ -11069,74 +12119,86 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           on(status.tools),
           (value) => saveSettings({ tools: value }),
         ),
+        toggleRow('readOnlyTools', t('settings.readOnlyTools'), t('settings.readOnlyToolsHint'),
+          on(status.readOnlyTools), value => saveSettings({ readOnlyTools: value }), !status.tools),
+        toggleRow('settingsTool', t('settings.settingsTool'), t('settings.settingsToolHint'),
+          on(status.settingsTool), value => saveSettings({ settingsTool: value }), !status.tools || status.readOnlyTools),
         budgetRow,
         subagentModeRow,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
-      const globalTabs = [
-        { id: 'bot', icon: 'face', labelKey: 'settings.tabBotAppearance', cards: [botStudioCard, globalAppearanceCard, languageCard] },
-        { id: 'memory', icon: 'shield', labelKey: 'settings.tabMemory', cards: [pluginCard, retrievalCard] },
-        { id: 'habits', icon: 'flow', labelKey: 'settings.tabHabits', cards: [globalHabitsCard, tidyCopyCard] },
-        { id: 'about', icon: 'star', labelKey: 'settings.tabAbout', cards: [updatesCard, starCard, supportCard] },
-      ]
-      const projectTabs = [
-        { id: 'memory', icon: 'book', labelKey: 'settings.tabProjectMemory', cards: [projectSettingsCard] },
-        { id: 'habits', icon: 'flow', labelKey: 'settings.tabProjectHabits', cards: [projectHabitsCard] },
-        { id: 'appearance', icon: 'sliders', labelKey: 'settings.tabAppearance', cards: [appearanceCard, languageCard] },
-        { id: 'maintenance', icon: 'wrench', labelKey: 'settings.tabProjectMaintenance', cards: [tidyCopyCard, retrievalCard] },
-        { id: 'basics', icon: 'shield', labelKey: 'settings.tabProjectBasics', cards: [pluginCard, projectCard] },
-      ]
-      const settingTabs = globalMode ? globalTabs : projectTabs
-      const activeTabId = settingTabs.some((tab) => tab.id === activeSection) ? activeSection : settingTabs[0].id
-      const settingTabIds = settingTabs.map((tab) => tab.id)
-      const settingsTabBar = h('div', {
-        className: 'fm-set-tabs',
-        role: 'tablist',
-        'aria-label': t('settings.tabsLabel'),
-        onWheel: (event) => {
-          const delta = Number(event?.deltaY) || 0
-          if (Math.abs(delta) < 4) return
-          const now = Date.now()
-          if (now - __fmTabWheelAt < 280) return
-          const index = settingTabs.findIndex((tab) => tab.id === activeTabId)
-          const next = settingTabs[index + (delta > 0 ? 1 : -1)]
-          if (!next) return
-          __fmTabWheelAt = now
-          setActiveSection(next.id)
-        },
-      },
-      ...settingTabs.map((tab) => {
-        const hasUpdate = tab.id === 'about' && updateBadge.hasUpdate
-        const updateTip = hasUpdate ? t('settings.tabAboutUpdateTip', { version: updateBadge.latest }) : ''
-        return h('button', {
-          key: `set-tab-${tab.id}`,
-          type: 'button',
-          role: 'tab',
-          id: `fm-set-tab-${tab.id}`,
-          className: 'fm-set-tab',
-          'data-tab-key': tab.id,
-          'data-set-tab': tab.id,
-          'data-update': hasUpdate ? 'true' : undefined,
-          title: updateTip || undefined,
-          'aria-label': updateTip ? `${t(tab.labelKey)} · ${updateTip}` : undefined,
-          'aria-selected': activeTabId === tab.id ? 'true' : 'false',
-          'aria-controls': `fm-set-panel-${tab.id}`,
-          tabIndex: activeTabId === tab.id ? 0 : -1,
-          onClick: () => setActiveSection(tab.id),
-          onKeyDown: tabKeyDown(settingTabIds, activeTabId, setActiveSection),
-        }, h(Icon, { name: tab.icon, size: 13 }), h('span', null, t(tab.labelKey)), hasUpdate ? h('span', { className: 'fm-set-tab-dot', 'aria-hidden': 'true' }) : null)
-      }),
-      )
-      const settingsPanels = h('div', { className: 'fm-set-panels' },
-        ...settingTabs.map((tab) => h('div', {
-          key: `set-panel-${tab.id}`,
-          className: 'fm-set-panel',
-          id: `fm-set-panel-${tab.id}`,
-          role: 'tabpanel',
-          'aria-labelledby': `fm-set-tab-${tab.id}`,
-          hidden: activeTabId !== tab.id,
-        }, ...tab.cards)),
-      )
+      const scrollToSettingsSection = (id, event) => {
+        event?.preventDefault?.()
+        setActiveSection(id)
+        const root = event?.currentTarget?.closest?.('.fm-root')
+        const target = root && typeof root.querySelector === 'function' ? root.querySelector(`#${id}`) : null
+        if (!target || typeof target.scrollIntoView !== 'function') return
+        let reduced = false
+        try {
+          reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        } catch { /* 无法读取媒体查询时使用平滑滚动 */ }
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+        if (target.classList && typeof target.classList.add === 'function') {
+          target.classList.remove('fm-set-flash')
+          void target.offsetWidth
+          target.classList.add('fm-set-flash')
+          if (flashTimerRef.current !== null) clearTimeout(flashTimerRef.current)
+          flashTimerRef.current = setTimeout(() => {
+            flashTimerRef.current = null
+            target.classList.remove('fm-set-flash')
+          }, 1250)
+        }
+      }
+      const globalSectionNav = globalMode
+        ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
+          ...([
+            ['fm-set-bot', 'face', 'settings.botStudio'],
+            ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
+            ['fm-set-language', 'globe', 'settings.language'],
+            ['fm-set-plugin', 'shield', 'settings.plugin'],
+            ['fm-set-retrieval', 'flow', 'settings.retrieval'],
+            ['fm-set-habits', 'flow', 'settings.habits'],
+            ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+          ]).map(([id, icon, labelKey]) => h('button', {
+            key: id,
+            type: 'button',
+            className: 'fm-set-nav-link',
+            'data-target': id,
+            'data-active': activeSection === id ? 'true' : 'false',
+            'aria-current': activeSection === id ? 'true' : undefined,
+            onClick: (event) => scrollToSettingsSection(id, event),
+          }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
+        )
+        : null
+      const settingsNav = globalMode
+        ? globalSectionNav
+        : (hasWorkspace
+          ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
+            ...([
+              ['fm-set-project', 'book', 'settings.projectSettings'],
+              ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
+              ['fm-set-language', 'globe', 'settings.language'],
+              ['fm-set-appearance', 'sliders', 'settings.appearance'],
+              ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+              ['fm-set-plugin', 'shield', 'settings.plugin'],
+              ['fm-set-retrieval', 'flow', 'settings.retrieval'],
+            ]).map(([id, icon, labelKey]) => h('button', {
+              key: id,
+              type: 'button',
+              className: 'fm-set-nav-link',
+              'data-target': id,
+              'data-active': activeSection === id ? 'true' : 'false',
+              'aria-current': activeSection === id ? 'true' : undefined,
+              onClick: (event) => scrollToSettingsSection(id, event),
+            }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
+          )
+          : null)
+      const settingsMain = globalMode
+        ? []
+        : [projectSettingsCard, projectHabitsCard]
+      const settingsSide = globalMode
+        ? []
+        : [languageCard, appearanceCard, tidyCopyCard, projectCard]
       const settingsActions = h('div', { className: 'fm-set-actions', key: 'actions' },
         typeof props.onBack === 'function'
           ? h('button', {
@@ -11152,13 +12214,93 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         }, h(Icon, { name: 'refresh', size: 12 }), t('settings.reset')),
       )
       return h('div', { className: 'fm-settings' },
-        settingsTabBar,
-        settingsPanels,
+        updatesCard,
+        settingsNav,
+        globalMode
+          ? [
+            botStudioCard,
+            h('div', { className: 'fm-settings-stack', key: 'globalAppearanceStack' }, globalAppearanceCard, languageCard),
+            h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, retrievalCard, globalHabitsCard),
+            tidyCopyCard,
+          ]
+          : [
+            h('div', { className: 'fm-settings-masonry', key: 'projectMasonry' }, ...settingsMain, ...settingsSide),
+            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, pluginCard, retrievalCard),
+          ],
         settingsActions,
-        !globalMode ? supportCard : null,
+        starCard,
+        supportCard,
       )
     }
 
+
+    function RecallPreview({ t, buildParams, active, aliases, save, busy }) {
+      const [draft, setDraft] = useState(aliases)
+      const dirty = draft.trim() !== aliases
+      const [question, setQuestion] = useState('')
+      const [data, setData] = useState(null)
+      const [pending, setPending] = useState(false)
+      const seq = useRef(0)
+      useEffect(() => {
+        if (!busy) setDraft(aliases)
+        seq.current++
+        setPending(false)
+        setData(null)
+      }, [aliases])
+      useEffect(() => () => { seq.current++ }, [])
+      const run = async (event) => {
+        event.preventDefault()
+        if (busy || dirty || pending || !question.trim()) return
+        const id = ++seq.current
+        setPending(true)
+        setData(null)
+        try {
+          const result = await request(API + '/search' + buildParams(), 8000, {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ previewRecall: true, query: question }),
+          })
+          if (id === seq.current) setData(result)
+        } catch {
+          if (id === seq.current) setData({ failed: true })
+        } finally {
+          if (id === seq.current) setPending(false)
+        }
+      }
+      return h('form', { onSubmit: run, className: 'fm-recall-preview' },
+        h('details', { style: { marginBottom: '10px' } },
+          h('summary', { style: { cursor: 'pointer' } }, t('recall.aliases')),
+          h('p', { className: 'fm-set-hint' }, t('recall.aliasHint')),
+          h('textarea', { className: 'fm-input fm-textarea', rows: 3, maxLength: 2000, value: draft,
+            disabled: busy, 'aria-label': t('recall.aliases'), placeholder: t('recall.aliasExample'),
+            onChange: (e) => { setDraft(e.target.value); setData(null); seq.current++; setPending(false) } }),
+          h('button', { type: 'button', className: 'fm-btn', disabled: busy || !dirty,
+            onClick: async () => { if (await save({ recallAliases: draft.trim() })) setDraft(draft.trim()) } }, t('recall.save')),
+          h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy || !dirty,
+            onClick: () => setDraft(aliases) }, t('action.cancel')),
+        ),
+        h('div', { className: 'fm-recall-controls' },
+          h('input', { type: 'text', className: 'fm-input', value: question, maxLength: 1200, autoComplete: 'off',
+            placeholder: t('recall.placeholder'), 'aria-label': t('recall.placeholder'),
+            onChange: (e) => { seq.current++; setQuestion(e.target.value); setPending(false); setData(null) } }),
+          h('button', { className: 'fm-btn', type: 'submit', disabled: busy || dirty || pending || !question.trim() }, t('recall.preview')),
+        ),
+        data ? h('div', { className: 'fm-recall-report', role: 'status' },
+          !active ? h('div', { className: 'fm-set-hint' }, t('recall.off')) : null,
+          h('strong', null, data.failed ? t('dir.failed') : t('recall.' + data.reason, {
+            count: data.items?.length ?? 0, used: data.used, limit: data.limit,
+          })),
+          data.aliases?.length ? h('div', { className: 'fm-set-hint' }, data.aliases.join(' · ')) : null,
+          data.skipped > 0 ? h('div', { className: 'fm-set-hint' }, t('recall.skip', { count: data.skipped })) : null,
+          ...(data.items ?? []).map((row) => h('div', { className: 'fm-recall-result', key: row.title },
+            h('strong', null, [row.title, row.appliesTo].filter(Boolean).join(' · ')),
+            h('div', null, row.excerpt),
+            h('div', { className: 'fm-set-hint' }, row.file + '  /  ' + row.matched.join(' · ')),
+          )),
+          data.text ? h('details', null,
+            h('summary', null, t('recall.show')), h('pre', null, data.text)) : null,
+        ) : null,
+      )
+    }
     const HISTORY_PAGE_SIZE = 6
 
     function formatHistoryTime(time, uiLocale) {
@@ -11360,7 +12502,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         }
       }, [busy, buildParams, clearing, list, t])
 
-      const restoreSnapshot = useCallback(async (id) => {
+      const restoreSnapshot = useCallback(async (id, title) => {
         if (busy || id === '') return
         setBusy(true)
         setDetailError('')
@@ -11369,13 +12511,13 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           await request(`${API}/history-restore${buildParams()}`, 15000, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ id, expectedRevision: revision }),
+            body: JSON.stringify({ id, title, expectedRevision: detail?.currentRevision ?? revision }),
           })
           setConfirmId('')
           detailSeq.current += 1
           setSelectedId('')
           setDetail(null)
-          setNote(t('history.restored'))
+          setNote(t(title ? 'history.oneDone' : 'history.restored'))
           setRefreshTick((value) => value + 1)
           onRestored()
         } catch (failure) {
@@ -11383,7 +12525,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         } finally {
           setBusy(false)
         }
-      }, [busy, buildParams, onRestored, revision, t])
+      }, [busy, buildParams, onRestored, revision, detail, t])
 
       const renderSummary = (diff) => {
         const summary = diff?.summary ?? {}
@@ -11552,12 +12694,21 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           changeEntries.length > 0
             ? h('div', { className: 'fm-hist-changes' },
               ...changeEntries.map((entry, index) => {
+                const confirmKey = JSON.stringify([selected, entry.title])
+                const confirmOne = confirmTarget === confirmKey
                 const rawLines = Array.isArray(entry.lines) ? entry.lines : []
                 const visibleLines = onlyChanges ? rawLines.filter((line) => line.type !== 'same') : rawLines
                 return h('div', { className: 'fm-hist-change', key: `${entry.title}-${index}` },
                   h('div', { className: 'fm-hist-change-head' },
                     h('span', { className: 'fm-hist-status', 'data-status': entry.status }, t(`history.status.${entry.status}`)),
                     h('span', { className: 'fm-hist-change-title' }, entry.title),
+                    entry.status !== 'added' && detail.currentRevision
+                      ? h('button', {
+                        type: 'button', className: confirmOne ? 'fm-btn danger' : 'fm-btn ghost', disabled: busy,
+                        onClick: () => confirmOne ? restoreSnapshot(selected, entry.title) : setConfirmId(confirmKey),
+                      }, t(confirmOne ? 'history.oneConfirm' : 'history.oneRestore'))
+                      : null,
+                    confirmOne ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => setConfirmId('') }, t('action.cancel')) : null,
                   ),
                   h('pre', { className: 'fm-hist-diff' },
                     ...visibleLines.map((line, lineIndex) => h('div', {
@@ -11682,6 +12833,443 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           ...renderList(),
         ),
       )
+    }
+
+    function LearningQuality({ data, t, uiLocale, busy, act, seed, onSeed }) {
+      const q = data.quality
+      const [query, setQuery] = useState('')
+      const [title, setTitle] = useState('')
+      const [contains, setContains] = useState('')
+      const [negative, setNegative] = useState(false)
+      const [editing, setEditing] = useState('')
+      const form = useRef(null)
+      const l = (key, args) => t('learn.' + key, args)
+      const time = n => formatHistoryTime(n, uiLocale)
+      const rate = (a, b) => b > 0 ? a + ' / ' + b : '—'
+      useEffect(() => {
+        if (!seed || !form.current) return
+        setEditing('')
+        setQuery('')
+        setTitle(seed)
+        setContains('')
+        setNegative(false)
+        form.current.open = true
+        form.current.querySelector('input')?.focus()
+        onSeed('')
+      }, [seed, onSeed])
+      function startEdit(c) {
+        setEditing(c?.id || '')
+        setQuery(c?.query || '')
+        setTitle(c?.title || '')
+        setContains(c?.contains || '')
+        setNegative(c?.negative || false)
+        if (form.current && c) {
+          form.current.open = true
+          form.current.querySelector('input')?.focus()
+        }
+      }
+      if (!q) return null
+      const recent = data.runs.slice().reverse()
+      const last = recent[0]
+      const checkText = r => l('delta', { compared: r.compared, up: r.improved.length, down: r.regressed.length })
+      const submit = async e => {
+        e.preventDefault()
+        if (!query.trim() || (!negative && !title.trim())) return
+        const result = await act(editing ? 'editCase' : 'addCase', { id: editing || undefined, case: { query, negative, title: negative ? '' : title, contains: negative ? '' : contains } })
+        if (result) {
+          startEdit(null)
+        }
+      }
+      const stat = (name, value) => h('div', { className: 'fm-learn-stat', key: name },
+        h('span', null, l(name)), h('strong', null, value))
+      const input = (name, value, setter, extra) => h('label', { className: 'fm-learn-field', key: name },
+        h('span', null, l(name)), h('input', { value, onChange: e => setter(e.target.value), placeholder: l(name),
+          autoComplete: 'off', 'aria-label': l(name), ...extra }))
+      return h('section', { className: 'fm-card fm-learn-quality' },
+        h('div', { className: 'fm-learn-row' },
+          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'shield', size: 16 }), l('quality')),
+          h('button', { type: 'button', className: 'fm-btn', disabled: busy, onClick: () => act('evaluate') }, l('test'))),
+        h('p', { className: 'fm-sub' }, l('qualityHint')),
+        h('div', { className: 'fm-learn-stats' },
+          stat('top1', rate(q.top1, q.positive)), stat('hit', rate(q.hit, q.positive)),
+          stat('fp', rate(q.falsePositive, q.negative)), stat('mean', q.total ? q.meanChars : '—')),
+        h('p', { className: 'fm-sub' }, l('health', q.indicators)),
+        q.delivery.attempts > 0 && h('p', { className: 'fm-sub' }, l('delivery', q.delivery)),
+        q.total === 0 && h('p', { className: 'fm-learn-tip' }, l('sample')),
+        h('details', { className: 'fm-learn-fold', ref: form, open: !q.total ? true : undefined },
+          h('summary', null, l(editing ? 'editCase' : 'newCheck')),
+          editing && h('p', { className: 'fm-sub' }, l('editHint')),
+          h('form', { className: 'fm-learn-form', onSubmit: submit },
+            input('query', query, setQuery, { required: true, minLength: 2, maxLength: 300, placeholder: l('queryExample') }),
+            h('label', { className: 'fm-learn-check' }, h('input', { type: 'checkbox', checked: negative,
+              onChange: e => setNegative(e.target.checked) }), l('negative')),
+            !negative && h('div', { className: 'fm-learn-cols' },
+              input('expected', title, setTitle, { list: 'fm-learn-titles', required: true, maxLength: 200 }),
+              input('contains', contains, setContains, { maxLength: 120 })),
+            h('datalist', { id: 'fm-learn-titles' }, ...data.titles.map((s, i) => h('option', { key: i, value: s }))),
+            h('div', { className: 'fm-learn-inline' },
+              h('button', { type: 'submit', className: 'fm-btn primary', disabled: busy || query.trim().length < 2 || !negative && !title.trim() }, l('addCase')),
+              editing && h('button', { type: 'button', className: 'fm-btn', disabled: busy, onClick: () => startEdit(null) }, l('cancel'))))),
+        !!q.total && h('div', { className: 'fm-learn-checks' },
+          h('div', { className: 'fm-learn-row' }, h('strong', null, l('checks', { n: q.total })),
+            h('span', { className: 'fm-sub' }, l('rate', q))),
+          ...data.cases.map((c, i) => {
+            const r = q.results[i]
+            return h('div', { key: c.id, className: 'fm-learn-case' },
+              h('span', { className: 'fm-learn-pill' + (r.passed ? ' pass' : ' warn') }, l(r.passed ? 'pass' : 'failed')),
+              h('div', { className: 'fm-grow' }, h('strong', null, c.query),
+                h('p', { className: 'fm-sub' }, c.negative ? l('abstain') : [c.title, c.contains].filter(Boolean).join(' · ')),
+                h('p', { className: 'fm-sub' }, l('result'), '  ', r.titles.join(' · ') || l('noRecall'))),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, title: l('editCase'),
+                'aria-label': l('editCase') + ' ' + c.query, onClick: () => startEdit(c) }, h(Icon, { name: 'edit', size: 15 })),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, title: l('deleteCase'),
+                'aria-label': l('deleteCase') + ' ' + c.query, onClick: async () => { if (await act('removeCase', { id: c.id }) && editing === c.id) startEdit(null) } }, h(Icon, { name: 'trash', size: 15 })))
+          })),
+        last && h('details', { className: 'fm-learn-fold' },
+          h('summary', null, l('history', { n: recent.length }), h('span', { className: 'fm-sub' }, checkText(last))),
+          h('p', { className: 'fm-sub' }, l('historyHint')),
+          ...recent.map((r, i) => h('div', { key: i, className: 'fm-learn-run' },
+            h('time', null, time(r.at)),
+            h('div', { className: 'fm-learn-meter', 'aria-hidden': true },
+              h('span', { style: { width: (r.total ? 100 * r.passed / r.total : 0) + '%' } })),
+            h('strong', null, rate(r.passed, r.total)),
+            h('span', { className: 'fm-sub' }, checkText(r))))),
+        h('details', { className: 'fm-learn-fold' },
+          h('summary', null, l('retention')),
+          h('p', { className: 'fm-sub' }, l('cohortHint')),
+          ...q.retention.map(r => h('p', { className: 'fm-sub', key: r.days }, l('cohort', r)))))
+    }
+
+    function LearningDraft({ item, t, busy, data, act, preview }) {
+      const [confirm, setConfirm] = useState(false)
+      const [check, setCheck] = useState(null)
+      const l = (name, args) => t('learn.' + name, args)
+      const sources = item.sources || (item.quote ? [item.quote] : [])
+      const removing = item.action === 'delete'
+      const review = async action => {
+        if (removing && action === 'approve' && !confirm) { setConfirm(true); return }
+        const r = await act(action, { id: item.id })
+        if (action === 'impact') setCheck(r?.impact ? data.token + data.revision : null)
+      }
+      const side = (label, value, name) => h('div', { className: 'fm-learn-side ' + name },
+        h('span', null, l(label)), h('pre', null, value))
+      return h('article', { className: 'fm-learn-draft' },
+        h('div', { className: 'fm-learn-row' },
+          h('div', { className: 'fm-learn-inline' },
+            h('span', { className: 'fm-learn-pill' + (removing || item.conflict ? ' warn' : '') }, l(item.action)),
+            h('strong', null, item.title)), h('span', { className: 'fm-sub' }, l('origin.' + item.origin))),
+        (!!item.conflict || item.reason) && h('p', { className: 'fm-learn-caution' },
+          l(item.reason ? 'reason.' + item.reason : item.competing ? 'competing' : 'conflict')),
+        h('div', { className: item.before && item.body ? 'fm-learn-cols' : '' },
+          item.before && side('before', item.before, 'old'),
+          item.body && side('after', item.body, 'new')),
+        removing && h('p', { className: 'fm-sub' }, l('keep', { title: item.related[0] })),
+        sources.length > 0 && !preview && h('details', { className: 'fm-learn-sources' },
+          h('summary', null, l('evidence', item)),
+          ...sources.map((s, i) => h('blockquote', { key: i }, s))),
+        !preview && h('div', { className: 'fm-learn-row fm-learn-actions' },
+          confirm ? h('span', { className: 'fm-learn-caution' }, l('confirmDelete'))
+            : h('span', { className: 'fm-sub' }, check === data.token + data.revision && l('clearImpact')),
+          h('div', { className: 'fm-learn-inline' },
+            !confirm && data.evaluation && data.cases.length > 0 && !item.reason &&
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => review('impact') }, l('impact')),
+            h('button', { type: 'button', className: 'fm-btn', disabled: busy,
+              onClick: () => confirm ? setConfirm(false) : review('reject') }, l(confirm ? 'cancel' : 'reject')),
+            h('button', { type: 'button', className: 'fm-btn ' + (removing ? 'fm-learn-danger' : 'primary'),
+              disabled: busy || !!item.reason, onClick: () => review('approve') }, l(confirm ? 'remove' : removing ? 'delete' : 'accept')))))
+    }
+
+    function LearningToolPreview({ value, t }) {
+      if (!value) return null
+      const l = (name, args) => t('learn.tools.' + name, args)
+      const tokens = Number.isInteger(value.tokens)
+      return h('div', { className: 'fm-tool-preview', role: 'status', 'aria-live': 'polite' },
+        h('div', { className: 'fm-learn-row' },
+          h('strong', null, l('title')),
+          h('span', { className: 'fm-tool-cost' }, tokens ? l('tokens', { count: value.tokens }) : l('chars', { count: value.chars }))),
+        h('div', { className: 'fm-tool-pills' }, value.names.length ? value.names.map(name =>
+          h('span', { key: name, title: 'meta_memory_' + name }, l('name.' + name))) : h('span', { className: 'quiet' }, l('none'))),
+        h('div', { className: 'fm-sub' }, l(value.reason)),
+        h('details', { className: 'fm-tool-method' },
+          h('summary', null, l('explain')),
+          h('div', { className: 'fm-sub' }, l(tokens ? 'scope' : 'fallback'))),
+        !value.capture && h('div', { className: 'fm-sub fm-tool-local' }, l('captureOff')))
+    }
+
+    function LearningPanel(props) {
+      const { t, uiLocale, workspace, buildParams, onSave, saving, onChange, onSettings, settings } = props
+      const [data, setData] = useState(null)
+      const [busy, setBusy] = useState(false)
+      const [notice, setNotice] = useState(null)
+      const [example, setExample] = useState('')
+      const [preview, setPreview] = useState(null)
+      const sampleVersion = useRef(0)
+      const [reset, setReset] = useState(false)
+      const [limit, setLimit] = useState(5)
+      const [filter, setFilter] = useState(false)
+      const [seed, setSeed] = useState('')
+      const [recent, setRecent] = useState('')
+      const active = useRef(false)
+      const pendingRefresh = useRef(false)
+      const live = useRef(false)
+      const state = useRef(null)
+      const l = (name, args) => t('learn.' + name, args)
+      const scene = settings.scene || data?.scene || 'standard'
+      const action = useCallback(async function perform(name, fields = {}) {
+        if (active.current) {
+          if (name === 'get') pendingRefresh.current = true
+          return null
+        }
+        active.current = true
+        setBusy(true)
+        if (name !== 'get') setNotice(null)
+        const before = state.current
+        const version = sampleVersion.current
+        const input = { action: name, token: before?.token, revision: before?.revision, ...fields }
+        try {
+          const next = await request(API + '/learning' + buildParams(), 30000, { method: 'POST',
+            headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) })
+          if (!live.current) return null
+          if (name === 'preview' && version === sampleVersion.current) setPreview({ items: next.preview, tools: next.tools })
+          if (name !== 'preview' && (name !== 'get' || before?.token !== next?.token)) setPreview(null)
+          if (next.token) {
+            state.current = next
+            setData(next)
+            const note = fields.resolveSlot ? 'resolved' : { undo: 'undone', distill: next.changed ? 'reportUpdated' : 'reportDone', process: 'processDone', approve: 'approved', reject: 'rejected', evaluate: 'runSuccess' }[name]
+            if (note) setNotice({ key: note })
+            else if (name === 'get') setNotice(previous => previous?.error ? null : previous)
+            if (name === 'reset') {
+              setPreview(null)
+              setExample('')
+              setSeed('')
+              setRecent('')
+              setReset(false)
+              setFilter(false)
+            }
+            if (name === 'approve') {
+              const p = before.pending.find(item => item.id === fields.id)
+              setRecent(next.evaluation && p?.action !== 'delete' ? p?.title || '' : '')
+            }
+            if (next.changed) onChange()
+          }
+          return next
+        } catch (error) {
+          if (!live.current) return null
+          const key = ['INVALID', 'DUPLICATE', 'CASE_LIMIT', 'STALE', 'BUDGET', 'BACKUP_FAILED', 'MODEL_UNAVAILABLE', 'REGRESSION', 'PROTECTED', 'MISSING_BACKUP'].includes(error.code)
+            ? 'error.' + error.code : 'error'
+          const failures = (before?.cases || []).filter(c => error.regressed?.includes(c.id)).map(c => c.query)
+          setNotice({ key, error: true, failures })
+          return null
+        } finally {
+          active.current = false
+          if (live.current) {
+            setBusy(false)
+            if (pendingRefresh.current) {
+              pendingRefresh.current = false
+              void perform('get')
+            }
+          }
+        }
+      }, [buildParams, onChange])
+      useEffect(() => {
+        live.current = true
+        return () => { live.current = false }
+      }, [])
+      useEffect(() => {
+        sampleVersion.current++
+        setPreview(null)
+        void action('get')
+      }, [action, props.revision, scene, settings.enabled, settings.captureMode, settings.customGuidance])
+      useEffect(() => {
+        if (typeof EventSource === 'undefined') return undefined
+        let source
+        try { source = new EventSource(API + '/events' + buildParams()) } catch { return undefined }
+        source.onmessage = e => {
+          let msg
+          try { msg = JSON.parse(e.data) } catch { return }
+          if (!msg || !(msg.type === 'learning-end' || msg.type === 'write-end' && msg.ok)) return
+          if (workspace && msg.workspace && normalizedWorkspacePath(msg.workspace) !== normalizedWorkspacePath(workspace)) return
+          if (msg.changed || msg.type === 'write-end') onChange()
+          if (!active.current) void action('get')
+        }
+        source.onerror = () => source.close()
+        return () => source.close()
+      }, [action, onChange, workspace, buildParams])
+
+      const blocked = !!(data?.disabled || data?.broken || data?.unreadable)
+      const locked = busy || saving
+      const configure = (option, value) => action('configure', { option, value, ...(option === 'model' && value ? data.route : {}) })
+      const button = (name, fn, className = '', disabled = false, extra = {}) =>
+        h('button', { type: 'button', className: 'fm-btn ' + className, disabled: locked || disabled, onClick: fn, ...extra }, l(name))
+      const trySample = key => {
+        const text = l(key + 'Text')
+        sampleVersion.current++
+        setExample(text)
+        setPreview(null)
+        void action('preview', { text })
+      }
+      const toggle = (key, checked, fn, disabled) => h('button', { type: 'button', role: 'switch',
+        className: 'fm-switch', 'aria-label': l(key), 'aria-checked': checked, disabled: locked || disabled, onClick: fn })
+      const refresh = button('refresh', () => action('get'), 'ghost')
+      const noticeView = notice && h('div', { className: 'fm-learn-notice' + (notice.error ? ' error' : ''),
+        role: notice.error ? 'alert' : 'status' }, h('div', { className: 'fm-grow' }, l(notice.key),
+          ...(notice.failures || []).map((s, i) => h('div', { key: i }, s))),
+        notice.error ? refresh : notice.key === 'approved' && recent && data?.evaluation ? button('useCase', () => { setSeed(recent); setRecent('') }, 'ghost') : null)
+      if (!data) return h('div', { className: 'fm-card' }, noticeView || l('loading'))
+      const capture = data.mode !== 'off'
+      const handlingEnabled = capture || data.background
+      const featureCount = Number(capture) + Number(data.background) + Number(data.evaluation)
+      const routeChanged = data.model && (data.route?.provider !== data.model.provider || data.route?.model !== data.model.model)
+      const feature = (key, enabled, icon, fn) => h('div', { key, className: 'fm-learn-option' + (enabled ? ' enabled' : '') },
+        h('div', { className: 'fm-learn-row' }, h('h4', null, h(Icon, { name: icon, size: 17 }), l(key)), toggle(key, enabled, fn, blocked && !enabled)),
+        h('p', { className: 'fm-sub' }, l(key + 'Hint')))
+      const settingsPanel = h('section', { className: 'fm-card fm-learn-controls' },
+        h('div', { className: 'fm-learn-row' },
+          h('h3', { className: 'fm-learn-heading' }, l('title')),
+          h('div', { className: 'fm-learn-inline' },
+            data.busy ? h('span', { className: 'fm-learn-pill' }, l('busy')) : !blocked && h('span', {
+              className: 'fm-learn-state' + (featureCount ? ' active' : '') }, featureCount ? l('enabledCount', { count: featureCount }) : l('allOff')), refresh)),
+        h('p', { className: 'fm-sub' }, l('hint')),
+        h('div', { className: 'fm-learn-scenes' }, h('strong', null, l('scene')),
+          ...['standard', 'dev', 'chat', 'design', 'custom'].map(id => h('button', {
+            key: id, type: 'button', 'aria-pressed': scene === id, className: 'fm-preset' + (scene === id ? ' on' : ''),
+            disabled: blocked || locked, onClick: () => { if (scene !== id) void onSave({ scene: id }) },
+          }, t('settings.scene' + id[0].toUpperCase() + id.slice(1)))),
+          scene === 'custom' && button('customEdit', onSettings, 'ghost')),
+        h('p', { className: 'fm-sub' }, l(scene), scene === 'custom' && settings.customGuidance ? ' ' + settings.customGuidance : ''),
+        h('div', { className: 'fm-learn-grid' },
+          feature('capture', capture, 'spark', () => configure('mode', capture ? 'off' : data.handling)),
+          feature('background', data.background, 'flow', () => configure('background', !data.background)),
+          feature('evaluation', data.evaluation, 'shield', () => configure('evaluation', !data.evaluation))),
+        (handlingEnabled || data.pending.length > 0) && h('div', { className: 'fm-learn-capture' },
+          h('div', { className: 'fm-learn-inline' },
+            h('strong', null, l('handling')),
+            ...['smart', 'review'].map(mode => button(mode, () => configure('handling', mode),
+              mode === data.handling ? 'on' : '', blocked, { key: mode, 'aria-pressed': mode === data.handling })),
+            h('span', { className: 'fm-sub' }, l(data.handling === 'smart' ? 'managedHint' : 'reviewHint'))),
+          capture && data.capture === 'explicit' && h('p', { className: 'fm-learn-caution' }, l('explicit')),
+          capture && !blocked && h('div', { className: 'fm-learn-row fm-learn-model' },
+            h('div', { className: 'fm-grow' }, h('strong', null, l(data.handling === 'smart' ? 'aiJudge' : 'model')),
+              h('p', { className: 'fm-sub' }, routeChanged ? l('routeChanged') : data.route ? l(data.handling === 'smart' ? 'judgeHint' : 'consent', data.route) : l('modelUnavailable')),
+              data.route && !data.model && h('p', { className: 'fm-sub' }, l('rulesHint')),
+              data.route && data.model && data.modelBudget && h('p', { className: 'fm-sub' }, l('modelBudget', data.modelBudget)),
+              data.stats.modelCalls > 0 && h('p', { className: 'fm-sub' }, l('modelStats', data.stats), ' ',
+                data.stats.modelReported ? l('modelUsage', { tokens: data.stats.modelTokens, reported: data.stats.modelReported,
+                  calls: data.stats.modelCalls }) : l('noUsage'))),
+            toggle(data.handling === 'smart' ? 'aiJudge' : 'model', !!data.model, () => configure('model', !data.model), !data.route && !data.model))),
+        !blocked && h('details', { className: 'fm-learn-fold fm-learn-preview' },
+          h('summary', null, l('preview'), h('span', { className: 'fm-sub' }, l('previewHint'))),
+          h('textarea', { rows: 3, 'aria-label': l('text'), placeholder: l('exampleText'), value: example, maxLength: 5000,
+            onChange: e => { sampleVersion.current++; setExample(e.target.value); setPreview(null) } }),
+          h('div', { className: 'fm-learn-inline' }, button('try', () => action('preview', { text: example }), 'primary', !example.trim()),
+            button('demoTask', () => trySample('demoTask'), 'ghost'),
+            button('demoWrite', () => trySample('demoWrite'), 'ghost')),
+          preview?.tools && h(LearningToolPreview, { value: preview.tools, t }),
+          preview && (!preview.items.length ? h('p', { className: 'fm-sub' }, l('none'))
+            : preview.items.map((item, i) => h(LearningDraft, { key: i, item, t, preview: true })))))
+
+
+      const attention = data.pending.filter(p => p.conflict || p.reason)
+      const filtered = filter && attention.length ? attention : data.pending
+      const report = data.report
+      const summary = h('section', { className: 'fm-card fm-learn-report' },
+        h('div', { className: 'fm-learn-row' },
+          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'flow', size: 16 }), l('report')),
+          h('div', { className: 'fm-learn-inline' }, report && h('time', { className: 'fm-sub' }, formatHistoryTime(report.at, uiLocale)),
+            button('run', () => action('distill')))),
+        h('p', { className: 'fm-sub' }, l(data.background ? 'cadence' : 'once')),
+        report && (report.stale ? h('p', { className: 'fm-learn-caution' }, l('outdated')) :
+          h('div', null, h('p', { className: 'fm-learn-line' }, l('counts', report.counts)),
+            report.issues.length > 0 && h('details', { className: 'fm-learn-fold' },
+              h('summary', null, l('details')),
+              ...report.issues.map((item, i) => h('div', { key: i, className: 'fm-learn-issue' },
+                h('span', { className: 'fm-learn-pill' + (item.type === 'conflict' ? ' warn' : '') }, l('issue.' + item.type)),
+                h('span', null, [item.appliesTo, ...item.titles].filter(Boolean).join(' · '))))))))
+      const queue = h('section', { className: 'fm-card fm-learn-queue' },
+        h('div', { className: 'fm-learn-row' }, h('h3', { className: 'fm-learn-heading' },
+          h(Icon, { name: 'inbox', size: 16 }), l('pending'), h('span', { className: 'fm-learn-pill' }, data.pending.length)),
+          attention.length > 0 && button(filter ? 'showAll' : 'reviewConflict', () => { setFilter(!filter); setLimit(5) }, filter ? 'on' : '', false,
+            { 'aria-pressed': filter })),
+        h('p', { className: 'fm-sub' }, l('stats', data.stats)),
+        data.stats.overflow > 0 && h('p', { className: 'fm-learn-caution' }, l('overflow', data.stats)),
+        data.stats.lastError && data.pending.length > 0 && h('p', { className: 'fm-learn-caution' }, l('errors.auto')),
+        filtered.length === 0 && h('div', { className: 'fm-learn-empty' },
+          h(Icon, { name: 'inbox', size: 18 }), h('span', null, l('nonePending')), h('span', { className: 'fm-sub' }, l('empty'))),
+        ...filtered.slice(0, limit).map(item => h(LearningDraft, {
+          key: item.id + ':' + data.revision, item, data, t, busy: locked, act: action,
+        })),
+        filtered.length > limit && h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => setLimit(limit + 5) },
+          l('more', { n: Math.min(5, filtered.length - limit) })))
+      const storage = h('details', { className: 'fm-card fm-learn-storage', open: data.broken || undefined },
+        h('summary', null, l('manage')),
+        h('p', { className: 'fm-sub' }, l('private')),
+        h('div', { className: 'fm-learn-inline' },
+          !blocked && data.stats.rejected > 0 && button('forget', () => action('forgetIgnored'), 'ghost'),
+          !reset && button('reset', () => setReset(true), 'ghost fm-learn-danger')),
+        reset && h('div', null, h('p', { className: 'fm-learn-caution' }, l('resetHint')),
+          h('div', { className: 'fm-learn-inline' }, button('cancel', () => setReset(false)),
+            button('confirmReset', () => action('reset'), 'fm-learn-danger'))))
+      return h('div', { className: 'fm-main fm-anim fm-learning', id: 'fm-panel-learning', role: 'tabpanel',
+        'aria-labelledby': 'fm-tab-learning', 'aria-busy': busy },
+        blocked && h('div', { role: 'alert', className: 'fm-card fm-learn-caution' },
+          l(data.broken ? 'broken' : data.disabled ? 'disabled' : 'unreadable')),
+        !data.broken && settingsPanel,
+        !blocked && (handlingEnabled || data.pending.length > 0 || data.managed.activity.length > 0) && (data.handling === 'smart' && (handlingEnabled || !data.pending.length || data.managed.activity.length > 0)
+          ? h(LearningDecisions, { data, t, uiLocale, busy: locked, act: action, onHistory: props.onHistory }) : queue),
+        !blocked && summary,
+        !blocked && data.quality && h(LearningQuality, { data, t, uiLocale, busy: locked, act: action, seed, onSeed: setSeed }),
+        storage, noticeView)
+    }
+
+    function LearningDecisions({ data, act, busy, t, uiLocale, onHistory }) {
+      const l = (key, fields) => t('learn.' + key, fields)
+      const [undo, setUndo] = useState('')
+      const { questions, activity, waiting, held, ready, regressions } = data.managed
+      const failing = data.cases.filter(c => regressions.includes(c.id))
+      const button = (text, onClick, extra = '') => h('button', { type: 'button', disabled: busy, className: 'fm-btn ' + extra, onClick }, text)
+      return h('section', { className: 'fm-card fm-learn-decisions' },
+        h('div', { className: 'fm-learn-row' },
+          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'check', size: 16 }), l('decisions')),
+          activity.length > 0 && button(l('historyLink'), onHistory, 'ghost')),
+        h('p', { className: 'fm-sub' }, l('smartStats', data.stats)),
+        !questions.length && !ready && (data.mode !== 'off' || data.background) && h('div', { className: 'fm-learn-empty' },
+          h(Icon, { name: 'shield', size: 16 }), h('strong', null, l('noAction')), h('span', { className: 'fm-sub' }, l('noActionHint'))),
+        ...questions.map(question => {
+          const name = question.field ? [question.scope, question.field].filter(Boolean).join(' · ') : question.title
+          const first = question.options[0].id
+          return h('div', { className: 'fm-learn-draft', key: first },
+            h('strong', null, l('askValue', { name })),
+            h('p', { className: 'fm-sub' }, l('unchanged')),
+            h('div', { className: 'fm-learn-inline fm-learn-actions' },
+              button(question.old ? l('keepOld', { value: question.old }) : l('neither'),
+                () => act('reject', { id: first, resolveSlot: true })),
+              ...question.options.map(option => h('button', { type: 'button', key: option.id, className: 'fm-btn on', disabled: busy,
+                onClick: () => act('approve', { id: option.id, resolveSlot: true }) }, l('choose', option)))))
+        }),
+        !!failing.length && h('div', { className: 'fm-learn-tip' }, l('heldChecks'),
+          ...failing.map(c => h('div', { key: c.id }, c.query))),
+        ready > 0 && h('div', { className: 'fm-learn-actions' }, button(l('ready'), () => act('process'), 'primary')),
+        (waiting > 0 || held > 0) && h('p', { className: 'fm-sub' }, l('waiting', { waiting, held })),
+        data.stats.overflow > 0 && h('p', { className: 'fm-learn-caution' }, l('overflow', data.stats)),
+        !!activity.length && h('details', { key: 'receipts', className: 'fm-learn-fold' },
+          h('summary', null, l('receipts')),
+          ...activity.map((row, i) => h('div', { key: i, className: 'fm-learn-row fm-learn-receipt' },
+            h('div', { className: 'fm-learn-inline' },
+              h('span', { className: 'fm-learn-pill' }, l(row.action)),
+              h('strong', null, row.title || l('renamed')),
+              h('span', { className: 'fm-sub' }, l('decision.' + row.reason))),
+            h('div', { className: 'fm-learn-inline' },
+              h('time', { className: 'fm-sub' }, formatHistoryTime(row.at, uiLocale)),
+              row.undone && h('span', { className: 'fm-sub' }, l('undone')),
+              row.canUndo && (undo === row.id
+                ? h('div', { className: 'fm-learn-inline' },
+                  button(l('cancel'), () => setUndo(''), 'ghost'),
+                  button(l('confirmUndo'), async () => { await act('undo', { id: row.id }); setUndo('') }, 'fm-learn-danger'))
+                : button(l('undo'), () => setUndo(row.id), 'ghost')))))),
+        (data.mode !== 'off' || data.background) && h('details', { key: 'why', className: 'fm-learn-fold' },
+          h('summary', null, l('why')),
+          h('p', { className: 'fm-sub' }, l('managedFoot')),
+          h('p', { className: 'fm-sub' }, l('autoDetails'))))
     }
 
     /** 概览流式轨迹：把分类节点用连续流线串起来，节点可点击进入对应目录；不依赖后端数据。 */
@@ -12528,7 +14116,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         source.onmessage = (event) => {
           let payload = null
           try { payload = JSON.parse(String(event?.data ?? '')) } catch { return }
-          if (payload === null || typeof payload !== 'object' || payload.type !== 'write-end' || payload.ok !== true) return
+          if (payload === null || typeof payload !== 'object' || !(payload.type === 'write-end' && payload.ok === true || payload.type === 'learning-end' && payload.changed === true)) return
           if (workspace !== '' && payload.workspace && normalizedWorkspacePath(String(payload.workspace)) !== normalizedWorkspacePath(workspace)) return
           setPulse((value) => (Number.isFinite(value) ? value : 0) + 1)
           if (timerRef.current !== null) clearTimeout(timerRef.current)
@@ -12686,6 +14274,10 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       const [prefs, updatePrefs, resetPrefs] = useUiPrefs(resolvedWorkspace)
       const [catFilter, setCatFilter] = useState('all')
       const [dirQuery, setDirQuery] = useState('')
+      const [fullText, setFullText] = useState(false)
+      const [scopeFilter, setScopeFilter] = useState('')
+      const [searchPage, setSearchPage] = useState(null)
+      useEffect(() => { setScopeFilter(''); setSearchPage(null) }, [resolvedWorkspace, sessionId])
       const [collapsed, setCollapsed] = useState({})
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [projectSettingsBusy, setProjectSettingsBusy] = useState(false)
@@ -13075,19 +14667,48 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       const sections = Array.isArray(tree.sections) ? tree.sections : []
       const groups = groupedSections(sections)
       const activeCat = CATEGORIES.some((category) => category.id === catFilter) ? catFilter : 'all'
-      const query = String(dirQuery ?? '').trim().toLowerCase()
-      const filteredGroups = groups
+      const searchText = String(dirQuery ?? '').trim()
+      const query = searchText.toLowerCase()
+      const scopes = [...new Set(sections.map((s) => s.appliesTo).filter(Boolean))].sort()
+      const scope = scopes.includes(scopeFilter) ? scopeFilter : ''
+      const searching = fullText && tab === 'tree' && query !== ''
+      const searchKey = JSON.stringify([sessionId, resolvedWorkspace, overview?.revision, searchText, scope])
+      useEffect(() => {
+        if (!searching) return
+        let active = true
+        const timer = setTimeout(async () => {
+          try {
+            const result = await request(`${API}/search${withParams()}`, 8000, {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ query: searchText, appliesTo: scope, top: 20 }),
+            })
+            if (active) setSearchPage({ key: searchKey, result })
+          } catch {
+            if (active) setSearchPage({ key: searchKey, failed: true })
+          }
+        }, 220)
+        return () => { active = false; clearTimeout(timer) }
+      }, [searching, searchKey, withParams])
+      const page = searching && searchPage?.key === searchKey ? searchPage : null
+      const byTitle = new Map(sections.map((row) => [row.title, row]))
+      const hits = (page?.result?.items ?? []).filter((hit) => byTitle.has(hit.title)).map((hit) => ({
+        ...byTitle.get(hit.title), preview: hit.excerpt, score: hit.score, reason: hit.reason,
+      }))
+      const filteredGroups = searching
+        ? (hits.length ? [{ id: 'ranked', icon: 'search', key: 'dir.ranked', sections: hits }] : [])
+        : groups
         .filter((group) => activeCat === 'all' || group.id === activeCat)
         .map((group) => ({
           ...group,
           sections: group.sections.filter((section) => {
+            if (scope && section.appliesTo !== scope) return false
             if (query === '') return true
             const haystack = `${section.title ?? ''} ${section.preview ?? ''}`.toLowerCase()
             return haystack.includes(query)
           }),
         }))
         .filter((group) => group.sections.length > 0)
-      const hasDirFilter = query !== '' || activeCat !== 'all'
+      const hasDirFilter = scope !== '' || query !== '' || activeCat !== 'all'
       const matchedCount = filteredGroups.reduce((total, group) => total + group.sections.length, 0)
       const collapsedMap = collapsed !== null && typeof collapsed === 'object' ? collapsed : {}
       const panelContext = {
@@ -13095,6 +14716,8 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery,
         initializeBusy, initializeMemory, closeDetail,
         firstLoad, groups, sections, healthCodes, reviewIssues,
+        fullText, setFullText, scopes, scope, setScopeFilter, searching, page,
+        saveProjectSettings, projectSettingsBusy,
         activeCat, dirQuery, filteredGroups, detail, collapsedMap, setCollapsed, hasDirFilter, matchedCount,
       }
       const split = tab === 'tree'
@@ -13151,6 +14774,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
             onHabitsChanged: () => { load(true, false) },
             onSaveSettings: saveSettings,
             onSaveProjectSettings: saveProjectSettings,
+            onLearning: () => selectTab('learning'),
             onInitialize: initializeMemory,
             onDeleteMemory: deleteProjectMemory,
             onBack: () => selectTab(lastTabRef.current === 'settings' ? 'overview' : lastTabRef.current),
@@ -13166,6 +14790,12 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
             },
           }),
         )
+      } else if (tab === 'learning') {
+        content = h(LearningPanel, {
+          key: resolvedWorkspace || sessionId, t, uiLocale, buildParams: withParams, workspace: resolvedWorkspace,
+          revision: overview?.revision, settings: overview?.projectSettings ?? {}, onChange: refreshQuiet,
+          onSave: saveProjectSettings, saving: projectSettingsBusy, onSettings: () => selectTab('settings'), onHistory: () => selectTab('history'),
+        })
       } else if (tab === 'history') {
         content = h(HistoryPanel, {
           t,
@@ -13307,7 +14937,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           onClick: () => selectTab(id),
         },
         h(Icon, {
-          name: id === 'overview' ? 'home' : id === 'handoff' ? 'book' : id === 'tree' ? 'layers' : id === 'history' ? 'clock' : 'settings',
+          name: id === 'overview' ? 'home' : id === 'handoff' ? 'book' : id === 'tree' ? 'layers' : id === 'history' ? 'clock' : id === 'learning' ? 'spark' : 'settings',
           size: 13,
         }),
         h('span', null, t(`tab.${id}`)))),
@@ -13393,8 +15023,8 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       const ps = overview?.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
       const scene = ps.scene === 'dev' || ps.scene === 'chat' || ps.scene === 'design' || ps.scene === 'custom' ? ps.scene : 'standard'
       if (scene === 'custom') {
-        const guidance = typeof ps.customGuidance === 'string' ? ps.customGuidance.trim() : ''
-        return guidance !== '' ? t('empty.promptTextCustom', { guidance }) : t('empty.promptText')
+        const guidance = promptLabel(ps.customGuidance, 72)
+        return guidance !== '' ? t('empty.promptTextCustom', { guidance: JSON.stringify(guidance) }) : t('empty.promptText')
       }
       if (scene === 'dev') return t('empty.promptTextDev')
       if (scene === 'chat') return t('empty.promptTextChat')
@@ -13802,7 +15432,18 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         { id: 'all', name: t('cat.all'), count: sections.length },
         ...groups.map((group) => ({ id: group.id, name: t(group.key), count: group.sections.length })),
       ]
-      const filterBar = h('div', null,
+      const { fullText, setFullText, scope, setScopeFilter, scopes, searching, page } = c
+      const filterBar = h('div', { style: { position: 'relative', zIndex: 6 } },
+        h('div', { className: 'fm-search-mode' },
+          h('button', {
+            type: 'button', className: 'fm-chip' + (fullText ? ' on' : ''),
+            'aria-pressed': fullText, onClick: () => setFullText((value) => !value),
+          }, t('dir.full')),
+          scopes.length ? h(SelectMenu, {
+            id: 'dir-scope', value: scope, label: t('dir.scope'), onChange: setScopeFilter,
+            options: [['', t('dir.scope')], ...scopes.map((value) => [value, value])],
+          }) : null,
+        ),
         h('div', { className: 'fm-filter', style: { marginBottom: '8px' } },
           h(Icon, { name: 'search', size: 13 }),
           h('input', {
@@ -13810,8 +15451,8 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
             type: 'text',
             className: 'fm-input',
             value: dirQuery ?? '',
-            placeholder: t('dir.filterPlaceholder'),
-            'aria-label': t('dir.filterPlaceholder'),
+            placeholder: t(fullText ? 'dir.fullHint' : 'dir.filterPlaceholder'),
+            'aria-label': t(fullText ? 'dir.fullHint' : 'dir.filterPlaceholder'),
             onChange: (event) => setDirQuery(String(event?.target?.value ?? '')),
             onKeyDown: (event) => {
               if (event?.key !== 'Escape') return
@@ -13833,7 +15474,10 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
             }, h(Icon, { name: 'close', size: 12 }))
             : null,
         ),
-        h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
+        searching ? h('div', { className: 'fm-search-note', role: 'status' },
+          !page ? t('dir.wait') : (page.failed ? t('dir.failed') : t('dir.stats', {
+            count: page.result?.explanation?.matched ?? 0, excluded: page.result?.explanation?.excluded ?? 0,
+          }))) : h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
           ...chips.map((chip) => h('button', {
             key: chip.id,
             type: 'button',
@@ -13845,7 +15489,9 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         ),
       )
       let body
-      if (filteredGroups.length === 0) {
+      if (searching && (!page || page.failed)) {
+        body = null
+      } else if (filteredGroups.length === 0) {
         body = h('div', { className: 'fm-empty' },
           ...panelEmptyVisual('search', 'missing'),
           h('div', { className: 'fm-empty-title' }, t('dir.noMatch')),
@@ -13853,7 +15499,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           h('button', {
             type: 'button',
             className: 'fm-btn ghost',
-            onClick: () => { setCatFilter('all'); setDirQuery('') },
+            onClick: () => { setCatFilter('all'); setDirQuery(''); setScopeFilter('') },
           }, t('dir.clear')),
         )
       } else {
@@ -13911,6 +15557,8 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
                       ),
                     ),
                     section.preview ? h('span', { className: 'fm-excerpt' }, highlightText(section.preview, dirQuery)) : null,
+                    searching || section.appliesTo ? h('span', { className: 'fm-search-source', title: section.reason || section.file },
+                      [section.appliesTo, searching ? 'BM25 · ' + section.score : ''].filter(Boolean).join('  /  '), searching ? h('span', { style: { display: 'block' } }, section.file) : null) : null,
                     )
                   }),
                 ),
@@ -13936,7 +15584,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('tab.tree')),
           h('div', { className: 'fm-outline-head-side' },
-            sections.length > 1
+            !searching && sections.length > 1
               ? h('button', {
                 type: 'button',
                 className: 'fm-btn ghost fm-dir-toggle-all',
@@ -13968,6 +15616,8 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
       if (detail === null) {
         return h('div', { className: 'fm-card' }, emptyState('list', t('tab.tree'), t('outline.hint')))
       }
+      const locked = (overview?.projectSettings?.protectedTitles ?? []).some(name => name === detail.title ||
+        (/^(接手|handoff)$/i.test(name) && /^(接手|handoff)$/i.test(detail.title)))
       return h('div', { className: 'fm-card fm-detail fm-anim', key: `detail-${detail.title}` },
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), h('span', { className: 'fm-detail-title' }, detail.title)),
@@ -13994,6 +15644,16 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           h('span', null, t('detail.chars', { count: detail.chars })),
         ),
         h('pre', { className: 'fm-pre' }, detail.content),
+        detail.revision ? h('div', { className: 'fm-set-row' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('protection.title')),
+            h('div', { className: 'fm-set-hint' }, t('protection.hint')),
+          ),
+          h('button', {
+            type: 'button', role: 'switch', className: 'fm-switch',
+            disabled: c.projectSettingsBusy, 'aria-label': t('protection.title'), 'aria-checked': String(locked),
+            onClick: () => c.saveProjectSettings({ entryProtection: { title: detail.title, revision: detail.revision, locked: !locked } }),
+          })) : null,
       )
     }
     /** 左侧栏主面板：项目级总控台 + 设置。 */
@@ -15049,11 +16709,18 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
             }, duration + 260)
             return
           }
+          if (payload.type === 'learning-end') {
+            if (payload.changed) refreshStatus()
+            return
+          }
           if (payload.type === 'write-start') {
             clearWriteTimer()
             setWrite({ phase: 'writing', title: typeof payload.title === 'string' ? payload.title : '' })
           } else if (payload.type === 'write-end') {
             clearWriteTimer()
+            if (payload.ok === true || payload.ok === false) {
+              playYuanSound(payload.ok ? 'success' : 'failed', readGlobalUiPrefs()?.bot)
+            }
             const title = typeof payload.title === 'string' ? payload.title : ''
             if (payload.ok === true) {
               setWrite({ phase: 'success', title })
@@ -15401,7 +17068,7 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
           return
         }
         setRememberError('')
-        const ok = await copyAndFlash(tr('menu.rememberPrompt', { text: value }), 'menu.copiedRemember')
+        const ok = await copyAndFlash(tr('menu.rememberPrompt', { text: JSON.stringify(value) }), 'menu.copiedRemember')
         if (ok) {
           setRememberText('')
           setRememberOpen(false)
@@ -15410,6 +17077,11 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
 
       const closeThenOpen = () => {
         closeMenu()
+        if (typeof open === 'function') open()
+      }
+      const closeThenOpenProject = () => {
+        closeMenu()
+        if (typeof requestProjectIntent === 'function' && activeWorkspace !== '') requestProjectIntent(activeWorkspace, 'overview')
         if (typeof open === 'function') open()
       }
 
@@ -15448,6 +17120,17 @@ body:has([role="dialog"]) .fm-bot-bubble.fm-bot-bubble-portal{opacity:0!importan
         h('button', { type: 'button', role: 'menuitem', className: 'fm-hmenu-item', onClick: closeThenOpen },
           h(Icon, { name: 'layers', size: 14 }),
           h('span', { className: 'fm-hmenu-item-label' }, tr('menu.open')),
+        ),
+        h('button', {
+          type: 'button',
+          role: 'menuitem',
+          className: 'fm-hmenu-item',
+          disabled: activeWorkspace === '',
+          title: activeWorkspace === '' ? tr('menu.openProjectUnavailable') : undefined,
+          onClick: closeThenOpenProject,
+        },
+          h(Icon, { name: 'book', size: 14 }),
+          h('span', { className: 'fm-hmenu-item-label' }, tr('menu.openProject')),
         ),
         h('button', {
           type: 'button',

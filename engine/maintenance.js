@@ -14,8 +14,8 @@ export const MAINTENANCE_SEVERE_DEBT = 6
 export const MAINTENANCE_DIRTY_WRITES = 3
 export const MAINTENANCE_DIRTY_CHARS = 600
 
-export const WRITE_HYGIENE_INSTRUCTION = '写入净化：写入前先查重，事实确实重复时就地合并更新，相似但不同的结论保留并区分适用条件；用户纠正或偏好变化时改原条目，不并列旧说法，不追加流水账。'
-export const WRITE_HYGIENE_INSTRUCTION_EN = 'Write-time hygiene: check for duplicates first; merge updates in place by topic; when the user corrects a fact or preference, update the existing entry instead of keeping both versions or appending a log.'
+export const WRITE_HYGIENE_INSTRUCTION = '写入净化：仅合并重复事实，区分适用条件，纠正后不并列旧说法。'
+export const WRITE_HYGIENE_INSTRUCTION_EN = 'On edits, merge exact duplicates. Preserve distinct scopes and remove superseded claims.'
 
 const ISSUE_RULES = Object.freeze({
   duplicate_titles: { weight: 3, zh: '重复标题', en: 'duplicate titles' },
@@ -221,7 +221,7 @@ export function maintenanceCueText(evaluation, language = 'zh') {
     ? reasons.join(language === 'en' ? ', ' : '、')
     : (language === 'en' ? 'memory debt has built up' : '记忆债务已累积')
   if (language === 'en') {
-    return `Memory maintenance (now): detected ${why}. After the main task, read the relevant entries: merge duplicate content only when the facts truly duplicate, keep similar but distinct conclusions and clarify applicability; drop report/log-like or stale content; trim oversized entries. Keep valid constraints, decisions and next steps, then verify and briefly report. Change only what is needed.`
+    return `Memory maintenance (now): ${why}. Only when asked to tidy, preserve distinct conclusions and valid constraints.`
   }
-  return `记忆维护（本次）：检测到${why}。完成主任务后先读相关条目，只在事实确实重复时合并重复、相似但不同的结论保留并区分适用条件；删汇报/流水账或过时内容、压缩过长条目；保留有效约束、决策与下一步，复查后简短汇报，只改必要内容。`
+  return `记忆维护（本次）：${why}。仅应要求合并重复，区分相似但不同的结论。保留有效约束、决策与下一步。`
 }

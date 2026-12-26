@@ -1,3 +1,4 @@
+import { contextLines } from './context-safety.js'
 // 元记忆设置的共享逻辑：面板 HTTP 接口与智能体设置工具共用校验、写入和文案。
 // 只有 volatile 字段可在线修改；enabled / httpApi 只能在 DSH 插件设置中修改并重载。
 
@@ -10,13 +11,13 @@ export const SETTINGS_NS = 'dsh-meta-memory'
 
 export const EDITABLE_KEYS = Object.freeze([
   'inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode',
-  'embeddingMode', 'ollamaUrl', 'embeddingBaseUrl', 'embeddingModel', 'embeddingApiKey',
-  'rerankMode', 'rerankBaseUrl', 'rerankModel', 'rerankApiKey', 'rerankTopN',
 ])
 
 const EDITABLE = {
   inject: 'boolean',
   tools: 'boolean',
+  // Only the panel may grant permissions. Do not include these in EDITABLE_KEYS.
+  readOnlyTools: 'boolean', settingsTool: 'boolean', xiaoyuanTool: 'boolean', xiaoyuanOutfit: 'boolean',
   maxInjectChars: 'budget',
   autoHabits: 'boolean',
   autoEvolve: 'boolean',
@@ -42,8 +43,8 @@ const LABELS_ZH = {
   inject: '记忆注入',
   tools: '智能体工具',
   maxInjectChars: '注入预算',
-  autoHabits: '自动累积用户习惯',
-  autoEvolve: '会话中自动更新记忆（写入净化 + 债务维护）',
+  autoHabits: '全局习惯',
+  autoEvolve: '写入整理提示',
   memoryLimitChars: '记忆维护上限',
   subagentMode: '子智能体记忆策略',
   httpApi: '面板接口',
@@ -64,8 +65,8 @@ const LABELS_EN = {
   inject: 'memory injection',
   tools: 'agent tools',
   maxInjectChars: 'injection budget',
-  autoHabits: 'auto-accumulate user habits',
-  autoEvolve: 'in-session memory update hints (write hygiene + debt-triggered maintenance)',
+  autoHabits: 'global habits',
+  autoEvolve: 'memory editing hints',
   memoryLimitChars: 'memory maintenance limit',
   subagentMode: 'subagent memory policy',
   httpApi: 'panel API',
@@ -137,8 +138,8 @@ export function parseSettingsArgs(input) {
   if (action !== 'get' && action !== 'update') return { error: 'action 只能是 get 或 update。' }
   const entries = Object.entries(args).filter(([key]) => key !== 'action')
   if (action === 'get') {
-    if (entries.length > 0) return { error: 'action:"get" 不接受设置字段；要修改请用 action:"update"。' }
-    return { action: 'get' }
+    if (entries.some(([key, value]) => key !== 'includeHabits' || typeof value !== 'boolean')) return { error: 'action:"get" 不接受设置字段；要修改请用 action:"update"。' }
+    return { action: 'get', includeHabits: args.includeHabits === true }
   }
   if (entries.length === 0) return { error: 'action:"update" 至少需要提供一个可修改的设置项。' }
   const raw = {}
@@ -154,7 +155,7 @@ export function parseSettingsArgs(input) {
 /** 工具与审批文案使用的完整设置快照（含只读的 httpApi）。 */
 export function settingsView(config) {
   return {
-    ...configSnapshot(config),
+    ...Object.fromEntries(Object.entries(configSnapshot(config)).filter(([key]) => EDITABLE_KEYS.includes(key) || ['enabled', 'embeddingMode', 'rerankMode'].includes(key))),
     httpApi: config?.httpApi !== false,
   }
 }
@@ -170,7 +171,7 @@ export function habitsView(config) {
       chars: habits.chars,
       limit: USER_HABITS_LIMIT,
       revision: habits.revision,
-      content: habits.body,
+      content: contextLines(habits.body),
     }
   } catch {
     return { enabled, exists: false, chars: 0, limit: USER_HABITS_LIMIT, revision: '', content: '' }
@@ -210,6 +211,7 @@ export function settingsApprovalReason(config, args, lang = 'zh') {
   const parsed = parseSettingsArgs(args)
   if (parsed.error !== undefined) return null
   if (parsed.action === 'get') {
+    if (!parsed.includeHabits) return lang === 'en' ? 'Allow the agent to view meta-memory settings?' : '允许智能体查看元记忆设置吗？'
     return lang === 'en'
       ? 'Allow the agent to view the meta-memory settings and user habits?'
       : '允许智能体查看元记忆设置和用户习惯吗？'
@@ -307,24 +309,12 @@ export async function updateSettings(ctx, patch) {
 }
 
 function settingsSummary(settings) {
-  const mark = (value) => valueText(value)
-  return [
-    '元记忆设置（当前生效）：',
-    `- enabled（插件总开关；只读，修改需在 DSH 插件设置中操作并重载）: ${mark(settings.enabled)}`,
-    `- inject（记忆注入；可改）: ${mark(settings.inject)}`,
-    `- tools（智能体工具；可改）: ${mark(settings.tools)}`,
-    `- maxInjectChars（注入预算，200–4000；可改）: ${settings.maxInjectChars}`,
-    `- autoHabits（自动累积用户习惯；可改）: ${mark(settings.autoHabits)}`,
-    `- autoEvolve（会话中自动更新记忆：写入时就地净化，仅在记忆债务累积时触发全局维护；非后台任务；可改）: ${mark(settings.autoEvolve)}`,
-    `- memoryLimitChars（记忆维护上限，超过即记为记忆债务；0=不限制，默认 0；可改）: ${settings.memoryLimitChars === 0 ? '0（不限制）' : settings.memoryLimitChars}`,
-    `- subagentMode（子智能体记忆策略 readonly/off/inherit，默认 readonly；可改）: ${settings.subagentMode}`,
-    `- httpApi（面板接口；只读，修改需在 DSH 插件设置中操作并重载）: ${mark(settings.httpApi)}`,
-    '说明：项目级的记忆场景、记忆语言、记忆写法（极简/简/穴居人/标准/详细）、补充说明、写入时机与新鲜度/维护选项保存在项目内的 .projectmemory/settings.json；场景决定通常关注什么重点，写法决定记忆正文的详略与压缩方式，两者独立组合，只影响后续写入的提示，不限制思考、回答或工具使用，也不自动改写已有记忆。通常优先记录事实/决策/偏好/约束/任务等长期有用信息，可按需要补充其他长期信息，不写代码、文档、规则、过程汇报或一次性内容；写入时可用类型与适用条件标注，读取时先判断是否适用。自动更新是会话中的写入与维护提示，不是后台任务；维护元数据保存在 .projectmemory/maintenance.json，不是记忆事实源。项目级用户习惯保存在 .projectmemory/habits/USER_HABITS.md，与全局用户习惯分开。元记忆界面语言只保存在插件本地；浏览器的界面偏好按项目保存在本地浏览器，不在此工具范围内。',
-  ].join('\n')
+  const keys = ['enabled', 'httpApi', ...EDITABLE_KEYS, 'embeddingMode', 'rerankMode']
+  return keys.map(key => key + '=' + (key === 'memoryLimitChars' && !settings[key] ? '0（不限制）' : valueText(settings[key]))).join(' ')
 }
 
 function habitsSummary(habits) {
-  const state = habits.enabled ? '自动累积已开启' : '自动累积未开启'
+  const state = habits.enabled ? '跨项目' : '已关闭'
   const lines = [`用户习惯（${state}；${habits.exists ? `${habits.chars}/${habits.limit} 字符` : `暂无记录，0/${habits.limit} 字符`}）：`]
   if (habits.revision !== '') lines.push(`- revision: ${habits.revision}`)
   const content = String(habits.content ?? '').trim()
@@ -333,11 +323,12 @@ function habitsSummary(habits) {
 }
 
 export function settingsReadMessage(settings, habits) {
+  if (!habits) return settingsSummary(settings)
   return `${settingsSummary(settings)}\n\n${habitsSummary(habits)}`
 }
 
-export function settingsUpdateMessage(applied, before, after, habits) {
+export function settingsUpdateMessage(applied, before) {
   const changes = describeSettingsChanges(applied, before)
   const head = changes === '' ? '元记忆设置未变化。' : `已按用户批准保存元记忆设置：${changes}。`
-  return `${head}\n\n${settingsReadMessage(after, habits)}`
+  return head
 }

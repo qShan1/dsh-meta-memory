@@ -1,8 +1,10 @@
 // 可选语义检索层：本机 Ollama / OpenAI 兼容 embedding，以及可选云端或本地重排接口。
 // 全部按需调用，不后台轮询；不配置或调用失败时由调用方退回 BM25 词面检索。
-// 嵌入结果只存在进程内按记忆版本 + 模型版本失效的缓存里，不落盘、不是事实源。
+// 嵌入结果只存在进程内按文本、项目、条件与模型隔离的缓存里，不落盘、不是事实源。
 
+import { createHash } from 'node:crypto'
 import { readMemory } from './store.js'
+import { riskyContext } from './context-safety.js'
 import { parseBoundaryMeta } from './boundaries.js'
 import { normalizeEmbeddingMode } from './config.js'
 
@@ -18,6 +20,33 @@ const EMBED_MODEL_HINT = /(embed|embedding|bge|m3|gte|nomic|e5|qwen.*embed)/i
 
 const embedCache = new Map()
 const probeCache = new Map()
+const requestCache = new Map()
+const digest = value => createHash('sha256').update(value).digest('hex')
+
+// Only digests and the resulting numeric vectors / ranks survive the request.
+// Concurrent cold reads share work. Failed requests are never cached.
+async function sharedRequest(parts, load, ttl = 120000) {
+  const key = digest(JSON.stringify(parts))
+  const previous = requestCache.get(key)
+  const now = Date.now()
+  if (previous && (previous.pending || now >= previous.at && now - previous.at < ttl)) {
+    return { value: await previous.promise, reused: true, key }
+  }
+  const entry = { pending: true, promise: Promise.resolve().then(load) }
+  requestCache.set(key, entry)
+  boundCache(requestCache, 64)
+  try {
+    const value = await entry.promise
+    entry.pending = false
+    entry.at = Date.now()
+    if (!ttl && requestCache.get(key) === entry) requestCache.delete(key)
+    return { value, reused: false, key }
+  } catch (error) {
+    if (requestCache.get(key) === entry) requestCache.delete(key)
+    throw error
+  }
+}
+
 
 function textOf(value, max = 500) {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
@@ -289,7 +318,7 @@ function cosine(a, b) {
 
 function docTexts(memory) {
   if (memory.sections.length > MAX_EMBED_SECTIONS) return null
-  return memory.sections.map((section) => {
+  return memory.sections.filter(section => !riskyContext(section.title) && !riskyContext(section.body)).map((section) => {
     const clean = parseBoundaryMeta(section.body).content.replace(/\s+/g, ' ').trim()
     return { title: section.title, text: `${section.title}\n${clean}`.slice(0, MAX_TEXT_CHARS) }
   })
@@ -299,44 +328,58 @@ function docTexts(memory) {
  * 计算语义候选：返回 { status, provider, model, candidates, cached, error? }。
  * 任何错误都返回 status:'fallback'，不会抛出到检索层。
  */
-export async function semanticCandidates(root, query, rawConfig = {}) {
+export async function semanticCandidates(root, query, rawConfig = {}, snapshot, scopeKey = '') {
   const cfg = semanticConfigOf(rawConfig)
   if (cfg.provider === 'off') return { status: 'disabled', provider: 'off', model: '', candidates: [] }
-  const memory = readMemory(root)
+  const memory = snapshot ?? readMemory(root)
   if (!memory.exists || memory.sections.length === 0) {
     return { status: cfg.provider === 'local' ? 'unavailable' : 'fallback', provider: cfg.provider, model: '', candidates: [], error: memory.exists ? '没有可检索的条目' : '还没有记忆文件' }
   }
+  if (riskyContext(String(query))) return { status: 'skipped_sensitive', provider: cfg.provider, model: '', candidates: [] }
+  const docs = docTexts(memory)
+  if (docs === null) return { status: 'fallback', provider: cfg.provider, model: '', candidates: [], error: `记忆超过 ${MAX_EMBED_SECTIONS} 条，跳过向量计算以控制内存占用` }
+  if (!docs.length) return { status: 'skipped_sensitive', provider: cfg.provider, model: '', candidates: [] }
   let embedder
   try {
     embedder = await resolveEmbedder(cfg)
   } catch (error) {
     return { status: 'fallback', provider: cfg.provider, model: '', candidates: [], error: error instanceof Error ? error.message : String(error) }
   }
-  const cacheKey = `${root}\u0000${memory.revision}\u0000${embedder.provider}\u0000${cfg.ollamaUrl}\u0000${cfg.embeddingBaseUrl}\u0000${embedder.model}`
-  let cached = embedCache.get(cacheKey)
-  let cacheHit = false
+  const cacheKey = JSON.stringify([root, scopeKey, cfg.provider, embedder.provider, cfg.ollamaUrl, cfg.embeddingBaseUrl,
+    embedder.model, digest(cfg.embeddingApiKey ?? '')])
+  const previous = embedCache.get(cacheKey)
   try {
-    const docs = docTexts(memory)
-    if (docs === null) {
-      return { status: 'fallback', provider: embedder.provider, model: embedder.model, candidates: [], error: `记忆超过 ${MAX_EMBED_SECTIONS} 条，跳过向量计算以控制内存占用` }
-    }
-    if (cached === undefined || cached.titles.length !== docs.length || cached.titles.some((title, index) => title !== docs[index].title)) {
-      const vectors = await embedAll(embedder.embed, docs.map((doc) => doc.text))
-      cached = { titles: docs.map((doc) => doc.title), vectors: vectors.map((row) => Float32Array.from(row)), at: Date.now() }
-      embedCache.delete(cacheKey)
-      embedCache.set(cacheKey, cached)
-      boundCache(embedCache, EMBED_CACHE_LIMIT)
-    } else {
-      cacheHit = true
-      embedCache.delete(cacheKey)
-      embedCache.set(cacheKey, cached)
-    }
-    const [queryVector] = await embedAll(embedder.embed, [String(query).slice(0, MAX_TEXT_CHARS)])
-    const candidates = cached.titles.map((title, index) => ({ title, score: cosine(queryVector, cached.vectors[index]) }))
+    // Retain vectors only for the current snapshot. Reuse unchanged input across revisions.
+    const keys = docs.map((doc) => digest(doc.text))
+    const missing = docs.filter((_, i) => !previous?.has(keys[i]))
+    const batch = missing.length ? await sharedRequest(['docs', cacheKey, missing.map(doc => digest(doc.text))],
+      () => embedAll(embedder.embed, missing.map(doc => doc.text)), 0) : { value: [], reused: false }
+    const fresh = batch.value
+    const input = String(query).slice(0, MAX_TEXT_CHARS)
+    const cachedQuery = await sharedRequest(['query', cacheKey, input], () => embedAll(embedder.embed, [input]))
+    const [queryVector] = cachedQuery.value
+    let next = 0
+    const vectors = new Map()
+    const candidates = docs.map(({ title }, index) => {
+      const key = keys[index]
+      const vector = previous?.get(key) ?? Float32Array.from(fresh[next++])
+      if (!vector.length || vector.length !== queryVector.length) {
+        embedCache.delete(cacheKey)
+        requestCache.delete(cachedQuery.key)
+        throw new Error('向量维度不一致，已清除本组缓存')
+      }
+      vectors.set(key, vector)
+      return { title, score: cosine(queryVector, vector) }
+    })
       .filter((item) => item.score > 0.05)
       .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
       .slice(0, 20)
-    return { status: 'used', provider: embedder.provider, model: embedder.model, candidates, cached: cacheHit }
+    embedCache.delete(cacheKey)
+    embedCache.set(cacheKey, vectors)
+    boundCache(embedCache, EMBED_CACHE_LIMIT)
+    return { status: 'used', provider: embedder.provider, model: embedder.model, candidates,
+      cached: missing.length === 0 || batch.reused, queryCached: cachedQuery.reused,
+      reused: docs.length - (batch.reused ? 0 : missing.length), embedded: batch.reused ? 0 : missing.length }
   } catch (error) {
     return { status: 'fallback', provider: embedder.provider, model: embedder.model, candidates: [], error: error instanceof Error ? error.message : String(error) }
   }
@@ -382,12 +425,17 @@ async function rerankRemote(cfg, query, documents) {
 }
 
 /** 对候选做可选重排；失败或未配置时返回 status:'fallback'，由调用方保持 RRF 顺序。 */
-export async function rerankOrder(query, documents, rawConfig = {}) {
+export async function rerankOrder(query, documents, rawConfig = {}, scope = '') {
   const cfg = semanticConfigOf(rawConfig)
   if (cfg.rerankMode === 'off') return { status: 'disabled', mode: 'off', results: [] }
   try {
-    const result = await rerankRemote(cfg, String(query), documents)
-    return { ...result, mode: cfg.rerankMode, model: cfg.rerankModel }
+    const safe = documents.map((doc, index) => ({ ...doc, index }))
+      .filter(doc => !riskyContext(String(doc.title)) && !riskyContext(String(doc.text)))
+    if (!safe.length || riskyContext(String(query))) return { status: 'skipped_sensitive', mode: cfg.rerankMode, results: [] }
+    const request = await sharedRequest(['rank', scope, cfg.rerankMode, cfg.rerankBaseUrl, cfg.rerankModel,
+      cfg.rerankApiKey, query, safe.map(doc => [doc.title, doc.text])], () => rerankRemote(cfg, String(query), safe))
+    const results = request.value.results.map(row => ({ ...row, index: safe[row.index].index }))
+    return { status: 'used', results, cached: request.reused, mode: cfg.rerankMode, model: cfg.rerankModel }
   } catch (error) {
     return { status: 'fallback', mode: cfg.rerankMode, model: cfg.rerankModel, error: error instanceof Error ? error.message : String(error), results: [] }
   }
@@ -538,4 +586,5 @@ export async function listRerankModels(rawConfig = {}) {
 export function clearSemanticCache() {
   embedCache.clear()
   probeCache.clear()
+  requestCache.clear()
 }

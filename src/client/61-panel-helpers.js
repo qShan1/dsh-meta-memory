@@ -66,8 +66,8 @@
       const ps = overview?.projectSettings && typeof overview.projectSettings === 'object' ? overview.projectSettings : {}
       const scene = ps.scene === 'dev' || ps.scene === 'chat' || ps.scene === 'design' || ps.scene === 'custom' ? ps.scene : 'standard'
       if (scene === 'custom') {
-        const guidance = typeof ps.customGuidance === 'string' ? ps.customGuidance.trim() : ''
-        return guidance !== '' ? t('empty.promptTextCustom', { guidance }) : t('empty.promptText')
+        const guidance = promptLabel(ps.customGuidance, 72)
+        return guidance !== '' ? t('empty.promptTextCustom', { guidance: JSON.stringify(guidance) }) : t('empty.promptText')
       }
       if (scene === 'dev') return t('empty.promptTextDev')
       if (scene === 'chat') return t('empty.promptTextChat')

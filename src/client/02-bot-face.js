@@ -66,9 +66,9 @@
     const BOT_FACE_BUBBLE_COPY = {
       zh: {
         state: {
-          writing: ['记下来啦…', '让我理一理…', '马上写好！', '正在斟酌措辞…', '别催，在写了～'],
-          saving: ['已记录！', '收好啦～', '记下了！', '稳稳存进去。', '写好啦！'],
-          success: ['已记录！', '搞定！', '又存好一条～', '完美收工！', '这条稳了！'],
+          writing: ['正在写入…', '让我理一理…', '正在处理这条记忆…'],
+          saving: ['正在保存…', '等一下结果。', '还在保存中。'],
+          success: ['保存成功。', '更新好了。', '写入完成。'],
           failed: ['呜…没记成。', '哎呀，写失败了。', '没存上，再来一次？', '手滑了…'],
           error: ['哎呀，出错了…', '脑子卡了一下。', '等等，哪里不对…', '出了点小状况。'],
           loading: ['开机中…', '等我一下下～', '正在加载记忆…', '马上就来。'],
@@ -83,24 +83,24 @@
           open: ['我在！', '来啦来啦～', '叫我干嘛？', '随时待命！'],
         },
         mood: {
-          warm: ['我爱你，主人！', '今天也最最喜欢你！', '你回来啦，我等你好久了！', '有我在，什么都不怕！', '抱抱！充电完成！', '主人今天也辛苦啦！', '你一叫我我就到！', '想你了，真的想了！', '你笑一下我就开心一整天！', '别怕，我永远站你这边！', '今天也要黏着你！', '给你一个大大的拥抱！', '有你在，连发呆都是甜的！', '主人，看我看我！', '我把最好的心情都给你！'],
-          gentle: ['早上好呀～', '慢慢来，我陪着你。', '别太累啦，记得喝水。', '我一直都在哦。', '今天也辛苦了～', '不用急，先把心放稳。', '累了就靠一会儿吧。', '轻声说一句：加油。', '我会把重要的事记好的。', '没关系的，慢慢理。', '天冷了，记得添衣。', '你做得已经很好了。', '想休息就休息一下吧。', '我在这里，不吵你。', '愿你今天顺顺利利～'],
-          lively: ['早上好！', '我又出现了！', '今天也一起加油吧！', '嘿嘿，被发现了！', '戳我干嘛呀～', '出发出发！', '有什么好玩的吗？', '我来我来，交给我！', '哇，今天也很精神！', '转个圈圈！', '让我看看你在忙啥！', '记好啦，放心冲！', '灵感来啦！', '我又变聪明了一点！', '要不要一起摸个鱼？', '今天也要闪闪发光！'],
-          cool: ['嗯。', '在。', '知道了。', '有事说事。', '还行。', '稳住了。', '先别急，慢慢说。', '步骤我记好了。', '给我一点时间。', '这事能成。', '别慌，有备份。', '先看证据。', '我在听。', '没问题。', '好，继续。', '交给我。'],
-          tsundere: ['哼，才不是特意等你呢。', '别误会，我只是刚好在。', '才没有想你呢！', '…你回来了啊。', '我只是顺手帮你记一下。', '别、别太依赖我哦。', '谁叫你半天不理我！', '才不是因为担心你。', '看在你求我的份上。', '哼，勉强夸你一句。', '我才没有偷偷看你。', '下次早点回来。', '…知道了啦。', '别得意，只是刚好记得。', '我才不承认呢。', '笨蛋。'],
-          shy: ['那个…我在。', '诶，你叫我？', '我、我会努力的…', '别一直看着我啦…', '小声说：谢谢你。', '我有点不好意思…', '嗯…记好了。', '能帮上忙就好…', '我、我没关系的。', '今天也请多关照…', '（悄悄挥手）', '刚才那句…当我没说。', '我不太会说话…', '但你叫我我都会应。', '脸有点热…', '这、这个我记得！'],
-          sassy: ['就这？', '你确定要这么记？', '行吧，听你的。', '哦，终于想起我了？', '这锅我不背。', '想法不错，下次别想了。', '记下了，别又忘。', '你可真会给我找事。', '嗯，很有你的风格。', '嘴硬归嘴硬，我记着呢。', '需要我夸你吗？先等等。', '下次动脑子之前叫我。', '行行行，你最对。', '这题我会，你别慌。', '我说话直，但记忆准。', '别谢我，我会骄傲的。'],
-          chuuni: ['封印解除——我在。', '哼，凡人，唤我何事？', '记忆的深渊已经翻开。', '吾之双眼，看穿一切。', '这股力量…压不住了！', '就让你见识真正的记录吧。', '黑暗中的低语，我已听见。', '契约成立，记忆归位！', '今天的我，比昨天更强。', '别怕，吾与你同在。', '命运的齿轮开始转动了。', '区区遗忘，休想得逞。', '我的右眼…有点困。', '世界，由我来记住！', '沉睡千年的记忆，苏醒了！', '此乃吾之完全体！'],
-          zen: ['来了。', '不急，慢慢来。', '随缘记下。', '嗯，都行。', '放轻松。', '该记住的不会忘。', '喝茶吗？', '顺其自然。', '已经这样了，也挺好。', '别卷了，歇会儿。', '我记得，但不执着。', '空空的，也挺好。', '心里有数。', '今天也平安无事。', '一切都会过去的。'],
-          silent: ['嗯。', '……', '好。', '记。', '在。', '哦。', '知道了。', '（点头）'],
+          warm: ['在呀，留了个位置给你。', '你一来我就精神了。', '嗨，等到你啦。', '今天是什么颜色的心情？', '给你一个圆圆的抱抱。', '我在旁边陪你。', '这里藏着一颗小太阳。', '好久没伸懒腰了。', '想歇一会儿吗？', '笑一个，我先来。', '等等，我靠近一点。', '见到你就很开心。'],
+          gentle: ['慢慢来，我在。', '给眼睛放个小假吧。', '要不要喝口水？', '把肩膀放松一下。', '一点点来就好。', '我在这里安安静静的。', '歇会儿也挺好。', '今天过得还好吗？', '深呼吸一小下。', '给你一阵小小的风。', '我把声音放轻些。', '这会儿适合发会儿呆。'],
+          lively: ['猜猜我在想什么？', '嘿，我露头啦！', '小元，弹一下！', '今天也圆滚滚的。', '三、二、一，眨眼！', '我会用眼睛画圈。', '给自己点个赞吧。', '我能在这里蹦一下吗？', '你也来眨眨眼？', '刚才那朵云像我。', '小元今天很有弹性。', '转一圈，再站好！'],
+          cool: ['嗯，在。', '陪你一会儿。', '节奏不错。', '安静挺好。', '我在这边。', '不赶时间。', '咖啡还是茶？', '有事就戳。', '想点什么好呢。', '偶尔发个呆。', '今天也很酷。', '看见这个眼神了吗？'],
+          tsundere: ['才没在等你。', '我只是刚好路过。', '想戳就戳吧。', '哼，被发现了。', '我可没偷笑。', '别误会，只是想伸懒腰。', '这边风景还行。', '我坐这儿，你随意。', '才没有脸红。', '就陪你一小会儿。', '这个角落归我啦。', '你看我干嘛呀。'],
+          shy: ['嗯…你好。', '我可以坐这里吗？', '呀，你看过来了。', '嗨，小声一点。', '这儿很暖和。', '我…我在呢。', '有一点点困。', '就让我躲在角落里吧。', '被你发现啦。', '有点不好意思。', '你好呀，小声说。', '悄悄挥个手。'],
+          sassy: ['别看我，我也想摸鱼。', '这张圆脸可没棱角。', '今天也在和椅子较劲？', '眨眨眼，不收工时。', '我有意见，先打个哈欠。', '又看我？眼光不错。', '让我猜，想喝咖啡？', '我圆得很有道理。', '我说个冷笑话？', '戳我会反弹哦。', '先歇两秒，天塌不了。', '我很忙，忙着可爱。'],
+          chuuni: ['封印解除，小元登场！', '风在召唤我的呆毛。', '吾之右眼…有点困。', '圆月之力，借我一用！', '小元号，准备起飞。', '是命运让我们相遇！', '疾风，绕着我转吧。', '见识一下圆的奥义！', '我在等一颗流星。', '下一个冒险在哪里？', '吾乃角落的守护者。', '星光，落到我掌心吧！'],
+          zen: ['慢慢来。', '发会儿呆吧。', '先喝茶。', '坐在这里听风。', '一呼，一吸。', '今天的云会去哪里？', '不着急。', '又是平常的一天。', '窗边有风吗？', '留一点空白。', '心里种棵小树。', '放松一下肩膀。'],
+          silent: ['嗯。', '在。'],
         },
         poke: ['戳我干嘛呀～', '嘿嘿，被发现了！', '再戳要头晕啦！', '晕了晕了…', '我在呢！', '别戳啦，痒！', '再戳就收费了哦。', '哼，不理你了…才怪。', '你手好闲哦。', '好啦好啦，我醒着！'],
       },
       en: {
         state: {
           writing: ['Writing it down…', 'Let me sort this out…', 'Almost there!', 'Finding the right words…', 'No rush, I am on it~'],
-          saving: ['Noted!', 'Saved it safely~', 'Got it!', 'Tucked away safely.', 'All written!'],
-          success: ['Noted!', 'Done!', 'One more saved~', 'Perfect finish!', 'This one is locked in!'],
+          saving: ['Saving…', 'One moment, please.', 'Still saving…'],
+          success: ['Saved.', 'Update complete.', 'Write finished.'],
           failed: ['Oh no, save failed.', 'That did not stick…', 'Did not save, try again?', 'My hand slipped…'],
           error: ['Oops, something broke…', 'My brain hiccuped.', 'Wait, that seems off…', 'A tiny problem came up.'],
           loading: ['Booting up…', 'One moment~', 'Loading memories…', 'Coming right up.'],
@@ -115,16 +115,16 @@
           open: ['I am here!', 'Coming right up~', 'You called?', 'Standing by!'],
         },
         mood: {
-          warm: ['I love you, master!', 'You are my favorite!', 'You are back, I missed you!', 'I have got you!', 'Hug! Recharged!', 'You worked hard today, master!', 'Call me and I am there!', 'I missed you, really!', 'One smile from you makes my day!', 'I am always on your side!', 'I am sticking with you today!', 'Sending you a big hug!', 'Even doing nothing is sweet with you!', 'Master, look at me!', 'You get my best mood!'],
-          gentle: ['Good morning~', 'Take your time, I am here.', 'Do not overwork, okay?', 'I am always here.', 'You did well today~', 'No rush, breathe first.', 'Rest a little if you are tired.', 'Quietly cheering for you.', 'I will remember what matters.', 'It is okay, we will sort it out.', 'It is chilly, stay warm.', 'You are already doing well.', 'Take a break if you need one.', 'I am here, no noise.', 'Wishing you a smooth day~'],
-          lively: ['Good morning!', 'I am back again!', 'Let us go, go, go!', 'Hehe, you found me!', 'Why poke me~', 'Off we go!', 'Anything fun today?', 'Me, me, leave it to me!', 'Whoa, looking sharp today!', 'Spin around!', 'Let me see what you are doing!', 'Noted, go go go!', 'Inspiration incoming!', 'I got a little smarter!', 'Wanna slack off together?', 'Let us shine today!'],
-          cool: ['Mm.', 'Here.', 'Got it.', 'Make it quick.', 'Fine.', 'Steady.', 'No rush, explain it slowly.', 'Steps logged.', 'Give me a moment.', 'This can work.', 'No panic, we have backups.', 'Check the evidence first.', 'I am listening.', 'No problem.', 'Okay, continue.', 'Leave it to me.'],
-          tsundere: ['Hmph, I was not waiting for you.', 'Do not misunderstand, I was just here.', 'I did not miss you!', '...Oh, you are back.', 'I only saved it in passing.', 'D-do not rely on me too much.', 'You ignored me for so long!', 'It is not like I worried.', 'Since you asked so nicely.', 'Hmph, one compliment. Barely.', 'I was not secretly watching you.', 'Come back earlier next time.', '...Fine, I got it.', 'Do not flatter yourself, I just remembered.', 'I am not admitting anything.', 'Dummy.'],
-          shy: ['Um... I am here.', 'Eh, you called me?', 'I-I will do my best...', 'Do not stare at me...', 'Quietly: thank you.', 'I am a little embarrassed...', 'Mm... noted.', 'I am glad I could help...', 'I-I am fine.', 'Please take care of me today...', '(Waves quietly)', 'Pretend I did not say that...', 'I am not good with words...', 'But I will answer when you call.', 'My face feels warm...', 'I-I remember this!'],
-          sassy: ['That is it?', 'You sure you want to save that?', 'Fine, your call.', 'Oh, you finally remember me?', 'Not taking the blame for this.', 'Nice idea, do not do it again.', 'Noted, try not to forget.', 'You really love giving me trouble.', 'Mm, very on brand for you.', 'Stubborn, but I remember it.', 'Want praise? Hold on.', 'Call me before thinking next time.', 'Yeah, yeah, you are right.', 'I know this one, relax.', 'I am blunt, but my memory is sharp.', 'Do not thank me, I will get cocky.'],
-          chuuni: ['Seal broken—I have arrived.', 'Hmph, mortal, why summon me?', 'The abyss of memory opens.', 'My eyes see through all.', 'This power... it cannot be held!', 'Behold true recollection!', 'I hear the whispers in the dark.', 'The pact is sealed, memory restored!', 'Today I am stronger than yesterday.', 'Fear not, I stand with you.', 'The gears of fate begin to turn.', 'Forgetting shall not prevail.', 'My right eye... is a bit sleepy.', 'The world, I shall remember it!', 'Ancient memories awaken!', 'Behold my final form!'],
-          zen: ['Here.', 'No rush, take it slow.', 'Saved as fate allows.', 'Mm, either way.', 'Relax.', 'What matters will stay.', 'Tea?', 'Let it flow.', 'It is fine as it is.', 'Stop grinding, take a rest.', 'I remember, without clinging.', 'Empty is fine too.', 'It is all in my head.', 'All is peaceful today.', 'This too shall pass.'],
-          silent: ['Mm.', '…', 'Okay.', 'Noted.', 'Here.', 'Oh.', 'Got it.', '(Nods)'],
+          warm: ['Saved you a seat.', 'Hey, there you are!', 'Good to see you.', 'What color is your mood?', 'One round hug for you.', 'I’m right here.', 'A little sunshine, perhaps?', 'Tiny stretch time.', 'Want a break?', 'I’ll smile first.', 'Scooting closer.', 'Lovely to see you.'],
+          gentle: ['Take your time.', 'Rest your eyes a little.', 'A sip of water?', 'Relax your shoulders.', 'One step at a time.', 'Quiet company, right here.', 'A short break sounds nice.', 'How are you today?', 'One deep breath.', 'A little breeze for you.', 'Soft voice today.', 'Room for a daydream?'],
+          lively: ['Guess what I’m thinking!', 'Peekaboo!', 'Boing!', 'Round as ever.', 'Three, two, blink!', 'Watch my eyes go round.', 'High five?', 'May I bounce?', 'Blink with me!', 'That cloud looks like me.', 'Extra bouncy today.', 'Spin and land!'],
+          cool: ['Here.', 'Hanging out.', 'Nice rhythm.', 'Quiet is good.', 'Right here.', 'No rush.', 'Coffee or tea?', 'Tap for company.', 'Penny for a thought?', 'Daydreaming.', 'Still cool.', 'How’s this look?'],
+          tsundere: ['Wasn’t waiting for you.', 'Just passing by.', 'Fine, one tap.', 'You caught me.', 'I wasn’t smiling.', 'Just a stretch.', 'Nice view here.', 'This spot is mine.', 'Definitely not blushing.', 'Just a little company.', 'I like this corner.', 'What are you looking at?'],
+          shy: ['Um, hi.', 'Can I sit here?', 'You looked over!', 'Just a whisper.', 'Cozy spot.', 'I’m here.', 'A little sleepy.', 'Hiding in my corner.', 'You found me.', 'A tiny blush.', 'Hi, very quietly.', 'A little wave.'],
+          sassy: ['I could use a break too.', 'No sharp edges here.', 'Comfy chair today?', 'Blinking is free.', 'One yawn first.', 'Looking good, right?', 'Coffee on your mind?', 'Round for a reason.', 'Want a bad pun?', 'Careful, I bounce.', 'Two seconds to breathe?', 'Busy being cute.'],
+          chuuni: ['Behold, Xiaoyuan!', 'The wind calls my name.', 'My right eye needs a nap.', 'By the round moon!', 'Ready for lift-off!', 'Destiny brought us here.', 'Winds, gather round!', 'The mystery of circles!', 'Waiting for a shooting star.', 'Where’s our next adventure?', 'Guardian of the corner!', 'A handful of starlight!'],
+          zen: ['Take it easy.', 'A little daydream.', 'Tea first.', 'Listening to the wind.', 'Inhale. Exhale.', 'Where do clouds go?', 'No rush.', 'An ordinary day.', 'Breeze by the window?', 'Leave a little space.', 'Plant a tiny tree.', 'Relax your shoulders.'],
+          silent: ['Mm.', 'Here.'],
         },
         poke: ['Why poke me~', 'Hehe, you found me!', 'One more poke and I get dizzy!', 'Dizzy…', 'I am here!', 'Stop poking, it tickles!', 'Poking fees apply now.', 'Hmph, ignoring you... just kidding.', 'Someone is bored.', 'Okay, okay, I am awake!'],
       },
@@ -133,35 +133,35 @@
     const BOT_FACE_BUBBLE_STYLE_COPY = {
       zh: {
         terminal: {
-          busy: ['[WRITE] 正在写入记忆…', '[PROC] 正在处理请求…', '[SYNC] 同步数据中…', '[SCAN] 检索索引中…'],
-          success: ['[OK] 记忆已写入。', '[OK] 任务完成。', '[DONE] 数据已保存。', '[OK] 记录更新完毕。'],
-          failed: ['[ERR] 写入失败，请重试。', '[ERR] 数据未保存。', '[FAIL] 操作中止。'],
+          busy: ['[···] 处理中。','[WAIT] 稍等。'],
+          success: ['[OK] 写入完成。','[OK] 更新完成。'],
+          failed: ['[!] 操作未完成。'],
           noResults: ['[EMPTY] 未检索到匹配条目。', '[NULL] 没有找到记录。', '[0 RESULTS] 查询为空。'],
-          attention: ['[WARN] 检测到待整理条目。', '[NOTICE] 建议执行维护。', '[TODO] 有记忆需要清理。'],
+          attention: ['[i] 有整理建议。'],
           empty: ['[EMPTY] 记忆库为空。', '[NULL] 这里没有数据。', '[INIT] 等待首次写入。'],
           disabled: ['[OFFLINE] 模块已休眠。', '[STANDBY] 等待重新启用。', '[SLEEP] 进程挂起。'],
-          open: ['[ONLINE] 系统就绪。', '[READY] 等待指令。', '[SYS] 面板已启动。'],
-          idle: ['[IDLE] 系统运行正常。', '[PING] 连接稳定。', '[SYS] 记忆核心待命中。', '[LOG] 当前无异常。', '[READY] 随时接收指令。'],
-          poke: ['[PING] 收到交互信号。', '[INPUT] 检测到点击。', '[ACK] 指令已确认。'],
+          open: ['[MENU] 菜单展开。'],
+          idle: ['[IDLE] 小元待机。','[·_·] 嗨。','[PING] 小元在。'],
+          poke: ['[PING] 收到轻触。','[INPUT] 戳一下。'],
         },
         pixel: {
-          busy: ['存档中…', '读取中…', '数据加载中…', '请稍候…'],
-          success: ['存档成功！', '获得 1 条记忆！', 'CHECKPOINT!', '新纪录已保存！'],
-          failed: ['存档失败…', 'GAME OVER? 再来一次！', '数据丢失…'],
+          busy: ['请稍候…','转圈圈…'],
+          success: ['存档成功！','CHECKPOINT!'],
+          failed: ['这次没成功。','再来一局？'],
           noResults: ['没有找到道具…', '空箱子…', '地图上什么都没有。'],
-          attention: ['发现待整理关卡！', '支线任务出现了！', '请整理背包！'],
+          attention: ['发现整理建议。'],
           empty: ['新游戏开始！', '空白存档，等你开局。', '还没有任何记录。'],
           disabled: ['暂停中…', '已退出游戏。', '待机画面。'],
           open: ['READY!', '玩家已上线！', '开始游戏！'],
-          idle: ['READY PLAYER ONE!', 'INSERT COIN…', 'SAVE POINT!', 'PIXEL POWER!', '继续冒险吗？'],
+          idle: ['小元登场！','圆脸 +1','原地起跳！'],
           poke: ['按到 A 键了！', 'HIT!', '叮！获得互动！'],
         },
         minimal: {
-          busy: ['记着。', '在写。', '等等。', '处理中。'],
+          busy: ['稍等。','处理中。'],
           success: ['记下了。', '好了。', '已存。', '完成。'],
-          failed: ['没存上。', '失败了。', '重试。'],
+          failed: ['没完成。'],
           noResults: ['没找到。', '没有。', '查无。'],
-          attention: ['该整理了。', '有待整理。', '整理一下。'],
+          attention: ['小提示。'],
           empty: ['空的。', '还没记录。', '从零开始。'],
           disabled: ['睡了。', '已关闭。', '休息。'],
           open: ['在。', '来了。', '说吧。'],
@@ -169,49 +169,49 @@
           poke: ['嗯？', '在。', '别戳。'],
         },
         glass: {
-          busy: ['把这一页轻轻收进雾里…', '正在把思绪滤清…', '让记忆慢慢沉淀…'],
-          success: ['像露珠一样，稳稳落下了。', '这一页，清澈又明亮。', '轻轻收好，不会散。'],
+          busy: ['风轻轻吹，稍等片刻。'],
+          success: ['像露珠一样，稳稳落下了。'],
           failed: ['雾气散了一下，再试一次吧。', '没捧住…再来。', '这一滴滑走了。'],
           noResults: ['雾里没有找到那一页。', '翻遍薄雾，也没看见。', '这里空空的。'],
           attention: ['有几页需要拂去灰尘。', '这处有点朦胧，整理一下吧。', '该把薄雾理清了。'],
           empty: ['一片澄澈的空白。', '雾还没落下第一笔。', '这里像清晨一样空。'],
           disabled: ['雾合上了，我小睡一会儿。', '先把光调暗。', '暂时安静。'],
           open: ['雾散开了，我在。', '光透进来了。', '我在这里。'],
-          idle: ['像呼吸一样，轻轻记着。', '一切都清澈安稳。', '风很轻，记忆也在。', '有我在，慢慢来。'],
+          idle: ['云朵像棉花。','我在这里等一阵风。','光落在我的眼睛里。'],
           poke: ['有一阵轻轻的风。', '我醒了，雾也散了。', '嗯，感到你了。'],
         },
       },
       en: {
         terminal: {
-          busy: ['[WRITE] Writing memory…', '[PROC] Processing request…', '[SYNC] Syncing data…', '[SCAN] Scanning index…'],
-          success: ['[OK] Memory written.', '[OK] Task complete.', '[DONE] Data saved.', '[OK] Record updated.'],
-          failed: ['[ERR] Write failed, retry.', '[ERR] Data not saved.', '[FAIL] Operation aborted.'],
+          busy: ['[···] Working…','[WAIT] One moment.'],
+          success: ['[OK] Write complete.','[OK] Updated.'],
+          failed: ['[!] Operation incomplete.'],
           noResults: ['[EMPTY] No matching entry.', '[NULL] No record found.', '[0 RESULTS] Query empty.'],
-          attention: ['[WARN] Items need tidying.', '[NOTICE] Maintenance advised.', '[TODO] Memory cleanup needed.'],
+          attention: ['[i] Review suggestions.'],
           empty: ['[EMPTY] Memory store is empty.', '[NULL] No data here.', '[INIT] Waiting for first write.'],
           disabled: ['[OFFLINE] Module asleep.', '[STANDBY] Awaiting enable.', '[SLEEP] Process suspended.'],
-          open: ['[ONLINE] System ready.', '[READY] Awaiting command.', '[SYS] Panel online.'],
-          idle: ['[IDLE] All systems nominal.', '[PING] Connection stable.', '[SYS] Memory core standing by.', '[LOG] No anomalies.', '[READY] Awaiting input.'],
-          poke: ['[PING] Interaction signal.', '[INPUT] Click detected.', '[ACK] Command confirmed.'],
+          open: ['[MENU] Open.'],
+          idle: ['[IDLE] Here.','[·_·] Hi.','[PING] Xiaoyuan.'],
+          poke: ['[PING] Tap detected.','[INPUT] Boop.'],
         },
         pixel: {
-          busy: ['SAVING…', 'LOADING…', 'DATA INCOMING…', 'PLEASE WAIT…'],
-          success: ['SAVE COMPLETE!', 'GOT 1 MEMORY!', 'CHECKPOINT!', 'NEW RECORD SAVED!'],
-          failed: ['SAVE FAILED…', 'GAME OVER? TRY AGAIN!', 'DATA LOST…'],
+          busy: ['PLEASE WAIT…','SPINNING…'],
+          success: ['SAVE COMPLETE!','CHECKPOINT!'],
+          failed: ['TRY AGAIN?','NICE TRY.'],
           noResults: ['NO ITEM FOUND…', 'EMPTY CHEST…', 'NOTHING ON THE MAP.'],
-          attention: ['NEW QUEST: TIDY UP!', 'SIDE QUEST UNLOCKED!', 'CHECK YOUR BACKPACK!'],
+          attention: ['REVIEW TIP.'],
           empty: ['NEW GAME START!', 'BLANK SAVE READY.', 'NO RECORDS YET.'],
           disabled: ['PAUSED…', 'GAME EXITED.', 'TITLE SCREEN.'],
           open: ['READY!', 'PLAYER ONLINE!', 'START GAME!'],
-          idle: ['READY PLAYER ONE!', 'INSERT COIN…', 'SAVE POINT!', 'PIXEL POWER!', 'CONTINUE ADVENTURE?'],
+          idle: ['READY PLAYER ONE!','PIXEL POWER!','JUMP!'],
           poke: ['A BUTTON PRESSED!', 'HIT!', 'DING! INTERACTION +1'],
         },
         minimal: {
-          busy: ['Noting.', 'Writing.', 'Wait.', 'Busy.'],
+          busy: ['One second.','Working.'],
           success: ['Noted.', 'Done.', 'Saved.', 'Okay.'],
-          failed: ['Not saved.', 'Failed.', 'Retry.'],
+          failed: ['Incomplete.'],
           noResults: ['None.', 'Not found.', 'Empty.'],
-          attention: ['Tidy up.', 'Needs sorting.', 'Clean up.'],
+          attention: ['A hint.'],
           empty: ['Empty.', 'No notes.', 'From zero.'],
           disabled: ['Asleep.', 'Off.', 'Resting.'],
           open: ['Here.', 'Present.', 'Go ahead.'],
@@ -219,15 +219,15 @@
           poke: ['Hm?', 'Here.', 'No poking.'],
         },
         glass: {
-          busy: ['Tucking this page into the mist…', 'Filtering the thoughts clear…', 'Letting the memory settle…'],
-          success: ['Landed softly, like a dewdrop.', 'This page is clear and bright.', 'Kept gently, it will not fade.'],
+          busy: ['A moment in the breeze.'],
+          success: ['Soft landing, like a dewdrop.'],
           failed: ['The mist slipped; try again.', 'It slipped away… once more.', 'That drop rolled off.'],
           noResults: ['That page is not in the mist.', 'Searched the haze, saw nothing.', 'Nothing here.'],
           attention: ['A few pages need dusting.', 'It looks a little hazy; tidy it.', 'Time to clear the mist.'],
           empty: ['A clear, bright blank.', 'No brushstroke in the mist yet.', 'Empty as early morning.'],
           disabled: ['The mist closed; I will nap.', 'Dimming the light.', 'Quiet for now.'],
           open: ['The mist cleared; I am here.', 'Light is coming through.', 'I am here.'],
-          idle: ['Remembering softly, like breathing.', 'All is clear and settled.', 'The breeze is light; so is memory.', 'Take your time, I am here.'],
+          idle: ['Clouds feel like cotton.','Waiting for the wind.','A gleam in my eye.'],
           poke: ['A gentle breeze passed by.', 'I woke up; the mist cleared.', 'Mm, I feel you.'],
         },
       },
@@ -252,9 +252,7 @@
       const key = stateOrKey === 'poke' ? 'poke' : botFaceStyleKey(stateOrKey)
       return botFaceBubblePick(styleSet[key] || styleSet.idle || [])
     }
-    const BOT_FACE_BUBBLE_AI_TTL_MS = 5 * 60 * 1000
     const BOT_FACE_BUBBLE_AI_FAIL_MS = 45 * 1000
-    const botFaceBubbleAiCache = new Map()
     const botFaceBubbleAiInflight = new Map()
     const botFaceBubbleAiFailUntil = new Map()
     let botFaceBubbleLastAt = -99999
@@ -359,7 +357,7 @@
 
     function botFaceBubbleTone(state) {
       if (state === 'failed' || state === 'error') return 'error'
-      if (state === 'success' || state === 'saving') return 'success'
+      if (state === 'success') return 'success'
       return 'soft'
     }
 
@@ -371,23 +369,12 @@
       return typeof modelPref === 'string' && modelPref !== '' && modelPref !== 'preset'
     }
 
-    function botFaceBubbleTakeAiLine(modelPref, mood, lang, style) {
-      const key = botFaceBubbleModelKey(modelPref, mood, lang, style)
-      const entry = botFaceBubbleAiCache.get(key)
-      if (!entry) return ''
-      if (Date.now() > entry.expiresAt || !Array.isArray(entry.lines) || entry.lines.length === 0) {
-        botFaceBubbleAiCache.delete(key)
-        return ''
-      }
-      return entry.lines.shift() || ''
-    }
-
-    function botFaceBubbleFetchAi(modelPref, mood, state, lang, avoid, style) {
+    function botFaceBubbleFetchAi(modelPref, mood, state, lang, style) {
       if (!botFaceBubbleModelActive(modelPref) || typeof request !== 'function') return Promise.resolve('')
       const key = botFaceBubbleModelKey(modelPref, mood, lang, style)
       const existing = botFaceBubbleAiInflight.get(key)
       if (existing) return existing
-      if (Date.now() < (botFaceBubbleAiFailUntil.get(key) ?? 0)) return Promise.resolve('')
+      if (Date.now() < (botFaceBubbleAiFailUntil.get(key) ?? 0) || !yuanAllowBubbleCall()) return Promise.resolve('')
       let provider = ''
       let model = ''
       if (modelPref !== 'follow') {
@@ -396,13 +383,13 @@
         model = modelPref.slice(cut + 1)
       }
       const payload = {
+        trigger: 'bubble-click',
         state: typeof state === 'string' ? state : 'idle',
         mood,
         style: typeof style === 'string' && style !== '' ? style : 'classic',
         lang,
         provider,
         model,
-        avoid: Array.isArray(avoid) ? avoid.slice(0, 6) : [],
       }
       const task = request(`${API}/bubble-line`, 14000, {
         method: 'POST',
@@ -411,10 +398,6 @@
       }).then((data) => {
         const text = typeof data?.text === 'string' ? data.text.trim() : ''
         if (text === '') return ''
-        const prev = botFaceBubbleAiCache.get(key)
-        const lines = prev && prev.expiresAt > Date.now() && Array.isArray(prev.lines) ? prev.lines : []
-        if (!lines.includes(text)) lines.push(text)
-        botFaceBubbleAiCache.set(key, { lines: lines.slice(-4), expiresAt: Date.now() + BOT_FACE_BUBBLE_AI_TTL_MS })
         botFaceBubbleAiFailUntil.delete(key)
         return text
       }).catch(() => {
@@ -473,17 +456,29 @@
       }
     }
 
-    // 全局只绑一次活动监听，供所有小脸共用，避免每个实例各挂一份 document 监听。
+    // All visible faces share listeners. Unmount removes the last subscription.
+    let botFaceActivityOwners = 0
+    function botFaceVisibility() {
+      if (!document.hidden) botFaceTouchActivity()
+    }
     function botFaceBindActivity() {
-      if (botFaceActivityBound || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
-      botFaceActivityBound = true
-      for (const name of ['pointermove', 'pointerdown', 'wheel', 'touchstart']) {
-        document.addEventListener(name, botFaceTouchActivity, { passive: true })
+      if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+      const events = ['pointermove', 'pointerdown', 'wheel', 'touchstart']
+      botFaceActivityOwners++
+      if (!botFaceActivityBound) {
+        botFaceActivityBound = true
+        for (const name of events) document.addEventListener(name, botFaceTouchActivity, { passive: true })
+        document.addEventListener('keydown', botFaceOnKeydown, { passive: true })
+        document.addEventListener('visibilitychange', botFaceVisibility)
       }
-      document.addEventListener('keydown', botFaceOnKeydown, { passive: true })
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) botFaceTouchActivity()
-      }, { passive: true })
+      return () => {
+        if (--botFaceActivityOwners > 0) return
+        botFaceActivityBound = false
+        for (const name of events) document.removeEventListener(name, botFaceTouchActivity)
+        document.removeEventListener('keydown', botFaceOnKeydown)
+        document.removeEventListener('visibilitychange', botFaceVisibility)
+        botFacePointer = null
+      }
     }
 
     function botFaceCanAnimate(host) {
@@ -816,6 +811,9 @@
       animate: true,
       nap: true,
       poke: true,
+      fxEnabled: false,
+      fxVolume: 30,
+      fxTimbre: 'glass',
       liquid: false,
       react: true,
       finish: 'soft',
@@ -919,6 +917,7 @@
         animate: value.animate !== false,
         nap: value.nap !== false,
         poke: value.poke !== false,
+        ...yuanSoundPrefs(value),
         liquid: value.liquid === true,
         react: value.react !== false,
         finish: value.finish === 'flat' ? 'flat' : 'soft',
@@ -984,10 +983,18 @@
       const rawSize = Number(props?.size)
       const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 24
       const variant = typeof props?.variant === 'string' && props.variant !== '' ? props.variant : 'inline'
-      const animate = appearance.animate !== false
-      const follow = props?.follow !== false && appearance.follow !== false
+      const [lessMotion, setLessMotion] = useState(yuanReducedMotion)
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const media = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+        const change = () => setLessMotion(media?.matches === true)
+        media?.addEventListener?.('change', change)
+        return () => media?.removeEventListener?.('change', change)
+      }, [])
+      const animate = appearance.animate !== false && !lessMotion
+      const follow = animate && props?.follow !== false && appearance.follow !== false
       const poke = appearance.poke !== false
-      const react = appearance.react !== false
+      const react = animate && appearance.react !== false
       const nap = appearance.nap !== false && animate && (state === 'idle' || state === 'empty' || state === 'missing' || state === 'reading' || state === 'attention' || state === 'noResults')
       const smart = animate && props?.smart !== false && BOT_FACE_SMART_VARIANTS.has(variant)
       const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
@@ -1008,6 +1015,7 @@
       const bubblePortal = props?.bubblePortal || null
       const bubbleMood = appearance.bubbleMood
       const bubbleModelPref = appearance.bubbleModel
+      const yuanMemory = useRef({})
       const bubbleLang = botFaceBubbleLang()
       const info = BOT_FACE_STATE_MAP[state] || BOT_FACE_STATE_MAP.idle
       const infoRef = useRef(info)
@@ -1030,7 +1038,7 @@
       const triggerReaction = (name) => {
         const face = faceRef.current
         const host = hostRef.current
-        if (!face || typeof name !== 'string' || name === '') return
+        if (!face || !react || !botFaceCanAnimate(host) || typeof name !== 'string' || name === '') return
         try { face.react(name) } catch { /* 反应名兼容保护 */ }
         if (!host || !animate || !botFaceCanAnimate(host)) return
         try {
@@ -1253,7 +1261,7 @@
         const timers = bubbleTimersRef.current
         if (!keepHover) scheduleBubbleExit(id, visibleMs)
         const face = faceRef.current
-        if (face && typeof face.talk === 'function') {
+        if (face && animate && botFaceCanAnimate(hostRef.current) && typeof face.talk === 'function') {
           try { face.talk(0.34, { wide: 0.3, round: 0.5 }) } catch { /* 嘴型驱动失败不影响气泡 */ }
           timers.talk = armBubbleTimer(() => {
             timers.talk = null
@@ -1305,7 +1313,7 @@
       }, [morphLevel, state])
       // AI 调用小元：只做临时表演，默认关闭；装扮还受独立开关控制，永不写入持久化设置。
       useEffect(() => {
-        if (!aiAction || !appearance.aiCall) return undefined
+        if (!aiAction || !appearance.aiCall || BOT_FACE_BUSY_STATES.has(state) || ['failed', 'success', 'error'].includes(state)) return undefined
         const action = typeof aiAction.action === 'string' ? aiAction.action : ''
         const raw = Number(aiAction.duration)
         const duration = Number.isFinite(raw) ? Math.max(1500, Math.min(15000, Math.round(raw))) : (action === 'outfit' ? 8000 : (action === 'emote' ? 3200 : 3600))
@@ -1351,7 +1359,7 @@
           if (aiOutfitTimerRef.current !== null && typeof aiOutfitTimerRef.current === 'object' && typeof aiOutfitTimerRef.current.unref === 'function') aiOutfitTimerRef.current.unref()
         }
         return undefined
-      }, [aiActionId])
+      }, [aiActionId, appearance.aiCall, appearance.aiOutfit])
 
 
       useEffect(() => () => {
@@ -1403,6 +1411,7 @@
         applyExpression(aiStartExpression || info.expression)
         const prev = prevStateRef.current
         prevStateRef.current = state
+        if (prev !== state) yuanObserve(yuanMemory.current, state)
         if (prev !== null && prev !== state && react && info.reaction) triggerReaction(info.reaction)
 
         let thinkStep = 0
@@ -1483,6 +1492,7 @@
           sleeping = false
           sleepingRef.current = false
           applyExpression(info.expression)
+          if (wasSleeping) yuanMemory.current.wokeAt = botFaceNow()
           if (wasSleeping && smart && botFaceCanAnimate(host)) {
             try {
               const hr = typeof host.getBoundingClientRect === 'function' ? host.getBoundingClientRect() : null
@@ -1511,7 +1521,7 @@
           if (napTimer !== null && typeof napTimer === 'object' && typeof napTimer.unref === 'function') napTimer.unref()
         }
         wakeFaceRef.current = wake
-        if (smart || nap) botFaceBindActivity()
+        const unbind = smart || nap ? botFaceBindActivity() : null
         if (nap && typeof setTimeout === 'function') {
           botFaceWakeWatchers.add(wake)
           arm()
@@ -1524,6 +1534,7 @@
           if (napTimer !== null) clearTimeout(napTimer)
           botFaceWakeWatchers.delete(wake)
           botFaceTypingWatchers.delete(onTyping)
+          unbind?.()
           try { face.talk(0) } catch { /* 忽略 */ }
           sleepingRef.current = false
         }
@@ -1539,7 +1550,7 @@
         prevBubbleStateRef.current = state
         const moodChanged = prevBubbleMoodRef.current !== bubbleMood
         prevBubbleMoodRef.current = bubbleMood
-        if (aiActionId !== '') return undefined
+        if (aiActionId !== '' && !BOT_FACE_BUSY_STATES.has(state) && !['failed', 'error', 'success'].includes(state)) return undefined
         if (typeof window === 'undefined' || typeof setTimeout !== 'function') return undefined
         const config = bubbleConfigRef.current
         const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
@@ -1548,6 +1559,7 @@
         let timer = null
         const speak = () => {
           if (!bubbleConfigRef.current.enabled) return
+          if (config.mood === 'silent') return
           if (state !== 'idle') {
             const line = botFaceStyleLine(config.style, config.lang, state) || botFaceBubblePick(stateLines || moodLines)
             if (line === '') return
@@ -1558,68 +1570,51 @@
             })
             return
           }
-          if (config.mood === 'silent') return
-          const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang, config.style)
-          const line = ai || botFaceStyleLine(config.style, config.lang, 'idle') || botFaceBubblePick(moodLines)
-          if (line === '') return
-          showBubbleRef.current(line, { tone: ai ? 'ai' : 'soft', duration: 3600, source: ai ? 'ai' : 'preset' })
+          if (!bubbleAutoEnabled || sleepingRef.current || !animate || typeof document !== 'undefined' && document.hidden) return
+          const line = botFaceStyleLine(config.style, config.lang, 'idle') || botFaceBubblePick(moodLines)
+          if (line !== '') showBubbleRef.current(line, { tone: 'soft', duration: 3400, source: 'preset' })
         }
         if (prev === null) timer = armBubbleTimer(speak, state === 'idle' ? 1100 + Math.random() * 600 : 620)
         else if (prev !== state && state !== 'idle') timer = armBubbleTimer(speak, 60)
         else if (moodChanged && state === 'idle' && bubbleMood !== 'silent') timer = armBubbleTimer(speak, 220)
         return () => { if (timer !== null) clearTimeout(timer) }
-      }, [state, bubbleEnabled, bubbleMood, bubbleModelPref, bubbleLang, bubbleStyle, smart])
+      }, [state, bubbleEnabled, bubbleMood, bubbleModelPref, bubbleLang, bubbleStyle, smart, bubbleAutoEnabled, animate])
 
-      // 空闲时偶尔主动冒泡：按性格与频率控制；有 DSH 模型时后台预取一句，失败自动退回预设语料。
+      // Local only. Never wake a sleeping face to speak or send idle requests.
       useEffect(() => {
         if (!bubbleEnabled || !bubbleAutoEnabled || !smart || !animate || bubbleMood === 'silent' || !BOT_FACE_IDLE_STATES.has(state)) return undefined
         if (typeof window === 'undefined' || typeof setTimeout !== 'function') return undefined
         let cancelled = false
         let timer = null
-        let ticks = 0
         const host = hostRef.current
         const delayRange = BOT_FACE_BUBBLE_TEMPO[bubbleMood] || BOT_FACE_BUBBLE_TEMPO.lively
         const tempoScale = BOT_FACE_BUBBLE_TEMPO_SCALE[bubbleTempo] || 1
-        const schedule = (ms) => { timer = armBubbleTimer(tick, ms) }
-        const prefetch = () => {
-          const config = bubbleConfigRef.current
-          if (!botFaceBubbleModelActive(config.model)) return
-          const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
-          const avoid = [...(copy.mood[config.mood] || []), botFaceBubbleLastLine].filter(Boolean).slice(0, 6)
-          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid, config.style)
-        }
+        const schedule = ms => { timer = armBubbleTimer(tick, ms) }
         const tick = () => {
           timer = null
           if (cancelled) return
-          if (!botFaceCanAnimate(host) || (typeof document !== 'undefined' && document.hidden)) {
-            schedule(4500)
-            return
-          }
-          // 打盹时被自己的冒泡念头叫醒：先蹭一下活动时间并唤回当前表情，再开口。
-          if (sleepingRef.current) {
-            try { botFaceTouchActivity() } catch { /* 忽略 */ }
-            if (sleepingRef.current) {
-              try { wakeFaceRef.current?.() } catch { /* 忽略 */ }
-            }
-          }
-          ticks += 1
-          if (botFaceBubbleClaim(false)) {
+          const canSpeak = !sleepingRef.current && !bubbleHoverRef.current && !bubbleRef.current
+            && botFaceCanAnimate(host) && botFaceNow() - botFaceLastTypingAt > 4200
+            && Date.now() - (yuanMemory.current.lastTap ?? -Infinity) > 18000
+          if (canSpeak && botFaceBubbleClaim(false)) {
             const config = bubbleConfigRef.current
             const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
-            const ai = botFaceBubbleTakeAiLine(config.model, config.mood, config.lang, config.style)
-            const line = ai || botFaceStyleLine(config.style, config.lang, 'idle') || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively)
-            if (line !== '') showBubbleRef.current(line, { tone: ai ? 'ai' : 'soft', duration: 3600, source: ai ? 'ai' : 'preset' })
+            const cue = yuanCue(yuanMemory.current, 'idle', { ...config, tempoScale })
+            if (cue) {
+              const line = botFaceStyleLine(config.style, config.lang, 'idle') || cue.line
+                || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively)
+              if (cue.reaction) triggerReaction(cue.reaction)
+              if (line) showBubbleRef.current(line, { tone: 'soft', duration: 3400, source: 'preset' })
+            }
           }
-          if (ticks % 2 === 1) prefetch()
           schedule((delayRange[0] + Math.random() * Math.max(1, delayRange[1] - delayRange[0])) * tempoScale)
         }
-        const firstDelay = ((variant === 'header' || variant === 'header-bar' ? 9000 : 6000) + Math.random() * 4000) * tempoScale
-        schedule(firstDelay)
+        schedule(((variant === 'header' || variant === 'header-bar' ? 14000 : 10000) + Math.random() * 4000) * tempoScale)
         return () => {
           cancelled = true
           if (timer !== null) clearTimeout(timer)
         }
-      }, [state, bubbleEnabled, bubbleAutoEnabled, bubbleMood, bubbleModelPref, bubbleLang, bubbleStyle, animate, smart, variant, bubbleTempo])
+      }, [state, bubbleEnabled, bubbleAutoEnabled, bubbleMood, bubbleLang, bubbleStyle, animate, smart, variant, bubbleTempo, react])
 
       const onPoke = (event) => {
         const face = faceRef.current
@@ -1641,11 +1636,16 @@
           pokeState.times = pokeState.times.filter((at) => now - at < 2400)
           pokeState.times.push(now)
           const pokeCount = pokeState.times.length
+          const config = bubbleConfigRef.current
+          const busyFace = BOT_FACE_BUSY_STATES.has(state) || ['success', 'failed', 'error'].includes(state) || !!aiActionId
+          const cue = yuanCue(yuanMemory.current, 'poke', { ...config, count: pokeCount, busy: busyFace,
+            woke: sleepingRef.current || now - (yuanMemory.current.wokeAt ?? -Infinity) < 850 })
+          if (cue?.sound) playYuanSound(cue.sound, appearance, true)
           if (pokeState.timer !== null) {
             clearTimeout(pokeState.timer)
             pokeState.timer = null
           }
-          if (pokeCount >= 3) {
+          if (pokeCount >= 3 && !busyFace && react && botFaceCanAnimate(host)) {
             // 连续戳三次：晕一下，过会儿自己恢复当前状态的表情。
             pokeState.times = []
             try { face.setExpression('dizzy') } catch { /* 忽略 */ }
@@ -1665,22 +1665,15 @@
               if (typeof pokeState.timer === 'object' && typeof pokeState.timer.unref === 'function') pokeState.timer.unref()
             }
           } else {
-            const reaction = pokeState.times.length === 1 ? 'boing' : 'wink'
-            triggerReaction(reaction)
+            if (pokeCount >= 3) pokeState.times = []
+            if (cue?.reaction && !busyFace) triggerReaction(cue.reaction)
           }
-          if (hasDir && botFaceCanAnimate(host)) {
+          if (hasDir && animate && !busyFace && botFaceCanAnimate(host)) {
             try { face.look(dx, 0, 520) } catch { /* 忽略 */ }
           }
-          if (bubbleConfigRef.current.enabled) {
-            const config = bubbleConfigRef.current
-            const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
-            const lines = copy.poke
-            const stylePoke = botFaceStyleLine(config.style, config.lang, 'poke')
-            if (pokeCount >= 3) {
-              showBubbleRef.current(stylePoke || botFaceBubblePick(lines.slice(2, 4)), { tone: 'cute', duration: 3000, source: 'poke' })
-            } else if (config.mood !== 'silent') {
-              showBubbleRef.current(stylePoke || botFaceBubblePick(lines), { tone: 'cute', duration: 3000, source: 'poke' })
-            }
+          if (config.enabled && config.mood !== 'silent' && !busyFace && cue?.line) {
+            const stylePoke = ['tap', 'soft', 'dry'].includes(cue.id) ? botFaceStyleLine(config.style, config.lang, 'poke') : ''
+            showBubbleRef.current(stylePoke || cue.line, { tone: 'cute', duration: 2900, source: 'poke' })
           }
         }
         if (typeof props?.onClick === 'function') props.onClick(event)
@@ -1701,17 +1694,18 @@
         event?.preventDefault?.()
         event?.stopPropagation?.()
         const config = bubbleConfigRef.current
-        if (!config.enabled) return
+        if (!config.enabled || config.mood === 'silent' || aiActionId || BOT_FACE_BUSY_STATES.has(state)) return
         const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
         const pool = state !== 'idle' && Array.isArray(copy.state[state])
           ? copy.state[state]
           : (copy.mood[config.mood] || copy.poke)
         const local = botFaceStyleLine(config.style, config.lang, state !== 'idle' ? state : 'idle') || botFaceBubblePick(pool.length > 0 ? pool : copy.poke)
         const id = showBubbleRef.current(local, { tone: 'cute', duration: 3800, source: 'click' })
-        if (config.mood !== 'silent' && botFaceBubbleModelActive(config.model) && id !== 0) {
-          const avoid = [...pool, local].filter(Boolean).slice(0, 6)
-          botFaceBubbleFetchAi(config.model, config.mood, state, config.lang, avoid, config.style).then((ai) => {
-            if (ai && bubbleConfigRef.current.enabled && bubbleIdRef.current === id) {
+        if (BOT_FACE_IDLE_STATES.has(state) && botFaceBubbleModelActive(config.model) && id !== 0) {
+          botFaceBubbleFetchAi(config.model, config.mood, 'poke', config.lang, config.style).then((ai) => {
+            if (ai && faceRef.current && bubbleConfigRef.current.enabled && bubbleIdRef.current === id
+              && bubbleConfigRef.current.model === config.model && bubbleConfigRef.current.mood === config.mood
+              && infoRef.current === info && bubbleRef.current && !bubbleRef.current.exiting) {
               showBubbleRef.current(ai, { tone: 'ai', duration: 4200, source: 'ai' })
             }
           })
@@ -1772,8 +1766,10 @@
           'data-tone': bubble.tone,
           'data-mood': bubble.mood,
           'data-source': bubble.source,
-          role: 'status',
-          'aria-live': 'polite',
+          role: variant === 'preview' ? 'status' : 'button',
+          tabIndex: variant === 'preview' ? undefined : 0,
+          'aria-live': bubble.source === 'state' ? 'polite' : 'off',
+          onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') onBubbleClick(event) },
           style: bubblePortal && portalPos
             ? { position: 'fixed', left: `${portalPos.left}px`, top: `${portalPos.top}px`, translate: portalTranslate }
             : undefined,

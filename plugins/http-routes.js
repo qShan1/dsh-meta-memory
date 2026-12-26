@@ -1,7 +1,10 @@
 // 面板 HTTP 接口处理器：路由方法、请求校验、错误映射与响应数据。
 // 服务器注册、鉴权、method 兜底与 JSON 封包在 plugins/http.js；共享工具在 http-shared.js；只读查询在 http-query-routes.js。
 
-import { restoreHistory } from '../engine/store.js'
+import { handleLearning, learningFor } from './learning.js'
+import { recallForTurn } from '../engine/recall.js'
+import { toolSearch } from '../engine/actions.js'
+import { restoreHistory, restoreHistoryEntry } from '../engine/store.js'
 import { resolveConflict } from '../engine/conflicts.js'
 import { subscribeMemoryEvents } from '../engine/events.js'
 import { configSnapshot } from '../engine/config.js'
@@ -23,7 +26,7 @@ import {
   failedSave, sameWorkspace, habitsInfo,
 } from './http-shared.js'
 
-export const ROUTES = Object.freeze(['/overview', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
+export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
 
 /** 每个路由的 method 约束与处理函数；handler 返回 [status, payload]，SSE 返回 null。 */
 function endpoints(ctx, config, queries) {
@@ -35,6 +38,24 @@ function endpoints(ctx, config, queries) {
         const workspace = workspaceOrFailure(ctx, query)
         if (workspace.reply) return workspace.reply
         return queries['/overview']({ root: workspace.root, query })
+      },
+    },
+    '/search': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        // Keep interactive panel searches local, even with a remote embedding provider.
+        const input = objectPayload(body.value)
+        if (input.previewRecall === true) {
+          const settings = readProjectSettings(workspace.root)
+          const active = !!(config.enabled && config.inject && settings.enabled && settings.autoRecall)
+          return [200, { ok: true, active, ...recallForTurn(workspace.root, input.query, config.maxInjectChars, settings.recallAliases) }]
+        }
+        const result = toolSearch(workspace.root, input)
+        return [result.ok ? 200 : 400, result]
       },
     },
     '/section': {
@@ -132,7 +153,7 @@ function endpoints(ctx, config, queries) {
         const body = await jsonBodyOrFailure(req)
         if (body.reply) return body.reply
         const result = await generateBubbleLine(ctx, objectPayload(body.value))
-        return [result.ok ? 200 : 502, result]
+        return [result.ok ? 200 : result.code === 'LIMIT' ? 429 : result.code === 'INVALID' ? 400 : 502, result]
       },
     },
     '/retrieval-models': {
@@ -330,11 +351,25 @@ function endpoints(ctx, config, queries) {
         return [200, { ok: true, workspace, hidden, hiddenCount: hidden.length }]
       },
     },
+    '/learning': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const result = await handleLearning(ctx, config, workspace.root, objectPayload(body.value))
+        if (result.ok) return [200, result]
+        const status = ['INVALID', 'DUPLICATE', 'CASE_LIMIT'].includes(result.code) ? 400 : result.code === 'LOCAL_ERROR' ? 503 : 409
+        return [status, { ...result, message: '记忆学习操作未完成，请检查项目与学习设置。' }]
+      },
+    },
     '/memory-delete': {
       methods: ['POST'],
       run: async ({ query }) => {
         const workspace = workspaceOrFailure(ctx, query, { remember: false })
         if (workspace.reply) return workspace.reply
+        learningFor(ctx)?.cancel(workspace.root)
         const removed = await deleteProjectMemory(workspace.root)
         if (!removed.ok) return failedSave(removed, { INVALID_ARGUMENT: 400 }, 409)
         return [200, { ok: true, workspace: workspace.root, removed: removed.removed }]
@@ -360,7 +395,9 @@ function endpoints(ctx, config, queries) {
         const id = typeof payload.id === 'string' ? payload.id : ''
         const expectedRevision = typeof payload.expectedRevision === 'string' ? payload.expectedRevision : ''
         if (id === '') return failure(400, 'INVALID_ARGUMENT', '缺少要回滚的历史版本。')
-        const outcome = await restoreHistory(workspace.root, id, expectedRevision)
+        const outcome = Object.hasOwn(payload, 'title')
+          ? await restoreHistoryEntry(workspace.root, id, payload.title, expectedRevision)
+          : await restoreHistory(workspace.root, id, expectedRevision)
         if (!outcome.ok) {
           const status = outcome.code === 'HISTORY_NOT_FOUND' ? 404 : (outcome.code === 'REVISION_CONFLICT' ? 409 : 400)
           return [status, outcome]

@@ -53,7 +53,7 @@ function hasNumericCue(skeleton) {
   return NUMERIC_CUES.test(skeleton)
 }
 
-function numericSkeleton(line) {
+export function numericSkeleton(line) {
   if (!/\d/.test(line)) return null
   const skeleton = maskNumbers(line)
   return hasNumericCue(skeleton) ? skeleton : null

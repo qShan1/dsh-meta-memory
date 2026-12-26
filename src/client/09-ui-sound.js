@@ -35,11 +35,11 @@
     function playUiSound(kind = 'tap') {
       try {
         const prefs = typeof readGlobalUiPrefs === 'function' ? readGlobalUiPrefs() : null
-        if (prefs && prefs.sound === false) return
+        if (prefs?.sound !== true) return
         const base = uiSoundSource(kind)
         if (!base) return
         const node = typeof base.cloneNode === 'function' ? base.cloneNode(true) : base
-        node.volume = kind === 'error' ? 0.42 : 0.55
+        node.volume = kind === 'error' ? 0.42 : (kind === 'pop' ? 0.42 : 0.5)
         const result = typeof node.play === 'function' ? node.play() : null
         if (result && typeof result.catch === 'function') result.catch(() => {})
       } catch { /* 音效失败不影响交互 */ }
@@ -53,6 +53,8 @@
           const target = event?.target
           if (!target || typeof target.closest !== 'function') return
           if (event.button !== undefined && event.button !== 0) return
+          if (!target.closest('.fm-root, .fm-hbtn, .fm-hmenu, .fm-select-menu')) return
+          if (target.closest('.fm-bot-wrap, .fm-bot-stage-face, .fm-hbtn-face, .fm-yuan-audio')) return
           const control = target.closest('button, [role="tab"], [role="radio"], [role="switch"], .fm-select-trigger, .fm-item, .fm-project, .fm-style-chip, .fm-announce-toggle')
           if (!control || control.disabled === true || control.getAttribute?.('aria-disabled') === 'true') return
           const role = control.getAttribute?.('role') || ''

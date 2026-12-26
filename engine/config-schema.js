@@ -16,7 +16,7 @@ const FIELD_SPECS = [
     type: 'boolean',
     default: true,
     volatile: true,
-    description: '向对话注入项目接手区与元记忆用法提示',
+    description: '提供项目接手摘要。关闭也会暂停按问题召回，模型工具单独设置',
   },
   {
     key: 'maxInjectChars',
@@ -33,7 +33,23 @@ const FIELD_SPECS = [
     type: 'boolean',
     default: true,
     volatile: true,
-    description: '向智能体提供元记忆读写与检索工具',
+    description: '按项目、会话权限和当前请求提供记忆工具',
+  },
+  {
+    key: 'readOnlyTools', type: 'boolean', default: false, volatile: true,
+    description: '模型工具只读，仅提供检索、阅读和目录，后台学习独立控制',
+  },
+  {
+    key: 'settingsTool', type: 'boolean', default: false, volatile: true,
+    description: '明确请求时可用全局设置工具，仍需逐次确认',
+  },
+  {
+    key: 'xiaoyuanTool', type: 'boolean', default: false, volatile: true,
+    description: '明确请求时允许主会话调用小元气泡与表情',
+  },
+  {
+    key: 'xiaoyuanOutfit', type: 'boolean', default: false, volatile: true,
+    description: '允许小元工具临时换装',
   },
   {
     key: 'httpApi',
@@ -47,14 +63,14 @@ const FIELD_SPECS = [
     type: 'boolean',
     default: false,
     volatile: true,
-    description: '自动累积跨项目用户习惯：注入习惯记忆，并允许智能体用习惯工具记录用户本人明确表达的稳定偏好',
+    description: '提供跨项目习惯摘要。写入工具可用时可记录用户明确表达的稳定偏好',
   },
   {
     key: 'autoEvolve',
     type: 'boolean',
     default: false,
     volatile: true,
-    description: '会话中自动更新记忆：写入时提示查重、事实确实重复时就地合并，相似但不同保留并区分适用条件；仅当记忆债务累积并满足新增写入与冷却条件时提示维护（非后台任务）',
+    description: '写入与整理提示。提醒区分适用条件、合并重复，后台蒸馏单独设置',
   },
   {
     key: 'memoryLimitChars',
@@ -64,7 +80,7 @@ const FIELD_SPECS = [
     max: 100000,
     step: 1000,
     volatile: true,
-    description: '记忆维护上限（字符）：超过时记为记忆债务，满足触发条件后提示压缩整理；0 表示不限制（默认关闭）',
+    description: '整理提示阈值，按字符计。超过后可提示整理，0 关闭，不自动删除',
   },
   {
     key: 'subagentMode',

@@ -4,8 +4,8 @@
 
 import { clearMemoryCache, readMemory } from './store.js'
 import { Bm25Index, idfOf, tokenizeForSearch } from './bm25.js'
-import { parseBoundaryMeta } from './boundaries.js'
-import { rerankOrder, semanticCandidates } from './semantic.js'
+import { parseBoundaryMeta, normalizeMemoryKind, APPLIES_TO_LIMIT } from './boundaries.js'
+import { clearSemanticCache, rerankOrder, semanticCandidates } from './semantic.js'
 
 const indexCache = new WeakMap()
 const resultCache = new WeakMap()
@@ -133,20 +133,41 @@ function buildIndex(memory) {
   return index
 }
 
+export function searchFilters(input = {}) {
+  const kind = normalizeMemoryKind(input.kind)
+  if (input.kind != null && input.kind !== '' && !kind) throw new TypeError('未知的记忆类型 kind')
+  if (input.appliesTo != null && (typeof input.appliesTo !== 'string' || Array.from(input.appliesTo.trim()).length > APPLIES_TO_LIMIT || /[\r\n]/.test(input.appliesTo))) {
+    throw new TypeError('appliesTo 必须是最多 60 字符的单行文本')
+  }
+  return { kind, appliesTo: (input.appliesTo ?? '').trim().toLowerCase() }
+}
+
+function eligible(doc, filters) {
+  return (!filters.kind || doc.kind === filters.kind)
+    && (!filters.appliesTo || doc.appliesTo.trim().toLowerCase() === filters.appliesTo)
+}
+
 /**
  * 在工作区记忆里检索。
  * @param {string} root
  * @param {string} query
  * @param {number} [top]
  */
-export function searchMemory(root, query, top = 5) {
+export function searchMemory(root, query, top = 5, options = {}) {
+  return searchSnapshot(readMemory(root), query, top, searchFilters(options))
+}
+
+// Transient turn text must not enter the interactive search result cache.
+export function searchTurn(memory, query, filters) {
+  return searchSnapshot(memory, query, 20, searchFilters(filters), false)
+}
+
+function searchSnapshot(memory, query, top, filters, remember = true) {
   const queryText = String(query ?? '').trim()
-  const raw = queryText.toLowerCase()
   const normalized = normalizeSearch(queryText)
   const terms = queryTokensOf(normalized)
   const identifiers = queryIdentifiers(queryText).slice(0, 32)
-  const memory = readMemory(root)
-  if (raw === '' || memory.sections.length === 0) {
+  if (queryText === '' || memory.sections.length === 0) {
     return {
       exists: memory.exists,
       revision: memory.revision,
@@ -155,7 +176,7 @@ export function searchMemory(root, query, top = 5) {
       explanation: {
         queryTerms: terms,
         identifiers,
-        reason: raw === '' ? 'empty_query' : 'no_memory',
+        reason: queryText === '' ? 'empty_query' : 'no_memory',
         scanned: memory.sections.length,
         candidates: 0,
         matched: 0,
@@ -163,17 +184,17 @@ export function searchMemory(root, query, top = 5) {
     }
   }
   const limit = Number.isInteger(top) && top > 0 ? Math.min(top, 20) : 5
-  let cache = resultCache.get(memory)
+  let cache = remember ? resultCache.get(memory) : new Map()
   if (cache === undefined) { cache = new Map(); resultCache.set(memory, cache) }
-  const cacheKey = `${limit}\u0000${raw}`
+  const cacheKey = JSON.stringify([limit, queryText, filters])
   const cached = cache.get(cacheKey)
   if (cached !== undefined) {
     return {
       exists: memory.exists,
       revision: memory.revision,
       total: memory.sections.length,
-      items: cached.items.slice(),
-      explanation: cached.explanation,
+      items: structuredClone(cached.items),
+      explanation: structuredClone(cached.explanation),
     }
   }
 
@@ -181,8 +202,13 @@ export function searchMemory(root, query, top = 5) {
   const docs = index.docs
   const baseScores = index.bm25.scores(terms)
   const candidates = []
-  for (let i = 0; i < docs.length; i += 1) candidates.push({ doc: docs[i], base: baseScores[i] })
+  for (let i = 0; i < docs.length; i += 1) if (eligible(docs[i], filters)) candidates.push({ doc: docs[i], base: baseScores[i] })
 
+  const scope = { filters, eligible: candidates.length, excluded: docs.length - candidates.length }
+  if (!candidates.length) {
+    return { exists: memory.exists, revision: memory.revision, total: docs.length, items: [],
+      explanation: { ...scope, queryTerms: terms, identifiers, reason: 'scope_empty', scanned: docs.length, candidates: 0, matched: 0, returned: 0 } }
+  }
   let pool = candidates
   if (identifiers.length > 0) {
     pool = candidates.filter(({ doc }) => {
@@ -193,13 +219,13 @@ export function searchMemory(root, query, top = 5) {
       const explanation = {
         queryTerms: terms,
         identifiers,
-        reason: 'identifiers_not_found',
+        ...scope, reason: 'identifiers_not_found',
         scanned: docs.length,
         candidates: 0,
         matched: 0,
       }
       if (cache.size >= MAX_RESULTS) cache.delete(cache.keys().next().value)
-      cache.set(cacheKey, { items: [], explanation })
+      if (remember) cache.set(cacheKey, { items: [], explanation: structuredClone(explanation) })
       return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: [], explanation }
     }
   }
@@ -232,6 +258,7 @@ export function searchMemory(root, query, top = 5) {
     if (identifiers.length > 0) reasons.push(`标识符：${identifiers.slice(0, 4).join('、')}`)
     return {
       title: match.doc.section.title,
+      file: match.doc.section.source,
       score: Number(match.score.toFixed(2)),
       excerpt: excerpt(match.doc, anchors),
       lines: match.doc.section.lines,
@@ -248,6 +275,7 @@ export function searchMemory(root, query, top = 5) {
   const explanation = {
     queryTerms: terms,
     identifiers,
+    ...scope,
     reason: matches.length === 0 ? 'no_term_match' : 'matched',
     scanned: docs.length,
     candidates: pool.length,
@@ -255,7 +283,7 @@ export function searchMemory(root, query, top = 5) {
     returned: items.length,
   }
   if (cache.size >= MAX_RESULTS) cache.delete(cache.keys().next().value)
-  cache.set(cacheKey, { items, explanation })
+  if (remember) cache.set(cacheKey, structuredClone({ items, explanation }))
   return { exists: memory.exists, revision: memory.revision, total: memory.sections.length, items: items.slice(), explanation }
 }
 
@@ -263,6 +291,7 @@ function semanticOnlyItem(doc, queryText, normalized, anchors, similarity) {
   const section = doc.section
   return {
     title: section.title,
+    file: section.source,
     score: Number((similarity * 100).toFixed(2)),
     excerpt: excerpt(doc, anchors),
     lines: section.lines,
@@ -283,9 +312,11 @@ function semanticOnlyItem(doc, queryText, normalized, anchors, similarity) {
  * 混合检索：BM25 词面召回 + 可选 embedding 语义召回，RRF（k=60）融合，可选重排。
  * 任何语义步骤失败、未配置或标识符查询时自动保持原有 BM25 结果。
  */
-export async function searchMemoryHybrid(root, query, top = 5, rawConfig = {}) {
+export async function searchMemoryHybrid(root, query, top = 5, rawConfig = {}, options = {}) {
+  const filters = searchFilters(options)
   const limit = Number.isInteger(top) && top > 0 ? Math.min(top, 20) : 5
-  const lexical = searchMemory(root, query, 20)
+  const snapshot = readMemory(root)
+  const lexical = searchSnapshot(snapshot, query, 20, filters)
   const lexicalView = { ...lexical, items: lexical.items.slice(0, limit) }
   const queryText = String(query ?? '').trim()
   const base = {
@@ -295,16 +326,22 @@ export async function searchMemoryHybrid(root, query, top = 5, rawConfig = {}) {
     items: lexicalView.items,
     explanation: {
       ...lexicalView.explanation,
+      returned: lexicalView.items.length,
       retrieval: { mode: 'lexical', semantic: { status: 'disabled' }, rerank: { status: 'disabled' } },
     },
   }
   if (queryText === '' || lexical.total === 0 || !lexical.exists) return base
-  if (rawConfig?.embeddingMode === 'off') return base
+  if (lexical.explanation.reason === 'scope_empty' || rawConfig?.embeddingMode === 'off') return base
   if (Array.isArray(lexical.explanation?.identifiers) && lexical.explanation.identifiers.length > 0) {
     base.explanation.retrieval.semantic = { status: 'skipped_identifier' }
     return base
   }
-  const semantic = await semanticCandidates(root, queryText, rawConfig)
+  const index = indexCache.get(snapshot) ?? buildIndex(snapshot)
+  const docs = index.docs.filter((doc) => eligible(doc, filters))
+  const scoped = { exists: snapshot.exists, sections: docs.map((doc) => doc.section) }
+  const latest = () => searchMemory(root, query, limit, filters)
+  const semantic = await semanticCandidates(root, queryText, rawConfig, scoped, JSON.stringify(filters))
+  if (readMemory(root).revision !== lexical.revision) return latest()
   if (semantic.status !== 'used') {
     base.explanation.retrieval.semantic = {
       status: semantic.status,
@@ -316,12 +353,10 @@ export async function searchMemoryHybrid(root, query, top = 5, rawConfig = {}) {
   }
   const K = 60
   const normalized = normalizeSearch(queryText)
-  const memory = readMemory(root)
-  const docs = indexCache.get(memory)?.docs ?? buildIndex(memory).docs
   const docByTitle = new Map(docs.map((doc) => [doc.section.title, doc]))
   const lexTop = [...lexical.items].sort((a, b) => b.score - a.score)
   const terms = Array.isArray(lexical.explanation?.queryTerms) ? lexical.explanation.queryTerms : []
-  const idf = new Map(terms.map((term) => [term, idfOf(indexCache.get(memory).bm25.stats, term)]))
+  const idf = new Map(terms.map((term) => [term, idfOf(index.bm25.stats, term)]))
   const anchors = [...new Set([normalized, ...terms.slice().sort((a, b) => (idf.get(b) ?? 0) - (idf.get(a) ?? 0))])]
   const fused = new Map()
   const add = (title, score, extra) => {
@@ -356,12 +391,12 @@ export async function searchMemoryHybrid(root, query, top = 5, rawConfig = {}) {
   const rerank = await rerankOrder(queryText, merged.slice(0, rawConfig?.rerankTopN ?? 10).map((item) => {
     const doc = docByTitle.get(item.title)
     return { title: item.title, text: doc?.cleanBody ?? doc?.section?.body ?? item.excerpt ?? '' }
-  }), rawConfig)
+  }), rawConfig, JSON.stringify([root, filters]))
+  if (rerank.status !== 'disabled' && readMemory(root).revision !== lexical.revision) return latest()
   let ranked = merged
   if (rerank.status === 'used' && rerank.results.length > 0) {
-    const maxIndex = Math.max(...rerank.results.map((row) => row.index), -1)
     const scoreByIndex = new Map(rerank.results.map((row) => [row.index, row.score]))
-    ranked = merged.slice(0, maxIndex + 1).map((item, index) => {
+    ranked = merged.map((item, index) => {
       const rerankScore = scoreByIndex.get(index)
       return rerankScore === undefined ? item : {
         ...item,
@@ -385,6 +420,7 @@ export async function searchMemoryHybrid(root, query, top = 5, rawConfig = {}) {
     items: ranked.slice(0, limit),
     explanation: {
       ...lexical.explanation,
+      returned: Math.min(limit, ranked.length),
       reason: lexical.explanation.reason === 'no_term_match' && ranked.length > 0 ? 'semantic_match' : lexical.explanation.reason,
       retrieval: {
         mode: 'hybrid',
@@ -394,11 +430,15 @@ export async function searchMemoryHybrid(root, query, top = 5, rawConfig = {}) {
           provider: semantic.provider,
           model: semantic.model,
           cached: semantic.cached === true,
+          queryCached: semantic.queryCached === true,
+          reused: semantic.reused,
+          embedded: semantic.embedded,
           candidates: semantic.candidates.length,
           topSimilarity: semantic.candidates[0]?.score ?? 0,
         },
         rerank: {
           status: rerank.status,
+          cached: rerank.cached === true,
           mode: rerank.mode ?? 'off',
           model: rerank.model ?? '',
           ...(rerank.error ? { error: rerank.error } : {}),
@@ -411,6 +451,7 @@ export async function searchMemoryHybrid(root, query, top = 5, rawConfig = {}) {
 /** 显式丢弃快照并重建派生索引（来源仍是 Markdown，可随时重建）。 */
 export function rebuildIndex(root) {
   clearMemoryCache()
+  clearSemanticCache()
   const memory = readMemory(root)
   resultCache.delete(memory)
   const index = buildIndex(memory)

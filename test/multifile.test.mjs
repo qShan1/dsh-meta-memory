@@ -494,8 +494,8 @@ test('通用长记忆：接手区超长时待整理提示告警，注入截断�
     const block = detailed.text
     assert.ok(detailed.memoryUsed <= 600, '记忆预算只约束记忆内容')
     assert.ok(block.includes('接手区超长'))
-    assert.ok(block.includes('面向智能体'))
-    assert.ok(block.includes('汇报/流水账少写'))
+    assert.doesNotMatch(block, /汇报|流水账|meta_memory_/)
+    assert.ok(block.includes('当前要求优先'))
     assert.ok(block.includes('勿直接删'))
     assert.ok(block.includes('整理时保留关键结论'))
     assert.ok(block.includes('「主题甲」'))

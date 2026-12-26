@@ -132,11 +132,18 @@
             }, duration + 260)
             return
           }
+          if (payload.type === 'learning-end') {
+            if (payload.changed) refreshStatus()
+            return
+          }
           if (payload.type === 'write-start') {
             clearWriteTimer()
             setWrite({ phase: 'writing', title: typeof payload.title === 'string' ? payload.title : '' })
           } else if (payload.type === 'write-end') {
             clearWriteTimer()
+            if (payload.ok === true || payload.ok === false) {
+              playYuanSound(payload.ok ? 'success' : 'failed', readGlobalUiPrefs()?.bot)
+            }
             const title = typeof payload.title === 'string' ? payload.title : ''
             if (payload.ok === true) {
               setWrite({ phase: 'success', title })
@@ -484,7 +491,7 @@
           return
         }
         setRememberError('')
-        const ok = await copyAndFlash(tr('menu.rememberPrompt', { text: value }), 'menu.copiedRemember')
+        const ok = await copyAndFlash(tr('menu.rememberPrompt', { text: JSON.stringify(value) }), 'menu.copiedRemember')
         if (ok) {
           setRememberText('')
           setRememberOpen(false)
@@ -493,6 +500,11 @@
 
       const closeThenOpen = () => {
         closeMenu()
+        if (typeof open === 'function') open()
+      }
+      const closeThenOpenProject = () => {
+        closeMenu()
+        if (typeof requestProjectIntent === 'function' && activeWorkspace !== '') requestProjectIntent(activeWorkspace, 'overview')
         if (typeof open === 'function') open()
       }
 
@@ -531,6 +543,17 @@
         h('button', { type: 'button', role: 'menuitem', className: 'fm-hmenu-item', onClick: closeThenOpen },
           h(Icon, { name: 'layers', size: 14 }),
           h('span', { className: 'fm-hmenu-item-label' }, tr('menu.open')),
+        ),
+        h('button', {
+          type: 'button',
+          role: 'menuitem',
+          className: 'fm-hmenu-item',
+          disabled: activeWorkspace === '',
+          title: activeWorkspace === '' ? tr('menu.openProjectUnavailable') : undefined,
+          onClick: closeThenOpenProject,
+        },
+          h(Icon, { name: 'book', size: 14 }),
+          h('span', { className: 'fm-hmenu-item-label' }, tr('menu.openProject')),
         ),
         h('button', {
           type: 'button',
