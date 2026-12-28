@@ -1,5 +1,6 @@
 // Read-only local recall for a single user turn. No remote model calls or persisted queries.
 import { isControlRequest, skipContext } from './user-intent.js'
+import { badEntryReason } from './quarantine.js'
 import { riskyContext } from './context-safety.js'
 import { isHandoffTitle, readMemory } from './store.js'
 import { parseBoundaryMeta, isReviewDue } from './boundaries.js'
@@ -93,26 +94,30 @@ export function recallFromMemory(memory, input, budget = TURN_BUDGET, aliases = 
   const seen = new Set()
   let withheld = false
   let conflict = false
+  const skips = {}
+  const skipDetail = (reason) => { skips[reason] = (skips[reason] ?? 0) + 1; out.skipped++ }
   out.skipped = result.explanation.excluded || 0
+  if (result.explanation.excluded > 0) skips.excluded = result.explanation.excluded
   for (const item of result.items) {
     const row = byTitle.get(item.title)
     if (!row || isHandoffTitle(item.title)) continue
     const boundary = parseBoundaryMeta(row.body)
-    // 用户排除自动召回、已标记替代或复查已到期的条目：手动搜索仍可见，但不自动注入。
-    if (muted.has(item.title) || boundary.supersededBy !== '' || isReviewDue(boundary.reviewAt, now)) { out.skipped++; continue }
-    if (!strongHit(item)) continue
-    if (!out.scope && item.appliesTo) { withheld = true; out.skipped++; continue }
-    if (conflicts.has(item.title)) { conflict = true; out.skipped++; continue }
+    if (badEntryReason(row) !== null) { skipDetail('quarantined'); continue }
+    // 用户排除自动召回、已解决、已标记替代或复查已到期的条目：手动搜索仍可见，但不自动注入。
+    if (muted.has(item.title) || boundary.status !== 'active' || boundary.supersededBy !== '' || isReviewDue(boundary.reviewAt, now)) { skipDetail('inactive'); continue }
+    if (!strongHit(item)) { skipDetail('weak'); continue }
+    if (!out.scope && item.appliesTo) { withheld = true; skipDetail('scope'); continue }
+    if (conflicts.has(item.title)) { conflict = true; skipDetail('conflict'); continue }
     const source = [item.title, item.file, row.body].join('\n')
-    if (riskyContext(source)) { out.skipped++; continue }
+    if (riskyContext(source)) { skipDetail('sensitive'); continue }
     const fingerprint = normalize(row.body)
-    if (seen.has(fingerprint)) { out.skipped++; continue }
+    if (seen.has(fingerprint)) { skipDetail('duplicate'); continue }
     seen.add(fingerprint)
     const evidence = { title: item.title, ...(item.appliesTo ? { appliesTo: item.appliesTo } : {}), excerpt: item.excerpt }
     const line = JSON.stringify(evidence).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e')
     const text = prefix + [...lines, line].join('\n') + suffix
-    if (text.length > limit) { out.skipped++; out.reason = 'budget'; continue }
-    out.items.push({ ...evidence, file: item.file, matched: item.matchedTerms.slice(0, 6), ...(boundary.kind ? { kind: boundary.kind } : {}) })
+    if (text.length > limit) { skipDetail('budget'); out.reason = 'budget'; continue }
+    out.items.push({ ...evidence, file: item.file, matched: item.matchedTerms.slice(0, 6), ...(boundary.kind ? { kind: boundary.kind } : {}), ...(Number.isFinite(item.score) ? { score: item.score } : {}), ...(typeof item.reason === 'string' && item.reason !== '' ? { reason: item.reason } : {}) })
     lines.push(line)
     out.text = text
     out.used = text.length
@@ -121,5 +126,6 @@ export function recallFromMemory(memory, input, budget = TURN_BUDGET, aliases = 
   if (lines.length) out.reason = 'matched'
   else if (conflict) out.reason = 'conflict'
   else if (withheld) out.reason = 'condition'
+  if (Object.keys(skips).length > 0) out.skips = skips
   return out
 }

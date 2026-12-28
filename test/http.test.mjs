@@ -217,7 +217,7 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：提供本地全文检索；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/bubble-line', '/bubble-models', '/conflict-resolve', '/events', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/learning', '/memory-delete', '/overview', '/project-settings', '/recall-latest', '/retrieval-models', '/rules', '/search', '/section', '/section-meta', '/settings', '/update', '/update-install', '/workspace-hide'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/bubble-line', '/bubble-models', '/conflict-resolve', '/events', '/graph', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/learning', '/memory-delete', '/memory-forget', '/memory-import', '/memory-quarantine', '/memory-recycle', '/overview', '/project-settings', '/recall-latest', '/retrieval-models', '/rules', '/search', '/section', '/section-meta', '/session-override', '/settings', '/update', '/update-install', '/workspace-hide'])
   assert.equal(ROUTES.includes('/search'), true)
   assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
 })
@@ -830,4 +830,71 @@ test('条目元信息与本轮召回接口：保存复查日期、拒绝过期 r
     clearRecallTraces()
     s.cleanup()
   }
+})
+
+test('回收站接口：GET 列已删条目，POST 恢复带 revision，彻底删除后消失', async () => {
+  const s = setup()
+  try {
+    const host = boot(s)
+    const recycleRoute = host.routes.get(`${API_PREFIX}/memory-recycle`)
+    const q = `?workspace=${encodeURIComponent(s.workspace)}`
+    const deleted = await saveMemory(s.workspace, { title: '决定', mode: 'delete' })
+    assert.equal(deleted.ok, true)
+    const listed = await callRoute(recycleRoute, { url: `/x${q}` })
+    assert.equal(listed.status, 200)
+    assert.equal(listed.json.items.length, 1)
+    assert.equal(listed.json.items[0].title, '决定')
+    assert.equal(listed.json.items[0].body, undefined, '列表不返回完整正文')
+    assert.ok(listed.json.revision.length > 0)
+
+    const stale = await callRoute(recycleRoute, { method: 'POST', url: `/x${q}`, body: { action: 'restore', id: listed.json.items[0].id, expectedRevision: 'stale' } })
+    assert.equal(stale.status, 409)
+    const restored = await callRoute(recycleRoute, { method: 'POST', url: `/x${q}`, body: { action: 'restore', id: listed.json.items[0].id, expectedRevision: listed.json.revision } })
+    assert.equal(restored.status, 200)
+    assert.equal(restored.json.ok, true)
+    assert.ok(readMemory(s.workspace).sections.some((section) => section.title === '决定'))
+    assert.equal(readMemory(s.workspace).sections.find((section) => section.title === '决定').body.includes('SQLite'), true)
+
+    await saveMemory(s.workspace, { title: '决定', mode: 'delete' })
+    const again = await callRoute(recycleRoute, { url: `/x${q}` })
+    const purged = await callRoute(recycleRoute, { method: 'POST', url: `/x${q}`, body: { action: 'purge', id: again.json.items[0].id } })
+    assert.equal(purged.status, 200)
+    const empty = await callRoute(recycleRoute, { url: `/x${q}` })
+    assert.equal(empty.json.items.length, 0)
+  } finally { s.cleanup() }
+})
+
+test('旧记忆导入接口：扫描标出同名候选，导入所选条目并拒绝空内容', async () => {
+  const s = setup()
+  try {
+    const host = boot(s)
+    const route = host.routes.get(`${API_PREFIX}/memory-import`)
+    const q = `?workspace=${encodeURIComponent(s.workspace)}`
+    const scan = await callRoute(route, {
+      method: 'POST',
+      url: `/x${q}`,
+      body: { action: 'scan', text: '# 旧记录\n\n## 决定\n- 新说法\n\n## 发布约定\n- 先跑测试再发布。' },
+    })
+    assert.equal(scan.status, 200)
+    assert.equal(scan.json.candidates.length, 2)
+    const existing = scan.json.candidates.find((item) => item.title === '决定')
+    const fresh = scan.json.candidates.find((item) => item.title === '发布约定')
+    assert.equal(existing.exists, true)
+    assert.equal(fresh.exists, false)
+    assert.match(fresh.body, /先跑测试/)
+
+    const imported = await callRoute(route, {
+      method: 'POST',
+      url: `/x${q}`,
+      body: { action: 'import', sections: [{ title: fresh.title, body: fresh.body }] },
+    })
+    assert.equal(imported.status, 200)
+    assert.equal(imported.json.imported, 1)
+    assert.ok(readMemory(s.workspace).sections.some((section) => section.title === '发布约定'))
+
+    const blank = await callRoute(route, { method: 'POST', url: `/x${q}`, body: { action: 'scan', text: '   ' } })
+    assert.equal(blank.status, 400)
+    const none = await callRoute(route, { method: 'POST', url: `/x${q}`, body: { action: 'import', sections: [] } })
+    assert.equal(none.status, 400)
+  } finally { s.cleanup() }
 })

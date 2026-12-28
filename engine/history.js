@@ -27,8 +27,9 @@ function cleanSections(sections) {
 
 function cleanMeta(snapshot) {
   const sections = Array.isArray(snapshot?.sections) ? snapshot.sections : []
-  const sectionTitles = sections
-    .map((item) => String(item?.title ?? '').trim())
+  const storedTitles = Array.isArray(snapshot?.sectionTitles) ? snapshot.sectionTitles : []
+  const sectionTitles = (storedTitles.length > 0 ? storedTitles : sections.map((item) => item?.title))
+    .map((title) => String(title ?? '').trim())
     .filter(Boolean)
     .slice(0, 60)
   return {
@@ -41,6 +42,51 @@ function cleanMeta(snapshot) {
     chars: Number.isFinite(Number(snapshot?.chars)) ? Number(snapshot.chars) : sections.reduce((sum, item) => sum + String(item?.body ?? '').length, 0),
     sectionTitles,
   }
+}
+
+function uniqueSectionTitles(sections) {
+  const titles = new Set()
+  for (const section of sections) {
+    if (titles.has(section.title)) return null
+    titles.add(section.title)
+  }
+  return [...titles]
+}
+
+function snapshotDelta(beforeSections, afterSections, order) {
+  if (order === null) return null
+  const before = new Map(beforeSections.map((section) => [section.title, section.body]))
+  const after = new Map(afterSections.map((section) => [section.title, section.body]))
+  const upsert = []
+  for (const section of afterSections) {
+    if (before.get(section.title) !== section.body) upsert.push({ title: section.title, body: section.body })
+  }
+  const remove = beforeSections.map((section) => section.title).filter((title) => !after.has(title))
+  return { upsert, remove, order }
+}
+
+function applyDelta(beforeSections, changes, order) {
+  const map = new Map(beforeSections.map((section) => [section.title, section]))
+  for (const title of Array.isArray(changes?.remove) ? changes.remove : []) map.delete(String(title))
+  for (const item of Array.isArray(changes?.upsert) ? changes.upsert : []) {
+    const title = String(item?.title ?? '').trim()
+    if (title === '') continue
+    map.set(title, { title, body: String(item?.body ?? '') })
+  }
+  const ordered = []
+  const seen = new Set()
+  const titles = Array.isArray(order) ? order : []
+  for (const raw of titles) {
+    const title = String(raw ?? '').trim()
+    if (map.has(title) && !seen.has(title)) {
+      ordered.push(map.get(title))
+      seen.add(title)
+    }
+  }
+  for (const [title, section] of map) {
+    if (!seen.has(title)) ordered.push(section)
+  }
+  return ordered
 }
 
 function snapshotFileNames(root) {
@@ -106,7 +152,8 @@ export function recordHistory(root, memory, meta = {}) {
     const latest = latestRow === undefined ? undefined : cleanMeta(latestRow.snapshot)
     if (revision !== '' && latest !== undefined && latest.revision === revision) {
       if (!meta.requireBackup) return null
-      if (JSON.stringify(cleanSections(latestRow.snapshot.sections)) === JSON.stringify(cleanSections(memory.sections))) {
+      const latestDetail = readHistorySnapshot(root, latest.id)
+      if (latestDetail !== null && JSON.stringify(cleanSections(latestDetail.sections)) === JSON.stringify(cleanSections(memory.sections))) {
         return latestRow.snapshot
       }
     }
@@ -115,7 +162,8 @@ export function recordHistory(root, memory, meta = {}) {
     // 同一毫秒内连续写入时也保持快照时间严格递增，避免倒序列举顺序随机
     const time = latest !== undefined && latest.time >= now ? latest.time + 1 : now
     const id = `${time.toString(36)}-${randomBytes(3).toString('hex')}`
-    const snapshot = {
+    const sectionTitles = sections.map((item) => item.title).slice(0, 60)
+    const base = {
       id,
       time,
       reason: String(meta.reason ?? 'write'),
@@ -123,12 +171,34 @@ export function recordHistory(root, memory, meta = {}) {
       revision,
       entries: sections.length,
       chars: sections.reduce((sum, item) => sum + item.body.length, 0),
-      sections,
+      sectionTitles,
+      formatVersion: 2,
+    }
+    let snapshot
+    const parentDetail = latestRow !== undefined && latest !== undefined ? readHistorySnapshot(root, latest.id) : null
+    const order = uniqueSectionTitles(sections)
+    if (parentDetail !== null && order !== null && uniqueSectionTitles(parentDetail.sections) !== null) {
+      // 增量快照：只记录相对上一份快照发生变化的条目、删除项和标题顺序，避免每次复制全部正文。
+      snapshot = {
+        ...base,
+        parent: latest.id,
+        changes: snapshotDelta(parentDetail.sections, sections, order),
+      }
+    } else {
+      snapshot = { ...base, sections }
     }
     mkdirSync(historyDir(root), { recursive: true })
     atomicWrite(snapshotPath(root, id), JSON.stringify(snapshot))
-    for (const staleName of sortedSnapshotNames(root).slice(HISTORY_LIMIT)) {
-      try { unlinkSync(join(historyDir(root), staleName)) } catch { /* 忽略清理失败 */ }
+    const names = sortedSnapshotNames(root)
+    const staleNames = names.slice(HISTORY_LIMIT)
+    if (staleNames.length > 0) {
+      // 保留链的根必须是完整快照：删除旧快照前，先把剩余最旧的一份物化为完整快照。
+      const remainingNames = names.slice(0, HISTORY_LIMIT)
+      const oldestRemaining = remainingNames[remainingNames.length - 1]
+      if (oldestRemaining !== undefined) materializeSnapshot(root, oldestRemaining)
+      for (const staleName of staleNames) {
+        try { unlinkSync(join(historyDir(root), staleName)) } catch { /* 忽略清理失败 */ }
+      }
     }
     return snapshot
   } catch {
@@ -136,20 +206,55 @@ export function recordHistory(root, memory, meta = {}) {
   }
 }
 
+/** 把指定快照物化为完整快照（含 sections，不再依赖 parent）；失败返回 false。 */
+function materializeSnapshot(root, name) {
+  try {
+    const raw = readSnapshotFile(root, name)
+    if (raw === null || Array.isArray(raw.sections)) return raw !== null
+    const id = String(raw.id ?? name.replace(/\.json$/, ''))
+    const resolved = readHistorySnapshot(root, id)
+    if (resolved === null) return false
+    const full = {
+      id: resolved.id || id,
+      time: resolved.time,
+      reason: resolved.reason,
+      detail: resolved.detail,
+      revision: resolved.revision,
+      entries: resolved.entries,
+      chars: resolved.chars,
+      sectionTitles: resolved.sectionTitles,
+      formatVersion: 2,
+      sections: resolved.sections,
+    }
+    atomicWrite(join(historyDir(root), name), JSON.stringify(full))
+    return true
+  } catch {
+    return false
+  }
+}
+
+
 /** 按保留天数清理过期快照；retentionDays <= 0 时不清理，返回删除数量。 */
 export function pruneHistory(root, retentionDays, now = Date.now()) {
   const days = Number(retentionDays)
   if (!Number.isFinite(days) || days <= 0) return 0
   const cutoff = (Number.isFinite(now) ? now : Date.now()) - days * 24 * 60 * 60 * 1000
-  let removed = 0
-  for (const row of sortedSnapshotFiles(root)) {
+  const rows = sortedSnapshotFiles(root)
+  const removeNames = new Set()
+  for (const row of rows) {
     const time = Number(row.snapshot?.time) || 0
-    if (time > 0 && time < cutoff) {
-      try {
-        unlinkSync(join(historyDir(root), row.name))
-        removed += 1
-      } catch { /* 忽略清理失败 */ }
-    }
+    if (time > 0 && time < cutoff) removeNames.add(row.name)
+  }
+  if (removeNames.size === 0) return 0
+  const remaining = rows.filter((row) => !removeNames.has(row.name))
+  // 删除旧快照前，把剩余最旧快照物化为完整快照，保证增量链不会断根。
+  if (remaining.length > 0) materializeSnapshot(root, remaining[remaining.length - 1].name)
+  let removed = 0
+  for (const name of removeNames) {
+    try {
+      unlinkSync(join(historyDir(root), name))
+      removed += 1
+    } catch { /* 忽略清理失败 */ }
   }
   return removed
 }
@@ -174,18 +279,31 @@ export function listHistory(root, limit = HISTORY_LIMIT) {
   return sortedSnapshotFiles(root).slice(0, max).map((row) => cleanMeta(row.snapshot))
 }
 
+function resolveSnapshot(root, id, seen = new Set(), depth = 0) {
+  if (!/^[a-z0-9][a-z0-9-]{5,80}$/.test(id)) return null
+  if (seen.has(id) || depth > HISTORY_LIMIT + 2) return null
+  const raw = readSnapshotFile(root, `${id}.json`)
+  if (raw === null || typeof raw !== 'object') return null
+  if (Array.isArray(raw.sections)) {
+    return { ...cleanMeta(raw), sections: cleanSections(raw.sections) }
+  }
+  const parentId = typeof raw.parent === 'string' ? raw.parent.trim() : ''
+  if (parentId === '' || raw.changes === null || typeof raw.changes !== 'object') return null
+  seen.add(id)
+  const parent = resolveSnapshot(root, parentId, seen, depth + 1)
+  if (parent === null) return null
+  const changes = raw.changes
+  const order = Array.isArray(changes.order) ? changes.order : (Array.isArray(raw.order) ? raw.order : [])
+  const sections = applyDelta(parent.sections, changes, order)
+  return { ...cleanMeta(raw), sections }
+}
+
 /** 读取一条历史快照（含 sections）；不存在或 id 非法时返回 null。 */
 export function readHistorySnapshot(root, id) {
   const safeId = String(id ?? '').trim()
   if (!/^[a-z0-9][a-z0-9-]{5,80}$/.test(safeId)) return null
   try {
-    const raw = readFileSync(snapshotPath(root, safeId), 'utf8')
-    const parsed = JSON.parse(raw)
-    if (parsed === null || typeof parsed !== 'object' || !Array.isArray(parsed.sections)) return null
-    return {
-      ...cleanMeta(parsed),
-      sections: cleanSections(parsed.sections),
-    }
+    return resolveSnapshot(root, safeId)
   } catch {
     return null
   }

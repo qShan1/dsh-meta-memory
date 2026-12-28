@@ -2268,7 +2268,7 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-panel').length, 0, '全局设置不再使用顶层面板')
   const globalNav = find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-nav')
   assert.equal(globalNav.length, 1, '全局设置保留单页锚点导航')
-  assert.deepEqual(globalNav[0].children.map((link) => link.props['data-target']), ['fm-set-bot', 'fm-set-appearance', 'fm-set-language', 'fm-set-plugin', 'fm-set-retrieval', 'fm-set-habits', 'fm-set-tidy'])
+  assert.deepEqual(globalNav[0].children.map((link) => link.props['data-target']), ['fm-set-bot', 'fm-set-appearance', 'fm-set-presets', 'fm-set-language', 'fm-set-plugin', 'fm-set-config', 'fm-set-retrieval', 'fm-set-habits', 'fm-set-tidy'])
   assert.equal(globalNav[0].children[0].props['data-active'], 'true', '默认高亮小元定制分区')
   assert.ok(globalNav[0].children.every((link) => typeof link.props.onClick === 'function'), '分区导航可点击滚动定位')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-appearance').length, 1, '外观与动效独立成卡片')
@@ -3074,4 +3074,24 @@ test('项目设置：关闭记忆新鲜度与衰退后隐藏维护提醒间隔�
   assert.ok(onJson.includes('settings.decayEnabled') && onJson.includes('settings.tidyReminderDays'), '开启时显示新鲜度开关与提醒间隔')
   assert.ok(offJson.includes('settings.decayEnabled'), '关闭后仍可看到新鲜度开关')
   assert.equal(offJson.includes('settings.tidyReminderDays'), false, '关闭后不显示无效的维护提醒间隔选项')
+})
+
+test('P0 批：回收站、旧记忆导入、配置备份与外观方案已接入界面并有中英文案', () => {
+  for (const marker of [
+    'function MemoryRecyclePanel',
+    'function MemoryImportWizard',
+    'function ConfigBackupCard',
+    'function AppearancePresetsCard',
+    'CONFIG_BACKUP_KEYS',
+    'APPEARANCE_SCHEME_LIMIT',
+    'action: \'scan\'',
+    'action: \'import\'',
+    'memory-recycle',
+    'memory-import',
+  ]) assert.ok(source.includes(marker), `缺少 ${marker}`)
+  assert.ok(!source.includes("'embeddingApiKey'") || source.includes('!/ApiKey$/i.test(key)'), '配置备份排除 API Key')
+  for (const key of ['recycle.title', 'import.title', 'config.title', 'preset.title', 'preset.full']) {
+    assert.ok(typeof zh[key] === 'string' && zh[key].length > 0, `中文缺少 ${key}`)
+    assert.ok(typeof en[key] === 'string' && en[key].length > 0, `英文缺少 ${key}`)
+  }
 })

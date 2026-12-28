@@ -1,7 +1,7 @@
 // 记忆维护节奏：写入时就地净化 + 仅由“记忆债务”触发的全局维护提示。
 // 这里的状态文件 `.projectmemory/maintenance.json` 是维护元数据，不是记忆事实源，不参与检索、注入或导出。
 
-import { readFileSync } from 'node:fs'
+import { copyFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SHARD_DIR } from './format.js'
 import { atomicWrite } from './fsutil.js'
@@ -45,6 +45,7 @@ export function defaultMaintenanceState() {
     lastWriteAt: 0,
     lastOfferedAt: 0,
     lastOfferedSession: '',
+    debtScore: 0,
     lastDebtScore: 0,
   }
 }
@@ -57,13 +58,10 @@ function cleanSession(value) {
   return typeof value === 'string' ? value.trim().slice(0, 200) : ''
 }
 
-export function readMaintenanceState(root) {
-  const fallback = defaultMaintenanceState()
-  const path = maintenancePath(root)
-  if (path === '') return fallback
+function parseMaintenanceState(text) {
   try {
-    const raw = JSON.parse(readFileSync(path, 'utf8'))
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return fallback
+    const raw = JSON.parse(text)
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
     return {
       version: MAINTENANCE_VERSION,
       dirtyWrites: nonNegativeInt(raw.dirtyWrites),
@@ -71,17 +69,36 @@ export function readMaintenanceState(root) {
       lastWriteAt: nonNegativeInt(raw.lastWriteAt),
       lastOfferedAt: nonNegativeInt(raw.lastOfferedAt),
       lastOfferedSession: cleanSession(raw.lastOfferedSession),
-      lastDebtScore: nonNegativeInt(raw.lastDebtScore),
+      debtScore: nonNegativeInt(raw.debtScore ?? raw.lastDebtScore),
+      lastDebtScore: nonNegativeInt(raw.lastDebtScore ?? raw.debtScore),
     }
   } catch {
-    return fallback
+    return null
   }
+}
+
+export function readMaintenanceState(root) {
+  const fallback = defaultMaintenanceState()
+  const path = maintenancePath(root)
+  if (path === '') return fallback
+  try {
+    const parsed = parseMaintenanceState(readFileSync(path, 'utf8'))
+    if (parsed !== null) return parsed
+  } catch { /* 主文件不可读或被截断时尝试 .bak */ }
+  try {
+    const backup = parseMaintenanceState(readFileSync(`${path}.bak`, 'utf8'))
+    if (backup !== null) return backup
+  } catch { /* 没有可用备份时回到默认值 */ }
+  return fallback
 }
 
 function writeMaintenanceState(root, state) {
   const path = maintenancePath(root)
   if (path === '') return false
   try {
+    try {
+      if (parseMaintenanceState(readFileSync(path, 'utf8')) !== null) copyFileSync(path, `${path}.bak`)
+    } catch { /* 首次写入或旧文件损坏时无需备份 */ }
     atomicWrite(path, `${JSON.stringify({ ...state, version: MAINTENANCE_VERSION }, null, 2)}\n`)
     return true
   } catch {
@@ -112,8 +129,40 @@ export function markMaintenanceOffered(root, { sessionId = '', at = Date.now(), 
     dirtyChars: 0,
     lastOfferedAt: Number.isFinite(at) && at > 0 ? Math.round(at) : Date.now(),
     lastOfferedSession: cleanSession(sessionId),
+    debtScore: nonNegativeInt(score),
     lastDebtScore: nonNegativeInt(score),
   }
+  writeMaintenanceState(root, next)
+  return next
+}
+
+/**
+ * 债务结算：只在真实整理过记忆（当前债务已归零/下降）时更新记录；
+ * 单纯提示过维护不会把债务当成已清理。上一次有债务、这次归零时清空新增脏计数。
+ */
+export function settleMaintenanceDebt(root, { memory, issues = [], settings = {}, now = Date.now(), language = 'zh' } = {}) {
+  if (typeof root !== 'string' || root.trim() === '') return defaultMaintenanceState()
+  const state = readMaintenanceState(root)
+  const debt = computeMaintenanceDebt({ memory, issues, settings, state, now, language })
+  const previousDebt = Math.max(state.debtScore, state.lastDebtScore)
+  const next = {
+    ...state,
+    debtScore: debt.score,
+    lastDebtScore: debt.score,
+  }
+  if (previousDebt > 0 && debt.score === 0) {
+    next.dirtyWrites = 0
+    next.dirtyChars = 0
+  }
+  if (
+    next.debtScore === state.debtScore
+    && next.lastDebtScore === state.lastDebtScore
+    && next.dirtyWrites === state.dirtyWrites
+    && next.dirtyChars === state.dirtyChars
+    && next.lastWriteAt === state.lastWriteAt
+    && next.lastOfferedAt === state.lastOfferedAt
+    && next.lastOfferedSession === state.lastOfferedSession
+  ) return state
   writeMaintenanceState(root, next)
   return next
 }

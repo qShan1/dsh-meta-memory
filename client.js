@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.3.1'
+    const PLUGIN_VERSION = '1.3.2'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -2260,6 +2260,27 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'tab.overview': '概览',
       'tab.handoff': '接手区',
       'tab.tree': '目录',
+      'graph.title': '关系图',
+      'graph.subtitle': '按替代关系和内容相关连接；点击条目查看详情。',
+      'graph.summary': '{nodes} 个条目 · {edges} 条关系',
+      'graph.loading': '正在生成关系图…',
+      'graph.empty': '还没有可绘制的记忆条目',
+      'graph.search': '在图中查找…',
+      'graph.reset': '重置视图',
+      'graph.hint': '拖拽节点或空白处平移 · 滚轮缩放 · 双击空白复位',
+      'graph.legend': '类型图例',
+      'graph.edge.superseded': '已替代',
+      'graph.edge.reference': '引用',
+      'graph.edge.related': '相关',
+      'graph.kind.fact': '事实',
+      'graph.kind.decision': '决策',
+      'graph.kind.preference': '偏好',
+      'graph.kind.constraint': '约束',
+      'graph.kind.task': '任务',
+      'graph.kind.none': '未分类',
+      'graph.statSuperseded': '{count} 条替代',
+      'graph.statRelated': '{count} 条相关',
+      'graph.truncated': '仅显示前 {count} 条',
       'tab.settings': '项目设置',
       'tab.listLabel': '元记忆视图',
       'panel.title': '元记忆',
@@ -2343,6 +2364,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'health.copyHint': '将整理请求填入对话或复制到剪贴板，确认后再发送。',
       'health.copyPrompt': '复制维护提示词',
       'health.riskTitle': '风险提示',
+      'quarantine.title': '异常条目隔离',
+      'quarantine.hint': '异常条目不会进入自动注入、召回和搜索；可整条隔离，之后在隔离区恢复。',
+      'quarantine.quarantine': '隔离这条',
+      'quarantine.restore': '恢复',
+      'ledger.title': '召回账本',
+      'ledger.summary': '最近 {total} 次自动召回，命中 {hit} 次，平均注入 {avg} 字符。',
       'overview.healthTitle': '记忆健康与新鲜度',
       'overview.healthSub': '把自动检查发现的问题和条目新旧放在一起看，先处理最影响接手的两件事。',
       'overview.healthScoreUnit': '分',
@@ -2351,6 +2378,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.healthHealthyHint': '没有发现明显的重复、冲突或过长条目。',
       'overview.healthSummarySub': '结构清晰，处理下面的提示后更利于接手。',
       'overview.healthDisclaimer': '按自动检查发现的问题粗略判断，仅供参考。',
+      'health.actionTitle': '最该做的 {count} 件事',
+      'health.actionItem': '整理：{label}',
+      'health.actionConflict': '处理 {count} 处冲突',
       'overview.healthGoTidy': '前往记忆维护',
       'overview.freshnessCount': '{count} 条参与评估',
       'overview.freshnessUnit': '条目评估',
@@ -2689,6 +2719,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'dir.wait': '正在检索本地记忆…',
       'dir.failed': '检索失败，请重试或关闭全文模式。',
       'dir.stats': '命中 {count} 条 · 条件排除 {excluded} 条',
+      'dir.statsMore': '还有 {count} 条未显示',
+      'dir.degraded': '语义服务不可用，已回退本地词面检索',
       'history.oneDone': '已恢复所选条目，其他条目保持不变。',
       'history.oneRestore': '仅恢复此条',
       'history.oneConfirm': '确认恢复此条',
@@ -2704,6 +2736,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'outline.hint': '从目录选择一条查看全文。',
       'detail.lines': '{count} 行',
       'detail.chars': '{count} 字符',
+      'detail.updated': '更新于 {time}',
+      'detail.forget': '遗忘且禁止自动重记',
+      'detail.forgetHint': '删除该条，只保存内容哈希；以后相同内容不会被自动重新记住。',
+      'detail.forgetConfirm': '确认遗忘（不可自动恢复）',
+      'detail.forgetting': '正在遗忘…',
+      'detail.forgetError': '遗忘失败，请重试。',
       'detail.close': '收起',
       'detail.copy': '复制',
       'detail.file': '文件',
@@ -2715,6 +2753,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'detail.supersededHint': '原条目会保留，但默认不再参与自动召回。',
       'detail.reviewDue': '待复查',
       'detail.superseded': '已替代',
+      'detail.status': '条目状态',
+      'detail.statusActive': '有效',
+      'detail.statusResolved': '已解决',
+      'detail.statusSuperseded': '已替代',
+      'detail.resolved': '已解决',
+      'detail.statusHint': '已解决或已替代的条目不再进入接手区/自动召回，但保留在原文和历史里。',
       'detail.saveMeta': '保存条目信息',
       'detail.saving': '保存中…',
       'detail.metaSaved': '条目信息已保存',
@@ -2866,6 +2910,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.motionToast': '提示条弹出与回弹',
       'settings.accent': '强调色',
       'settings.accentTheme': '主题蓝',
+      'settings.accentMist': '雾蓝',
       'settings.accentViolet': '靛紫',
       'settings.accentAmber': '暖橙',
       'settings.accentTeal': '青绿',
@@ -3295,11 +3340,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.sceneDev': '开发',
       'settings.sceneChat': '聊天',
       'settings.sceneDesign': '设计',
+      'settings.sceneStudy': '学习',
+      'settings.sceneDaily': '日常',
       'settings.sceneCustom': '自定义',
       'settings.sceneDescStandard': '通常优先记录目标、事实、约定、关键资料、用户稳定偏好、未完成项与下一步；可按项目需要补充其他长期信息。',
       'settings.sceneDescDev': '通常优先记录目标、决策及原因、接口/命令、约定、坑、协作偏好与下一步；可按需要补充其他执行信息。',
       'settings.sceneDescChat': '通常优先记录人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）、约定、重要事件与未完成话题；重要事件可保留简短来龙去脉，变化时更新旧说法。',
       'settings.sceneDescDesign': '通常优先记录视觉/产品规则、风格与参考、设计决策及原因、组件/资产规范、限制条件、评审结论与待确认项。',
+      'settings.sceneDescStudy': '通常优先记录知识点、定义/公式、例题与错因、理解程度（待理解/复习中/已掌握）、复习计划与疑问。',
+      'settings.sceneDescDaily': '通常优先记录日常安排、重要日期、个人习惯、承诺、待办与需要记住的琐事。',
       'settings.sceneDescCustom': '使用下面的自定义关注点；留空时按标准场景。',
       'settings.sceneCustomLabel': '自定义关注点',
       'settings.sceneCustomPlaceholder': '例如：优先记实验参数、素材路径和待验证结论（≤240 字）',
@@ -3358,7 +3407,21 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'menu.openProject': '打开项目记忆面板',
       'menu.openProjectUnavailable': '当前会话还没有工作目录',
       'menu.recallTitle': '本轮参考 · {count}',
+      'menu.sessionRecallPause': '本会话暂停自动召回',
+      'menu.sessionRecallResume': '恢复本会话自动召回',
+      'menu.sessionRecallPaused': '已暂停本会话自动召回，项目设置和历史不变。',
+      'menu.sessionRecallResumed': '已恢复本会话自动召回。',
+      'menu.sessionRecallFailed': '会话设置保存失败。',
       'menu.recallWhy': '命中：{terms}',
+      'menu.recallSkipped': '未入选：{detail}',
+      'menu.recallSkip.budget': '超出预算 {count}',
+      'menu.recallSkip.scope': '条件不符 {count}',
+      'menu.recallSkip.inactive': '已静音或失效 {count}',
+      'menu.recallSkip.conflict': '内容冲突 {count}',
+      'menu.recallSkip.sensitive': '敏感内容 {count}',
+      'menu.recallSkip.duplicate': '重复内容 {count}',
+      'menu.recallSkip.excluded': '搜索筛除 {count}',
+      'menu.recallSkip.weak': '相关度不足 {count}',
       'menu.recallMute': '下次不再自动召回',
       'menu.recallMuting': '保存中…',
       'menu.recallMuted': '已设为下次不再自动召回',
@@ -3417,6 +3480,94 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'history.retention.30': '30 天后清理',
       'history.retentionSaved': '历史保留期限已更新。',
       'history.clear': '清空历史',
+      'history.viewLabel': '时间轴分组',
+      'history.densityLabel': '近 7 天变化密度',
+      'history.view.flat': '列表',
+      'history.view.day': '按日',
+      'history.view.week': '按周',
+      'history.view.month': '按月',
+      'recycle.title': '回收站',
+      'recycle.subtitle': '删除的记忆条目会先放这里，可随时恢复；只保留最近 50 条。',
+      'recycle.summary': '{count} 条已删除 · 最多保留 {limit} 条',
+      'recycle.loading': '正在读取回收站…',
+      'recycle.empty': '回收站是空的',
+      'recycle.emptyHint': '删除记忆条目后会出现在这里。',
+      'recycle.warning': '回收站文件损坏，当前按空列表显示。',
+      'recycle.chars': '{count} 字符',
+      'recycle.restore': '恢复',
+      'recycle.restoring': '恢复中…',
+      'recycle.restoreHint': '恢复会重新写回当前记忆；同标题已存在时不会覆盖，需要先处理现有条目。',
+      'recycle.restored': '已恢复「{title}」',
+      'recycle.purge': '彻底删除',
+      'recycle.purgeConfirm': '确认彻底删除',
+      'recycle.purging': '删除中…',
+      'recycle.purged': '已彻底删除「{title}」',
+      'recycle.conflict': '恢复失败：同标题条目已存在，或记忆刚被其他操作修改，请刷新后再试。',
+      'preset.nav': '外观方案',
+      'preset.title': '外观方案',
+      'preset.subtitle': '一键切换主题、光晕、音效、状态按钮和小脸；自定义方案保存在本机浏览器。',
+      'preset.count': '已存 {count}/{limit} 套',
+      'preset.builtin.calm': '简约',
+      'preset.builtin.calmSub': 'Calm',
+      'preset.builtin.standard': '默认',
+      'preset.builtin.standardSub': 'Standard',
+      'preset.builtin.vivid': '动感',
+      'preset.builtin.vividSub': 'Vivid',
+      'preset.customSub': '自定义方案',
+      'preset.current': '当前方案',
+      'preset.contrastHint': '色板在深浅背景下的较低对比度约 {ratio}:1，低于 4.5 会标黄。',
+      'preset.namePlaceholder': '输入方案名称，例如“夜间写作”',
+      'preset.saveCurrent': '保存当前外观',
+      'preset.needName': '先输入方案名称。',
+      'preset.full': '最多保存 {limit} 套自定义方案，请先删除一套。',
+      'preset.duplicate': '名称已存在，请换一个。',
+      'preset.saved': '已保存「{name}」',
+      'preset.applied': '已应用「{name}」',
+      'preset.renamed': '已改名为「{name}」',
+      'preset.copied': '已复制为「{name}」',
+      'preset.deleted': '已删除「{name}」',
+      'preset.rename': '改名',
+      'preset.saveRename': '保存',
+      'preset.copy': '复制',
+      'preset.delete': '删除',
+      'preset.confirmDelete': '确认删除',
+      'config.nav': '配置与数据',
+      'config.title': '配置备份',
+      'config.subtitle': '把插件设置导出为 JSON，或从备份文件导入；导入前先预览确认。',
+      'config.export': '导出配置',
+      'config.import': '导入配置',
+      'config.importing': '导入中…',
+      'config.confirm': '确认导入',
+      'config.scopeHint': '不包含 API Key、插件总开关和面板接口开关；导入时会忽略未知字段。',
+      'config.exported': '已导出 {count} 项设置。',
+      'config.preview': '将从「{name}」导入 {count} 项设置：',
+      'config.done': '已导入并保存 {count} 项设置。',
+      'config.invalid': '这不是有效的配置备份文件。',
+      'config.empty': '备份里没有可导入的设置项。',
+      'config.failed': '导入失败，设置未保存，请检查内容或稍后重试。',
+      'config.downloadFailed': '当前环境无法直接下载文件，请复制配置内容保存。',
+      'import.title': '旧记忆导入',
+      'import.subtitle': '粘贴或选择旧 Markdown/文本，先扫描成候选条目，再勾选导入。',
+      'import.textPlaceholder': '粘贴旧记忆 Markdown（用 ## 标题分段）…',
+      'import.pickFile': '选择文件',
+      'import.loaded': '已载入「{name}」，点“扫描条目”继续。',
+      'import.readFailed': '读取文件失败，请确认它是文本或 Markdown 文件。',
+      'import.scan': '扫描条目',
+      'import.scanning': '扫描中…',
+      'import.scanHint': '用二级标题（## 标题）分段；代码块里的标题不会切分。',
+      'import.clear': '清空',
+      'import.empty': '先粘贴旧记忆文本或选择文件。',
+      'import.none': '没有找到可导入的条目。',
+      'import.preview': '识别出 {count} 条候选，已勾选 {selected} 条。',
+      'import.selectAll': '全选',
+      'import.selectNone': '全不选',
+      'import.exists': '同名',
+      'import.charsLines': '{lines} 行 · {chars} 字符',
+      'import.confirm': '导入所选（{count}）',
+      'import.importing': '导入中…',
+      'import.done': '已导入 {count} 条记忆；可在历史里回滚。',
+      'import.needPick': '至少勾选一条要导入的记忆。',
+      'import.undoHint': '同名条目导入后会覆盖原内容；每次写入保留历史快照，可在历史页回滚。',
       'history.clearing': '正在清空…',
       'history.clearConfirm': '确认清空',
       'history.clearWarning': '将删除当前项目的全部 {count} 份历史快照，且无法恢复；当前记忆内容不受影响。',
@@ -3492,6 +3643,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.decayDetail': '具体条目（点击可在目录中查看）',
       'overview.decayNone': '这一档暂无条目',
       'overview.decayCopy': '复制维护提示词',
+      'overview.retentionLeft': '记忆强度约 {percent}%',
       'overview.itemAge': '{days} 天未更新',
       'overview.itemToday': '今天更新',
       'overview.hitTitle': '命中标题',
@@ -3565,6 +3717,27 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'tab.overview': 'Overview',
       'tab.handoff': 'Handoff',
       'tab.tree': 'Outline',
+      'graph.title': 'Relations',
+      'graph.subtitle': 'Connected by supersession and content relevance; click a node to open it.',
+      'graph.summary': '{nodes} entries · {edges} links',
+      'graph.loading': 'Building graph…',
+      'graph.empty': 'No entries to draw yet',
+      'graph.search': 'Find in graph…',
+      'graph.reset': 'Reset view',
+      'graph.hint': 'Drag a node or empty space to pan · Wheel to zoom · Double-click empty space to reset',
+      'graph.legend': 'Kind legend',
+      'graph.edge.superseded': 'superseded',
+      'graph.edge.reference': 'links to',
+      'graph.edge.related': 'related',
+      'graph.kind.fact': 'Fact',
+      'graph.kind.decision': 'Decision',
+      'graph.kind.preference': 'Preference',
+      'graph.kind.constraint': 'Constraint',
+      'graph.kind.task': 'Task',
+      'graph.kind.none': 'Uncategorized',
+      'graph.statSuperseded': '{count} superseded',
+      'graph.statRelated': '{count} related',
+      'graph.truncated': 'Showing first {count}',
       'tab.settings': 'Project settings',
       'tab.listLabel': 'Meta Memory views',
       'panel.title': 'Meta Memory',
@@ -3648,6 +3821,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'health.copyHint': 'Place a request in chat or copy it. Review it before sending.',
       'health.copyPrompt': 'Copy maintenance prompt',
       'health.riskTitle': 'Risks',
+      'quarantine.title': 'Quarantined entries',
+      'quarantine.hint': 'Problem entries are skipped by auto-injection, recall and search; quarantine one, then restore it later.',
+      'quarantine.quarantine': 'Quarantine',
+      'quarantine.restore': 'Restore',
+      'ledger.title': 'Recall ledger',
+      'ledger.summary': 'Last {total} auto-recalls, {hit} hits, {avg} chars injected on average.',
       'overview.healthTitle': 'Memory health & freshness',
       'overview.healthSub': 'See automated checks and entry age together, then handle the issues that most affect handoff first.',
       'overview.healthScoreUnit': 'pts',
@@ -3656,6 +3835,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.healthHealthyHint': 'No obvious duplicates, conflicts, or overly long entries.',
       'overview.healthSummarySub': 'Clear structure; handling the hints below makes handoff easier.',
       'overview.healthDisclaimer': 'Based on issues found by automated checks, for reference only.',
+      'health.actionTitle': '{count} things to do first',
+      'health.actionItem': 'Tidy: {label}',
+      'health.actionConflict': 'Resolve {count} conflict(s)',
       'overview.healthGoTidy': 'Go to memory maintenance',
       'overview.freshnessCount': '{count} entries assessed',
       'overview.freshnessUnit': 'entries',
@@ -3994,6 +4176,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'dir.wait': 'Searching local memory…',
       'dir.failed': 'Search failed. Retry or turn off full text.',
       'dir.stats': '{count} matches · {excluded} excluded by condition',
+      'dir.statsMore': '{count} more not shown',
+      'dir.degraded': 'Semantic service unavailable; fell back to local lexical search',
       'history.oneDone': 'Entry restored. Other entries were preserved.',
       'history.oneRestore': 'Restore entry',
       'history.oneConfirm': 'Confirm restore',
@@ -4009,6 +4193,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'outline.hint': 'Pick an entry to read it here.',
       'detail.lines': '{count} lines',
       'detail.chars': '{count} chars',
+      'detail.updated': 'Updated {time}',
+      'detail.forget': 'Forget and block re-remembering',
+      'detail.forgetHint': 'Delete this entry and store only its hash; identical content will not be auto-remembered again.',
+      'detail.forgetConfirm': 'Confirm forget (no auto restore)',
+      'detail.forgetting': 'Forgetting…',
+      'detail.forgetError': 'Forget failed. Try again.',
       'detail.close': 'Close',
       'detail.copy': 'Copy',
       'detail.file': 'File',
@@ -4020,6 +4210,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'detail.supersededHint': 'The old entry stays, but is skipped by automatic recall by default.',
       'detail.reviewDue': 'Review due',
       'detail.superseded': 'Superseded',
+      'detail.status': 'Entry status',
+      'detail.statusActive': 'Active',
+      'detail.statusResolved': 'Resolved',
+      'detail.statusSuperseded': 'Superseded',
+      'detail.resolved': 'Resolved',
+      'detail.statusHint': 'Resolved or superseded entries stay in the file and history, but leave the handoff and automatic recall.',
       'detail.saveMeta': 'Save entry info',
       'detail.saving': 'Saving…',
       'detail.metaSaved': 'Entry info saved',
@@ -4171,6 +4367,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.motionToast': 'Toast pop & bounce',
       'settings.accent': 'Accent color',
       'settings.accentTheme': 'Theme blue',
+      'settings.accentMist': 'Mist blue',
       'settings.accentViolet': 'Indigo',
       'settings.accentAmber': 'Amber',
       'settings.accentTeal': 'Teal',
@@ -4600,11 +4797,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.sceneDev': 'Dev',
       'settings.sceneChat': 'Chat',
       'settings.sceneDesign': 'Design',
+      'settings.sceneStudy': 'Study',
+      'settings.sceneDaily': 'Daily',
       'settings.sceneCustom': 'Custom',
       'settings.sceneDescStandard': 'Usually prioritizes goals, facts, conventions, key references, stable preferences, open items and next steps; add other long-lived context when useful.',
       'settings.sceneDescDev': 'Usually prioritizes goals, decisions and reasons, interfaces/commands, conventions, pitfalls, collaboration preferences and next steps; add other execution context when useful.',
       'settings.sceneDescChat': 'Usually prioritizes people and relationships, user-stated stable preferences (likes/dislikes, forms of address and communication style), agreements, important events and open topics; important events may keep brief context, and preferences update when they change.',
       'settings.sceneDescDesign': 'Usually prioritizes visual/product rules, style and references, design decisions and reasons, component/asset conventions, constraints, review outcomes and open questions.',
+      'settings.sceneDescStudy': 'Usually prioritizes knowledge points, definitions/formulas, worked examples and mistakes, understanding status (to learn / reviewing / mastered), review plans and questions.',
+      'settings.sceneDescDaily': 'Usually prioritizes daily plans, important dates, personal habits, commitments, to-dos and small things worth remembering.',
       'settings.sceneDescCustom': 'Uses the custom focus below; falls back to Standard when empty.',
       'settings.sceneCustomLabel': 'Custom focus',
       'settings.sceneCustomPlaceholder': 'e.g. prioritize experiment parameters, asset paths and open findings (≤240 chars)',
@@ -4663,7 +4864,21 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'menu.openProject': 'Open Project Memory panel',
       'menu.openProjectUnavailable': 'This session has no working directory yet',
       'menu.recallTitle': 'Used this turn · {count}',
+      'menu.sessionRecallPause': 'Pause auto-recall for this session',
+      'menu.sessionRecallResume': 'Resume auto-recall for this session',
+      'menu.sessionRecallPaused': 'Auto-recall paused for this session; project settings and history are unchanged.',
+      'menu.sessionRecallResumed': 'Auto-recall resumed for this session.',
+      'menu.sessionRecallFailed': 'Failed to save session override.',
       'menu.recallWhy': 'Matched: {terms}',
+      'menu.recallSkipped': 'Not recalled: {detail}',
+      'menu.recallSkip.budget': 'over budget {count}',
+      'menu.recallSkip.scope': 'condition mismatch {count}',
+      'menu.recallSkip.inactive': 'muted or inactive {count}',
+      'menu.recallSkip.conflict': 'conflict {count}',
+      'menu.recallSkip.sensitive': 'sensitive {count}',
+      'menu.recallSkip.duplicate': 'duplicate {count}',
+      'menu.recallSkip.excluded': 'filtered out {count}',
+      'menu.recallSkip.weak': 'low relevance {count}',
       'menu.recallMute': 'Skip in future automatic recall',
       'menu.recallMuting': 'Saving…',
       'menu.recallMuted': 'Will skip this entry in future automatic recall',
@@ -4722,6 +4937,94 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'history.retention.30': 'Clear after 30 days',
       'history.retentionSaved': 'History retention updated.',
       'history.clear': 'Clear history',
+      'history.viewLabel': 'Timeline grouping',
+      'history.densityLabel': 'Changes in the last 7 days',
+      'history.view.flat': 'List',
+      'history.view.day': 'By day',
+      'history.view.week': 'By week',
+      'history.view.month': 'By month',
+      'recycle.title': 'Recycle bin',
+      'recycle.subtitle': 'Deleted memory entries stay here for restore; only the latest 50 are kept.',
+      'recycle.summary': '{count} deleted · up to {limit} kept',
+      'recycle.loading': 'Loading recycle bin…',
+      'recycle.empty': 'Recycle bin is empty',
+      'recycle.emptyHint': 'Deleted memory entries will appear here.',
+      'recycle.warning': 'The recycle file is damaged and is shown as empty.',
+      'recycle.chars': '{count} chars',
+      'recycle.restore': 'Restore',
+      'recycle.restoring': 'Restoring…',
+      'recycle.restoreHint': 'Restore writes the entry back; an existing entry with the same title is never overwritten.',
+      'recycle.restored': 'Restored “{title}”',
+      'recycle.purge': 'Delete permanently',
+      'recycle.purgeConfirm': 'Confirm permanent delete',
+      'recycle.purging': 'Deleting…',
+      'recycle.purged': 'Permanently deleted “{title}”',
+      'recycle.conflict': 'Restore failed: an entry with this title exists, or memory changed elsewhere. Refresh and try again.',
+      'preset.nav': 'Presets',
+      'preset.title': 'Appearance presets',
+      'preset.subtitle': 'Switch theme, glow, sound, status button and face in one click; custom presets stay in this browser.',
+      'preset.count': '{count}/{limit} saved',
+      'preset.builtin.calm': 'Calm',
+      'preset.builtin.calmSub': '简约',
+      'preset.builtin.standard': 'Standard',
+      'preset.builtin.standardSub': '默认',
+      'preset.builtin.vivid': 'Vivid',
+      'preset.builtin.vividSub': '动感',
+      'preset.customSub': 'Custom preset',
+      'preset.current': 'Current preset',
+      'preset.contrastHint': 'Lower contrast ratio of this swatch on dark/light surfaces is about {ratio}:1; below 4.5 is marked amber.',
+      'preset.namePlaceholder': 'Name this preset, e.g. “Night writing”',
+      'preset.saveCurrent': 'Save current look',
+      'preset.needName': 'Enter a preset name first.',
+      'preset.full': 'Up to {limit} custom presets; delete one first.',
+      'preset.duplicate': 'That name already exists.',
+      'preset.saved': 'Saved “{name}”',
+      'preset.applied': 'Applied “{name}”',
+      'preset.renamed': 'Renamed to “{name}”',
+      'preset.copied': 'Copied as “{name}”',
+      'preset.deleted': 'Deleted “{name}”',
+      'preset.rename': 'Rename',
+      'preset.saveRename': 'Save',
+      'preset.copy': 'Copy',
+      'preset.delete': 'Delete',
+      'preset.confirmDelete': 'Confirm delete',
+      'config.nav': 'Config & data',
+      'config.title': 'Config backup',
+      'config.subtitle': 'Export plugin settings as JSON or import a backup after previewing it.',
+      'config.export': 'Export config',
+      'config.import': 'Import config',
+      'config.importing': 'Importing…',
+      'config.confirm': 'Confirm import',
+      'config.scopeHint': 'API keys, the master switch and panel API switch are excluded; unknown fields are ignored.',
+      'config.exported': 'Exported {count} settings.',
+      'config.preview': 'Import {count} settings from “{name}”:',
+      'config.done': 'Imported and saved {count} settings.',
+      'config.invalid': 'This is not a valid config backup file.',
+      'config.empty': 'The backup contains no importable settings.',
+      'config.failed': 'Import failed; settings were not saved. Check the file or retry.',
+      'config.downloadFailed': 'This environment cannot download the file directly.',
+      'import.title': 'Import legacy memory',
+      'import.subtitle': 'Paste or pick old Markdown/text, scan it into candidates, then import the checked entries.',
+      'import.textPlaceholder': 'Paste legacy memory Markdown (split by ## headings)…',
+      'import.pickFile': 'Choose file',
+      'import.loaded': 'Loaded “{name}”. Click “Scan entries” to continue.',
+      'import.readFailed': 'Could not read the file; choose a plain text or Markdown file.',
+      'import.scan': 'Scan entries',
+      'import.scanning': 'Scanning…',
+      'import.scanHint': 'Sections split on level-2 headings (##); headings inside code fences are ignored.',
+      'import.clear': 'Clear',
+      'import.empty': 'Paste legacy memory text or choose a file first.',
+      'import.none': 'No importable entries found.',
+      'import.preview': 'Found {count} candidates, {selected} checked.',
+      'import.selectAll': 'Select all',
+      'import.selectNone': 'Select none',
+      'import.exists': 'Same title',
+      'import.charsLines': '{lines} lines · {chars} chars',
+      'import.confirm': 'Import checked ({count})',
+      'import.importing': 'Importing…',
+      'import.done': 'Imported {count} memory entries; roll back from History if needed.',
+      'import.needPick': 'Check at least one entry to import.',
+      'import.undoHint': 'Entries with the same title overwrite the old body; every write keeps history for rollback.',
       'history.clearing': 'Clearing…',
       'history.clearConfirm': 'Confirm clear',
       'history.clearWarning': 'This removes all {count} history snapshots for this project and cannot be undone. Current memory is not affected.',
@@ -4797,6 +5100,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.decayDetail': 'Entries (click to open in the directory)',
       'overview.decayNone': 'No entries in this bucket',
       'overview.decayCopy': 'Copy maintenance prompt',
+      'overview.retentionLeft': 'Retention estimate {percent}%',
       'overview.itemAge': '{days}d old',
       'overview.itemToday': 'Updated today',
       'overview.hitTitle': 'Title match',
@@ -5108,7 +5412,7 @@ function translateWith(dict, key, params) {
       const defaultTab = ['overview', 'handoff', 'tree'].includes(value.defaultTab) ? value.defaultTab : UI_DEFAULTS.defaultTab
       const density = value.density === 'compact' ? 'compact' : 'comfortable'
       const motion = value.motion === 'reduced' ? 'reduced' : 'full'
-      const accent = ['theme', 'violet', 'amber', 'teal', 'rose'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
+      const accent = ['theme', 'violet', 'amber', 'teal', 'rose', 'mist'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
       const autoRefresh = value.autoRefresh !== false
       const motionCards = value.motionCards !== false
       const motionTabs = value.motionTabs !== false
@@ -5323,6 +5627,8 @@ function translateWith(dict, key, params) {
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .fm-root[data-accent="violet"]{--fm-accent:#6558d9;--fm-accent-soft:rgba(101,88,217,.11);--fm-accent-line:rgba(101,88,217,.42)}
 .fm-root[data-accent="amber"]{--fm-accent:#c07a12;--fm-accent-soft:rgba(192,122,18,.12);--fm-accent-line:rgba(192,122,18,.42)}
+/* 图谱配色：参考 tercet-dsh 的克制状态色（蓝/紫/绿/玫红/灰），浅色用实色，深色用柔和亮色。 */
+.fm-root{--fm-g-node:#4f6df5;--fm-g-neutral:#94a3b8;--fm-graph-arrow:#94a3b8;--fm-graph-reference:#4f6df5;--fm-graph-bg:#f8f9fc;--fm-graph-star:rgba(79,109,245,.26);--fm-graph-grid:rgba(100,116,139,.14)}
 .fm-root[data-density="compact"]{font-size:12.5px}
 .fm-root[data-density="compact"] .fm-card{padding:11px 13px;margin-bottom:9px}
 .fm-root[data-density="compact"] .fm-hero{padding:12px 15px;margin-bottom:10px}
@@ -7173,7 +7479,13 @@ function translateWith(dict, key, params) {
   --fm-accent:#7c93ff;--fm-accent-soft:rgba(124,147,255,.16);--fm-accent-line:rgba(124,147,255,.46);
   --fm-fresh:#4bbf98;--fm-fresh-fading:#e4b25c;--fm-fresh-dormant:#8793a8;
   --fm-fresh-soft:rgba(75,191,152,.16);--fm-fresh-warn-soft:rgba(228,178,92,.16);
+  --fm-g-node:#8ea8ff;--fm-g-neutral:#64748b;--fm-graph-arrow:#64748b;--fm-graph-reference:#8ea8ff;--fm-graph-bg:#0f1420;--fm-graph-star:rgba(142,168,255,.44);--fm-graph-grid:rgba(148,163,184,.14);
 }
+.fm-root[data-theme="dark"] .fm-graph-canvas-wrap{border-color:rgba(148,163,184,.16);background:radial-gradient(620px 280px at 50% 0%,rgba(79,109,245,.15),transparent 72%),var(--fm-graph-bg,#0f1420);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.fm-root[data-theme="dark"] .fm-graph-canvas-wrap .fm-graph-node circle{filter:drop-shadow(0 0 5px rgba(96,165,250,.25))}
+.fm-root[data-theme="dark"] .fm-graph-node-label{stroke:rgba(15,20,32,.92)}
+.fm-root[data-theme="dark"] .fm-graph-edge-label{stroke:rgba(15,20,32,.92)}
+.fm-root[data-theme="dark"] .fm-graph-node:hover circle,.fm-root[data-theme="dark"] .fm-graph-node.is-focused circle{filter:drop-shadow(0 0 10px rgba(147,197,253,.45))}
 .fm-root[data-theme="dark"][data-accent="violet"]{--fm-accent:#a79bff;--fm-accent-soft:rgba(167,155,255,.17);--fm-accent-line:rgba(167,155,255,.48)}
 .fm-root[data-theme="dark"][data-accent="amber"]{--fm-accent:#e4b25c;--fm-accent-soft:rgba(228,178,92,.17);--fm-accent-line:rgba(228,178,92,.48)}
 .fm-root[data-theme="dark"][data-accent="teal"]{--fm-accent:#3ec8b4;--fm-accent-soft:rgba(62,200,180,.17);--fm-accent-line:rgba(62,200,180,.48)}
@@ -8078,6 +8390,17 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-hmenu-recall-mute:hover{background:var(--fm-accent-soft,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,#1f2328)}
 .fm-hmenu-recall-mute:disabled{opacity:.55;cursor:default}
 .fm-hmenu-recall-muted{align-self:center;font-size:10.5px;line-height:1.3;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
+.fm-hist-density{display:grid;grid-template-columns:repeat(7,12px);grid-auto-rows:12px;gap:4px;width:max-content;padding:4px 2px 0}
+.fm-hist-density-cell{width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#e6edf3) 14%,transparent);transition:background .15s ease,transform .15s ease}
+.fm-hist-density-cell.has-data{background:color-mix(in srgb,var(--fm-accent,#4f6bed) calc(var(--fm-heat,0) * 85%),transparent)}
+.fm-hist-density-cell:hover{transform:scale(1.18)}
+.fm-quarantine{display:flex;flex-direction:column;gap:6px}
+.fm-quarantine-row{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.08))}
+.fm-quarantine-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.fm-health-next{margin-top:8px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#e6edf3) 5%,transparent)}
+.fm-health-next-list{margin:4px 0 0;padding-left:18px;font-size:11.5px;line-height:1.65;color:var(--dsw-alias-label-secondary,#9aa4b2)}
+.fm-hmenu-recall-reason{font-size:10px;line-height:1.45;color:var(--muted);opacity:.8;word-break:break-word}
+.fm-hmenu-recall-skipped{font-size:10px;line-height:1.5;color:var(--muted);padding:4px 10px 6px;opacity:.85;word-break:break-word}
 .fm-hmenu-recall-note{padding:0 4px;font-size:10.5px;line-height:1.4;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-detail-meta{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding:12px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.18));border-radius:10px;background:var(--dsw-alias-bg-page-secondary,rgba(128,128,128,.04))}
 .fm-detail-meta-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary,#1f2328)}
@@ -8099,12 +8422,159 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-related-meta{font-size:10.5px;line-height:1.35;color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-item.is-superseded .fm-item-title{opacity:.6;text-decoration:line-through;text-decoration-color:var(--dsw-alias-label-tertiary,rgba(128,128,128,.6))}
 .fm-item.is-superseded .fm-excerpt{opacity:.55}
+.fm-item.is-resolved .fm-item-title{opacity:.78}
 .fm-item.is-review-due .fm-item-title{opacity:.76}
 .fm-item-chip{flex:none;display:inline-flex;align-items:center;padding:1px 6px;border:1px solid transparent;border-radius:999px;font-size:10px;line-height:1.35;white-space:nowrap}
 .fm-item-chip.is-review{color:#b26a00;background:rgba(210,153,34,.12);border-color:rgba(210,153,34,.32)}
 .fm-item-chip.is-superseded{color:var(--dsw-alias-label-secondary,#6e7781);background:rgba(128,128,128,.12);border-color:rgba(128,128,128,.26)}
+.fm-item-chip.is-resolved{color:#1a7f37;background:rgba(46,160,67,.12);border-color:rgba(46,160,67,.32)}
 .fm-item-chip.is-muted{color:var(--dsw-alias-label-secondary,#6e7781);background:rgba(128,128,128,.1);border-color:rgba(128,128,128,.22)}
 .fm-badge.is-warn{color:#b26a00;background:rgba(210,153,34,.12);border-color:rgba(210,153,34,.32)}
+.fm-outline-stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fm-graph-card{padding:0;overflow:hidden}
+.fm-graph-toggle{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;transition:background .15s}
+.fm-graph-toggle:hover{background:var(--fm-accent-soft,rgba(128,128,128,.06))}
+.fm-graph-toggle:focus-visible{outline:2px solid var(--fm-accent,#4f6bed);outline-offset:-2px}
+.fm-graph-toggle-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:9px;color:var(--fm-accent,#4f6bed);background:var(--fm-accent-soft,rgba(79,107,237,.1))}
+.fm-graph-toggle-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.fm-graph-toggle-title{font-size:13px;font-weight:600;line-height:1.3}
+.fm-graph-toggle-sub{font-size:11px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-graph-chevron{display:inline-flex;flex:none;color:var(--dsw-alias-label-tertiary,#8b949e);transition:transform .2s var(--fm-ease,#ease)}
+.fm-graph-chevron.is-open{transform:rotate(180deg)}
+.fm-graph-body{border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16));padding:10px 12px 12px}
+.fm-graph-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.fm-graph-search{display:flex;align-items:center;gap:6px;flex:1 1 180px;min-width:140px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.24));border-radius:9px;background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-graph-search-input{border:0!important;background:transparent!important;box-shadow:none!important;padding:6px 0!important;height:30px;min-width:0;flex:1;font-size:12px}
+.fm-graph-legend{display:flex;flex-wrap:wrap;gap:5px 10px}
+.fm-graph-legend-item{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;line-height:1.3;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-graph-legend-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.fm-graph-reset{min-height:28px;padding:0 8px;font-size:11px}
+.fm-graph-canvas-wrap{position:relative;border:1px solid var(--dsw-alias-border-l1,rgba(15,23,42,.09));border-radius:14px;overflow:hidden;background:radial-gradient(620px 280px at 50% 0%,rgba(79,109,245,.07),transparent 72%),var(--fm-graph-bg,#f8f9fc);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+.fm-graph-canvas-wrap .fm-graph-node circle{filter:drop-shadow(0 1px 3px rgba(15,23,42,.12))}
+.fm-graph-canvas-wrap::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(1.3px 1.3px at 8% 62%,var(--fm-graph-star),transparent 60%),radial-gradient(1.6px 1.6px at 46% 10%,var(--fm-graph-star),transparent 60%),radial-gradient(1.2px 1.2px at 92% 36%,var(--fm-graph-star),transparent 60%),radial-gradient(1.5px 1.5px at 70% 90%,var(--fm-graph-star),transparent 60%),radial-gradient(1.2px 1.2px at 22% 44%,var(--fm-graph-star),transparent 60%);opacity:.55;animation:fm-star-twinkle 6s ease-in-out infinite alternate}
+@keyframes fm-star-twinkle{from{opacity:.28}to{opacity:.72}}
+@keyframes fm-graph-pop{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+@keyframes fm-graph-edge-in{from{opacity:0}to{opacity:1}}
+@keyframes fm-graph-breathe{0%,100%{box-shadow:0 0 0 0 rgba(59,130,246,.28)}50%{box-shadow:0 0 0 5px rgba(59,130,246,0)}}
+@media (prefers-reduced-motion:reduce){.fm-graph-canvas-wrap::after{animation:none;opacity:.45}.fm-graph-node,.fm-graph-edge{animation:none!important}}
+.fm-graph-svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;cursor:grab}
+.fm-graph-svg:active{cursor:grabbing}
+.fm-graph-backdrop{fill:transparent;pointer-events:all}
+.fm-graph-node{cursor:pointer;outline:none;transition:opacity .2s ease;animation:fm-graph-pop .34s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--fm-graph-i,0) * 22ms)}
+.fm-graph-node circle{transform-box:fill-box;transform-origin:center;transition:filter .2s ease,stroke-width .2s ease,transform .2s cubic-bezier(.22,1,.36,1)}
+.fm-graph-node:hover circle,.fm-graph-node.is-focused circle{filter:drop-shadow(0 3px 8px rgba(15,23,42,.20));stroke-width:2.6;transform:scale(1.08)}
+.fm-graph-node.is-review-due circle{stroke:var(--fm-graph-reference,#4f6df5);stroke-width:2.6}
+.fm-graph-node:focus-visible circle{stroke:var(--fm-accent,#4f6bed);stroke-width:3}
+.fm-graph-node.is-dim{opacity:.16}
+.fm-graph-node.is-superseded circle{fill:var(--fm-g-neutral,#94a3b8);opacity:.6;stroke-dasharray:3 3}
+.fm-graph-node-label{font-size:11px;fill:var(--dsw-alias-label-primary,#1f2328);pointer-events:none;paint-order:stroke;stroke:var(--dsw-alias-bg-base,#fff);stroke-width:3px;stroke-linejoin:round}
+.fm-graph-edge{animation:fm-graph-edge-in .42s ease both}
+.fm-graph-edge path{fill:none;stroke:var(--dsw-alias-border-l2,rgba(100,116,139,.32));stroke-width:1.3;opacity:.78;transition:opacity .18s,stroke .18s,stroke-width .18s}
+.fm-graph-edge.is-related path{stroke-dasharray:4 4}
+.fm-graph-edge.is-superseded path{stroke:var(--fm-graph-arrow,#94a3b8);stroke-width:1.4;stroke-dasharray:2 5;opacity:.75}
+.fm-graph-edge.is-reference path{stroke:var(--fm-graph-reference,#4f6df5);stroke-width:1.4;opacity:.62}
+.fm-graph-edge.is-focused path{stroke:var(--fm-graph-reference,#4f6df5);opacity:1;stroke-width:1.8;filter:drop-shadow(0 0 2px rgba(79,109,245,.28))}
+.fm-graph-edge.is-dim{opacity:.1}
+.fm-graph-edge-label{font-size:9.5px;fill:var(--dsw-alias-label-tertiary,#8b949e);opacity:.85;paint-order:stroke;stroke:var(--dsw-alias-bg-base,#fff);stroke-width:2.5px;stroke-linejoin:round;pointer-events:none}
+.fm-graph-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:8px;font-size:10.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-graph-state{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:24px 12px;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-graph-error{color:#b26a00}
+.fm-graph-spinner{width:12px;height:12px;border:2px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));border-top-color:var(--fm-accent,#4f6bed);border-radius:50%;animation:fm-graph-spin .8s linear infinite}
+@keyframes fm-graph-spin{to{transform:rotate(360deg)}}
+.fm-recycle-card{margin-top:12px;overflow:hidden}
+.fm-recycle-toggle{border-radius:inherit}
+.fm-recycle-body{border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16));padding:10px 12px 12px}
+.fm-recycle-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.fm-recycle-toolbar .fm-set-hint{flex:1;min-width:0}
+.fm-recycle-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16));border-radius:10px;margin-top:7px;background:var(--dsw-alias-bg-layer-1,transparent);transition:border-color .15s,background .15s}
+.fm-recycle-item:hover{border-color:var(--dsw-alias-border-l2,rgba(128,128,128,.3))}
+.fm-recycle-main{min-width:0;flex:1}
+.fm-recycle-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px}
+.fm-recycle-title{font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+.fm-recycle-time{font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
+.fm-recycle-excerpt{margin-top:3px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary,#57606a);overflow-wrap:anywhere}
+.fm-recycle-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:none}
+.fm-recycle-empty{justify-content:flex-start;text-align:left}
+.fm-recycle-empty-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.fm-config-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.fm-config-preview{margin-top:8px;padding:9px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.28));border-radius:10px;background:var(--dsw-alias-bg-layer-1,transparent)}
+.fm-config-preview-text{font-size:12px;font-weight:600;line-height:1.4}
+.fm-config-preview-keys{margin-top:3px;font-size:10.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary,#8b949e);overflow-wrap:anywhere}
+.fm-config-preview-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
+.fm-preset-group{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.fm-preset-group.is-custom{padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16))}
+.fm-preset-row{display:flex;align-items:center;gap:6px;min-height:40px;padding:4px 6px 4px 0;border:1px solid transparent;border-radius:10px;transition:background .15s,border-color .15s}
+.fm-preset-row:hover{background:var(--fm-accent-soft,rgba(128,128,128,.06))}
+.fm-preset-row.is-active{border-color:var(--fm-accent,#4f6bed);background:var(--fm-accent-soft,rgba(79,107,237,.08))}
+.fm-preset-apply{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:34px;padding:4px 8px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.fm-preset-apply:focus-visible,.fm-preset-tool:focus-visible,.fm-preset-input:focus-visible{outline:2px solid var(--fm-accent,#4f6bed);outline-offset:1px}
+.fm-preset-dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.fm-preset-copy{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.fm-preset-name{font-size:12.5px;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-preset-sub{font-size:10.5px;line-height:1.3;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-preset-contrast{flex:none;margin-left:auto;padding:1px 6px;border-radius:999px;font-size:10px;line-height:1.5;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,#8b949e);background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.08))}
+.fm-preset-contrast.is-warn{color:#8a5a00;background:rgba(245,180,40,.18)}
+@media (prefers-color-scheme:dark){.fm-preset-contrast.is-warn{color:#f5c451;background:rgba(245,180,40,.16)}}
+.fm-preset-check{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;flex:none;color:#fff;background:var(--fm-accent,#4f6bed)}
+.fm-preset-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;flex:none}
+.fm-preset-tool{min-height:28px;padding:0 6px;font-size:10.5px}
+.fm-preset-edit{display:flex;align-items:center;gap:6px;flex:1;padding-left:8px}
+.fm-preset-input{min-height:32px;font-size:12px}
+.fm-preset-save{display:flex;align-items:center;gap:6px;margin-top:9px}
+.fm-preset-save .fm-preset-input{flex:1;min-width:0}
+.fm-import-input-wrap{display:flex;flex-direction:column;gap:8px}
+.fm-import-text{width:100%;min-height:96px;resize:vertical;font-size:12px;line-height:1.5}
+.fm-import-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.fm-import-tools .fm-set-hint{flex:1;min-width:160px}
+.fm-import-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.fm-import-panel{margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16))}
+.fm-import-panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.fm-import-summary{font-size:12px;line-height:1.4}
+.fm-import-bulk{display:flex;gap:4px}
+.fm-import-list{display:flex;flex-direction:column;gap:5px;max-height:300px;overflow:auto}
+.fm-import-item{display:flex;align-items:flex-start;gap:8px;padding:7px 8px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16));border-radius:9px;cursor:pointer;transition:border-color .15s,background .15s}
+.fm-import-item:hover{border-color:var(--dsw-alias-border-l2,rgba(128,128,128,.3))}
+.fm-import-item.is-picked{border-color:var(--fm-accent,#4f6bed);background:var(--fm-accent-soft,rgba(79,107,237,.06))}
+.fm-import-item input{margin-top:2px;flex:none;accent-color:var(--fm-accent,#4f6bed)}
+.fm-import-item-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.fm-import-item-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px}
+.fm-import-item-title{font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
+.fm-import-meta{font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
+.fm-import-exists{color:#b26a00}
+.fm-import-excerpt{font-size:11px;line-height:1.45;color:var(--dsw-alias-label-secondary,#57606a);overflow-wrap:anywhere}
+.fm-import-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}
+.fm-import-actions .fm-set-hint{flex:1;min-width:150px}
+.fm-hist-view-row{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.fm-hist-group{display:flex;align-items:center;gap:8px;margin:10px 0 5px;font-size:10.5px;font-weight:600;letter-spacing:.03em;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-hist-group::after{content:'';flex:1;height:1px;background:var(--dsw-alias-border-l1,rgba(128,128,128,.16))}
+.fm-root input:focus-visible,.fm-root textarea:focus-visible,.fm-root select:focus-visible,.fm-root .fm-graph-toggle:focus-visible,.fm-root .fm-graph-reset:focus-visible,.fm-root .fm-preset-apply:focus-visible,.fm-root .fm-recycle-toggle:focus-visible{outline:2px solid var(--fm-accent,#4f6bed);outline-offset:2px}
+.fm-root .fm-btn:disabled,.fm-root .fm-preset-apply:disabled,.fm-root .fm-toggle:disabled{opacity:.5;cursor:not-allowed}
+@media (pointer:coarse){.fm-root .fm-btn,.fm-root .fm-preset-apply,.fm-root .fm-tab,.fm-root .fm-chip{min-height:40px}}
+/* 参考 tercet-dsh：界面只留一种蓝色强调色，状态色只用于健康/失败提示，其余保持中性灰。 */
+.fm-root{--fm-tone-info:#3b82f6;--fm-tone-ok:#10b981;--fm-tone-warn:#d97706;--fm-tone-danger:#ef4444;--fm-tone-ok-ink:#0b7a5c;--fm-tone-warn-ink:#a35a08;--fm-tone-danger-ink:#c42d3d}
+.fm-root[data-theme="dark"]{--fm-tone-info:#60a5fa;--fm-tone-ok:#34d399;--fm-tone-warn:#fbbf24;--fm-tone-danger:#fb7185;--fm-tone-ok-ink:#74d6b2;--fm-tone-warn-ink:#f0c77a;--fm-tone-danger-ink:#ff9aa4}
+.fm-root[data-theme] .fm-stat:nth-child(n){--fm-stat-c:var(--fm-accent,#4f6bed)}
+.fm-root[data-accent="mist"]{--fm-accent:#3b82f6;--fm-accent-soft:rgba(59,130,246,.09);--fm-accent-line:rgba(59,130,246,.34)}
+.fm-root[data-theme="dark"][data-accent="mist"]{--fm-accent:#7fb3ff;--fm-accent-soft:rgba(127,179,255,.14);--fm-accent-line:rgba(127,179,255,.40)}
+.fm-swatch[data-swatch="mist"] .fm-swatch-dot{--sw:#3b82f6}
+.fm-stat[data-tone="ready"] .fm-stat-icon{background:color-mix(in srgb,var(--fm-tone-ok) 12%,transparent);color:var(--fm-tone-ok);border-color:color-mix(in srgb,var(--fm-tone-ok) 22%,transparent)}
+.fm-stat[data-tone="attention"] .fm-stat-icon{background:color-mix(in srgb,var(--fm-tone-warn) 13%,transparent);color:var(--fm-tone-warn);border-color:color-mix(in srgb,var(--fm-tone-warn) 24%,transparent)}
+.fm-hf-badge.is-good{background:var(--fm-fresh-soft);color:var(--fm-tone-ok-ink);border-color:color-mix(in srgb,var(--fm-tone-ok) 30%,transparent)}
+.fm-hf-badge.is-warn{background:var(--fm-fresh-warn-soft);color:var(--fm-tone-warn-ink);border-color:color-mix(in srgb,var(--fm-tone-warn) 32%,transparent)}
+.fm-hf-badge.is-bad{background:color-mix(in srgb,var(--fm-tone-danger) 10%,transparent);color:var(--fm-tone-danger-ink);border-color:color-mix(in srgb,var(--fm-tone-danger) 30%,transparent)}
+.fm-root[data-theme="dark"] .fm-hf-badge.is-good{color:var(--fm-tone-ok-ink);border-color:color-mix(in srgb,var(--fm-tone-ok) 36%,transparent)}
+.fm-root[data-theme="dark"] .fm-hf-badge.is-warn{color:var(--fm-tone-warn-ink);border-color:color-mix(in srgb,var(--fm-tone-warn) 38%,transparent)}
+.fm-root[data-theme="dark"] .fm-hf-badge.is-bad{color:var(--fm-tone-danger-ink);border-color:color-mix(in srgb,var(--fm-tone-danger) 38%,transparent)}
+.fm-hmenu-status-dot[data-state="writing"]{background:var(--fm-tone-warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--fm-tone-warn) 16%,transparent)}
+.fm-hmenu-status-dot[data-state="success"]{background:var(--fm-tone-info);box-shadow:0 0 0 3px color-mix(in srgb,var(--fm-tone-info) 16%,transparent)}
+.fm-graph-toggle-icon{transition:transform .22s var(--fm-ease-out),background-color .18s ease,color .18s ease}
+.fm-graph-toggle:hover .fm-graph-toggle-icon{transform:translateY(-1px) scale(1.04)}
+.fm-root[data-motion-buttons="off"] .fm-graph-toggle-icon{transition:none!important;transform:none!important}
+@media (prefers-reduced-motion:reduce){.fm-graph-toggle-icon{transition:none!important;transform:none!important}}
+.fm-graph-svg.is-reduced *{transition:none!important;animation:none!important}
+@media (max-width:640px){.fm-graph-toggle{padding:11px 12px}.fm-graph-body{padding:9px 10px 10px}.fm-graph-foot{flex-direction:column}.fm-graph-reset{margin-left:auto}}
+@media (prefers-reduced-motion:reduce){.fm-graph-spinner{animation:none}.fm-graph-chevron,.fm-graph-node,.fm-graph-edge path,.fm-graph-node circle{transition:none}}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -9078,7 +9548,400 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       if (Number.isNaN(date.getTime())) return ''
       const pad = (value) => String(value).padStart(2, '0')
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-    }    function SettingSegmented(props) {
+    }// 外观方案：内置三档 + 本地命名方案（保存当前、改名、复制、删除，最多 8 套）。
+// 只保存全局外观偏好（主题/光晕/音效/状态按钮/神经流/小脸），不涉及项目记忆。
+
+/** 相对亮度与对比度估算：色板小圆点对深/浅两种卡片背景里较差的那个读数。 */
+function swatchContrast(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? ''))
+  if (!m) return 4.5
+  const rgb = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255)
+  const lin = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  const lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+  const dark = 0.017, light = 0.92
+  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  return Math.min(ratio(lum, dark), ratio(lum, light))
+}
+
+const APPEARANCE_SCHEMES_KEY = 'dsh-meta-memory:appearance-schemes'
+const APPEARANCE_SCHEME_LIMIT = 8
+const APPEARANCE_BUILTINS = Object.freeze([
+  { id: 'calm', color: '#4f83f1', nameKey: 'preset.builtin.calm', subKey: 'preset.builtin.calmSub', patch: { theme: 'auto', glow: false, sound: false, statusDisplay: 'text', neuralFlow: false } },
+  { id: 'standard', color: '#2f9e78', nameKey: 'preset.builtin.standard', subKey: 'preset.builtin.standardSub', patch: { theme: 'auto', glow: true, sound: false, statusDisplay: 'text', neuralFlow: true } },
+  { id: 'vivid', color: '#c8587a', nameKey: 'preset.builtin.vivid', subKey: 'preset.builtin.vividSub', patch: { theme: 'auto', glow: true, sound: true, statusDisplay: 'status', neuralFlow: true } },
+])
+
+function appearanceSchemeSnapshot() {
+  const prefs = readGlobalUiPrefs()
+  return {
+    theme: prefs.theme,
+    glow: prefs.glow,
+    sound: prefs.sound,
+    statusDisplay: prefs.statusDisplay,
+    neuralFlow: prefs.neuralFlow,
+    bot: prefs.bot && typeof prefs.bot === 'object' ? prefs.bot : botFaceDefaultPrefs(),
+  }
+}
+
+function readAppearanceSchemes() {
+  try {
+    const storage = globalUiStorage()
+    const raw = storage ? storage.getItem(APPEARANCE_SCHEMES_KEY) : null
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item) => item && typeof item === 'object' && typeof item.id === 'string' && typeof item.name === 'string' && item.name.trim() !== '' && item.settings && typeof item.settings === 'object')
+      .slice(0, APPEARANCE_SCHEME_LIMIT)
+      .map((item) => ({ id: item.id, name: item.name.trim().slice(0, 32), settings: item.settings, updatedAt: Number(item.updatedAt) || 0 }))
+  } catch {
+    return []
+  }
+}
+
+function writeAppearanceSchemes(list) {
+  try {
+    const storage = globalUiStorage()
+    if (storage) storage.setItem(APPEARANCE_SCHEMES_KEY, JSON.stringify(list.slice(0, APPEARANCE_SCHEME_LIMIT)))
+  } catch { /* 本地存储不可用时只在当前会话生效 */ }
+  return list.slice(0, APPEARANCE_SCHEME_LIMIT)
+}
+
+function AppearancePresetsCard(props) {
+  const t = props.t
+  const [prefs, updateGlobalUi] = useGlobalUiPrefs()
+  const [schemes, setSchemes] = useState(() => readAppearanceSchemes())
+  const [draftName, setDraftName] = useState('')
+  const [editingId, setEditingId] = useState('')
+  const [editName, setEditName] = useState('')
+  const [confirmId, setConfirmId] = useState('')
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  const flash = (nextMessage, nextError = '') => {
+    setMessage(nextMessage)
+    setError(nextError)
+  }
+
+  const applyBuiltin = (item) => {
+    updateGlobalUi(item.patch)
+    flash(t('preset.applied', { name: t(item.nameKey) }))
+  }
+
+  const applyCustom = (item) => {
+    updateGlobalUi(item.settings)
+    flash(t('preset.applied', { name: item.name }))
+  }
+
+  const isBuiltinActive = (item) => Object.entries(item.patch).every(([key, value]) => prefs[key] === value)
+  const isCustomActive = (item) => {
+    const s = item.settings || {}
+    return prefs.theme === (s.theme ?? prefs.theme) && prefs.glow === (s.glow ?? prefs.glow)
+      && prefs.sound === (s.sound ?? prefs.sound) && prefs.statusDisplay === (s.statusDisplay ?? prefs.statusDisplay)
+      && prefs.neuralFlow === (s.neuralFlow ?? prefs.neuralFlow)
+      && JSON.stringify(prefs.bot ?? {}) === JSON.stringify(s.bot ?? {})
+  }
+
+  const saveCurrent = () => {
+    const name = draftName.trim()
+    if (name === '') { flash('', t('preset.needName')); return }
+    if (schemes.length >= APPEARANCE_SCHEME_LIMIT) { flash('', t('preset.full', { limit: APPEARANCE_SCHEME_LIMIT })); return }
+    if (schemes.some((item) => item.name === name)) { flash('', t('preset.duplicate')); return }
+    const next = [{
+      id: `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      name: name.slice(0, 32),
+      settings: appearanceSchemeSnapshot(),
+      updatedAt: Date.now(),
+    }, ...schemes]
+    setSchemes(writeAppearanceSchemes(next))
+    setDraftName('')
+    flash(t('preset.saved', { name: name.slice(0, 32) }))
+  }
+
+  const beginRename = (item) => {
+    setEditingId(item.id)
+    setEditName(item.name)
+    setConfirmId('')
+    flash('')
+  }
+
+  const commitRename = (item) => {
+    const name = editName.trim().slice(0, 32)
+    if (name === '') { flash('', t('preset.needName')); return }
+    if (schemes.some((other) => other.id !== item.id && other.name === name)) { flash('', t('preset.duplicate')); return }
+    const next = schemes.map((other) => other.id === item.id ? { ...other, name, updatedAt: Date.now() } : other)
+    setSchemes(writeAppearanceSchemes(next))
+    setEditingId('')
+    setEditName('')
+    flash(t('preset.renamed', { name }))
+  }
+
+  const copyScheme = (item) => {
+    if (schemes.length >= APPEARANCE_SCHEME_LIMIT) { flash('', t('preset.full', { limit: APPEARANCE_SCHEME_LIMIT })); return }
+    let name = `${item.name} 副本`
+    let index = 2
+    while (schemes.some((other) => other.name === name)) name = `${item.name} 副本 ${index++}`
+    const next = [{
+      id: `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      name: name.slice(0, 32),
+      settings: item.settings,
+      updatedAt: Date.now(),
+    }, ...schemes]
+    setSchemes(writeAppearanceSchemes(next))
+    flash(t('preset.copied', { name: name.slice(0, 32) }))
+  }
+
+  const deleteScheme = (item) => {
+    if (confirmId !== item.id) { setConfirmId(item.id); flash(''); return }
+    setSchemes(writeAppearanceSchemes(schemes.filter((other) => other.id !== item.id)))
+    setConfirmId('')
+    if (editingId === item.id) { setEditingId(''); setEditName('') }
+    flash(t('preset.deleted', { name: item.name }))
+  }
+
+  const schemeRow = (item, builtin) => {
+    const active = builtin ? isBuiltinActive(item) : isCustomActive(item)
+    const name = builtin ? t(item.nameKey) : item.name
+    const sub = builtin ? t(item.subKey) : t('preset.customSub')
+    const color = builtin ? item.color : (item.settings?.bot?.color && /^#[0-9a-f]{6}$/i.test(item.settings.bot.color) ? item.settings.bot.color : '#8b6cf6')
+    const editing = !builtin && editingId === item.id
+    const contrast = swatchContrast(color)
+    return h('div', {
+      key: `${builtin ? 'b' : 'c'}:${item.id}`,
+      className: `fm-preset-row${active ? ' is-active' : ''}${builtin ? '' : ' is-custom'}`,
+    },
+    editing
+      ? h('div', { className: 'fm-preset-main fm-preset-edit' },
+        h('span', { className: 'fm-preset-dot', style: { background: color }, 'aria-hidden': 'true' }),
+        h('input', {
+          type: 'text',
+          className: 'fm-input fm-preset-input',
+          value: editName,
+          maxLength: 32,
+          'aria-label': t('preset.rename'),
+          onChange: (event) => setEditName(String(event?.target?.value ?? '')),
+          onKeyDown: (event) => {
+            if (event?.key === 'Enter') { event.preventDefault?.(); commitRename(item) }
+            if (event?.key === 'Escape') { setEditingId(''); setEditName('') }
+          },
+        }),
+        h('button', { type: 'button', className: 'fm-btn', onClick: () => commitRename(item) }, t('preset.saveRename')),
+        h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => { setEditingId(''); setEditName('') } }, t('action.cancel')),
+      )
+      : [
+        h('button', {
+          key: 'apply',
+          type: 'button',
+          className: 'fm-preset-apply',
+          'aria-pressed': active ? 'true' : 'false',
+          onClick: () => (builtin ? applyBuiltin(item) : applyCustom(item)),
+        },
+          h('span', { className: 'fm-preset-dot', style: { background: color }, 'aria-hidden': 'true' }),
+          h('span', { className: 'fm-preset-copy' },
+            h('span', { className: 'fm-preset-name' }, name),
+            h('span', { className: 'fm-preset-sub' }, sub),
+          ),
+          h('span', {
+            className: `fm-preset-contrast${contrast < 4.5 ? ' is-warn' : ''}`,
+            title: t('preset.contrastHint', { ratio: contrast.toFixed(1) }),
+          }, `${contrast.toFixed(1)}:1`),
+          active ? h('span', { className: 'fm-preset-check', 'aria-label': t('preset.current') }, h(Icon, { name: 'check', size: 12 })) : null,
+        ),
+        builtin ? null : h('div', { className: 'fm-preset-tools' },
+          confirmId === item.id
+            ? [
+              h('button', { key: 'confirm', type: 'button', className: 'fm-btn ghost danger fm-preset-tool', onClick: () => deleteScheme(item) }, t('preset.confirmDelete')),
+              h('button', { key: 'cancel', type: 'button', className: 'fm-btn ghost fm-preset-tool', onClick: () => setConfirmId('') }, t('action.cancel')),
+            ]
+            : [
+              h('button', { key: 'rename', type: 'button', className: 'fm-btn ghost fm-preset-tool', onClick: () => beginRename(item) }, t('preset.rename')),
+              h('button', { key: 'copy', type: 'button', className: 'fm-btn ghost fm-preset-tool', onClick: () => copyScheme(item) }, t('preset.copy')),
+              h('button', { key: 'delete', type: 'button', className: 'fm-btn ghost danger fm-preset-tool', onClick: () => deleteScheme(item) }, t('preset.delete')),
+            ],
+        ),
+      ],
+    )
+  }
+
+  return h('div', { className: 'fm-card fm-anim fm-preset-card', id: 'fm-set-presets', key: 'presets' },
+    h('div', { className: 'fm-card-head' },
+      h('div', null,
+        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('preset.title')),
+        h('p', { className: 'fm-card-sub' }, t('preset.subtitle')),
+      ),
+      h('span', { className: 'fm-badge' }, t('preset.count', { count: schemes.length, limit: APPEARANCE_SCHEME_LIMIT })),
+    ),
+    h('div', { className: 'fm-preset-group' },
+      ...APPEARANCE_BUILTINS.map((item) => schemeRow(item, true)),
+    ),
+    schemes.length > 0
+      ? h('div', { className: 'fm-preset-group is-custom' },
+        ...schemes.map((item) => schemeRow(item, false)),
+      )
+      : null,
+    h('div', { className: 'fm-preset-save' },
+      h('input', {
+        type: 'text',
+        className: 'fm-input fm-preset-input',
+        value: draftName,
+        maxLength: 32,
+        placeholder: t('preset.namePlaceholder'),
+        'aria-label': t('preset.namePlaceholder'),
+        onChange: (event) => setDraftName(String(event?.target?.value ?? '')),
+        onKeyDown: (event) => { if (event?.key === 'Enter') { event.preventDefault?.(); saveCurrent() } },
+      }),
+      h('button', { type: 'button', className: 'fm-btn', disabled: schemes.length >= APPEARANCE_SCHEME_LIMIT, onClick: saveCurrent },
+        h(Icon, { name: 'star', size: 12 }), t('preset.saveCurrent')),
+    ),
+    message !== '' ? h('div', { className: 'fm-note fm-hist-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), message) : null,
+    error !== '' ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, error)) : null,
+  )
+}// 配置备份：把可公开的全局设置导出为 JSON，或从 JSON 预览后导入。
+// 不包含 API Key、插件总开关和面板接口开关，避免把密钥带进备份文件。
+
+const CONFIG_BACKUP_KEYS = Object.freeze([
+  'inject', 'tools', 'maxInjectChars', 'autoHabits', 'autoEvolve', 'memoryLimitChars', 'subagentMode', 'ragEnabled',
+  'embeddingMode', 'ollamaUrl', 'embeddingBaseUrl', 'embeddingModel',
+  'rerankMode', 'rerankBaseUrl', 'rerankModel', 'rerankTopN',
+])
+
+function ConfigBackupCard(props) {
+  const t = props.t
+  const status = props.status && typeof props.status === 'object' ? props.status : {}
+  const saveSettings = typeof props.saveSettings === 'function' ? props.saveSettings : async () => false
+  const busy = props.busy === true
+  const fileRef = useRef(null)
+  const [preview, setPreview] = useState(null)
+  const [working, setWorking] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  const exportConfig = () => {
+    setMessage('')
+    setError('')
+    const settings = {}
+    for (const key of CONFIG_BACKUP_KEYS) {
+      if (status[key] !== undefined && !/ApiKey$/i.test(key)) settings[key] = status[key]
+    }
+    const payload = {
+      format: 'dsh-meta-memory-settings',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings,
+    }
+    try {
+      const text = JSON.stringify(payload, null, 2)
+      if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+        setError(t('config.downloadFailed'))
+        return
+      }
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+      const link = document.createElement('a')
+      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+      link.href = url
+      link.download = `dsh-meta-memory-settings-${stamp}.json`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => { try { URL.revokeObjectURL(url) } catch { /* 忽略 */ } }, 1000)
+      setMessage(t('config.exported', { count: Object.keys(settings).length }))
+    } catch {
+      setError(t('config.downloadFailed'))
+    }
+  }
+
+  const pickFile = async (event) => {
+    const file = event?.target?.files?.[0]
+    if (event?.target) event.target.value = ''
+    if (!file) return
+    setMessage('')
+    setError('')
+    setPreview(null)
+    try {
+      const text = typeof file.text === 'function' ? await file.text() : await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result ?? ''))
+        reader.onerror = () => reject(reader.error)
+        reader.readAsText(file)
+      })
+      const parsed = JSON.parse(text)
+      const source = parsed && typeof parsed === 'object' && parsed.settings && typeof parsed.settings === 'object'
+        ? parsed.settings
+        : parsed
+      if (source === null || typeof source !== 'object' || Array.isArray(source)) {
+        setError(t('config.invalid'))
+        return
+      }
+      const patch = {}
+      for (const key of CONFIG_BACKUP_KEYS) {
+        if (Object.hasOwn(source, key) && source[key] !== undefined && source[key] !== null) patch[key] = source[key]
+      }
+      if (Object.keys(patch).length === 0) {
+        setError(t('config.empty'))
+        return
+      }
+      setPreview({ fileName: file.name || 'settings.json', patch, count: Object.keys(patch).length })
+    } catch {
+      setError(t('config.invalid'))
+    }
+  }
+
+  const applyImport = async () => {
+    if (!preview || working) return
+    setWorking(true)
+    setError('')
+    setMessage('')
+    try {
+      const ok = await saveSettings(preview.patch)
+      if (ok === false) {
+        setError(t('config.failed'))
+        return
+      }
+      setMessage(t('config.done', { count: preview.count }))
+      setPreview(null)
+    } catch {
+      setError(t('config.failed'))
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return h('div', { className: 'fm-card fm-anim fm-config-card', id: 'fm-set-config', key: 'config' },
+    h('div', { className: 'fm-card-head' },
+      h('div', null,
+        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), t('config.title')),
+        h('p', { className: 'fm-card-sub' }, t('config.subtitle')),
+      ),
+    ),
+    h('div', { className: 'fm-config-actions' },
+      h('button', { type: 'button', className: 'fm-btn', disabled: busy || working, onClick: exportConfig },
+        h(Icon, { name: 'file', size: 12 }), t('config.export')),
+      h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy || working, onClick: () => fileRef.current?.click() },
+        h(Icon, { name: 'inbox', size: 12 }), t('config.import')),
+      h('input', {
+        ref: fileRef,
+        type: 'file',
+        accept: 'application/json,.json',
+        className: 'fm-visually-hidden',
+        'aria-hidden': 'true',
+        tabIndex: -1,
+        onChange: pickFile,
+      }),
+    ),
+    h('p', { className: 'fm-set-hint' }, t('config.scopeHint')),
+    preview
+      ? h('div', { className: 'fm-config-preview', role: 'status' },
+        h('div', { className: 'fm-config-preview-text' }, t('config.preview', { name: preview.fileName, count: preview.count })),
+        h('div', { className: 'fm-config-preview-keys' }, Object.keys(preview.patch).join(' · ')),
+        h('div', { className: 'fm-config-preview-actions' },
+          h('button', { type: 'button', className: 'fm-btn ghost', disabled: working, onClick: () => setPreview(null) }, t('action.cancel')),
+          h('button', { type: 'button', className: 'fm-btn', disabled: working || busy, onClick: applyImport }, working ? t('config.importing') : t('config.confirm')),
+        ),
+      )
+      : null,
+    message !== '' ? h('div', { className: 'fm-note fm-hist-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), message) : null,
+    error !== '' ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, error)) : null,
+  )
+}    function SettingSegmented(props) {
       const options = Array.isArray(props.options) ? props.options : []
       const activeIndex = Math.max(0, options.findIndex((option) => option.value === props.value))
       return h('div', {
@@ -10919,6 +11782,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       const currentBotTabIndex = Math.max(0, botTabs.findIndex(([id]) => id === currentBotTab))
       const accentOptions = [
         ['theme', 'settings.accentTheme'],
+        ['mist', 'settings.accentMist'],
         ['violet', 'settings.accentViolet'],
         ['amber', 'settings.accentAmber'],
         ['teal', 'settings.accentTeal'],
@@ -10941,6 +11805,8 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         ['dev', 'settings.sceneDev', 'settings.sceneDescDev'],
         ['chat', 'settings.sceneChat', 'settings.sceneDescChat'],
         ['design', 'settings.sceneDesign', 'settings.sceneDescDesign'],
+        ['study', 'settings.sceneStudy', 'settings.sceneDescStudy'],
+        ['daily', 'settings.sceneDaily', 'settings.sceneDescDaily'],
         ['custom', 'settings.sceneCustom', 'settings.sceneDescCustom'],
       ]
       const scene = scenePresets.some(([value]) => value === projectSettings.scene) ? projectSettings.scene : 'standard'
@@ -11098,6 +11964,16 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         : null
       const extraDraftClean = extraDraft.replace(/\s+/g, ' ').trim()
       const extraChanged = extraDraftClean !== savedExtra
+      const hasUnsavedDraft = customChanged || extraChanged
+      useEffect(() => {
+        if (!hasUnsavedDraft || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const warn = (event) => {
+          event.preventDefault()
+          event.returnValue = ''
+        }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+      }, [hasUnsavedDraft])
       const memoryLanguageRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'memoryLanguage' },
         h('div', { className: 'fm-set-info' },
           h('div', { className: 'fm-set-label' }, t('settings.memoryLanguage')),
@@ -12472,6 +13348,19 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         subagentModeRow,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
+      const configBackupCard = globalMode
+        ? h(ConfigBackupCard, { t, status, saveSettings, busy })
+        : null
+      const appearancePresetsCard = globalMode
+        ? h(AppearancePresetsCard, { t })
+        : null
+      const memoryImportCard = globalMode
+        ? null
+        : h(MemoryImportWizard, {
+          t,
+          buildParams: props.buildParams,
+          onImported: typeof props.onHabitsChanged === 'function' ? props.onHabitsChanged : undefined,
+        })
       const scrollToSettingsSection = (id, event) => {
         event?.preventDefault?.()
         setActiveSection(id)
@@ -12499,8 +13388,10 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
           ...([
             ['fm-set-bot', 'face', 'settings.botStudio'],
             ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
+            ['fm-set-presets', 'star', 'preset.nav'],
             ['fm-set-language', 'globe', 'settings.language'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
+            ['fm-set-config', 'file', 'config.nav'],
             ['fm-set-retrieval', 'flow', 'settings.retrieval'],
             ['fm-set-habits', 'flow', 'settings.habits'],
             ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
@@ -12561,8 +13452,8 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         globalMode
           ? [
             botStudioCard,
-            h('div', { className: 'fm-settings-stack', key: 'globalAppearanceStack' }, globalAppearanceCard, languageCard),
-            h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, retrievalCard, globalHabitsCard),
+            h('div', { className: 'fm-settings-stack', key: 'globalAppearanceStack' }, globalAppearanceCard, appearancePresetsCard, languageCard),
+            h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, configBackupCard, retrievalCard, globalHabitsCard),
             tidyCopyCard,
           ]
           : [
@@ -12571,7 +13462,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
               cards: projectSettingsCards,
               measureKey: `${props.workspace ?? ''}:${projectSettingsCards.length}`,
             }),
-            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, pluginCard, retrievalCard),
+            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, memoryImportCard, pluginCard, retrievalCard),
           ],
         settingsActions,
         starCard,
@@ -12647,7 +13538,206 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         ) : null,
       )
     }
-    const HISTORY_PAGE_SIZE = 6
+// 旧记忆导入向导：粘贴/选择旧文本 → 扫描候选 → 勾选预览 → 确认导入；写入保留历史可回滚。
+
+function MemoryImportWizard(props) {
+  const t = props.t
+  const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+  const fileRef = useRef(null)
+  const seqRef = useRef(0)
+  const [text, setText] = useState('')
+  const [candidates, setCandidates] = useState(null)
+  const [picked, setPicked] = useState({})
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+
+  useEffect(() => () => { seqRef.current += 1 }, [])
+
+  const reset = () => {
+    seqRef.current += 1
+    setText('')
+    setCandidates(null)
+    setPicked({})
+    setBusy('')
+    setError('')
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
+  const loadFile = async (event) => {
+    const file = event?.target?.files?.[0]
+    if (!file) return
+    setError('')
+    setNote('')
+    try {
+      const content = typeof file.text === 'function' ? await file.text() : await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result ?? ''))
+        reader.onerror = () => reject(reader.error)
+        reader.readAsText(file)
+      })
+      setText(content)
+      setCandidates(null)
+      setPicked({})
+      setNote(t('import.loaded', { name: file.name }))
+    } catch {
+      setError(t('import.readFailed'))
+    }
+  }
+
+  const scan = async () => {
+    if (busy !== '') return
+    setError('')
+    setNote('')
+    if (text.trim() === '') { setError(t('import.empty')); return }
+    const mine = ++seqRef.current
+    setBusy('scan')
+    try {
+      const data = await request(`${API}/memory-import${buildParams()}`, 20000, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'scan', text }),
+      })
+      if (mine !== seqRef.current) return
+      const list = Array.isArray(data?.candidates) ? data.candidates : []
+      setCandidates(list)
+      const nextPicked = {}
+      for (const item of list) nextPicked[item.index] = item.exists !== true
+      setPicked(nextPicked)
+      if (list.length === 0) setError(t('import.none'))
+    } catch (failure) {
+      if (mine === seqRef.current) setError(errorTextFor(t, failure))
+    } finally {
+      if (mine === seqRef.current) setBusy('')
+    }
+  }
+
+  const pickedList = candidates === null ? [] : candidates.filter((item) => picked[item.index] === true)
+  const allPicked = candidates !== null && candidates.length > 0 && pickedList.length === candidates.length
+  const setAll = (value) => {
+    if (candidates === null) return
+    const next = {}
+    for (const item of candidates) next[item.index] = value
+    setPicked(next)
+  }
+
+  const runImport = async () => {
+    if (busy !== '') return
+    if (pickedList.length === 0) { setError(t('import.needPick')); return }
+    setError('')
+    setNote('')
+    const mine = ++seqRef.current
+    setBusy('import')
+    try {
+      const data = await request(`${API}/memory-import${buildParams()}`, 30000, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'import',
+          sections: pickedList.map((item) => ({ title: item.title, body: item.body })),
+        }),
+      })
+      if (mine !== seqRef.current) return
+      const count = Number.isFinite(Number(data?.imported)) ? Number(data.imported) : pickedList.length
+      setText('')
+      setCandidates(null)
+      setPicked({})
+      setBusy('')
+      setNote(t('import.done', { count }))
+      if (typeof props.onImported === 'function') props.onImported()
+    } catch (failure) {
+      if (mine === seqRef.current) setError(errorTextFor(t, failure))
+    } finally {
+      if (mine === seqRef.current) setBusy((current) => (current === 'import' ? '' : current))
+    }
+  }
+
+  const renderCandidates = () => h('div', { className: 'fm-import-panel' },
+    h('div', { className: 'fm-import-panel-head' },
+      h('strong', { className: 'fm-import-summary' }, t('import.preview', { count: candidates.length, selected: pickedList.length })),
+      h('div', { className: 'fm-import-bulk' },
+        h('button', { type: 'button', className: 'fm-btn ghost fm-preset-tool', disabled: busy !== '' || allPicked, onClick: () => setAll(true) }, t('import.selectAll')),
+        h('button', { type: 'button', className: 'fm-btn ghost fm-preset-tool', disabled: busy !== '' || pickedList.length === 0, onClick: () => setAll(false) }, t('import.selectNone')),
+      ),
+    ),
+    h('div', { className: 'fm-import-list' },
+      ...candidates.map((item) => {
+        const checked = picked[item.index] === true
+        return h('label', { className: `fm-import-item${checked ? ' is-picked' : ''}`, key: item.index },
+          h('input', {
+            type: 'checkbox',
+            checked,
+            disabled: busy !== '',
+            onChange: (event) => {
+              const nextChecked = event?.target?.checked === true
+              setPicked((prev) => ({ ...(prev ?? {}), [item.index]: nextChecked }))
+              setError('')
+            },
+          }),
+          h('span', { className: 'fm-import-item-main' },
+            h('span', { className: 'fm-import-item-head' },
+              h('strong', { className: 'fm-import-item-title' }, item.title),
+              item.exists ? h('span', { className: 'fm-badge fm-import-exists' }, t('import.exists')) : null,
+              h('span', { className: 'fm-import-meta' }, t('import.charsLines', { lines: item.lines ?? 0, chars: item.chars ?? 0 })),
+            ),
+            item.excerpt ? h('span', { className: 'fm-import-excerpt' }, item.excerpt) : null,
+          ),
+        )
+      }),
+    ),
+    h('div', { className: 'fm-import-actions' },
+      h('span', { className: 'fm-set-hint' }, t('import.undoHint')),
+      h('div', { className: 'fm-import-buttons' },
+        h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', onClick: () => { setCandidates(null); setPicked({}) } }, t('action.cancel')),
+        h('button', { type: 'button', className: 'fm-btn', disabled: busy !== '' || pickedList.length === 0, onClick: runImport },
+          busy === 'import' ? t('import.importing') : t('import.confirm', { count: pickedList.length })),
+      ),
+    ),
+  )
+
+  return h('div', { className: 'fm-card fm-anim fm-import-card', id: 'fm-set-import', key: 'memoryImport' },
+    h('div', { className: 'fm-card-head' },
+      h('div', null,
+        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'inbox', size: 14 }), t('import.title')),
+        h('p', { className: 'fm-card-sub' }, t('import.subtitle')),
+      ),
+    ),
+    h('div', { className: 'fm-import-input-wrap' },
+      h('textarea', {
+        className: 'fm-input fm-textarea fm-import-text',
+        rows: 5,
+        value: text,
+        maxLength: 200000,
+        placeholder: t('import.textPlaceholder'),
+        'aria-label': t('import.textPlaceholder'),
+        disabled: busy !== '',
+        onChange: (event) => { setText(String(event?.target?.value ?? '')); setCandidates(null); setPicked({}); setError('') },
+      }),
+      h('div', { className: 'fm-import-tools' },
+        h('span', { className: 'fm-set-hint' }, t('import.scanHint')),
+        h('div', { className: 'fm-import-buttons' },
+          h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', onClick: () => fileRef.current?.click() },
+            h(Icon, { name: 'file', size: 12 }), t('import.pickFile')),
+          text !== '' ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', onClick: reset }, t('import.clear')) : null,
+          h('button', { type: 'button', className: 'fm-btn', disabled: busy !== '' || text.trim() === '', onClick: scan },
+            busy === 'scan' ? t('import.scanning') : t('import.scan')),
+        ),
+      ),
+      h('input', {
+        ref: fileRef,
+        type: 'file',
+        accept: 'text/markdown,text/plain,.md,.txt,.markdown',
+        className: 'fm-visually-hidden',
+        'aria-hidden': 'true',
+        tabIndex: -1,
+        onChange: loadFile,
+      }),
+    ),
+    candidates !== null ? renderCandidates() : null,
+    note !== '' ? h('div', { className: 'fm-note fm-hist-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), note) : null,
+    error !== '' ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, error)) : null,
+  )
+}    const HISTORY_PAGE_SIZE = 6
 
     function formatHistoryTime(time, uiLocale) {
       const value = Number(time)
@@ -12658,6 +13748,46 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         })
       } catch {
         return ''
+      }
+    }
+
+    function historyDate(time) {
+      const date = new Date(Number(time))
+      return Number.isFinite(date.getTime()) ? date : null
+    }
+
+    function historyGroupKey(time, mode) {
+      const date = historyDate(time)
+      if (!date) return ''
+      const y = date.getFullYear()
+      const m = String(date.getMonth() + 1).padStart(2, '0')
+      const d = String(date.getDate()).padStart(2, '0')
+      if (mode === 'day') return `${y}-${m}-${d}`
+      if (mode === 'month') return `${y}-${m}`
+      const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+      const weekday = (monday.getDay() + 6) % 7
+      monday.setDate(monday.getDate() - weekday)
+      return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`
+    }
+
+    function historyGroupLabel(time, mode, locale) {
+      const date = historyDate(time)
+      if (!date) return ''
+      const lang = locale === 'en' ? 'en-US' : 'zh-CN'
+      try {
+        if (mode === 'month') return date.toLocaleDateString(lang, { year: 'numeric', month: 'long' })
+        if (mode === 'week') {
+          const start = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+          start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+          const end = new Date(start)
+          end.setDate(start.getDate() + 6)
+          return locale === 'en'
+            ? `${start.toLocaleDateString(lang, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(lang, { month: 'short', day: 'numeric' })}`
+            : `${start.getMonth() + 1}月${start.getDate()}日 – ${end.getMonth() + 1}月${end.getDate()}日`
+        }
+        return date.toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
+      } catch {
+        return historyGroupKey(time, mode)
       }
     }
 
@@ -12687,6 +13817,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       const [query, setQuery] = useState('')
       const [onlyChanges, setOnlyChanges] = useState(true)
       const [visibleCount, setVisibleCount] = useState(HISTORY_PAGE_SIZE)
+      const [timeline, setTimeline] = useState('flat')
       const list = Array.isArray(entries) ? entries : null
       const selectedRef = useRef('')
       selectedRef.current = selectedId
@@ -12920,19 +14051,28 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         }
         const visibleList = filteredList.slice(0, pageLimit)
         const remainingCount = Math.max(0, filteredList.length - visibleList.length)
+        let lastGroup = ''
         return [
           h('div', { className: 'fm-hist-list', key: 'hist-list' },
-            ...visibleList.map((entry, index) => {
-              const entryId = typeof entry.id === 'string' ? entry.id : String(entry.id ?? '')
-              const isOpen = entryId !== '' && selected === entryId
-              const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
-                ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
-                : []
-              return h('div', {
-                key: entryId || `hist-${index}`,
-                className: `fm-hist-entry${isOpen ? ' on' : ''}`,
-              },
-              h('div', { className: `fm-hist-row${isOpen ? ' on' : ''}` },
+            ...(timeline === 'flat'
+              ? visibleList.map((entry, index) => ({ entry, index, head: null }))
+              : visibleList.reduce((rows, entry, index) => {
+                const key = historyGroupKey(entry.time, timeline)
+                const head = key !== '' && key !== lastGroup ? historyGroupLabel(entry.time, timeline, props.uiLocale) : null
+                if (head !== null) lastGroup = key
+                rows.push({ entry, index, head })
+                return rows
+              }, [])).flatMap(({ entry, index, head }) => {
+                const entryId = typeof entry.id === 'string' ? entry.id : String(entry.id ?? '')
+                const isOpen = entryId !== '' && selected === entryId
+                const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
+                  ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
+                  : []
+                const row = h('div', {
+                  key: entryId || `hist-${index}`,
+                  className: `fm-hist-entry${isOpen ? ' on' : ''}`,
+                },
+                h('div', { className: `fm-hist-row${isOpen ? ' on' : ''}` },
                 h('div', { className: 'fm-hist-row-main' },
                   h('span', { className: 'fm-hist-reason' }, t(reasonKeyOf(entry.reason))),
                   h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
@@ -12956,7 +14096,11 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
                 }, h('div', { className: 'fm-hist-detail-inner' }, renderDetail()))
                 : null,
               )
-            }),
+                return [
+                  head !== null ? h('div', { className: 'fm-hist-group', key: `hist-group-${index}` }, head) : null,
+                  row,
+                ]
+              }),
           ),
           filteredList.length > HISTORY_PAGE_SIZE
             ? h('div', { className: 'fm-hist-pager', key: 'hist-pager' },
@@ -13107,6 +14251,41 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
             : null,
         )
         : null
+      const densityBar = hasEntries
+        ? (() => {
+          const now = new Date()
+          const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+          const source = Array.isArray(list) ? list : []
+          const days = []
+          for (let i = 34; i >= 0; i -= 1) {
+            const from = start - i * 86400000
+            const to = from + 86400000
+            const date = new Date(from)
+            const count = source.filter((entry) => Number(entry?.time) >= from && Number(entry?.time) < to).length
+            days.push({ key: `${date.getMonth() + 1}/${date.getDate()}`, count })
+          }
+          const max = Math.max(1, ...days.map((day) => day.count))
+          return h('div', { className: 'fm-hist-density is-heatmap', role: 'group', 'aria-label': t('history.densityLabel') },
+            ...days.map((day) => h('span', {
+              key: day.key,
+              className: `fm-hist-density-cell${day.count > 0 ? ' has-data' : ''}`,
+              title: `${day.key} · ${day.count}`,
+              style: { '--fm-heat': day.count > 0 ? String(0.25 + 0.75 * day.count / max) : '0' },
+            })),
+          )
+        })()
+        : null
+      const viewBar = hasEntries
+        ? h('div', { className: 'fm-hist-view-row', role: 'group', 'aria-label': t('history.viewLabel') },
+          ...['flat', 'day', 'week', 'month'].map((mode) => h('button', {
+            key: mode,
+            type: 'button',
+            className: `fm-chip${timeline === mode ? ' on' : ''}`,
+            'aria-pressed': timeline === mode ? 'true' : 'false',
+            onClick: () => { setTimeline(mode); setVisibleCount(HISTORY_PAGE_SIZE) },
+          }, t(`history.view.${mode}`))),
+        )
+        : null
 
       return h('div', {
         className: 'fm-main fm-anim',
@@ -13176,8 +14355,11 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
             ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, detailErrorText))
             : null,
           searchBar,
+          densityBar,
+          viewBar,
           ...renderList(),
         ),
+        h(MemoryRecyclePanel, { t, buildParams, revision, onRestored, uiLocale: props.uiLocale }),
       )
     }
 
@@ -13931,7 +15113,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
                   onClick: () => onOpenItem(item.title),
                 },
                 h('span', null, item.title),
-                h('span', { className: 'fm-decay-item-age' }, item.age === 0 ? t('overview.itemToday') : t('overview.itemAge', { days: item.age })),
+                h('span', { className: 'fm-decay-item-age' }, `${item.age === 0 ? t('overview.itemToday') : t('overview.itemAge', { days: item.age })}${Number.isFinite(item.retention) ? ` · ${t('overview.retentionLeft', { percent: item.retention })}` : ''}`),
                 )),
               )
               : h('div', { className: 'fm-decay-detail-empty' }, t('overview.decayNone')),
@@ -14599,6 +15781,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         reviewDue: source.reviewDue === true,
         supersededBy: typeof source.supersededBy === 'string' ? source.supersededBy : '',
         superseded: source.superseded === true,
+        status: typeof source.status === 'string' && source.status !== '' ? source.status : (source.superseded === true ? 'superseded' : 'active'),
         related: Array.isArray(source.related) ? source.related : [],
       }
     }
@@ -15507,6 +16690,21 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
       if (overview === null) return null
       const conflicts = Array.isArray(overview.review?.conflicts) ? overview.review.conflicts : []
+      const quarantineBad = Array.isArray(overview.quarantine?.items) ? overview.quarantine.items : []
+      const quarantineStored = Array.isArray(overview.quarantine?.stored) ? overview.quarantine.stored : []
+      const ledger = overview.recallLedger !== null && typeof overview.recallLedger === 'object' ? overview.recallLedger : null
+      const ledgerTotal = Number(ledger?.total) || 0
+      const ledgerTop = Array.isArray(ledger?.topTitles) ? ledger.topTitles : []
+      const quarantineAction = async (payload) => {
+        try {
+          await request(`${API}/memory-quarantine${typeof withParams === 'function' ? withParams({}) : ''}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(payload),
+          })
+          if (typeof load === 'function') load(true, false)
+        } catch { /* 失败时保留当前界面，等待用户重试 */ }
+      }
       const status = overview.status !== null && typeof overview.status === 'object' ? overview.status : {}
       const risks = []
       if (status.enabled === false || status.inject === false) risks.push(t('health.risk.injectOff'))
@@ -15533,6 +16731,11 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       }
       const summaryTitle = issueTotal > 0 ? t('health.attention', { count: issueTotal }) : t('overview.healthGood')
       const summarySub = issueTotal > 0 ? t('overview.healthSummarySub') : t('overview.healthHealthyHint')
+      const actionItems = [
+        ...labels.map((label) => t('health.actionItem', { label })),
+        ...(conflicts.length > 0 ? [t('health.actionConflict', { count: conflicts.length })] : []),
+        ...risks,
+      ].slice(0, 3)
       return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
         h('div', { className: 'fm-card-head fm-hf-head' },
           h('div', null,
@@ -15578,6 +16781,31 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
                 h('ul', { className: 'fm-health-list fm-risk-list' }, ...risks.map((risk, index) => h('li', { key: `${risk}-${index}` }, risk))),
               )
               : null,
+            quarantineBad.length > 0 || quarantineStored.length > 0
+              ? h('div', { className: 'fm-health-risks fm-quarantine' },
+                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'shield', size: 12 }), t('quarantine.title')),
+                h('div', { className: 'fm-health-hint' }, t('quarantine.hint')),
+                ...quarantineBad.slice(0, 6).map((item, index) => h('div', { key: `q-${item.title}-${index}`, className: 'fm-quarantine-row' },
+                  h('span', { className: 'fm-quarantine-name' }, item.title),
+                  h('span', { className: 'fm-badge' }, item.label ?? item.reason ?? ''),
+                  h('button', { type: 'button', className: 'fm-btn ghost fm-preset-tool', onClick: () => quarantineAction({ action: 'quarantine', title: item.title }) }, t('quarantine.quarantine')),
+                )),
+                ...quarantineStored.slice(0, 6).map((item) => h('div', { key: `qs-${item.id}`, className: 'fm-quarantine-row' },
+                  h('span', { className: 'fm-quarantine-name' }, item.title),
+                  h('span', { className: 'fm-badge' }, item.label ?? item.reason ?? ''),
+                  h('button', { type: 'button', className: 'fm-btn ghost fm-preset-tool', onClick: () => quarantineAction({ action: 'restore', id: item.id }) }, t('quarantine.restore')),
+                )),
+              )
+              : null,
+            ledgerTotal > 0
+              ? h('div', { className: 'fm-health-risks fm-recall-ledger' },
+                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('ledger.title')),
+                h('div', { className: 'fm-health-hint' }, t('ledger.summary', { total: ledgerTotal, hit: Number(ledger.hit) || 0, avg: Number(ledger.usedAvg) || 0 })),
+                ledgerTop.length > 0 ? h('div', { className: 'fm-quarantine-row' },
+                  ...ledgerTop.map((item, index) => h('span', { key: `ledger-${item.title}-${index}`, className: 'fm-badge' }, `${item.title} ×${item.count}`)),
+                ) : null,
+              )
+              : null,
             conflicts.length > 0
               ? h(ConflictPanel, {
                 key: 'conflicts',
@@ -15587,6 +16815,14 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
                 buildParams: typeof withParams === 'function' ? withParams : () => '',
                 onResolved: () => { if (typeof load === 'function') load(true, false) },
               })
+              : null,
+            actionItems.length > 0
+              ? h('div', { className: 'fm-health-next' },
+                h('div', { className: 'fm-health-subtitle' }, t('health.actionTitle', { count: actionItems.length })),
+                h('ol', { className: 'fm-health-next-list' },
+                  ...actionItems.map((item, index) => h('li', { key: `next-${index}` }, item)),
+                ),
+              )
               : null,
             h('div', { className: 'fm-health-actions' },
               copyButton('healthPrompt', t('health.copyPrompt'), '', () => handleCopy(
@@ -15653,7 +16889,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       const decayItems = sections.map((section) => {
         const base = Number(section?.updatedAt) > 0 ? Number(section.updatedAt) : fallbackUpdated
         const age = base > 0 ? Math.max(0, Math.floor((now - base) / 86400000)) : 0
-        return { title: String(section?.title ?? '').trim() || '—', age }
+        return { title: String(section?.title ?? '').trim() || '—', age, kind: section?.kind ?? '', retention: Number.isFinite(section?.retention) ? section.retention : null }
       })
       const ages = decayItems.map((item) => item.age)
       const freshItems = decayItems.filter((item) => item.age < 14)
@@ -15895,9 +17131,17 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
             : null,
         ),
         searching ? h('div', { className: 'fm-search-note', role: 'status' },
-          !page ? t('dir.wait') : (page.failed ? t('dir.failed') : t('dir.stats', {
-            count: page.result?.explanation?.matched ?? 0, excluded: page.result?.explanation?.excluded ?? 0,
-          }))) : h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
+          !page ? t('dir.wait') : (page.failed ? t('dir.failed') : [
+            t('dir.stats', {
+              count: page.result?.explanation?.matched ?? 0, excluded: page.result?.explanation?.excluded ?? 0,
+            }),
+            Number(page.result?.explanation?.matched ?? 0) > Number(page.result?.explanation?.returned ?? 0)
+              ? ` · ${t('dir.statsMore', { count: Number(page.result.explanation.matched) - Number(page.result.explanation.returned ?? 0) })}`
+              : '',
+            ['fallback', 'error', 'failed'].includes(page.result?.explanation?.retrieval?.semantic?.status)
+              ? ` · ${t('dir.degraded')}`
+              : '',
+          ])) : h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
           ...chips.map((chip) => h('button', {
             key: chip.id,
             type: 'button',
@@ -15957,10 +17201,12 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
                     const hitKey = titleHit && previewHit ? 'overview.hitBoth' : (titleHit ? 'overview.hitTitle' : (previewHit ? 'overview.hitPreview' : ''))
                     const ageBase = Number(section.updatedAt) > 0 ? Number(section.updatedAt) : fallbackUpdated
                     const ageDays = decayOn && ageBase > 0 ? Math.max(0, Math.floor((Date.now() - ageBase) / 86400000)) : 0
+                    const status = section.status || (section.superseded ? 'superseded' : 'active')
+                    const inactive = status !== 'active'
                     return h('button', {
                       key: `${section.title}-${index}`,
                       type: 'button',
-                      className: `fm-item${detail?.title === section.title ? ' on' : ''}${section.superseded ? ' is-superseded' : (section.reviewDue ? ' is-review-due' : '')}`,
+                      className: `fm-item${detail?.title === section.title ? ' on' : ''}${status === 'superseded' ? ' is-superseded' : (status === 'resolved' ? ' is-resolved' : (section.reviewDue ? ' is-review-due' : ''))}`,
                       style: { '--fm-i': Math.min(index, 12) },
                       tabIndex: isCollapsed ? -1 : 0,
                       onClick: () => openSection(section.title),
@@ -15971,14 +17217,16 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
                       ),
                       h('span', { className: 'fm-item-side' },
                         hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
-                        section.superseded
+                        status === 'superseded'
                           ? h('span', { className: 'fm-item-chip is-superseded', title: section.supersededBy ? `${t('detail.supersededBy')}: ${section.supersededBy}` : t('detail.supersededHint') }, t('detail.superseded'))
-                          : (section.reviewDue
-                            ? h('span', { className: 'fm-item-chip is-review', title: t('detail.reviewAtHint') }, t('detail.reviewDue'))
-                            : (section.autoRecallMuted
-                              ? h('span', { className: 'fm-item-chip is-muted', title: t('detail.autoRecallHint') }, t('detail.autoRecall'))
-                              : null)),
-                        ageDays >= 14 && !section.superseded && !section.reviewDue ? h('span', { className: 'fm-item-age' }, t('overview.itemAge', { days: ageDays })) : null,
+                          : (status === 'resolved'
+                            ? h('span', { className: 'fm-item-chip is-resolved', title: t('detail.statusHint') }, t('detail.resolved'))
+                            : (section.reviewDue
+                              ? h('span', { className: 'fm-item-chip is-review', title: t('detail.reviewAtHint') }, t('detail.reviewDue'))
+                              : (section.autoRecallMuted
+                                ? h('span', { className: 'fm-item-chip is-muted', title: t('detail.autoRecallHint') }, t('detail.autoRecall'))
+                                : null))),
+                        ageDays >= 14 && !inactive && !section.reviewDue ? h('span', { className: 'fm-item-age' }, t('overview.itemAge', { days: ageDays })) : null,
                         h('span', { className: 'fm-badge' }, t('detail.lines', { count: section.lines })),
                         h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
                       ),
@@ -16002,7 +17250,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         return next
       })
       const treeEmpty = filteredGroups.length === 0 && hasDirFilter
-      return h('div', { className: 'fm-card fm-anim fm-tree-card' },
+      const listCard = h('div', { className: 'fm-card fm-anim fm-tree-card' },
         treeEmpty
           ? null
           : h('div', { className: 'fm-tree-watermark', 'aria-hidden': 'true' },
@@ -16034,28 +17282,62 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         filterBar,
         body,
       )
+      return h('div', { className: 'fm-outline-stack' },
+        listCard,
+        sections.length > 0 ? h(MemoryGraphPanel, { c }) : null,
+      )
     }
 
     function DetailMetaEditor(c) {
-      const { detail, overview, sections, t, metaBusy, projectSettingsBusy, saveDetailMeta, setDetailAutoRecall, openSection } = c
+      const { detail, overview, sections, t, metaBusy, projectSettingsBusy, saveDetailMeta, setDetailAutoRecall, openSection, withParams, load, closeDetail } = c
+      const [forgetConfirm, setForgetConfirm] = useState(false)
+      const [forgetBusy, setForgetBusy] = useState(false)
+      const [forgetError, setForgetError] = useState('')
+      const forgetEntry = async () => {
+        if (forgetBusy) return
+        setForgetBusy(true)
+        setForgetError('')
+        try {
+          const data = await request(`${API}/memory-forget${typeof withParams === 'function' ? withParams({}) : ''}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ title: detail.title, expectedRevision: detail.revision }),
+          })
+          if (!data?.ok) throw new Error(data?.message || t('detail.forgetError'))
+          setForgetConfirm(false)
+          if (typeof closeDetail === 'function') closeDetail()
+          if (typeof load === 'function') load(true, false)
+        } catch (error) {
+          setForgetError(error?.message || t('detail.forgetError'))
+        } finally {
+          setForgetBusy(false)
+        }
+      }
       const savedReviewAt = typeof detail.reviewAt === 'string' ? detail.reviewAt : ''
       const savedSupersededBy = typeof detail.supersededBy === 'string' ? detail.supersededBy : ''
+      const savedStatus = detail.status === 'resolved' || detail.status === 'superseded'
+        ? detail.status
+        : (savedSupersededBy !== '' ? 'superseded' : 'active')
       const [reviewAt, setReviewAt] = useState(savedReviewAt)
       const [supersededBy, setSupersededBy] = useState(savedSupersededBy)
+      const [status, setStatus] = useState(savedStatus)
       useEffect(() => {
         setReviewAt(savedReviewAt)
         setSupersededBy(savedSupersededBy)
-      }, [detail.title, detail.revision, savedReviewAt, savedSupersededBy])
+        setStatus(savedStatus)
+      }, [detail.title, detail.revision, savedReviewAt, savedSupersededBy, savedStatus])
       const mutedTitles = Array.isArray(overview?.projectSettings?.autoRecallMutedTitles) ? overview.projectSettings.autoRecallMutedTitles : []
       const muted = mutedTitles.includes(detail.title)
-      const dirty = reviewAt !== savedReviewAt || supersededBy !== savedSupersededBy
+      const dirty = reviewAt !== savedReviewAt || supersededBy !== savedSupersededBy || status !== savedStatus
       const choices = (Array.isArray(sections) ? sections : [])
         .filter((item) => item && item.title !== detail.title && !/^(接手|handoff)$/i.test(item.title))
       const related = Array.isArray(detail.related) ? detail.related : []
       const tags = []
       if (detail.appliesTo) tags.push(h('span', { key: 'tag-applies', className: 'fm-badge' }, detail.appliesTo))
       if (detail.reviewAt) tags.push(h('span', { key: 'tag-review', className: `fm-badge${detail.reviewDue ? ' is-warn' : ''}` }, `${t('detail.reviewAt')} ${detail.reviewAt}`))
-      if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')}：${detail.supersededBy}`))
+      if (savedStatus === 'resolved') tags.push(h('span', { key: 'tag-resolved', className: 'fm-badge' }, t('detail.resolved')))
+      if (savedStatus === 'superseded') tags.push(h('span', { key: 'tag-superseded', className: 'fm-badge is-warn', title: detail.supersededBy || '' }, t('detail.superseded')))
+      if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded-by', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')}：${detail.supersededBy}`))
       return h('div', { className: 'fm-detail-meta' },
         h('div', { className: 'fm-detail-meta-head' },
           h(Icon, { name: 'settings', size: 13 }),
@@ -16063,6 +17345,25 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         ),
         tags.length > 0 ? h('div', { className: 'fm-meta fm-detail-tags' }, ...tags) : null,
         h('div', { className: 'fm-detail-meta-grid' },
+          h('label', { className: 'fm-detail-field' },
+            h('span', { className: 'fm-set-label' }, t('detail.status')),
+            h('select', {
+              className: 'fm-select',
+              value: status,
+              disabled: metaBusy,
+              'aria-label': t('detail.status'),
+              onChange: (event) => {
+                const next = event.target.value
+                setStatus(next)
+                if (next !== 'superseded') setSupersededBy('')
+              },
+            },
+              h('option', { value: 'active' }, t('detail.statusActive')),
+              h('option', { value: 'resolved' }, t('detail.statusResolved')),
+              h('option', { value: 'superseded' }, t('detail.statusSuperseded')),
+            ),
+            h('span', { className: 'fm-set-hint' }, t('detail.statusHint')),
+          ),
           h('label', { className: 'fm-detail-field' },
             h('span', { className: 'fm-set-label' }, t('detail.reviewAt')),
             h('div', { className: 'fm-detail-date-row' },
@@ -16111,9 +17412,17 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
             type: 'button',
             className: 'fm-btn',
             disabled: metaBusy || !dirty,
-            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, supersededBy }) },
+            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, supersededBy, status }) },
           }, metaBusy ? t('detail.saving') : t('detail.saveMeta')),
+          forgetConfirm
+            ? h('button', { type: 'button', className: 'fm-btn danger', disabled: forgetBusy, onClick: forgetEntry }, forgetBusy ? t('detail.forgetting') : t('detail.forgetConfirm'))
+            : h('button', { type: 'button', className: 'fm-btn ghost danger', disabled: forgetBusy, onClick: () => { setForgetError(''); setForgetConfirm(true) } }, t('detail.forget')),
+          h('span', { className: 'fm-set-hint' }, t('detail.forgetHint')),
+          forgetConfirm
+            ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: forgetBusy, onClick: () => setForgetConfirm(false) }, t('action.cancel'))
+            : null,
         ),
+        forgetError !== '' ? h('div', { className: 'fm-error', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), h('span', { className: 'fm-error-text' }, forgetError)) : null,
         h('div', { className: 'fm-set-row fm-detail-auto-recall' },
           h('div', { className: 'fm-set-info' },
             h('div', { className: 'fm-set-label' }, t('detail.autoRecall')),
@@ -16190,8 +17499,10 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
           h('span', null, t('detail.file') + ' ' + (detail.file || overview?.file || 'PROJECT_MEMORY.md')),
           h('span', null, t('detail.lines', { count: detail.lines })),
           h('span', null, t('detail.chars', { count: detail.chars })),
+          detail.updatedAt > 0 ? h('span', null, t('detail.updated', { time: new Date(detail.updatedAt).toLocaleDateString() })) : null,
           detail.superseded ? h('span', { className: 'fm-badge is-warn' }, t('detail.superseded')) : null,
-          !detail.superseded && detail.reviewDue ? h('span', { className: 'fm-badge is-warn' }, t('detail.reviewDue')) : null,
+          detail.status === 'resolved' ? h('span', { className: 'fm-badge' }, t('detail.resolved')) : null,
+          !detail.superseded && detail.status !== 'resolved' && detail.reviewDue ? h('span', { className: 'fm-badge is-warn' }, t('detail.reviewDue')) : null,
           muted ? h('span', { className: 'fm-badge' }, t('detail.autoRecallOff')) : null,
         ),
         h('pre', { className: 'fm-pre' }, detail.content),
@@ -16208,7 +17519,595 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
           })) : null,
       )
     }
-    /** 左侧栏主面板：项目级总控台 + 设置。 */
+// 记忆关系图：按目录页的可选视图展示，默认折叠，不占主界面。
+    // 边只来自服务端算好的显式替代与词面相关；前端不自行猜测关系。
+
+    const GRAPH_W = 820
+    const GRAPH_H = 480
+    // 单色克制：所有节点统一用雾蓝，不再按分类堆多种颜色；已替代节点在样式里转灰。
+    const GRAPH_NODE_COLOR = 'var(--fm-g-node, #4f6df5)'
+    const GRAPH_KIND_KEYS = Object.freeze({
+      fact: 'graph.kind.fact',
+      decision: 'graph.kind.decision',
+      preference: 'graph.kind.preference',
+      constraint: 'graph.kind.constraint',
+      task: 'graph.kind.task',
+    })
+
+    function graphTruncate(text, max = 10) {
+      const chars = Array.from(String(text ?? ''))
+      return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : chars.join('')
+    }
+
+    
+    /** 确定性力导向布局：只算一次，不起动画循环；节点多时也能稳定落位。 */
+    function graphLayout(graph) {
+      const nodes = Array.isArray(graph?.nodes) ? graph.nodes : []
+      const edges = Array.isArray(graph?.edges) ? graph.edges : []
+      const pos = new Map()
+      nodes.forEach((node, index) => {
+        const angle = index * 2.399963229728653
+        const radius = nodes.length === 1 ? 0 : 56 + 24 * Math.sqrt(index)
+        pos.set(node.id, {
+          x: GRAPH_W / 2 + Math.cos(angle) * radius,
+          y: GRAPH_H / 2 + Math.sin(angle) * radius,
+          vx: 0,
+          vy: 0,
+        })
+      })
+      const ideal = nodes.length > 14 ? 96 : 146
+      const iterations = nodes.length > 40 ? 140 : 200
+      for (let step = 0; step < iterations; step += 1) {
+        for (let i = 0; i < nodes.length; i += 1) {
+          const a = pos.get(nodes[i].id)
+          for (let j = i + 1; j < nodes.length; j += 1) {
+            const b = pos.get(nodes[j].id)
+            let dx = b.x - a.x
+            let dy = b.y - a.y
+            let dist = Math.hypot(dx, dy)
+            if (dist < 0.01) { dx = 0.7; dy = 0.7; dist = 1 }
+            const force = Math.min(18, 4800 / (dist * dist))
+            const fx = (dx / dist) * force
+            const fy = (dy / dist) * force
+            a.vx -= fx; a.vy -= fy
+            b.vx += fx; b.vy += fy
+          }
+        }
+        for (const edge of edges) {
+          const a = pos.get(edge.source)
+          const b = pos.get(edge.target)
+          if (!a || !b) continue
+          const dx = b.x - a.x
+          const dy = b.y - a.y
+          const dist = Math.max(1, Math.hypot(dx, dy))
+          const pull = (dist - ideal) * (edge.type === 'superseded' ? 0.02 : 0.012)
+          const fx = (dx / dist) * pull
+          const fy = (dy / dist) * pull
+          a.vx += fx; a.vy += fy
+          b.vx -= fx; b.vy -= fy
+        }
+        for (const node of nodes) {
+          const p = pos.get(node.id)
+          p.vx += (GRAPH_W / 2 - p.x) * 0.004
+          p.vy += (GRAPH_H / 2 - p.y) * 0.005
+          p.vx *= 0.6; p.vy *= 0.6
+          p.x = Math.max(54, Math.min(GRAPH_W - 54, p.x + p.vx))
+          p.y = Math.max(46, Math.min(GRAPH_H - 46, p.y + p.vy))
+        }
+      }
+      return pos
+    }
+
+    function graphEdgePath(a, b) {
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      const dist = Math.max(1, Math.hypot(dx, dy))
+      const bend = Math.min(30, dist * 0.12)
+      const mx = (a.x + b.x) / 2 - (dy / dist) * bend
+      const my = (a.y + b.y) / 2 + (dx / dist) * bend
+      return {
+        d: `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
+        lx: (a.x + 2 * mx + b.x) / 4,
+        ly: (a.y + 2 * my + b.y) / 4,
+      }
+    }
+
+    function MemoryGraphPanel({ c }) {
+      const { t, withParams, openSection, prefs } = c
+      const workspaceKey = c.workspace || c.overview?.workspace || ''
+      const revision = c.overview?.revision ?? ''
+      const [open, setOpen] = useState(false)
+      const [loading, setLoading] = useState(false)
+      const [error, setError] = useState('')
+      const [graph, setGraph] = useState(null)
+      const [positions, setPositions] = useState(null)
+      const [query, setQuery] = useState('')
+      const [selected, setSelected] = useState('')
+      const [hovered, setHovered] = useState('')
+      const [view, setView] = useState({ x: 0, y: 0, k: 1 })
+      const svgRef = useRef(null)
+      const dragRef = useRef(null)
+      const movedRef = useRef(false)
+      const seqRef = useRef(0)
+      const reduced = prefs?.motion === 'reduced'
+
+      const loadGraph = useCallback(async () => {
+        const id = ++seqRef.current
+        setLoading(true)
+        setError('')
+        try {
+          const data = await request(`${API}/graph${withParams()}`, 10000)
+          if (id !== seqRef.current) return
+          const next = data && Array.isArray(data.nodes) ? data : { nodes: [], edges: [], stats: {} }
+          setGraph(next)
+          setPositions(graphLayout(next))
+          setQuery('')
+          setSelected('')
+          setHovered('')
+          setView({ x: 0, y: 0, k: 1 })
+        } catch (err) {
+          if (id !== seqRef.current) return
+          setError(errorTextFor(t, err))
+        } finally {
+          if (id === seqRef.current) setLoading(false)
+        }
+      }, [t, withParams])
+
+      useEffect(() => {
+        if (!open) return
+        if (graph !== null && graph.revision === revision) return
+        loadGraph()
+      }, [open, revision, workspaceKey, graph, loadGraph])
+
+      useEffect(() => () => { seqRef.current += 1 }, [])
+
+      const toggleOpen = () => {
+        setOpen((value) => !value)
+      }
+
+      const resetView = () => {
+        if (graph) setPositions(graphLayout(graph))
+        setView({ x: 0, y: 0, k: 1 })
+        setSelected('')
+        setHovered('')
+      }
+
+      const nodes = Array.isArray(graph?.nodes) ? graph.nodes : []
+      const edges = Array.isArray(graph?.edges) ? graph.edges : []
+      const stats = graph?.stats && typeof graph.stats === 'object' ? graph.stats : {}
+      const normalizedQuery = query.trim().toLowerCase()
+      const matched = new Set(
+        normalizedQuery === ''
+          ? nodes.map((node) => node.id)
+          : nodes.filter((node) => `${node.title} ${node.kind} ${node.status}`.toLowerCase().includes(normalizedQuery)).map((node) => node.id),
+      )
+      const focusId = hovered || selected
+      const neighbors = new Set()
+      if (focusId !== '') {
+        neighbors.add(focusId)
+        for (const edge of edges) {
+          if (edge.source === focusId) neighbors.add(edge.target)
+          if (edge.target === focusId) neighbors.add(edge.source)
+        }
+      }
+
+      const beginNodeDrag = (event, node) => {
+        if (event.button !== undefined && event.button !== 0) return
+        event.stopPropagation()
+        const pos = positions?.get(node.id)
+        if (!pos) return
+        movedRef.current = false
+        dragRef.current = {
+          type: 'node', id: node.id, startX: event.clientX, startY: event.clientY, origX: pos.x, origY: pos.y,
+        }
+        if (event.currentTarget.setPointerCapture) {
+          try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* ignore */ }
+        }
+      }
+
+      const beginPan = (event) => {
+        if (event.button !== undefined && event.button !== 0) return
+        dragRef.current = { type: 'pan', startX: event.clientX, startY: event.clientY, origX: view.x, origY: view.y }
+        if (event.currentTarget.setPointerCapture) {
+          try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* ignore */ }
+        }
+      }
+
+      const onPointerMove = (event) => {
+        const drag = dragRef.current
+        if (!drag || !svgRef.current) return
+        const rect = svgRef.current.getBoundingClientRect()
+        const scaleX = rect.width > 0 ? GRAPH_W / rect.width : 1
+        const scaleY = rect.height > 0 ? GRAPH_H / rect.height : 1
+        if (drag.type === 'pan') {
+          setView((prev) => ({
+            ...prev,
+            x: drag.origX + (event.clientX - drag.startX) * scaleX,
+            y: drag.origY + (event.clientY - drag.startY) * scaleY,
+          }))
+          return
+        }
+        if (drag.type === 'node' && positions) {
+          if (Math.abs(event.clientX - drag.startX) > 3 || Math.abs(event.clientY - drag.startY) > 3) movedRef.current = true
+          const k = Math.max(0.55, Math.min(2.2, view.k))
+          const nx = drag.origX + (event.clientX - drag.startX) * scaleX / k
+          const ny = drag.origY + (event.clientY - drag.startY) * scaleY / k
+          setPositions((prev) => {
+            if (!prev) return prev
+            const next = new Map(prev)
+            const current = next.get(drag.id)
+            if (!current) return prev
+            next.set(drag.id, { ...current, x: Math.max(54, Math.min(GRAPH_W - 54, nx)), y: Math.max(46, Math.min(GRAPH_H - 46, ny)), vx: 0, vy: 0 })
+            return next
+          })
+        }
+      }
+
+      const endDrag = () => {
+        dragRef.current = null
+        if (movedRef.current) window.setTimeout(() => { movedRef.current = false }, 0)
+      }
+
+      const onWheel = (event) => {
+        event.preventDefault?.()
+        const delta = Number(event.deltaY) || 0
+        if (delta === 0) return
+        const factor = delta < 0 ? 1.08 : 0.92
+        setView((prev) => ({ ...prev, k: Math.max(0.55, Math.min(2.2, prev.k * factor)) }))
+      }
+
+      const renderGraph = () => {
+        if (loading && graph === null) {
+          return h('div', { className: 'fm-graph-state' }, h('span', { className: 'fm-graph-spinner', 'aria-hidden': 'true' }), t('graph.loading'))
+        }
+        if (error !== '') {
+          return h('div', { className: 'fm-graph-state fm-graph-error' },
+            h('span', null, error),
+            h('button', { type: 'button', className: 'fm-btn ghost', onClick: loadGraph }, h(Icon, { name: 'refresh', size: 12 }), t('action.retry')),
+          )
+        }
+        if (!graph) return h('div', { className: 'fm-graph-state' }, t('graph.loading'))
+        if (nodes.length === 0) return h('div', { className: 'fm-graph-state' }, t('graph.empty'))
+
+                const edgeElements = []
+        const nodeElements = []
+        if (positions) {
+          for (const edge of edges) {
+            const a = positions.get(edge.source)
+            const b = positions.get(edge.target)
+            if (!a || !b) continue
+            const path = graphEdgePath(a, b)
+            const dimBySearch = normalizedQuery !== '' && !(matched.has(edge.source) && matched.has(edge.target))
+            const dimByFocus = focusId !== '' && edge.source !== focusId && edge.target !== focusId
+            const focused = focusId !== '' && (edge.source === focusId || edge.target === focusId)
+            edgeElements.push(h('g', {
+              key: edge.id,
+              className: `fm-graph-edge${edge.type === 'superseded' ? ' is-superseded' : (edge.type === 'reference' ? ' is-reference' : ' is-related')}${focused ? ' is-focused' : ''}${dimBySearch || dimByFocus ? ' is-dim' : ''}`,
+            },
+            h('path', { d: path.d, 'marker-end': edge.type === 'superseded' || edge.type === 'reference' ? 'url(#fm-graph-arrow)' : undefined }),
+            h('text', { x: path.lx, y: path.ly, className: 'fm-graph-edge-label', textAnchor: 'middle' },
+              edge.type === 'superseded' ? t('graph.edge.superseded') : (edge.type === 'reference' ? t('graph.edge.reference') : t('graph.edge.related'))),
+            ))
+          }
+          for (const node of nodes) {
+            const pos = positions.get(node.id)
+            if (!pos) continue
+            const radius = 12 + Math.min(8, node.degree * 2)
+            const dimBySearch = normalizedQuery !== '' && !matched.has(node.id)
+            const dimByFocus = focusId !== '' && !neighbors.has(node.id)
+            const isFocus = focusId === node.id
+            const kindLabel = node.kind && GRAPH_KIND_KEYS[node.kind] ? t(GRAPH_KIND_KEYS[node.kind]) : t('graph.kind.none')
+            nodeElements.push(h('g', {
+              key: node.id,
+              style: { '--fm-graph-i': Math.min(14, nodeElements.length) },
+              className: `fm-graph-node${isFocus ? ' is-focused' : ''}${dimBySearch || dimByFocus ? ' is-dim' : ''}${node.status === 'superseded' ? ' is-superseded' : ''}${node.reviewDue ? ' is-review-due' : ''}`,
+              transform: `translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`,
+              tabIndex: 0,
+              role: 'button',
+              'aria-label': `${node.title} · ${kindLabel}`,
+              onMouseEnter: () => setHovered(node.id),
+              onMouseLeave: () => setHovered((current) => current === node.id ? '' : current),
+              onFocus: () => setHovered(node.id),
+              onBlur: () => setHovered((current) => current === node.id ? '' : current),
+              onPointerDown: (event) => beginNodeDrag(event, node),
+              onClick: (event) => {
+                event.stopPropagation()
+                if (movedRef.current) { movedRef.current = false; return }
+                setSelected(node.id)
+                if (typeof openSection === 'function') openSection(node.title)
+              },
+              onKeyDown: (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  setSelected(node.id)
+                  if (typeof openSection === 'function') openSection(node.title)
+                }
+              },
+            },
+            h('circle', {
+              r: radius,
+              fill: GRAPH_NODE_COLOR,
+              stroke: node.status === 'superseded' ? 'var(--dsw-alias-border-l2, rgba(128,128,128,.5))' : 'var(--dsw-alias-bg-base, #fff)',
+              strokeDasharray: node.status === 'superseded' ? '3 3' : undefined,
+            }),
+            h('text', { className: 'fm-graph-node-label', y: radius + 15, textAnchor: 'middle' }, graphTruncate(node.title)),
+            h('title', null, `${node.title} · ${kindLabel}${node.status === 'resolved' ? ' · 已解决' : (node.status === 'superseded' ? ' · 已替代' : '')}`),
+            ))
+          }
+        }
+
+        return h('div', { className: 'fm-graph-body' },
+          h('div', { className: 'fm-graph-toolbar' },
+            h('div', { className: 'fm-graph-search' },
+              h(Icon, { name: 'search', size: 13 }),
+              h('input', {
+                type: 'search',
+                className: 'fm-input fm-graph-search-input',
+                value: query,
+                placeholder: t('graph.search'),
+                'aria-label': t('graph.search'),
+                onChange: (event) => setQuery(String(event?.target?.value ?? '')),
+              }),
+            ),
+                        h('button', { type: 'button', className: 'fm-btn ghost fm-graph-reset', onClick: resetView },
+              h(Icon, { name: 'refresh', size: 12 }), t('graph.reset')),
+          ),
+          h('div', { className: 'fm-graph-canvas-wrap' },
+            h('svg', {
+              ref: svgRef,
+              className: `fm-graph-svg${reduced ? ' is-reduced' : ''}`,
+              viewBox: `0 0 ${GRAPH_W} ${GRAPH_H}`,
+              role: 'group',
+              'aria-label': t('graph.title'),
+              onPointerDown: beginPan,
+              onPointerMove,
+              onPointerUp: endDrag,
+              onPointerCancel: endDrag,
+              onPointerLeave: endDrag,
+              onWheel,
+              onDoubleClick: (event) => { if (event.target === svgRef.current) resetView() },
+            },
+            h('defs', null,
+              h('pattern', { id: 'fm-graph-dots', width: 22, height: 22, patternUnits: 'userSpaceOnUse' },
+                h('circle', { cx: 1.5, cy: 1.5, r: 1, fill: 'var(--fm-graph-grid, rgba(100,116,139,.16))' }),
+              ),
+              h('marker', { id: 'fm-graph-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse' },
+                h('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: 'var(--fm-graph-arrow, #8a8f98)' }),
+              ),
+            ),
+            h('rect', { x: 0, y: 0, width: GRAPH_W, height: GRAPH_H, fill: 'url(#fm-graph-dots)', className: 'fm-graph-backdrop' }),
+            h('g', { transform: `translate(${view.x.toFixed(1)} ${view.y.toFixed(1)}) scale(${view.k.toFixed(3)})` },
+              ...edgeElements,
+              ...nodeElements,
+            ),
+            ),
+          ),
+          h('div', { className: 'fm-graph-foot' },
+            h('span', null, t('graph.hint')),
+            h('span', { className: 'fm-graph-stats' },
+              [
+                stats.superseded ? t('graph.statSuperseded', { count: stats.superseded }) : '',
+                stats.related ? t('graph.statRelated', { count: stats.related }) : '',
+                stats.truncated ? t('graph.truncated', { count: stats.total }) : '',
+              ].filter(Boolean).join(' · ')),
+          ),
+        )
+      }
+
+      return h('div', { className: 'fm-card fm-anim fm-graph-card', id: 'fm-graph' },
+        h('button', {
+          type: 'button',
+          className: 'fm-graph-toggle',
+          'aria-expanded': open ? 'true' : 'false',
+          onClick: toggleOpen,
+        },
+        h('span', { className: 'fm-graph-toggle-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'flow', size: 14 })),
+        h('span', { className: 'fm-graph-toggle-copy' },
+          h('span', { className: 'fm-graph-toggle-title' }, t('graph.title')),
+          h('span', { className: 'fm-graph-toggle-sub' }, t('graph.subtitle')),
+        ),
+        graph ? h('span', { className: 'fm-badge' }, t('graph.summary', { nodes: nodes.length, edges: edges.length })) : null,
+        h('span', { className: `fm-graph-chevron${open ? ' is-open' : ''}`, 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 13 })),
+        ),
+        open ? renderGraph() : null,
+      )
+    }// 回收站：历史页底部默认折叠，列出最近删除的记忆条目，可恢复或彻底删除。
+// 恢复走服务端重新写入并校验 revision；彻底删除需在行内二次确认。
+
+function MemoryRecyclePanel(props) {
+  const t = props.t
+  const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+  const revisionProp = typeof props.revision === 'string' ? props.revision : ''
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [items, setItems] = useState(null)
+  const [revision, setRevision] = useState('')
+  const [serverWarning, setServerWarning] = useState('')
+  const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+  const [busyId, setBusyId] = useState('')
+  const [confirmId, setConfirmId] = useState('')
+  const seqRef = useRef(0)
+  const itemsRef = useRef(null)
+  itemsRef.current = items
+
+  const load = useCallback(async () => {
+    const mine = ++seqRef.current
+    setLoading(true)
+    setError('')
+    try {
+      const data = await request(`${API}/memory-recycle${buildParams()}`, 12000)
+      if (mine !== seqRef.current) return
+      const next = Array.isArray(data?.items) ? data.items : []
+      setItems(next)
+      setRevision(typeof data?.revision === 'string' ? data.revision : '')
+      setServerWarning(data?.warning === true || typeof data?.warning === 'string' ? t('recycle.warning') : '')
+    } catch (failure) {
+      if (mine === seqRef.current) setError(errorTextFor(t, failure))
+    } finally {
+      if (mine === seqRef.current) setLoading(false)
+    }
+  }, [buildParams, t])
+
+  useEffect(() => {
+    if (!open) return
+    load()
+  }, [open, load, revisionProp])
+
+  useEffect(() => () => { seqRef.current += 1 }, [])
+
+  const toggleOpen = () => {
+    if (!open) {
+      setNote('')
+      setError('')
+      setConfirmId('')
+    }
+    setOpen((value) => !value)
+  }
+
+  const act = async (action, item) => {
+    if (busyId !== '') return
+    setBusyId(item.id)
+    setError('')
+    setNote('')
+    try {
+      const data = await request(`${API}/memory-recycle${buildParams()}`, 15000, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action, id: item.id, expectedRevision: revision }),
+      })
+      setConfirmId('')
+      setNote(action === 'restore'
+        ? t('recycle.restored', { title: item.title })
+        : t('recycle.purged', { title: item.title }))
+      if (action === 'restore' && typeof props.onRestored === 'function') props.onRestored()
+      await load()
+      if (typeof data?.revision === 'string') setRevision(data.revision)
+    } catch (failure) {
+      setConfirmId('')
+      const code = failure?.code === 'TITLE_EXISTS' || failure?.code === 'REVISION_CONFLICT'
+        ? t('recycle.conflict')
+        : errorTextFor(t, failure)
+      setError(code)
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  const list = Array.isArray(items) ? items : null
+  const count = list?.length ?? 0
+  const renderBody = () => {
+    if (loading && list === null) {
+      return h('div', { className: 'fm-graph-state' }, h('span', { className: 'fm-graph-spinner', 'aria-hidden': 'true' }), t('recycle.loading'))
+    }
+    if (error !== '' && list === null) {
+      return h('div', { className: 'fm-graph-state fm-graph-error' },
+        h('span', null, error),
+        h('button', { type: 'button', className: 'fm-btn ghost', onClick: load }, h(Icon, { name: 'refresh', size: 12 }), t('action.retry')),
+      )
+    }
+    if (list === null || list.length === 0) {
+      return [
+        serverWarning !== '' ? h('div', { className: 'fm-note fm-hist-warning', role: 'alert', key: 'recycle-warning' }, h(Icon, { name: 'alert', size: 13 }), serverWarning) : null,
+        h('div', { className: 'fm-graph-state fm-recycle-empty', key: 'recycle-empty' },
+          h(Icon, { name: 'trash', size: 18 }),
+          h('div', null,
+            h('div', { className: 'fm-recycle-empty-title' }, t('recycle.empty')),
+            h('div', { className: 'fm-set-hint' }, t('recycle.emptyHint')),
+          ),
+        ),
+      ]
+    }
+    return [
+      serverWarning !== '' ? h('div', { className: 'fm-note fm-hist-warning', role: 'alert', key: 'recycle-warning' }, h(Icon, { name: 'alert', size: 13 }), serverWarning) : null,
+      note !== ''
+        ? h('div', { className: 'fm-note fm-hist-note', role: 'status', key: 'recycle-note' }, h(Icon, { name: 'check', size: 13 }), note)
+        : null,
+      error !== ''
+        ? h('div', { className: 'fm-error fm-hist-note', role: 'alert', key: 'recycle-error' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, error))
+        : null,
+      ...list.map((item) => {
+        const busy = busyId === item.id
+        const confirming = confirmId === item.id
+        return h('div', { className: 'fm-recycle-item', key: item.id },
+          h('div', { className: 'fm-recycle-main' },
+            h('div', { className: 'fm-recycle-title-row' },
+              h('strong', { className: 'fm-recycle-title' }, item.title),
+              h('span', { className: 'fm-badge' }, t('recycle.chars', { count: item.chars ?? 0 })),
+              item.deletedAt > 0 ? h('span', { className: 'fm-recycle-time' }, formatHistoryTime(item.deletedAt, props.uiLocale)) : null,
+            ),
+            item.excerpt ? h('div', { className: 'fm-recycle-excerpt' }, item.excerpt) : null,
+          ),
+          h('div', { className: 'fm-recycle-actions' },
+            confirming
+              ? [
+                h('button', {
+                  key: 'cancel',
+                  type: 'button',
+                  className: 'fm-btn ghost',
+                  disabled: busy,
+                  onClick: () => setConfirmId(''),
+                }, t('action.cancel')),
+                h('button', {
+                  key: 'confirm',
+                  type: 'button',
+                  className: 'fm-btn danger',
+                  disabled: busy,
+                  onClick: () => act('purge', item),
+                }, busy ? t('recycle.purging') : t('recycle.purgeConfirm')),
+              ]
+              : [
+                h('button', {
+                  key: 'restore',
+                  type: 'button',
+                  className: 'fm-btn',
+                  disabled: busyId !== '',
+                  onClick: () => act('restore', item),
+                }, busy && confirmId !== item.id ? t('recycle.restoring') : t('recycle.restore')),
+                h('button', {
+                  key: 'purge',
+                  type: 'button',
+                  className: 'fm-btn ghost danger',
+                  disabled: busyId !== '',
+                  onClick: () => { setConfirmId(item.id); setNote(''); setError('') },
+                }, t('recycle.purge')),
+              ],
+          ),
+        )
+      }),
+    ]
+  }
+
+  return h('div', { className: 'fm-card fm-anim fm-recycle-card' },
+    h('button', {
+      type: 'button',
+      className: 'fm-graph-toggle fm-recycle-toggle',
+      'aria-expanded': open ? 'true' : 'false',
+      onClick: toggleOpen,
+    },
+      h('span', { className: 'fm-graph-toggle-icon' }, h(Icon, { name: 'trash', size: 14 })),
+      h('span', { className: 'fm-graph-toggle-copy' },
+        h('span', { className: 'fm-graph-toggle-title' }, t('recycle.title')),
+        h('span', { className: 'fm-graph-toggle-sub' }, count > 0 ? t('recycle.summary', { count, limit: 50 }) : t('recycle.subtitle')),
+      ),
+      h('span', { className: 'fm-graph-chevron' + (open ? ' is-open' : '') }, h(Icon, { name: 'down', size: 12 })),
+    ),
+    open
+      ? h('div', { className: 'fm-recycle-body' },
+        h('div', { className: 'fm-recycle-toolbar' },
+          h('span', { className: 'fm-set-hint' }, t('recycle.restoreHint')),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost fm-graph-reset',
+            disabled: loading,
+            onClick: load,
+          }, h(Icon, { name: 'refresh', size: 12 }), t('action.refresh')),
+        ),
+        ...renderBody(),
+      )
+      : null,
+  )
+}    /** 左侧栏主面板：项目级总控台 + 设置。 */
     function HubPanel(props) {
       const [t, uiLocale] = usePluginT(props?.t)
 
@@ -17167,6 +19066,8 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       mutedTitlesRef.current = mutedTitles
       const [mutingTitle, setMutingTitle] = useState('')
       const [recallNote, setRecallNote] = useState('')
+      const [sessionRecallPaused, setSessionRecallPaused] = useState(false)
+      const [sessionRecallBusy, setSessionRecallBusy] = useState(false)
       const recallSeq = useRef(0)
       const [rememberOpen, setRememberOpen] = useState(false)
       const [rememberText, setRememberText] = useState('')
@@ -17732,7 +19633,31 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         }
       }
 
+      const toggleSessionRecall = async () => {
+        if (sessionRecallBusy || sessionId === '') return
+        setSessionRecallBusy(true)
+        try {
+          const params = new URLSearchParams({ session: sessionId })
+          if (activeWorkspace !== '') params.set('workspace', activeWorkspace)
+          const next = !sessionRecallPaused
+          await request(`${API}/session-override?${params.toString()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ autoRecall: !next }),
+          })
+          setSessionRecallPaused(next)
+          setRecallNote(tr(next ? 'menu.sessionRecallPaused' : 'menu.sessionRecallResumed'))
+        } catch {
+          setRecallNote(tr('menu.sessionRecallFailed'))
+        } finally {
+          setSessionRecallBusy(false)
+        }
+      }
+
       const recallItems = Array.isArray(recallTrace?.items) ? recallTrace.items : []
+      const recallSkips = recallTrace?.skips && typeof recallTrace.skips === 'object' ? recallTrace.skips : {}
+      const recallSkipEntries = Object.entries(recallSkips).filter(([, count]) => Number(count) > 0)
+      const recallSkipDetail = recallSkipEntries.map(([key, count]) => tr(`menu.recallSkip.${key}`, { count: Number(count) })).join(' · ')
       const menuNode = menuPhase === 'closed'
         ? null
         : h('div', {
@@ -17788,6 +19713,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
                     h('span', { className: 'fm-hmenu-recall-title' }, title),
                     excerpt !== '' ? h('span', { className: 'fm-hmenu-recall-excerpt' }, excerpt) : null,
                     matched.length > 0 ? h('span', { className: 'fm-hmenu-recall-why' }, tr('menu.recallWhy', { terms: matched.join(' · ') })) : null,
+                    typeof item.reason === 'string' && item.reason !== '' ? h('span', { className: 'fm-hmenu-recall-reason' }, item.reason) : null,
                   ),
                   mutedNow
                     ? h('span', { className: 'fm-hmenu-recall-muted' }, tr('menu.recallMuted'))
@@ -17801,9 +19727,18 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
                 )
               }),
             ),
+            recallSkipDetail !== '' ? h('div', { className: 'fm-hmenu-recall-skipped' }, tr('menu.recallSkipped', { detail: recallSkipDetail })) : null,
             recallNote !== '' ? h('div', { className: 'fm-hmenu-recall-note', role: 'status', 'aria-live': 'polite' }, recallNote) : null,
           )
           : null,
+        h('button', {
+          type: 'button', role: 'menuitem', className: 'fm-hmenu-item',
+          disabled: sessionRecallBusy || sessionId === '',
+          onClick: toggleSessionRecall,
+        },
+          h(Icon, { name: 'clock', size: 14 }),
+          h('span', { className: 'fm-hmenu-item-label' }, tr(sessionRecallPaused ? 'menu.sessionRecallResume' : 'menu.sessionRecallPause')),
+        ),
         h('div', { className: 'fm-hmenu-sep', role: 'separator' }),
         h('button', { type: 'button', role: 'menuitem', className: 'fm-hmenu-item', onClick: closeThenOpen },
           h(Icon, { name: 'layers', size: 14 }),

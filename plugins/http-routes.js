@@ -5,8 +5,14 @@ import { handleLearning, learningFor } from './learning.js'
 import { recallForTurn } from '../engine/recall.js'
 import { getRecallTrace } from '../engine/recall-trace.js'
 import { updateSectionMeta } from '../engine/section-meta.js'
-import { toolSearch } from '../engine/actions.js'
-import { restoreHistory, restoreHistoryEntry } from '../engine/store.js'
+import { toolSearch, restoreRecycleEntry, purgeRecycleEntry } from '../engine/actions.js'
+import { restoreHistory, restoreHistoryEntry, readMemory } from '../engine/store.js'
+import { readRecycle, recycleItemView, RECYCLE_LIMIT } from '../engine/recycle.js'
+import { scanLegacyMemory } from '../engine/import-scan.js'
+import { importMemory } from '../engine/portable.js'
+import { forgetMemory, readForgotten } from '../engine/forget.js'
+import { getSessionOverride, setSessionOverride } from '../engine/session-overrides.js'
+import { detectBadEntries, quarantineEntry, readQuarantine, restoreQuarantined } from '../engine/quarantine.js'
 import { resolveConflict } from '../engine/conflicts.js'
 import { subscribeMemoryEvents } from '../engine/events.js'
 import { configSnapshot } from '../engine/config.js'
@@ -28,7 +34,7 @@ import {
   failedSave, sameWorkspace, habitsInfo,
 } from './http-shared.js'
 
-export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/section-meta', '/recall-latest', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/workspace-hide', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
+export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/section-meta', '/graph', '/recall-latest', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/memory-forget', '/memory-quarantine', '/session-override', '/memory-recycle', '/memory-import', '/workspace-hide', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
 
 /** 每个路由的 method 约束与处理函数；handler 返回 [status, payload]，SSE 返回 null。 */
 function endpoints(ctx, config, queries) {
@@ -394,6 +400,14 @@ function endpoints(ctx, config, queries) {
         return [status, { ...result, message: '记忆学习操作未完成，请检查项目与学习设置。' }]
       },
     },
+    '/graph': {
+      methods: ['GET'],
+      run: ({ query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        return queries['/graph']({ root: workspace.root, query })
+      },
+    },
     '/memory-delete': {
       methods: ['POST'],
       run: async ({ query }) => {
@@ -412,6 +426,145 @@ function endpoints(ctx, config, queries) {
         if (workspace.reply) return workspace.reply
         const removed = clearHistory(workspace.root)
         return [200, { ok: true, removed, workspace: workspace.root }]
+      },
+    },
+    '/memory-forget': {
+      methods: ['GET', 'POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        if (req.method === 'GET') {
+          const list = readForgotten(workspace.root)
+          return [200, { ok: true, count: list.items.length, broken: list.broken === true, workspace: workspace.root }]
+        }
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        const result = await forgetMemory(workspace.root, payload.title, payload.expectedRevision)
+        if (!result.ok) return failedSave(result, { INVALID_ARGUMENT: 400, NOT_FOUND: 404 }, 409)
+        return [200, { ...result, workspace: workspace.root }]
+      },
+    },
+    '/session-override': {
+      methods: ['GET', 'POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const sessionId = typeof query?.session === 'string' ? query.session.trim() : ''
+        if (sessionId === '') return failure(400, 'INVALID_ARGUMENT', '缺少会话 ID。')
+        if (req.method === 'GET') {
+          return [200, { ok: true, sessionId, override: getSessionOverride(workspace.root, sessionId), workspace: workspace.root }]
+        }
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        const result = setSessionOverride(workspace.root, sessionId, {
+          ...(typeof payload.autoRecall === 'boolean' ? { autoRecall: payload.autoRecall } : {}),
+        })
+        if (!result.ok) return failure(400, result.code ?? 'INVALID_ARGUMENT', result.message)
+        return [200, { ...result, workspace: workspace.root }]
+      },
+    },
+    '/memory-quarantine': {
+      methods: ['GET', 'POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        if (req.method === 'GET') {
+          const memory = readMemory(workspace.root)
+          return [200, { ok: true, workspace: workspace.root, detected: detectBadEntries(memory), items: readQuarantine(workspace.root) }]
+        }
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        if (payload.action === 'restore') {
+          const result = await restoreQuarantined(workspace.root, payload.id)
+          if (!result.ok) return failure(result.code === 'NOT_FOUND' ? 404 : 400, result.code, result.message)
+          return [200, { ...result, workspace: workspace.root }]
+        }
+        const title = typeof payload.title === 'string' ? payload.title.trim() : ''
+        if (title === '') return failure(400, 'INVALID_ARGUMENT', '缺少条目标题。')
+        const result = await quarantineEntry(workspace.root, title, typeof payload.reason === 'string' ? payload.reason : 'manual')
+        if (!result.ok) return failure(result.code === 'NOT_FOUND' ? 404 : 400, result.code ?? 'QUARANTINE_FAILED', result.message)
+        return [200, { ...result, workspace: workspace.root }]
+      },
+    },
+    '/memory-recycle': {
+      methods: ['GET', 'POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        if (req.method === 'GET') {
+          const recycle = readRecycle(workspace.root)
+          const memory = readMemory(workspace.root)
+          return [200, {
+            ok: true,
+            items: recycle.items.map(recycleItemView),
+            limit: RECYCLE_LIMIT,
+            revision: memory.revision,
+            warning: recycle.ok ? undefined : '回收站文件损坏，当前按空列表显示。',
+            workspace: workspace.root,
+          }]
+        }
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        const action = payload.action === 'restore' ? 'restore' : (payload.action === 'purge' ? 'purge' : '')
+        if (action === '') return failure(400, 'INVALID_ARGUMENT', 'action 只能是 restore 或 purge。')
+        const outcome = action === 'restore'
+          ? await restoreRecycleEntry(workspace.root, payload)
+          : purgeRecycleEntry(workspace.root, payload.id)
+        if (!outcome.ok) {
+          const status = outcome.code === 'NOT_FOUND' ? 404 : (outcome.code === 'TITLE_EXISTS' || outcome.code === 'REVISION_CONFLICT' ? 409 : 400)
+          return [status, outcome]
+        }
+        return [200, { ...outcome, workspace: workspace.root }]
+      },
+    },
+    '/memory-import': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        if (payload.action === 'scan') {
+          const scanned = scanLegacyMemory(typeof payload.text === 'string' ? payload.text : '')
+          if (!scanned.ok) return failure(400, 'INVALID_ARGUMENT', scanned.message)
+          const memory = readMemory(workspace.root)
+          const existing = new Set(memory.sections.map((section) => section.title))
+          return [200, {
+            ok: true,
+            candidates: scanned.sections.map((section, index) => ({
+              index,
+              title: section.title,
+              body: section.body,
+              chars: section.body.length,
+              lines: section.body === '' ? 0 : section.body.split('\n').length,
+              excerpt: section.body.replace(/\s+/g, ' ').trim().slice(0, 120),
+              exists: existing.has(section.title),
+            })),
+            count: scanned.count,
+            revision: memory.revision,
+          }]
+        }
+        if (payload.action !== 'import') return failure(400, 'INVALID_ARGUMENT', 'action 只能是 scan 或 import。')
+        const sections = Array.isArray(payload.sections) ? payload.sections : null
+        if (sections === null || sections.length === 0 || sections.length > 200) {
+          return failure(400, 'INVALID_ARGUMENT', 'sections 需要是 1–200 条要导入的条目。')
+        }
+        const clean = []
+        for (const item of sections) {
+          if (item === null || typeof item !== 'object') return failure(400, 'INVALID_ARGUMENT', '每个导入条目都需要 title 和 body。')
+          const title = typeof item.title === 'string' ? item.title.trim() : ''
+          const bodyText = typeof item.body === 'string' ? item.body : ''
+          if (title === '' || bodyText.trim() === '') return failure(400, 'INVALID_ARGUMENT', '导入条目的 title 或 body 为空。')
+          clean.push({ title, body: bodyText })
+        }
+        const outcome = await importMemory(workspace.root, { format: 'meta-memory/v2', sections: clean }, { replace: false })
+        if (!outcome.ok) return [400, outcome]
+        return [200, { ...outcome, workspace: workspace.root }]
       },
     },
     '/history-restore': {

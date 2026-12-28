@@ -1,7 +1,7 @@
 // 记忆场景与写法预设：同一套 Markdown 记忆与工具，按项目偏好调整注入提示的关注重点和记忆正文的详略。
 // 场景回答“通常记什么重点”，写法回答“记忆正文写多细、怎么压缩”，两者独立组合，都不限制智能体思考、回答或调用工具。
 
-export const SCENES = Object.freeze(['standard', 'dev', 'chat', 'design', 'custom'])
+export const SCENES = Object.freeze(['standard', 'dev', 'chat', 'design', 'study', 'daily', 'custom'])
 export const DEFAULT_SCENE = 'standard'
 export const CUSTOM_GUIDANCE_LIMIT = 240
 export const EXTRA_GUIDANCE_LIMIT = 240
@@ -30,6 +30,8 @@ const GUIDANCE = {
   dev: '接口/命令、技术决策及协作偏好',
   chat: '人物与关系、用户明确说出的稳定偏好（喜欢/不喜欢、称呼与沟通方式）',
   design: '视觉规则、设计决策及原因、组件/资产规范',
+  study: '知识点、定义与公式、例题/错因、复习状态与待理解项',
+  daily: '日常安排、重要日期、个人习惯、承诺与待办',
 }
 
 const STYLE_INSTRUCTIONS = {

@@ -146,7 +146,7 @@
       const defaultTab = ['overview', 'handoff', 'tree'].includes(value.defaultTab) ? value.defaultTab : UI_DEFAULTS.defaultTab
       const density = value.density === 'compact' ? 'compact' : 'comfortable'
       const motion = value.motion === 'reduced' ? 'reduced' : 'full'
-      const accent = ['theme', 'violet', 'amber', 'teal', 'rose'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
+      const accent = ['theme', 'violet', 'amber', 'teal', 'rose', 'mist'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
       const autoRefresh = value.autoRefresh !== false
       const motionCards = value.motionCards !== false
       const motionTabs = value.motionTabs !== false

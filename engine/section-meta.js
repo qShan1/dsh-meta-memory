@@ -2,7 +2,7 @@
 // 只改 Markdown 首行元信息并走 saveMemory，保留历史与 revision 冲突保护；不改正文事实。
 
 import { isHandoffTitle, readMemory, saveMemory } from './store.js'
-import { applyBoundaryMeta, cleanSupersededBy, isReviewDue, parseBoundaryMeta } from './boundaries.js'
+import { applyBoundaryMeta, cleanSupersededBy, effectiveMemoryStatus, isReviewDue, normalizeMemoryStatus, parseBoundaryMeta } from './boundaries.js'
 import { readProjectSettings } from './project-settings.js'
 
 function languageFor(root, text) {
@@ -14,6 +14,7 @@ function languageFor(root, text) {
 
 function sectionView(title, body) {
   const boundary = parseBoundaryMeta(body)
+  const status = effectiveMemoryStatus(boundary)
   return {
     title,
     kind: boundary.kind,
@@ -21,11 +22,12 @@ function sectionView(title, body) {
     reviewAt: boundary.reviewAt,
     reviewDue: isReviewDue(boundary.reviewAt),
     supersededBy: boundary.supersededBy,
-    superseded: boundary.supersededBy !== '',
+    superseded: status === 'superseded',
+    status,
   }
 }
 
-/** 更新单条记忆的复查日期/替代条目；字段传空字符串表示清除，完全不传则保留。 */
+/** 更新单条记忆的复查日期/替代条目/状态；字段传空字符串表示清除，完全不传则保留。 */
 export async function updateSectionMeta(root, input) {
   if (typeof root !== 'string' || root.trim() === '') {
     return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少项目目录。' }
@@ -40,7 +42,15 @@ export async function updateSectionMeta(root, input) {
   if (data.supersededBy !== undefined && typeof data.supersededBy !== 'string') {
     return { ok: false, code: 'INVALID_ARGUMENT', message: 'supersededBy 必须是条目标题字符串或空字符串。' }
   }
-  if (data.reviewAt === undefined && data.supersededBy === undefined) {
+  if (data.status !== undefined) {
+    if (typeof data.status !== 'string') {
+      return { ok: false, code: 'INVALID_ARGUMENT', message: 'status 只能是 active / resolved / superseded。' }
+    }
+    if (data.status.trim() !== '' && normalizeMemoryStatus(data.status) === '') {
+      return { ok: false, code: 'INVALID_ARGUMENT', message: 'status 只能是 active / resolved / superseded。' }
+    }
+  }
+  if (data.reviewAt === undefined && data.supersededBy === undefined && data.status === undefined) {
     return { ok: false, code: 'INVALID_ARGUMENT', message: '没有要保存的条目信息。' }
   }
 
@@ -65,6 +75,7 @@ export async function updateSectionMeta(root, input) {
     appliesTo: existing.hasMeta ? existing.appliesTo : '',
     reviewAt: data.reviewAt,
     supersededBy: data.supersededBy,
+    status: data.status,
     language: languageFor(root, section.body),
   })
   if (!applied.ok) return { ok: false, code: 'INVALID_ARGUMENT', message: applied.message }

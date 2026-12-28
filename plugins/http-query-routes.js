@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, isHandoffTitle } from '../engine/store.js'
 import { parseBoundaryMeta, isReviewDue } from '../engine/boundaries.js'
 import { relatedEntries } from '../engine/search.js'
+import { buildMemoryGraph } from '../engine/graph.js'
 import { reviewMemory } from '../engine/review.js'
 import { listHistory, readHistorySnapshot, diffMemorySections, HISTORY_LIMIT, pruneHistory } from '../engine/history.js'
 import { hasProjectFiles, readProjectSettings } from '../engine/project-settings.js'
@@ -11,6 +12,9 @@ import { readAgentRules } from '../engine/rules.js'
 import { listWorkspaces } from '../engine/host.js'
 import { previewProjectInjection } from './inject.js'
 import { previewOf, statusOf, habitsInfo, projectHabitsInfo } from './http-shared.js'
+import { detectBadEntries, readQuarantine } from '../engine/quarantine.js'
+import { retentionPercent, halfLifeDays } from '../engine/forgetting.js'
+import { recallLedger } from '../engine/recall-trace.js'
 
 /** 只读 GET 查询处理表：path → ({ root, query }) => [status, payload] */
 export function queryRoutes(ctx, config) {
@@ -21,10 +25,18 @@ export function queryRoutes(ctx, config) {
       const handoffSection = memory.sections.find((section) => isHandoffTitle(section.title))
       const handoff = handoffSection?.body ?? ''
       const projectSettings = readProjectSettings(root)
+      const quarantineDetected = detectBadEntries(memory)
+      const quarantineItems = readQuarantine(root)
       return [200, {
         ok: true,
         revision: memory.revision,
         workspace: root,
+        quarantine: {
+          count: quarantineDetected.length,
+          items: quarantineDetected,
+          stored: quarantineItems.map((item) => ({ id: item.id, title: item.title, reason: item.reason, label: item.label, quarantinedAt: item.quarantinedAt })),
+        },
+        recallLedger: recallLedger(root),
         projects: listWorkspaces(ctx).filter((item) => existsSync(item)),
         file: MEMORY_FILE,
         layout: memory.layout,
@@ -49,11 +61,15 @@ export function queryRoutes(ctx, config) {
             const boundary = parseBoundaryMeta(section.body)
             return {
               kind: boundary.kind,
+              halfLifeDays: halfLifeDays(boundary.kind),
+              retention: retentionPercent(section.updatedAt, boundary.kind),
               appliesTo: boundary.appliesTo,
               reviewAt: boundary.reviewAt,
               reviewDue: isReviewDue(boundary.reviewAt),
               supersededBy: boundary.supersededBy,
-              superseded: boundary.supersededBy !== '',
+              status: boundary.status,
+              superseded: boundary.status === 'superseded',
+              resolved: boundary.status === 'resolved',
               autoRecallMuted: projectSettings.autoRecallMutedTitles.includes(section.title),
               title: section.title,
               file: section.source,
@@ -99,9 +115,15 @@ export function queryRoutes(ctx, config) {
         reviewAt: handoff ? '' : boundary.reviewAt,
         reviewDue: handoff ? false : isReviewDue(boundary.reviewAt),
         supersededBy: handoff ? '' : boundary.supersededBy,
-        superseded: handoff ? false : boundary.supersededBy !== '',
+        superseded: handoff ? false : boundary.status === 'superseded',
+        status: handoff ? 'active' : boundary.status,
         related: handoff ? [] : relatedEntries(memory, found.title, 3),
       }]
+    },
+
+    '/graph': ({ root }) => {
+      const memory = readMemory(root)
+      return [200, buildMemoryGraph(memory)]
     },
 
     '/history': ({ root, query }) => {

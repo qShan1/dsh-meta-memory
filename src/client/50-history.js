@@ -12,6 +12,46 @@
       }
     }
 
+    function historyDate(time) {
+      const date = new Date(Number(time))
+      return Number.isFinite(date.getTime()) ? date : null
+    }
+
+    function historyGroupKey(time, mode) {
+      const date = historyDate(time)
+      if (!date) return ''
+      const y = date.getFullYear()
+      const m = String(date.getMonth() + 1).padStart(2, '0')
+      const d = String(date.getDate()).padStart(2, '0')
+      if (mode === 'day') return `${y}-${m}-${d}`
+      if (mode === 'month') return `${y}-${m}`
+      const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+      const weekday = (monday.getDay() + 6) % 7
+      monday.setDate(monday.getDate() - weekday)
+      return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`
+    }
+
+    function historyGroupLabel(time, mode, locale) {
+      const date = historyDate(time)
+      if (!date) return ''
+      const lang = locale === 'en' ? 'en-US' : 'zh-CN'
+      try {
+        if (mode === 'month') return date.toLocaleDateString(lang, { year: 'numeric', month: 'long' })
+        if (mode === 'week') {
+          const start = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+          start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+          const end = new Date(start)
+          end.setDate(start.getDate() + 6)
+          return locale === 'en'
+            ? `${start.toLocaleDateString(lang, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(lang, { month: 'short', day: 'numeric' })}`
+            : `${start.getMonth() + 1}月${start.getDate()}日 – ${end.getMonth() + 1}月${end.getDate()}日`
+        }
+        return date.toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
+      } catch {
+        return historyGroupKey(time, mode)
+      }
+    }
+
     /** 单项目「历史」标签页：列出快照、查看与当前记忆的差异，并可一键回滚。 */
     function HistoryPanel(props) {
       const t = props.t
@@ -38,6 +78,7 @@
       const [query, setQuery] = useState('')
       const [onlyChanges, setOnlyChanges] = useState(true)
       const [visibleCount, setVisibleCount] = useState(HISTORY_PAGE_SIZE)
+      const [timeline, setTimeline] = useState('flat')
       const list = Array.isArray(entries) ? entries : null
       const selectedRef = useRef('')
       selectedRef.current = selectedId
@@ -271,19 +312,28 @@
         }
         const visibleList = filteredList.slice(0, pageLimit)
         const remainingCount = Math.max(0, filteredList.length - visibleList.length)
+        let lastGroup = ''
         return [
           h('div', { className: 'fm-hist-list', key: 'hist-list' },
-            ...visibleList.map((entry, index) => {
-              const entryId = typeof entry.id === 'string' ? entry.id : String(entry.id ?? '')
-              const isOpen = entryId !== '' && selected === entryId
-              const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
-                ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
-                : []
-              return h('div', {
-                key: entryId || `hist-${index}`,
-                className: `fm-hist-entry${isOpen ? ' on' : ''}`,
-              },
-              h('div', { className: `fm-hist-row${isOpen ? ' on' : ''}` },
+            ...(timeline === 'flat'
+              ? visibleList.map((entry, index) => ({ entry, index, head: null }))
+              : visibleList.reduce((rows, entry, index) => {
+                const key = historyGroupKey(entry.time, timeline)
+                const head = key !== '' && key !== lastGroup ? historyGroupLabel(entry.time, timeline, props.uiLocale) : null
+                if (head !== null) lastGroup = key
+                rows.push({ entry, index, head })
+                return rows
+              }, [])).flatMap(({ entry, index, head }) => {
+                const entryId = typeof entry.id === 'string' ? entry.id : String(entry.id ?? '')
+                const isOpen = entryId !== '' && selected === entryId
+                const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
+                  ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
+                  : []
+                const row = h('div', {
+                  key: entryId || `hist-${index}`,
+                  className: `fm-hist-entry${isOpen ? ' on' : ''}`,
+                },
+                h('div', { className: `fm-hist-row${isOpen ? ' on' : ''}` },
                 h('div', { className: 'fm-hist-row-main' },
                   h('span', { className: 'fm-hist-reason' }, t(reasonKeyOf(entry.reason))),
                   h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
@@ -307,7 +357,11 @@
                 }, h('div', { className: 'fm-hist-detail-inner' }, renderDetail()))
                 : null,
               )
-            }),
+                return [
+                  head !== null ? h('div', { className: 'fm-hist-group', key: `hist-group-${index}` }, head) : null,
+                  row,
+                ]
+              }),
           ),
           filteredList.length > HISTORY_PAGE_SIZE
             ? h('div', { className: 'fm-hist-pager', key: 'hist-pager' },
@@ -458,6 +512,41 @@
             : null,
         )
         : null
+      const densityBar = hasEntries
+        ? (() => {
+          const now = new Date()
+          const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+          const source = Array.isArray(list) ? list : []
+          const days = []
+          for (let i = 34; i >= 0; i -= 1) {
+            const from = start - i * 86400000
+            const to = from + 86400000
+            const date = new Date(from)
+            const count = source.filter((entry) => Number(entry?.time) >= from && Number(entry?.time) < to).length
+            days.push({ key: `${date.getMonth() + 1}/${date.getDate()}`, count })
+          }
+          const max = Math.max(1, ...days.map((day) => day.count))
+          return h('div', { className: 'fm-hist-density is-heatmap', role: 'group', 'aria-label': t('history.densityLabel') },
+            ...days.map((day) => h('span', {
+              key: day.key,
+              className: `fm-hist-density-cell${day.count > 0 ? ' has-data' : ''}`,
+              title: `${day.key} · ${day.count}`,
+              style: { '--fm-heat': day.count > 0 ? String(0.25 + 0.75 * day.count / max) : '0' },
+            })),
+          )
+        })()
+        : null
+      const viewBar = hasEntries
+        ? h('div', { className: 'fm-hist-view-row', role: 'group', 'aria-label': t('history.viewLabel') },
+          ...['flat', 'day', 'week', 'month'].map((mode) => h('button', {
+            key: mode,
+            type: 'button',
+            className: `fm-chip${timeline === mode ? ' on' : ''}`,
+            'aria-pressed': timeline === mode ? 'true' : 'false',
+            onClick: () => { setTimeline(mode); setVisibleCount(HISTORY_PAGE_SIZE) },
+          }, t(`history.view.${mode}`))),
+        )
+        : null
 
       return h('div', {
         className: 'fm-main fm-anim',
@@ -527,8 +616,11 @@
             ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, detailErrorText))
             : null,
           searchBar,
+          densityBar,
+          viewBar,
           ...renderList(),
         ),
+        h(MemoryRecyclePanel, { t, buildParams, revision, onRestored, uiLocale: props.uiLocale }),
       )
     }
 

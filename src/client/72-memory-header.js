@@ -38,6 +38,8 @@
       mutedTitlesRef.current = mutedTitles
       const [mutingTitle, setMutingTitle] = useState('')
       const [recallNote, setRecallNote] = useState('')
+      const [sessionRecallPaused, setSessionRecallPaused] = useState(false)
+      const [sessionRecallBusy, setSessionRecallBusy] = useState(false)
       const recallSeq = useRef(0)
       const [rememberOpen, setRememberOpen] = useState(false)
       const [rememberText, setRememberText] = useState('')
@@ -603,7 +605,31 @@
         }
       }
 
+      const toggleSessionRecall = async () => {
+        if (sessionRecallBusy || sessionId === '') return
+        setSessionRecallBusy(true)
+        try {
+          const params = new URLSearchParams({ session: sessionId })
+          if (activeWorkspace !== '') params.set('workspace', activeWorkspace)
+          const next = !sessionRecallPaused
+          await request(`${API}/session-override?${params.toString()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ autoRecall: !next }),
+          })
+          setSessionRecallPaused(next)
+          setRecallNote(tr(next ? 'menu.sessionRecallPaused' : 'menu.sessionRecallResumed'))
+        } catch {
+          setRecallNote(tr('menu.sessionRecallFailed'))
+        } finally {
+          setSessionRecallBusy(false)
+        }
+      }
+
       const recallItems = Array.isArray(recallTrace?.items) ? recallTrace.items : []
+      const recallSkips = recallTrace?.skips && typeof recallTrace.skips === 'object' ? recallTrace.skips : {}
+      const recallSkipEntries = Object.entries(recallSkips).filter(([, count]) => Number(count) > 0)
+      const recallSkipDetail = recallSkipEntries.map(([key, count]) => tr(`menu.recallSkip.${key}`, { count: Number(count) })).join(' · ')
       const menuNode = menuPhase === 'closed'
         ? null
         : h('div', {
@@ -659,6 +685,7 @@
                     h('span', { className: 'fm-hmenu-recall-title' }, title),
                     excerpt !== '' ? h('span', { className: 'fm-hmenu-recall-excerpt' }, excerpt) : null,
                     matched.length > 0 ? h('span', { className: 'fm-hmenu-recall-why' }, tr('menu.recallWhy', { terms: matched.join(' · ') })) : null,
+                    typeof item.reason === 'string' && item.reason !== '' ? h('span', { className: 'fm-hmenu-recall-reason' }, item.reason) : null,
                   ),
                   mutedNow
                     ? h('span', { className: 'fm-hmenu-recall-muted' }, tr('menu.recallMuted'))
@@ -672,9 +699,18 @@
                 )
               }),
             ),
+            recallSkipDetail !== '' ? h('div', { className: 'fm-hmenu-recall-skipped' }, tr('menu.recallSkipped', { detail: recallSkipDetail })) : null,
             recallNote !== '' ? h('div', { className: 'fm-hmenu-recall-note', role: 'status', 'aria-live': 'polite' }, recallNote) : null,
           )
           : null,
+        h('button', {
+          type: 'button', role: 'menuitem', className: 'fm-hmenu-item',
+          disabled: sessionRecallBusy || sessionId === '',
+          onClick: toggleSessionRecall,
+        },
+          h(Icon, { name: 'clock', size: 14 }),
+          h('span', { className: 'fm-hmenu-item-label' }, tr(sessionRecallPaused ? 'menu.sessionRecallResume' : 'menu.sessionRecallPause')),
+        ),
         h('div', { className: 'fm-hmenu-sep', role: 'separator' }),
         h('button', { type: 'button', role: 'menuitem', className: 'fm-hmenu-item', onClick: closeThenOpen },
           h(Icon, { name: 'layers', size: 14 }),

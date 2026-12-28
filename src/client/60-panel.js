@@ -15,6 +15,7 @@
         reviewDue: source.reviewDue === true,
         supersededBy: typeof source.supersededBy === 'string' ? source.supersededBy : '',
         superseded: source.superseded === true,
+        status: typeof source.status === 'string' && source.status !== '' ? source.status : (source.superseded === true ? 'superseded' : 'active'),
         related: Array.isArray(source.related) ? source.related : [],
       }
     }

@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.2",
+      "date": "2026-12-28",
+      "version": "1.3.2",
+      "title": {
+        "zh": "元记忆 1.3.2 已发布",
+        "en": "Meta Memory 1.3.2 released"
+      },
+      "body": {
+        "zh": "本版集中补齐记忆治理与日常体验：条目支持有效、已解决、已替代状态，接手区按事实、偏好、约束分层，历史快照改为增量保存，维护债务自动清理，手动修改记忆入口不再被覆盖；删除先进入回收站可恢复，彻底遗忘后阻止原内容自动重记，并新增坏条目识别、隔离与恢复。召回新增回执和集中账本，支持本轮暂停自动召回、搜索省略条数提示、语义降级提示、.bak 回退、结构化预算错误和写入前预览查重。另新增关系图（[[标题]] 引用边、单色雾蓝配色、拖动缩放）、旧记忆导入向导、配置备份导入导出、外观方案保存与对比度提示、历史时间轴与 35 天热力图、健康卡“最该做的 3 件事”、遗忘曲线、设置页离开提醒和学习/日常场景模板。",
+        "en": "This release focuses on memory governance and everyday use: entries now support active, resolved and superseded states; the handoff area separates facts, preferences and constraints; history snapshots are incremental; maintenance debt clears automatically; and manual edits to the memory entry file are no longer overwritten. Deletions go to a recycle bin first, forgetting blocks the same content from being auto-recorded again, and bad entries can be detected, quarantined and restored. Recall adds receipts and a shared ledger, per-session pause, search truncation hints, semantic fallback notices, .bak recovery, structured budget errors and preview-before-write dedupe/budget checks. Also new: a relationship graph with [[title]] links and a restrained mist-blue palette, a legacy memory import wizard, JSON config backup import/export, appearance presets with contrast hints, history timeline and 35-day heatmap, health card top-3 actions, forgetting curve, settings leave warning, and learning/daily scene templates."
+      }
+    },
+    {
       "id": "1.3.1",
       "date": "2026-12-26",
       "version": "1.3.1",

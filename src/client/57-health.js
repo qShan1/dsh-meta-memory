@@ -94,7 +94,7 @@
                   onClick: () => onOpenItem(item.title),
                 },
                 h('span', null, item.title),
-                h('span', { className: 'fm-decay-item-age' }, item.age === 0 ? t('overview.itemToday') : t('overview.itemAge', { days: item.age })),
+                h('span', { className: 'fm-decay-item-age' }, `${item.age === 0 ? t('overview.itemToday') : t('overview.itemAge', { days: item.age })}${Number.isFinite(item.retention) ? ` · ${t('overview.retentionLeft', { percent: item.retention })}` : ''}`),
                 )),
               )
               : h('div', { className: 'fm-decay-detail-empty' }, t('overview.decayNone')),

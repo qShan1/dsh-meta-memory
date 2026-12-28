@@ -5,9 +5,11 @@
 // 项目里还没有 PROJECT_MEMORY.md 时返回空串，不占上下文（且不冻结，便于本会话新建记忆后立即生效）。
 
 import { readMemory, HANDOFF_TITLE, isHandoffTitle } from '../engine/store.js'
+import { filterHandoffForInjection, parseBoundaryMeta } from '../engine/boundaries.js'
 import { readHabits, readProjectHabits, habitExcerpt, USER_HABITS_TITLE } from '../engine/habits.js'
 import { activeSettings, defaultProjectSettings } from '../engine/project-settings.js'
 import { contextLines, riskyContext } from '../engine/context-safety.js'
+import { badEntryReason } from '../engine/quarantine.js'
 import {
   captureModeInstruction, cleanExtraGuidance, memoryLanguageInstruction, memoryStyleInstruction, sceneGuidance,
 } from '../engine/scenes.js'
@@ -149,8 +151,11 @@ export function buildBlockDetailed(workspace, options = {}) {
   if (options.projectEnabled === false) return empty
   const memory = readMemory(workspace)
   const handoff = memory.sections.find(section => isHandoffTitle(section.title))
-  const handoffBody = contextLines(handoff?.body)
-  const others = memory.sections.filter(section => section !== handoff && !riskyContext(section.title))
+  const handoffBody = contextLines(filterHandoffForInjection(handoff?.body))
+  const others = memory.sections.filter(section => section !== handoff
+    && parseBoundaryMeta(section.body).status === 'active'
+    && badEntryReason(section) === null
+    && !riskyContext(section.title))
   const hasProject = memory.exists && (handoffBody !== '' || others.length > 0)
   const projectHabitsOn = options.autoHabits === true
   const globalHabitsOn = options.globalHabits === true

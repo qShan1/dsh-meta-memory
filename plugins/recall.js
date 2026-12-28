@@ -3,6 +3,7 @@ import { learningFor } from './learning.js'
 import { randomUUID } from 'node:crypto'
 import { isDshProfileDir, isSubagentSession, workspaceOfSession } from '../engine/host.js'
 import { readProjectSettings } from '../engine/project-settings.js'
+import { getSessionOverride } from '../engine/session-overrides.js'
 import { recallForTurn } from '../engine/recall.js'
 import { noteRecallTrace } from '../engine/recall-trace.js'
 import { emitMemoryEvent } from '../engine/events.js'
@@ -64,8 +65,9 @@ export function apply({ ctx, config, log, privacy }) {
         const trace = noteRecallTrace(session.id, root, recallResult)
         if (trace !== null) emitMemoryEvent({ type: 'recall', workspace: root, sessionId: session.id, trace })
       }
-      if (!settings.enabled || !settings.autoRecall) {
-        publishTrace({ reason: settings.enabled ? 'disabled' : 'off', used: 0, items: [] })
+      const sessionOverride = getSessionOverride(root, session.id)
+      if (!settings.enabled || !settings.autoRecall || sessionOverride?.autoRecall === false) {
+        publishTrace({ reason: settings.enabled ? (sessionOverride?.autoRecall === false ? 'session_off' : 'disabled') : 'off', used: 0, items: [] })
         return decision
       }
       const result = recallForTurn(root, query, config.maxInjectChars, settings.recallAliases, {

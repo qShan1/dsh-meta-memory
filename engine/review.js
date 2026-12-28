@@ -1,7 +1,7 @@
 // 待整理提示：只读计算，供面板显示「待整理」提示与复制整理提示词。
 // 不再叫健康检查、不打分、不注册给智能体的工具；结果不写文件、不自动修改记忆。
 
-import { isBoundaryMetaLine, isReviewDue, parseBoundaryMeta } from './boundaries.js'
+import { isBoundaryMetaLine, isReviewDue, parseBoundaryMeta, hasHandoffMixedContent } from './boundaries.js'
 import { isHandoffTitle, MAX_BODY_CHARS, scanSecrets } from './store.js'
 
 export const LONG_TOTAL_CHARS = 16000
@@ -197,8 +197,12 @@ function computeReview(memory) {
   for (const section of memory.sections) {
     if (isHandoffTitle(section.title)) continue
     const boundary = parseBoundaryMeta(section.body)
+    if (boundary.status === 'superseded' || boundary.supersededBy !== '') {
+      superseded.push(`「${section.title}」${boundary.supersededBy ? `→「${boundary.supersededBy}」` : ''}`)
+      continue
+    }
+    if (boundary.status === 'resolved') continue
     if (isReviewDue(boundary.reviewAt)) reviewDue.push(`「${section.title}」（${boundary.reviewAt}）`)
-    if (boundary.supersededBy !== '') superseded.push(`「${section.title}」→「${boundary.supersededBy}」`)
   }
   if (reviewDue.length > 0) {
     issues.push(issue('review_due', '有到期未复查', `${reviewDue.slice(0, 4).join('、')} 已到复查日期；在条目详情里确认是否仍有效，更新内容或清除复查日期即可。到期条目默认不参与按问题自动召回，不会被自动删除。`))
@@ -212,8 +216,13 @@ function computeReview(memory) {
   const handoffBody = handoff?.body.trim() ?? ''
   if (handoff === undefined || handoffBody === '') {
     issues.push(issue('no_handoff', '缺少接手区', `缺少「${handoffTitle}」区或内容为空；新会话会不知道当前目标、约束和下一步。`))
-  } else if (handoffBody.length > HANDOFF_WARN_CHARS) {
-    issues.push(issue('handoff_too_long', '接手区偏长', `「${handoffTitle}」区有 ${handoffBody.length} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；整理时只留智能体接手所需：当前目标、关键结论/决策、未完成项与下一步，删掉汇报式数据、流水账和历史记录，不要误删仍有效的技术结论。`))
+  } else {
+    if (handoffBody.length > HANDOFF_WARN_CHARS) {
+      issues.push(issue('handoff_too_long', '接手区偏长', `「${handoffTitle}」区有 ${handoffBody.length} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；整理时只留当前有效目标、有效约束、权威验收命令和下一步，删掉偏好、事实、汇报式数据、流水账和历史记录，不要误删有效约束。`))
+    }
+    if (hasHandoffMixedContent(handoffBody)) {
+      issues.push(issue('handoff_mixed', '接手区混入偏好/事实', `「${handoffTitle}」区里出现了偏好、事实或过程记录；把稳定偏好移到偏好的主题条目、事实移到事实条目，接手区只保留当前目标、有效约束、权威验收命令和下一步。`))
+    }
   }
 
   const reportLike = []
@@ -270,7 +279,10 @@ export function reviewWriteWarnings(memory, title) {
   } else {
     const bodyChars = targets.reduce((sum, section) => sum + String(section.body ?? '').trim().length, 0)
     if (bodyChars > HANDOFF_WARN_CHARS) {
-      warnings.push(`提醒：接手区有 ${bodyChars} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；只留当前目标、关键决策/约束、未完成项与下一步，细节放主题条目。`)
+      warnings.push(`提醒：接手区有 ${bodyChars} 字符，超过建议值 ${HANDOFF_WARN_CHARS}，注入时会被截断；只留当前有效目标、有效约束、权威验收命令和下一步，偏好/事实和细节放主题条目。`)
+    }
+    if (targets.some((section) => hasHandoffMixedContent(section.body))) {
+      warnings.push('提醒：接手区混入了偏好/事实/过程记录；把稳定偏好与事实移到独立主题条目，接手区只保留当前有效目标、有效约束、权威验收命令和下一步。')
     }
   }
 

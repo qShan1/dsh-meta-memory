@@ -41,6 +41,21 @@
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
       if (overview === null) return null
       const conflicts = Array.isArray(overview.review?.conflicts) ? overview.review.conflicts : []
+      const quarantineBad = Array.isArray(overview.quarantine?.items) ? overview.quarantine.items : []
+      const quarantineStored = Array.isArray(overview.quarantine?.stored) ? overview.quarantine.stored : []
+      const ledger = overview.recallLedger !== null && typeof overview.recallLedger === 'object' ? overview.recallLedger : null
+      const ledgerTotal = Number(ledger?.total) || 0
+      const ledgerTop = Array.isArray(ledger?.topTitles) ? ledger.topTitles : []
+      const quarantineAction = async (payload) => {
+        try {
+          await request(`${API}/memory-quarantine${typeof withParams === 'function' ? withParams({}) : ''}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(payload),
+          })
+          if (typeof load === 'function') load(true, false)
+        } catch { /* 失败时保留当前界面，等待用户重试 */ }
+      }
       const status = overview.status !== null && typeof overview.status === 'object' ? overview.status : {}
       const risks = []
       if (status.enabled === false || status.inject === false) risks.push(t('health.risk.injectOff'))
@@ -67,6 +82,11 @@
       }
       const summaryTitle = issueTotal > 0 ? t('health.attention', { count: issueTotal }) : t('overview.healthGood')
       const summarySub = issueTotal > 0 ? t('overview.healthSummarySub') : t('overview.healthHealthyHint')
+      const actionItems = [
+        ...labels.map((label) => t('health.actionItem', { label })),
+        ...(conflicts.length > 0 ? [t('health.actionConflict', { count: conflicts.length })] : []),
+        ...risks,
+      ].slice(0, 3)
       return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
         h('div', { className: 'fm-card-head fm-hf-head' },
           h('div', null,
@@ -112,6 +132,31 @@
                 h('ul', { className: 'fm-health-list fm-risk-list' }, ...risks.map((risk, index) => h('li', { key: `${risk}-${index}` }, risk))),
               )
               : null,
+            quarantineBad.length > 0 || quarantineStored.length > 0
+              ? h('div', { className: 'fm-health-risks fm-quarantine' },
+                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'shield', size: 12 }), t('quarantine.title')),
+                h('div', { className: 'fm-health-hint' }, t('quarantine.hint')),
+                ...quarantineBad.slice(0, 6).map((item, index) => h('div', { key: `q-${item.title}-${index}`, className: 'fm-quarantine-row' },
+                  h('span', { className: 'fm-quarantine-name' }, item.title),
+                  h('span', { className: 'fm-badge' }, item.label ?? item.reason ?? ''),
+                  h('button', { type: 'button', className: 'fm-btn ghost fm-preset-tool', onClick: () => quarantineAction({ action: 'quarantine', title: item.title }) }, t('quarantine.quarantine')),
+                )),
+                ...quarantineStored.slice(0, 6).map((item) => h('div', { key: `qs-${item.id}`, className: 'fm-quarantine-row' },
+                  h('span', { className: 'fm-quarantine-name' }, item.title),
+                  h('span', { className: 'fm-badge' }, item.label ?? item.reason ?? ''),
+                  h('button', { type: 'button', className: 'fm-btn ghost fm-preset-tool', onClick: () => quarantineAction({ action: 'restore', id: item.id }) }, t('quarantine.restore')),
+                )),
+              )
+              : null,
+            ledgerTotal > 0
+              ? h('div', { className: 'fm-health-risks fm-recall-ledger' },
+                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('ledger.title')),
+                h('div', { className: 'fm-health-hint' }, t('ledger.summary', { total: ledgerTotal, hit: Number(ledger.hit) || 0, avg: Number(ledger.usedAvg) || 0 })),
+                ledgerTop.length > 0 ? h('div', { className: 'fm-quarantine-row' },
+                  ...ledgerTop.map((item, index) => h('span', { key: `ledger-${item.title}-${index}`, className: 'fm-badge' }, `${item.title} ×${item.count}`)),
+                ) : null,
+              )
+              : null,
             conflicts.length > 0
               ? h(ConflictPanel, {
                 key: 'conflicts',
@@ -121,6 +166,14 @@
                 buildParams: typeof withParams === 'function' ? withParams : () => '',
                 onResolved: () => { if (typeof load === 'function') load(true, false) },
               })
+              : null,
+            actionItems.length > 0
+              ? h('div', { className: 'fm-health-next' },
+                h('div', { className: 'fm-health-subtitle' }, t('health.actionTitle', { count: actionItems.length })),
+                h('ol', { className: 'fm-health-next-list' },
+                  ...actionItems.map((item, index) => h('li', { key: `next-${index}` }, item)),
+                ),
+              )
               : null,
             h('div', { className: 'fm-health-actions' },
               copyButton('healthPrompt', t('health.copyPrompt'), '', () => handleCopy(
@@ -187,7 +240,7 @@
       const decayItems = sections.map((section) => {
         const base = Number(section?.updatedAt) > 0 ? Number(section.updatedAt) : fallbackUpdated
         const age = base > 0 ? Math.max(0, Math.floor((now - base) / 86400000)) : 0
-        return { title: String(section?.title ?? '').trim() || '—', age }
+        return { title: String(section?.title ?? '').trim() || '—', age, kind: section?.kind ?? '', retention: Number.isFinite(section?.retention) ? section.retention : null }
       })
       const ages = decayItems.map((item) => item.age)
       const freshItems = decayItems.filter((item) => item.age < 14)
@@ -429,9 +482,17 @@
             : null,
         ),
         searching ? h('div', { className: 'fm-search-note', role: 'status' },
-          !page ? t('dir.wait') : (page.failed ? t('dir.failed') : t('dir.stats', {
-            count: page.result?.explanation?.matched ?? 0, excluded: page.result?.explanation?.excluded ?? 0,
-          }))) : h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
+          !page ? t('dir.wait') : (page.failed ? t('dir.failed') : [
+            t('dir.stats', {
+              count: page.result?.explanation?.matched ?? 0, excluded: page.result?.explanation?.excluded ?? 0,
+            }),
+            Number(page.result?.explanation?.matched ?? 0) > Number(page.result?.explanation?.returned ?? 0)
+              ? ` · ${t('dir.statsMore', { count: Number(page.result.explanation.matched) - Number(page.result.explanation.returned ?? 0) })}`
+              : '',
+            ['fallback', 'error', 'failed'].includes(page.result?.explanation?.retrieval?.semantic?.status)
+              ? ` · ${t('dir.degraded')}`
+              : '',
+          ])) : h('div', { className: 'fm-chips', role: 'tablist', 'aria-label': t('tab.tree') },
           ...chips.map((chip) => h('button', {
             key: chip.id,
             type: 'button',
@@ -491,10 +552,12 @@
                     const hitKey = titleHit && previewHit ? 'overview.hitBoth' : (titleHit ? 'overview.hitTitle' : (previewHit ? 'overview.hitPreview' : ''))
                     const ageBase = Number(section.updatedAt) > 0 ? Number(section.updatedAt) : fallbackUpdated
                     const ageDays = decayOn && ageBase > 0 ? Math.max(0, Math.floor((Date.now() - ageBase) / 86400000)) : 0
+                    const status = section.status || (section.superseded ? 'superseded' : 'active')
+                    const inactive = status !== 'active'
                     return h('button', {
                       key: `${section.title}-${index}`,
                       type: 'button',
-                      className: `fm-item${detail?.title === section.title ? ' on' : ''}${section.superseded ? ' is-superseded' : (section.reviewDue ? ' is-review-due' : '')}`,
+                      className: `fm-item${detail?.title === section.title ? ' on' : ''}${status === 'superseded' ? ' is-superseded' : (status === 'resolved' ? ' is-resolved' : (section.reviewDue ? ' is-review-due' : ''))}`,
                       style: { '--fm-i': Math.min(index, 12) },
                       tabIndex: isCollapsed ? -1 : 0,
                       onClick: () => openSection(section.title),
@@ -505,14 +568,16 @@
                       ),
                       h('span', { className: 'fm-item-side' },
                         hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
-                        section.superseded
+                        status === 'superseded'
                           ? h('span', { className: 'fm-item-chip is-superseded', title: section.supersededBy ? `${t('detail.supersededBy')}: ${section.supersededBy}` : t('detail.supersededHint') }, t('detail.superseded'))
-                          : (section.reviewDue
-                            ? h('span', { className: 'fm-item-chip is-review', title: t('detail.reviewAtHint') }, t('detail.reviewDue'))
-                            : (section.autoRecallMuted
-                              ? h('span', { className: 'fm-item-chip is-muted', title: t('detail.autoRecallHint') }, t('detail.autoRecall'))
-                              : null)),
-                        ageDays >= 14 && !section.superseded && !section.reviewDue ? h('span', { className: 'fm-item-age' }, t('overview.itemAge', { days: ageDays })) : null,
+                          : (status === 'resolved'
+                            ? h('span', { className: 'fm-item-chip is-resolved', title: t('detail.statusHint') }, t('detail.resolved'))
+                            : (section.reviewDue
+                              ? h('span', { className: 'fm-item-chip is-review', title: t('detail.reviewAtHint') }, t('detail.reviewDue'))
+                              : (section.autoRecallMuted
+                                ? h('span', { className: 'fm-item-chip is-muted', title: t('detail.autoRecallHint') }, t('detail.autoRecall'))
+                                : null))),
+                        ageDays >= 14 && !inactive && !section.reviewDue ? h('span', { className: 'fm-item-age' }, t('overview.itemAge', { days: ageDays })) : null,
                         h('span', { className: 'fm-badge' }, t('detail.lines', { count: section.lines })),
                         h('span', { className: 'fm-item-arrow' }, h(Icon, { name: 'chevron', size: 13 })),
                       ),
@@ -536,7 +601,7 @@
         return next
       })
       const treeEmpty = filteredGroups.length === 0 && hasDirFilter
-      return h('div', { className: 'fm-card fm-anim fm-tree-card' },
+      const listCard = h('div', { className: 'fm-card fm-anim fm-tree-card' },
         treeEmpty
           ? null
           : h('div', { className: 'fm-tree-watermark', 'aria-hidden': 'true' },
@@ -568,28 +633,62 @@
         filterBar,
         body,
       )
+      return h('div', { className: 'fm-outline-stack' },
+        listCard,
+        sections.length > 0 ? h(MemoryGraphPanel, { c }) : null,
+      )
     }
 
     function DetailMetaEditor(c) {
-      const { detail, overview, sections, t, metaBusy, projectSettingsBusy, saveDetailMeta, setDetailAutoRecall, openSection } = c
+      const { detail, overview, sections, t, metaBusy, projectSettingsBusy, saveDetailMeta, setDetailAutoRecall, openSection, withParams, load, closeDetail } = c
+      const [forgetConfirm, setForgetConfirm] = useState(false)
+      const [forgetBusy, setForgetBusy] = useState(false)
+      const [forgetError, setForgetError] = useState('')
+      const forgetEntry = async () => {
+        if (forgetBusy) return
+        setForgetBusy(true)
+        setForgetError('')
+        try {
+          const data = await request(`${API}/memory-forget${typeof withParams === 'function' ? withParams({}) : ''}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ title: detail.title, expectedRevision: detail.revision }),
+          })
+          if (!data?.ok) throw new Error(data?.message || t('detail.forgetError'))
+          setForgetConfirm(false)
+          if (typeof closeDetail === 'function') closeDetail()
+          if (typeof load === 'function') load(true, false)
+        } catch (error) {
+          setForgetError(error?.message || t('detail.forgetError'))
+        } finally {
+          setForgetBusy(false)
+        }
+      }
       const savedReviewAt = typeof detail.reviewAt === 'string' ? detail.reviewAt : ''
       const savedSupersededBy = typeof detail.supersededBy === 'string' ? detail.supersededBy : ''
+      const savedStatus = detail.status === 'resolved' || detail.status === 'superseded'
+        ? detail.status
+        : (savedSupersededBy !== '' ? 'superseded' : 'active')
       const [reviewAt, setReviewAt] = useState(savedReviewAt)
       const [supersededBy, setSupersededBy] = useState(savedSupersededBy)
+      const [status, setStatus] = useState(savedStatus)
       useEffect(() => {
         setReviewAt(savedReviewAt)
         setSupersededBy(savedSupersededBy)
-      }, [detail.title, detail.revision, savedReviewAt, savedSupersededBy])
+        setStatus(savedStatus)
+      }, [detail.title, detail.revision, savedReviewAt, savedSupersededBy, savedStatus])
       const mutedTitles = Array.isArray(overview?.projectSettings?.autoRecallMutedTitles) ? overview.projectSettings.autoRecallMutedTitles : []
       const muted = mutedTitles.includes(detail.title)
-      const dirty = reviewAt !== savedReviewAt || supersededBy !== savedSupersededBy
+      const dirty = reviewAt !== savedReviewAt || supersededBy !== savedSupersededBy || status !== savedStatus
       const choices = (Array.isArray(sections) ? sections : [])
         .filter((item) => item && item.title !== detail.title && !/^(接手|handoff)$/i.test(item.title))
       const related = Array.isArray(detail.related) ? detail.related : []
       const tags = []
       if (detail.appliesTo) tags.push(h('span', { key: 'tag-applies', className: 'fm-badge' }, detail.appliesTo))
       if (detail.reviewAt) tags.push(h('span', { key: 'tag-review', className: `fm-badge${detail.reviewDue ? ' is-warn' : ''}` }, `${t('detail.reviewAt')} ${detail.reviewAt}`))
-      if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')}：${detail.supersededBy}`))
+      if (savedStatus === 'resolved') tags.push(h('span', { key: 'tag-resolved', className: 'fm-badge' }, t('detail.resolved')))
+      if (savedStatus === 'superseded') tags.push(h('span', { key: 'tag-superseded', className: 'fm-badge is-warn', title: detail.supersededBy || '' }, t('detail.superseded')))
+      if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded-by', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')}：${detail.supersededBy}`))
       return h('div', { className: 'fm-detail-meta' },
         h('div', { className: 'fm-detail-meta-head' },
           h(Icon, { name: 'settings', size: 13 }),
@@ -597,6 +696,25 @@
         ),
         tags.length > 0 ? h('div', { className: 'fm-meta fm-detail-tags' }, ...tags) : null,
         h('div', { className: 'fm-detail-meta-grid' },
+          h('label', { className: 'fm-detail-field' },
+            h('span', { className: 'fm-set-label' }, t('detail.status')),
+            h('select', {
+              className: 'fm-select',
+              value: status,
+              disabled: metaBusy,
+              'aria-label': t('detail.status'),
+              onChange: (event) => {
+                const next = event.target.value
+                setStatus(next)
+                if (next !== 'superseded') setSupersededBy('')
+              },
+            },
+              h('option', { value: 'active' }, t('detail.statusActive')),
+              h('option', { value: 'resolved' }, t('detail.statusResolved')),
+              h('option', { value: 'superseded' }, t('detail.statusSuperseded')),
+            ),
+            h('span', { className: 'fm-set-hint' }, t('detail.statusHint')),
+          ),
           h('label', { className: 'fm-detail-field' },
             h('span', { className: 'fm-set-label' }, t('detail.reviewAt')),
             h('div', { className: 'fm-detail-date-row' },
@@ -645,9 +763,17 @@
             type: 'button',
             className: 'fm-btn',
             disabled: metaBusy || !dirty,
-            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, supersededBy }) },
+            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, supersededBy, status }) },
           }, metaBusy ? t('detail.saving') : t('detail.saveMeta')),
+          forgetConfirm
+            ? h('button', { type: 'button', className: 'fm-btn danger', disabled: forgetBusy, onClick: forgetEntry }, forgetBusy ? t('detail.forgetting') : t('detail.forgetConfirm'))
+            : h('button', { type: 'button', className: 'fm-btn ghost danger', disabled: forgetBusy, onClick: () => { setForgetError(''); setForgetConfirm(true) } }, t('detail.forget')),
+          h('span', { className: 'fm-set-hint' }, t('detail.forgetHint')),
+          forgetConfirm
+            ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: forgetBusy, onClick: () => setForgetConfirm(false) }, t('action.cancel'))
+            : null,
         ),
+        forgetError !== '' ? h('div', { className: 'fm-error', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), h('span', { className: 'fm-error-text' }, forgetError)) : null,
         h('div', { className: 'fm-set-row fm-detail-auto-recall' },
           h('div', { className: 'fm-set-info' },
             h('div', { className: 'fm-set-label' }, t('detail.autoRecall')),
@@ -724,8 +850,10 @@
           h('span', null, t('detail.file') + ' ' + (detail.file || overview?.file || 'PROJECT_MEMORY.md')),
           h('span', null, t('detail.lines', { count: detail.lines })),
           h('span', null, t('detail.chars', { count: detail.chars })),
+          detail.updatedAt > 0 ? h('span', null, t('detail.updated', { time: new Date(detail.updatedAt).toLocaleDateString() })) : null,
           detail.superseded ? h('span', { className: 'fm-badge is-warn' }, t('detail.superseded')) : null,
-          !detail.superseded && detail.reviewDue ? h('span', { className: 'fm-badge is-warn' }, t('detail.reviewDue')) : null,
+          detail.status === 'resolved' ? h('span', { className: 'fm-badge' }, t('detail.resolved')) : null,
+          !detail.superseded && detail.status !== 'resolved' && detail.reviewDue ? h('span', { className: 'fm-badge is-warn' }, t('detail.reviewDue')) : null,
           muted ? h('span', { className: 'fm-badge' }, t('detail.autoRecallOff')) : null,
         ),
         h('pre', { className: 'fm-pre' }, detail.content),

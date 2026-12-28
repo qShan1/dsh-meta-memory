@@ -627,6 +627,7 @@
       const currentBotTabIndex = Math.max(0, botTabs.findIndex(([id]) => id === currentBotTab))
       const accentOptions = [
         ['theme', 'settings.accentTheme'],
+        ['mist', 'settings.accentMist'],
         ['violet', 'settings.accentViolet'],
         ['amber', 'settings.accentAmber'],
         ['teal', 'settings.accentTeal'],
@@ -649,6 +650,8 @@
         ['dev', 'settings.sceneDev', 'settings.sceneDescDev'],
         ['chat', 'settings.sceneChat', 'settings.sceneDescChat'],
         ['design', 'settings.sceneDesign', 'settings.sceneDescDesign'],
+        ['study', 'settings.sceneStudy', 'settings.sceneDescStudy'],
+        ['daily', 'settings.sceneDaily', 'settings.sceneDescDaily'],
         ['custom', 'settings.sceneCustom', 'settings.sceneDescCustom'],
       ]
       const scene = scenePresets.some(([value]) => value === projectSettings.scene) ? projectSettings.scene : 'standard'
@@ -806,6 +809,16 @@
         : null
       const extraDraftClean = extraDraft.replace(/\s+/g, ' ').trim()
       const extraChanged = extraDraftClean !== savedExtra
+      const hasUnsavedDraft = customChanged || extraChanged
+      useEffect(() => {
+        if (!hasUnsavedDraft || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const warn = (event) => {
+          event.preventDefault()
+          event.returnValue = ''
+        }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+      }, [hasUnsavedDraft])
       const memoryLanguageRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'memoryLanguage' },
         h('div', { className: 'fm-set-info' },
           h('div', { className: 'fm-set-label' }, t('settings.memoryLanguage')),
@@ -2180,6 +2193,19 @@
         subagentModeRow,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
+      const configBackupCard = globalMode
+        ? h(ConfigBackupCard, { t, status, saveSettings, busy })
+        : null
+      const appearancePresetsCard = globalMode
+        ? h(AppearancePresetsCard, { t })
+        : null
+      const memoryImportCard = globalMode
+        ? null
+        : h(MemoryImportWizard, {
+          t,
+          buildParams: props.buildParams,
+          onImported: typeof props.onHabitsChanged === 'function' ? props.onHabitsChanged : undefined,
+        })
       const scrollToSettingsSection = (id, event) => {
         event?.preventDefault?.()
         setActiveSection(id)
@@ -2207,8 +2233,10 @@
           ...([
             ['fm-set-bot', 'face', 'settings.botStudio'],
             ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
+            ['fm-set-presets', 'star', 'preset.nav'],
             ['fm-set-language', 'globe', 'settings.language'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
+            ['fm-set-config', 'file', 'config.nav'],
             ['fm-set-retrieval', 'flow', 'settings.retrieval'],
             ['fm-set-habits', 'flow', 'settings.habits'],
             ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
@@ -2269,8 +2297,8 @@
         globalMode
           ? [
             botStudioCard,
-            h('div', { className: 'fm-settings-stack', key: 'globalAppearanceStack' }, globalAppearanceCard, languageCard),
-            h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, retrievalCard, globalHabitsCard),
+            h('div', { className: 'fm-settings-stack', key: 'globalAppearanceStack' }, globalAppearanceCard, appearancePresetsCard, languageCard),
+            h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, configBackupCard, retrievalCard, globalHabitsCard),
             tidyCopyCard,
           ]
           : [
@@ -2279,7 +2307,7 @@
               cards: projectSettingsCards,
               measureKey: `${props.workspace ?? ''}:${projectSettingsCards.length}`,
             }),
-            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, pluginCard, retrievalCard),
+            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, memoryImportCard, pluginCard, retrievalCard),
           ],
         settingsActions,
         starCard,

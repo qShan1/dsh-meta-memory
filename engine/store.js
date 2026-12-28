@@ -13,6 +13,8 @@ import { invalidateMemory, readMemory, refreshAfterWrite, revisionAfterWrite } f
 import { atomicWrite, rollbackFiles, withLock } from './fsutil.js'
 import { recordHistory, readHistorySnapshot } from './history.js'
 import { cleanTempArtifacts, migrateUnderLock } from './migrate.js'
+import { externalModificationGuard, recordKnownRevision } from './write-state.js'
+import { recordRecycle } from './recycle.js'
 
 export * from './format.js'
 export { clearMemoryCache, readMemory, getSection } from './snapshot.js'
@@ -70,6 +72,10 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     return { ok: true, message: '内容未变化。', title: previous[0].title, mode, lines: previous[0].lines,
       created: false, removed: false, changed: false, revision: memory.revision }
   }
+  if (expectedRevision === '') {
+    const external = externalModificationGuard(root, memory.revision)
+    if (external) return { ...external, title, mode }
+  }
   const failure = beforeChange(root, memory, restoring ? 'restore' : 'write', title, requireBackup, onBackup)
   if (failure) return { ...failure, title, mode }
   if (memory.layout === 'legacy') {
@@ -114,7 +120,13 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
       rootText: rootChanged ? nextRoot : undefined,
       shards: [...names].map((name) => ({ name, text: null })),
     })
-    return { ok: true, message: `已删除「${title}」。`, title, mode, lines: 0, created: false, removed: true, changed: true, revision }
+    recordKnownRevision(root, revision)
+    let recycled = false
+    try {
+      recordRecycle(root, targets, 'delete')
+      recycled = true
+    } catch { /* 回收站写入失败不影响删除结果 */ }
+    return { ok: true, message: `已删除「${title}」。`, title, mode, lines: 0, created: false, removed: true, changed: true, revision, recycled }
   }
 
   const matches = memory.sections.filter((section) => section.title === title)
@@ -139,6 +151,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
       return { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}`, title, mode }
     }
     const revision = next === memory.rootText ? memory.revision : revisionAfterWrite(root, { rootText: next })
+    recordKnownRevision(root, revision)
     const lines = body.split('\n').length
     return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, changed: next !== memory.rootText, revision }
   }
@@ -183,6 +196,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     rootText: rootMissing ? '# 项目记忆\n' : undefined,
     shards: changedShards,
   })
+  recordKnownRevision(root, revision)
   const lines = body === '' ? 0 : body.split('\n').length
   return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, changed: existing !== nextShard || duplicateNames.length > 0 || rootMissing, revision }
 }
@@ -266,6 +280,10 @@ export async function replaceAllMemory(root, sections, options = {}) {
         }
       }
       if (current.unreadable) return { ok: false, code: 'UNREADABLE', message: '记忆未能完整读取，已取消替换。' }
+      if (expectedRevision === '') {
+        const external = externalModificationGuard(root, current.revision)
+        if (external) return external
+      }
       if (options?.skipHistory !== true && current.exists === true) {
         const failure = beforeChange(root, current, options?.reason || 'import', options?.detail || '')
         if (failure) return failure
@@ -312,7 +330,9 @@ export async function replaceAllMemory(root, sections, options = {}) {
       }
       for (const item of moved) { try { unlinkSync(item.trash) } catch { /* 忽略 */ } }
       invalidateMemory(root)
-      return { ok: true, message: `已导入 ${clean.length} 条记忆。`, entries: clean.length, revision: readMemory(root).revision }
+      const nextRevision = readMemory(root).revision
+      recordKnownRevision(root, nextRevision)
+      return { ok: true, message: `已导入 ${clean.length} 条记忆。`, entries: clean.length, revision: nextRevision }
     })
   } catch (error) {
     if (error?.code === 'LOCK_TIMEOUT') return { ok: false, message: error.message }

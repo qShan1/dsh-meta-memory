@@ -248,3 +248,17 @@ test('插件联动：无新增脏不提示维护；写入 3 次后预览可见�
     assert.equal(readMaintenanceState(s.workspace).lastOfferedSession, 'maint-1', '未触发时不得改写维护状态')
   } finally { s.cleanup() }
 })
+
+test('维护状态文件损坏时回退到 .bak 备份', () => {
+  const s = tempRoot('dfm-maint-bak-')
+  try {
+    mkdirSync(join(s.workspace, '.projectmemory'), { recursive: true })
+    const path = maintenancePath(s.workspace)
+    writeFileSync(path, '{broken json', 'utf8')
+    writeFileSync(`${path}.bak`, JSON.stringify({ dirtyWrites: 3, dirtyChars: 420, lastOfferedAt: 123, lastOfferedSession: 'bak-sess' }), 'utf8')
+    const state = readMaintenanceState(s.workspace)
+    assert.equal(state.dirtyWrites, 3)
+    assert.equal(state.dirtyChars, 420)
+    assert.equal(state.lastOfferedSession, 'bak-sess')
+  } finally { s.cleanup() }
+})

@@ -4,13 +4,17 @@ import { readMemory, saveMemory, MEMORY_FILE, HANDOFF_TITLE, isHandoffTitle, red
 import { searchMemory, searchMemoryHybrid, searchFilters } from './search.js'
 import { READ_PAGE } from './model-output.js'
 import { contextLines, riskyContext } from './context-safety.js'
-import { reviewWriteWarnings } from './review.js'
+import { reviewMemory, reviewWriteWarnings } from './review.js'
 import { existsSync } from 'node:fs'
 import { projectSettingsPath, readProjectSettings } from './project-settings.js'
 import {
-  APPLIES_TO_LIMIT, MEMORY_KINDS, applyBoundaryMeta, memoryKindLabel, normalizeMemoryKind, parseBoundaryMeta,
+  APPLIES_TO_LIMIT, MEMORY_KINDS, MEMORY_STATUSES, applyBoundaryMeta, effectiveMemoryStatus, memoryKindLabel,
+  normalizeMemoryKind, normalizeMemoryStatus, parseBoundaryMeta,
 } from './boundaries.js'
-import { recordMaintenanceWrite } from './maintenance.js'
+import { readMaintenanceState, recordMaintenanceWrite, settleMaintenanceDebt } from './maintenance.js'
+import { isForgotten } from './forget.js'
+import { badEntryReason } from './quarantine.js'
+import { readRecycle, removeRecycleItem } from './recycle.js'
 
 function previewOf(body) {
   const flat = parseBoundaryMeta(body).content.replace(/\s+/g, ' ').trim()
@@ -70,10 +74,17 @@ function searchMessage(result, query) {
   return `命中 ${result.items.length} 条（共 ${result.total} 条${scopeNote}${modeNote}）\n${listing.join('\n')}\n用 meta_memory_read 传 title 读全文。${semanticNote}`
 }
 
+function stripBadResults(root, result) {
+  const memory = readMemory(root)
+  const bad = new Set(memory.sections.filter((section) => badEntryReason(section) !== null).map((section) => section.title))
+  if (bad.size === 0) return result
+  const items = result.items.filter((item) => !bad.has(item.title))
+  return { ...result, items, total: Math.max(0, (result.total ?? result.items.length) - (result.items.length - items.length)) }
+}
 export function toolSearch(root, args) {
   const parsed = queryArgs(args)
   if (parsed.error) return parsed.error
-  const result = searchMemory(root, parsed.query, parsed.top, parsed.filters)
+  const result = stripBadResults(root, searchMemory(root, parsed.query, parsed.top, parsed.filters))
   return { ok: true, message: searchMessage(result, parsed.query), revision: result.revision, items: result.items, explanation: result.explanation }
 }
 
@@ -81,16 +92,16 @@ export function toolSearch(root, args) {
 export async function toolSearchHybrid(root, args, config) {
   const parsed = queryArgs(args)
   if (parsed.error) return parsed.error
-  const result = config && typeof config === 'object'
+  const result = stripBadResults(root, config && typeof config === 'object'
     ? await searchMemoryHybrid(root, parsed.query, parsed.top, config, parsed.filters)
-    : searchMemory(root, parsed.query, parsed.top, parsed.filters)
+    : searchMemory(root, parsed.query, parsed.top, parsed.filters))
   return { ok: true, message: searchMessage(result, parsed.query), revision: result.revision, items: result.items, explanation: result.explanation }
 }
 
 export function toolList(root) {
   const memory = readMemory(root)
   if (!memory.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [], total: 0, revision: memory.revision }
-  const items = memory.sections.map((section) => {
+  const items = memory.sections.filter((section) => badEntryReason(section) === null).map((section) => {
     const boundary = parseBoundaryMeta(section.body)
     return {
       title: section.title,
@@ -100,6 +111,7 @@ export function toolList(root) {
       excerpt: previewOf(section.body),
       kind: boundary.kind,
       appliesTo: boundary.appliesTo,
+      status: boundary.status,
       ...(boundary.reviewAt ? { reviewAt: boundary.reviewAt } : {}),
       ...(boundary.supersededBy ? { supersededBy: boundary.supersededBy } : {}),
     }
@@ -134,6 +146,9 @@ export function toolRead(root, args) {
     const titles = memory.sections.filter(section => !riskyContext(section.title)).slice(0, 5).map(section => `「${section.title}」`).join('、')
     return { ok: false, message: `没有找到「${shown}」。标题示例：${titles || '（空）'}`, title: shown, content: '', lines: 0, revision: memory.revision }
   }
+  if (badEntryReason(found) !== null) {
+    return { ok: false, message: `「${found.title}」存在格式或安全问题，已隔离，不向智能体提供内容；请在面板健康卡里查看处理。`, title: found.title, content: '', lines: 0, revision: memory.revision }
+  }
   const title = found.title
   const boundary = parseBoundaryMeta(found.body)
   return {
@@ -145,6 +160,7 @@ export function toolRead(root, args) {
     revision: memory.revision,
     kind: boundary.kind,
     appliesTo: boundary.appliesTo,
+    status: boundary.status,
     ...(boundary.reviewAt ? { reviewAt: boundary.reviewAt } : {}),
     ...(boundary.supersededBy ? { supersededBy: boundary.supersededBy } : {}),
   }
@@ -159,9 +175,29 @@ function findExistingSection(root, title) {
   return memory.sections.find((section) => section.title === cleanTitle) ?? null
 }
 
+function writePreviewCandidates(memory, title, body) {
+  const plain = (text) => parseBoundaryMeta(String(text ?? '')).content.replace(/\s+/gu, '').toLowerCase()
+  const nextPlain = plain(body)
+  const nextParts = plain(body).split(/[\n。；;]+/u).filter((part) => part.length >= 8)
+  const titleNorm = String(title ?? '').replace(/\s+/gu, '').toLowerCase()
+  const out = []
+  for (const row of memory.sections ?? []) {
+    const rowPlain = plain(row.body)
+    const rowTitle = String(row.title ?? '')
+    const rowTitleNorm = rowTitle.replace(/\s+/gu, '').toLowerCase()
+    let reason = ''
+    if (nextPlain !== '' && rowPlain === nextPlain) reason = 'exact'
+    else if (nextParts.some((part) => rowPlain.includes(part))) reason = 'content'
+    else if (titleNorm.length >= 2 && rowTitleNorm.length >= 2 && (rowTitleNorm.includes(titleNorm) || titleNorm.includes(rowTitleNorm))) reason = 'title'
+    if (reason !== '') out.push({ title: rowTitle, reason, excerpt: rowPlain.slice(0, 80) })
+  }
+  const rank = { exact: 0, content: 1, title: 2 }
+  return out.sort((a, b) => rank[a.reason] - rank[b.reason]).slice(0, 5)
+}
+
 export async function toolUpdate(root, args, options = {}) {
-  if (args?.mode !== undefined && args.mode !== 'upsert' && args.mode !== 'append' && args.mode !== 'delete') {
-    return { ok: false, message: 'mode 只能是 upsert、append 或 delete。', title: '', mode: 'upsert', lines: 0 }
+  if (args?.mode !== undefined && !['upsert', 'append', 'delete', 'preview'].includes(args.mode)) {
+    return { ok: false, message: 'mode 只能是 upsert、append、delete 或 preview。', title: '', mode: 'upsert', lines: 0 }
   }
   const mode = args?.mode ?? 'upsert'
   const title = typeof args?.title === 'string' ? args.title : ''
@@ -185,14 +221,54 @@ export async function toolUpdate(root, args, options = {}) {
     }
     appliesInput = clean
   }
-  if (mode === 'append' && (hasKindArg || appliesInput !== undefined)) {
-    return { ok: false, message: 'append 只追加正文，不能同时修改 kind 或 appliesTo；需要修改类型或适用条件请用 upsert。', title, mode, lines: 0 }
+  if (mode === 'append' && (hasKindArg || appliesInput !== undefined || (args?.status !== undefined && args?.status !== null))) {
+    return { ok: false, message: 'append 只追加正文，不能同时修改 kind、appliesTo 或 status；需要修改这些信息请用 upsert。', title, mode, lines: 0 }
+  }
+  let hasStatusArg = false
+  let statusInput = ''
+  if (args?.status !== undefined && args?.status !== null) {
+    if (typeof args.status !== 'string') {
+      return { ok: false, message: `status 只能是 ${MEMORY_STATUSES.join(' / ')}。`, title, mode, lines: 0 }
+    }
+    const rawStatus = args.status.trim()
+    if (rawStatus !== '' && normalizeMemoryStatus(rawStatus) === '') {
+      return { ok: false, message: `status 只能是 ${MEMORY_STATUSES.join(' / ')}。`, title, mode, lines: 0 }
+    }
+    hasStatusArg = true
+    statusInput = rawStatus === '' ? 'active' : normalizeMemoryStatus(rawStatus)
   }
   let body = args?.body
   if (body !== undefined && body !== null && typeof body !== 'string') {
     return { ok: false, message: 'body 必须是字符串。', title, mode, lines: 0 }
   }
   const hasBodyArg = body !== undefined && body !== null
+  if (mode === 'preview') {
+    if (title.trim() === '') return { ok: false, message: 'preview 需要提供 title。', title, mode, lines: 0 }
+    try {
+      const memory = readMemory(root)
+      const settings = readProjectSettings(root)
+      const candidates = writePreviewCandidates(memory, title, typeof body === 'string' ? body : '')
+      const nextLen = typeof body === 'string' ? parseBoundaryMeta(body).content.trim().length : 0
+      const currentLen = memory.sections.reduce((sum, row) => sum + String(row.body ?? '').trim().length, 0)
+      const budget = settings.memoryLimitChars > 0
+        ? { used: currentLen, limit: settings.memoryLimitChars, remaining: Math.max(0, settings.memoryLimitChars - currentLen), wouldExceed: currentLen + nextLen > settings.memoryLimitChars }
+        : null
+      const exact = candidates.some((item) => item.reason === 'exact')
+      return {
+        ok: true,
+        title,
+        mode,
+        lines: 0,
+        candidates,
+        ...(budget ? { budget } : {}),
+        message: candidates.length === 0
+          ? `查重完成：没有发现「${title}」的近似条目；本次仅预览，未写入。`
+          : `查重完成：发现 ${candidates.length} 个可能相近的条目（${candidates.map((item) => `「${item.title}」`).join('、')}）；${exact ? '其中已有完全相同内容，建议合并或修改后再写。' : '建议先核对，避免重复记忆。'}本次仅预览，未写入。`,
+      }
+    } catch (error) {
+      return { ok: false, message: `查重预览失败：${error?.message ?? '无法读取当前记忆'}`, title, mode, lines: 0 }
+    }
+  }
   if (mode === 'upsert') {
     const existing = findExistingSection(root, title)
     const bodyHasContent = hasBodyArg && parseBoundaryMeta(String(body)).content.trim() !== ''
@@ -202,8 +278,8 @@ export async function toolUpdate(root, args, options = {}) {
     if (existing !== null && hasBodyArg && !bodyHasContent) {
       return { ok: false, message: '正文不能为空（类型/适用条件元信息不算正文）；要删除请传 mode: "delete"。', title, mode, lines: 0 }
     }
-    if (existing !== null && !hasBodyArg && !hasKindArg && appliesInput === undefined) {
-      return { ok: false, message: '没有提供要更新的正文、kind 或 appliesTo。', title, mode, lines: 0 }
+    if (existing !== null && !hasBodyArg && !hasKindArg && appliesInput === undefined && !hasStatusArg) {
+      return { ok: false, message: '没有提供要更新的正文、kind、appliesTo 或 status。', title, mode, lines: 0 }
     }
     const existingBoundary = existing === null ? null : parseBoundaryMeta(existing.body)
     const baseBody = hasBodyArg ? body : (existing !== null ? existing.body : body)
@@ -214,11 +290,14 @@ export async function toolUpdate(root, args, options = {}) {
     const effectiveApplies = appliesInput !== undefined
       ? appliesInput
       : (baseBoundary.hasMeta ? baseBoundary.appliesTo : (existingBoundary?.appliesTo ?? ''))
-    if (effectiveKind !== '' || effectiveApplies !== '' || appliesInput !== undefined) {
+    // 仅修改状态时，旧条目若还没有类型标记，补记为事实以免丢失保存。
+    const kindForMeta = effectiveKind !== '' ? effectiveKind : (hasStatusArg && existing !== null ? 'fact' : '')
+    if (kindForMeta !== '' || appliesInput !== undefined) {
       const language = boundaryLanguage(root, title, baseBody)
       const applied = applyBoundaryMeta(baseBody, {
-        kind: effectiveKind === '' ? undefined : effectiveKind,
+        kind: kindForMeta === '' ? undefined : kindForMeta,
         appliesTo: effectiveApplies,
+        ...(hasStatusArg ? { status: statusInput } : {}),
         language,
       })
       if (!applied.ok) {
@@ -257,6 +336,25 @@ export async function toolUpdate(root, args, options = {}) {
       if (settings.protectedTitles.some((s) => s === name || (isHandoffTitle(s) && isHandoffTitle(name)))) {
         return { ok: false, code: 'ENTRY_PROTECTED', message: '此条目已保护。如需修改，请用户先在目录详情解除保护。' }
       }
+      if (mode !== 'delete' && typeof body === 'string' && isForgotten(root, name, body)) {
+        return { ok: false, code: 'FORGOTTEN', message: '这条内容已被用户要求遗忘，不会自动重新记住；请不要原样写回，先向用户确认是否需要新的替代结论。' }
+      }
+      if (mode !== 'delete' && settings.memoryLimitChars > 0) {
+        const oldRow = memory.sections.find(row => row.title === name)
+        const nextLen = typeof body === 'string' ? body.trim().length : 0
+        const currentLen = memory.sections.reduce((sum, row) => sum + String(row.body ?? '').trim().length, 0)
+        const projected = mode === 'upsert' && oldRow
+          ? currentLen - oldRow.body.trim().length + nextLen
+          : currentLen + nextLen + (mode === 'upsert' && !oldRow ? name.length + 4 : 0)
+        if (projected > settings.memoryLimitChars) {
+          return {
+            ok: false,
+            code: 'BUDGET',
+            budget: { used: projected, limit: settings.memoryLimitChars, current: currentLen },
+            message: `记忆总量超出上限（当前 ${currentLen} / 上限 ${settings.memoryLimitChars}，写入后约 ${projected} 字符）；未写入。请先清理旧条目，或调大项目记忆上限。`,
+          }
+        }
+      }
       if (mode === 'upsert' && old && hasBodyArg) {
         if (old.body.length > READ_PAGE && (typeof args?.expectedRevision !== 'string' || !args.expectedRevision.trim())) {
           return { ok: false, code: 'NEED_REVISION', message: '长条目需完整读取后携带末页 revision 才可覆盖。' }
@@ -277,6 +375,7 @@ export async function toolUpdate(root, args, options = {}) {
       lines: 0,
       ...(result.code ? { code: result.code } : {}),
       ...(result.currentRevision ? { currentRevision: result.currentRevision } : {}),
+      ...(result.budget ? { budget: result.budget } : {}),
     }
   }
   const writtenChars = typeof body === 'string' ? body.length : 0
@@ -288,11 +387,27 @@ export async function toolUpdate(root, args, options = {}) {
       updatedMemory = readMemory(root)
       warnings = reviewWriteWarnings(updatedMemory, result.title ?? title)
     } catch { /* 提醒失败不影响写入 */ }
+  } else {
+    try { updatedMemory = readMemory(root) } catch { /* 删除后如读取失败只影响返回摘要 */ }
   }
+  // 之前确实存在维护债务时，真实整理/删除后复查一次；债务归零再结算，单纯提示过不算已清理。
+  try {
+    const state = readMaintenanceState(root)
+    if (Math.max(state.debtScore, state.lastDebtScore) > 0) {
+      const memoryNow = updatedMemory ?? readMemory(root)
+      const settings = readProjectSettings(root)
+      settleMaintenanceDebt(root, {
+        memory: memoryNow,
+        issues: reviewMemory(memoryNow).issues,
+        settings,
+        language: settings.memoryLanguage === 'en' ? 'en' : 'zh',
+      })
+    }
+  } catch { /* 债务结算失败不影响写入 */ }
   const updatedTitle = result.title ?? title
   const updatedSection = updatedMemory?.sections.find((section) => section.title === updatedTitle)
   const boundary = mode === 'delete'
-    ? { kind: '', appliesTo: '' }
+    ? { kind: '', appliesTo: '', status: 'active' }
     : (updatedSection !== undefined ? parseBoundaryMeta(updatedSection.body) : parseBoundaryMeta(body))
   const message = warnings.length > 0 ? `${result.message}\n${warnings.join('\n')}` : result.message
   return {
@@ -304,6 +419,38 @@ export async function toolUpdate(root, args, options = {}) {
     revision: result.revision ?? '',
     kind: boundary.kind,
     appliesTo: boundary.appliesTo,
+    status: boundary.status ?? effectiveMemoryStatus(boundary),
     ...(warnings.length > 0 ? { warnings } : {}),
   }
+}
+
+/** 从回收站恢复一条已删记忆：同标题已存在时拒绝覆盖，恢复成功后再移出回收站。 */
+export async function restoreRecycleEntry(root, input = {}) {
+  const id = typeof input?.id === 'string' ? input.id.trim() : ''
+  if (id === '') return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少要恢复的回收站条目。' }
+  const item = readRecycle(root).items.find((entry) => entry.id === id)
+  if (!item) return { ok: false, code: 'NOT_FOUND', message: '回收站里没有这条记忆，可能已恢复或被清理。' }
+  const memory = readMemory(root)
+  if (memory.unreadable) return { ok: false, code: 'UNREADABLE', message: '记忆未能完整读取，已取消恢复。' }
+  if (memory.sections.some((section) => section.title === item.title)) {
+    return { ok: false, code: 'TITLE_EXISTS', message: `当前已有「${item.title}」，请先改名或删除现有条目再恢复。` }
+  }
+  const result = await saveMemory(root, {
+    title: item.title,
+    body: item.body,
+    mode: 'upsert',
+    expectedRevision: typeof input.expectedRevision === 'string' ? input.expectedRevision : '',
+  }, { restoring: true })
+  if (!result.ok) return result
+  try { removeRecycleItem(root, id) } catch { /* 恢复成功但清理回收站失败时，下次仍会按同标题拒绝覆盖 */ }
+  return { ...result, recycled: { id, title: item.title }, message: `已从回收站恢复「${item.title}」。` }
+}
+
+/** 彻底删除回收站条目；不可恢复。 */
+export function purgeRecycleEntry(root, id) {
+  const clean = typeof id === 'string' ? id.trim() : ''
+  if (clean === '') return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少要彻底删除的条目。' }
+  const removed = removeRecycleItem(root, clean)
+  if (!removed) return { ok: false, code: 'NOT_FOUND', message: '回收站里没有这条记忆。' }
+  return { ok: true, purged: { id: removed.id, title: removed.title }, message: `已彻底删除回收站中的「${removed.title}」。` }
 }
