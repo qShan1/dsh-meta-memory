@@ -22,7 +22,7 @@
       const [openIntent, setOpenIntent] = useState(null)
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [toast, setToast] = useState(null)
-      const [globalUi] = useGlobalUiPrefs()
+      const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       const [botFlash, setBotFlash] = useState('')
       const [projectMenu, setProjectMenu] = useState(null)
       const [projectBusy, setProjectBusy] = useState(false)
@@ -263,14 +263,8 @@
 
       const projects = Array.isArray(catalog?.projects) ? catalog.projects : []
       const status = catalog?.status ?? {}
-      const globalStatusDisplay = normalizeStatusDisplay(
-        viewPrefs !== null && typeof viewPrefs === 'object' && typeof viewPrefs.statusDisplay === 'string'
-          ? viewPrefs.statusDisplay
-          : readGlobalUiPrefs().statusDisplay,
-      )
-      const globalNeuralFlow = viewPrefs !== null && typeof viewPrefs === 'object' && typeof viewPrefs.neuralFlow === 'boolean'
-        ? viewPrefs.neuralFlow
-        : readGlobalUiPrefs().neuralFlow !== false
+      const globalStatusDisplay = normalizeStatusDisplay(globalUi.statusDisplay)
+      const globalNeuralFlow = globalUi.neuralFlow !== false
       const hubPrefs = normalizeHubViewPrefs(viewPrefs)
       const prefsView = {
         query: typeof viewPrefs?.query === 'string' ? viewPrefs.query : '',
@@ -279,8 +273,6 @@
         attentionOpen: hubPrefs.attentionOpen,
         attentionRest: hubPrefs.attentionRest,
         attentionSnoozeUntil: hubPrefs.attentionSnoozeUntil,
-        statusDisplay: globalStatusDisplay,
-        neuralFlow: globalNeuralFlow,
       }
       const updateViewPrefs = (patch) => setViewPrefs((prev) => {
         const base = prev !== null && typeof prev === 'object'
@@ -295,14 +287,10 @@
         return next
       })
       const updateGlobalStatusDisplay = (value) => {
-        const next = normalizeStatusDisplay(value)
-        writeGlobalUiPrefs({ ...readGlobalUiPrefs(), statusDisplay: next })
-        setViewPrefs({ ...prefsView, statusDisplay: next })
+        updateGlobalUi({ statusDisplay: normalizeStatusDisplay(value) })
       }
       const updateGlobalNeuralFlow = (value) => {
-        const next = value === true
-        writeGlobalUiPrefs({ ...readGlobalUiPrefs(), neuralFlow: next })
-        setViewPrefs({ ...prefsView, neuralFlow: next })
+        updateGlobalUi({ neuralFlow: value === true })
       }
       const openFromNeural = (path) => {
         setOpenIntent({ workspace: path, tab: 'overview', category: '', nonce: `neural-${Date.now()}-${Math.random()}` })
@@ -494,6 +482,9 @@
               onChangeGlobalStatusDisplay: updateGlobalStatusDisplay,
               globalNeuralFlow,
               onChangeGlobalNeuralFlow: updateGlobalNeuralFlow,
+              globalUi,
+              onGlobalUiChange: updateGlobalUi,
+              onNotify: showToast,
               habits: catalog?.habits ?? {},
               projects: sortedProjects,
               onOpenProject: (path) => {

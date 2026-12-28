@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.3",
+      "date": "2026-12-28",
+      "version": "1.3.3",
+      "title": {
+        "zh": "元记忆 1.3.3 已发布",
+        "en": "Meta Memory 1.3.3 released"
+      },
+      "body": {
+        "zh": "本版集中修复界面与交互问题：右上角状态按钮改为元记忆文字、动态小元、状态联动三个开关，文字与小元可并排，只显示小元时不再残留文字，点小脸也能打开菜单；全局设置顶部导航可横向滚动并自动居中，小卡片回归双栏瀑布流，小元定制更紧凑，装扮随小脸一起动，外观方案和配置导入导出提示改为右上角浮层，不再顶动页面；关系图独立为标签页，支持中心缩放、双击空白复位、点节点回目录看详情，并去掉多余留白；修复回收站展开后空白，导出配置保存成功后才提示已导出。",
+        "en": "This release focuses on UI and interaction fixes: the header status button now has three toggles for the Meta Memory text, animated XiaoYuan and status-linked modes, with text and face side by side and no leftover text when only the face is shown; clicking the face also opens the menu. The Global Settings section nav scrolls horizontally and keeps the active section centered, cards return to a two-column masonry layout, XiaoYuan customization is more compact, outfits move with the face, and appearance/config notices use a floating toast instead of shifting the page. The relationship graph is now its own tab with center-anchored zoom, double-click reset, click-to-open detail and no extra blank space at the bottom. The recycle bin no longer turns blank on expand, and config export only reports success after the save completes."
+      }
+    },
+    {
       "id": "1.3.2",
       "date": "2026-12-28",
       "version": "1.3.2",

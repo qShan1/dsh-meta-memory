@@ -633,10 +633,7 @@
         filterBar,
         body,
       )
-      return h('div', { className: 'fm-outline-stack' },
-        listCard,
-        sections.length > 0 ? h(MemoryGraphPanel, { c }) : null,
-      )
+      return listCard
     }
 
     function DetailMetaEditor(c) {

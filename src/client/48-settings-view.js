@@ -141,6 +141,45 @@
       )
     }
 
+    /** 顶部跳转条：内容超出时可横向滚动（鼠标滚轮纵向也能滚），并自动把当前分区滚到可见位置。 */
+    function SettingsNavBar({ label, active, items }) {
+      const links = Array.isArray(items) ? items : []
+      const ref = useRef(null)
+      useEffect(() => {
+        const el = ref.current
+        if (!el || typeof el.addEventListener !== 'function') return undefined
+        const onWheel = (event) => {
+          if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+          const before = el.scrollLeft
+          el.scrollLeft += event.deltaY
+          if (el.scrollLeft !== before) event.preventDefault()
+        }
+        el.addEventListener('wheel', onWheel, { passive: false })
+        return () => el.removeEventListener('wheel', onWheel)
+      }, [])
+      useEffect(() => {
+        const el = ref.current
+        if (!el || !active || typeof el.querySelector !== 'function') return
+        const link = el.querySelector(`[data-target="${active}"]`)
+        if (!link) return
+        if (typeof link.getBoundingClientRect === 'function' && typeof el.getBoundingClientRect === 'function') {
+          const linkRect = link.getBoundingClientRect()
+          const navRect = el.getBoundingClientRect()
+          if (linkRect.width > 0 && navRect.width > 0) {
+            const delta = (linkRect.left + linkRect.width / 2) - (navRect.left + navRect.width / 2)
+            if (Math.abs(delta) > 4) el.scrollLeft += delta
+            return
+          }
+        }
+        if (typeof link.offsetLeft !== 'number') return
+        const target = link.offsetLeft - (el.clientWidth - link.offsetWidth) / 2
+        const max = Math.max(0, el.scrollWidth - el.clientWidth)
+        const next = Math.max(0, Math.min(max, target))
+        if (Math.abs(el.scrollLeft - next) > 4) el.scrollLeft = next
+      }, [active])
+      return h('nav', { className: 'fm-set-nav', 'aria-label': label, ref, 'data-scrollable': 'true' }, ...links)
+    }
+
     /** 设置页：全局与项目各自以单页分区展示，仅小元定制内部使用标签栏。 */
     function SettingsView(props) {
       const t = props.t
@@ -1252,21 +1291,52 @@
           }),
         ),
       )
+      const lastStatusModeRef = useRef('text')
+      if (globalStatusDisplay !== 'status' && globalStatusDisplay !== 'none') {
+        lastStatusModeRef.current = globalStatusDisplay === 'both' || globalStatusDisplay === 'kaomoji' ? globalStatusDisplay : 'text'
+      }
+      const statusLinked = globalStatusDisplay === 'status'
+      const statusTextOn = !statusLinked && (globalStatusDisplay === 'text' || globalStatusDisplay === 'both')
+      const statusFaceOn = !statusLinked && (globalStatusDisplay === 'kaomoji' || globalStatusDisplay === 'both')
       const statusDisplayKey = globalStatusDisplay === 'kaomoji'
         ? 'settings.statusDisplayKaomoji'
-        : (globalStatusDisplay === 'status' ? 'settings.statusDisplayStatus' : 'settings.statusDisplayText')
+        : (globalStatusDisplay === 'status'
+          ? 'settings.statusDisplayStatus'
+          : (globalStatusDisplay === 'both'
+            ? 'settings.statusDisplayBoth'
+            : (globalStatusDisplay === 'none' ? 'settings.statusDisplayNone' : 'settings.statusDisplayText')))
       const statusDescKey = globalStatusDisplay === 'kaomoji'
         ? 'settings.statusDisplayDescKaomoji'
-        : (globalStatusDisplay === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')
-      // 「状态联动」默认只显示文字，与右上角按钮一致；小脸是演示循环里偶尔跳出、再跳走。
-      const statusPreviewLabel = globalStatusDisplay === 'kaomoji'
-        ? h(BotFace, { state: 'idle', size: 24, variant: 'inline' })
-        : t('tab.memory')
-      const statusPreviewCopies = ['text', 'kaomoji', 'status'].map((mode) => ({
+        : (globalStatusDisplay === 'status'
+          ? 'settings.statusDisplayDescStatus'
+          : (globalStatusDisplay === 'both'
+            ? 'settings.statusDisplayDescBoth'
+            : (globalStatusDisplay === 'none' ? 'settings.statusDisplayDescNone' : 'settings.statusDisplayDescText')))
+      const statusFromToggles = (textOn, faceOn) => (textOn && faceOn ? 'both' : (textOn ? 'text' : (faceOn ? 'kaomoji' : 'none')))
+      const toggleStatusSwitch = (key) => {
+        if (key === 'linked') {
+          changeGlobalStatusDisplay(statusLinked ? (lastStatusModeRef.current || 'text') : 'status')
+          return
+        }
+        if (statusLinked) return
+        if (key === 'text') changeGlobalStatusDisplay(statusFromToggles(!statusTextOn, statusFaceOn))
+        else changeGlobalStatusDisplay(statusFromToggles(statusTextOn, !statusFaceOn))
+      }
+      const statusSwitchItems = [
+        ['text', 'settings.statusDisplayText', 'settings.statusSwitchTextHint', statusTextOn, statusLinked],
+        ['face', 'settings.statusDisplayKaomoji', 'settings.statusSwitchFaceHint', statusFaceOn, statusLinked],
+        ['linked', 'settings.statusDisplayStatus', 'settings.statusSwitchLinkedHint', statusLinked, false],
+      ]
+      // 状态联动默认只显示文字，与右上角按钮一致；小脸是演示循环里偶尔跳出、再跳走。
+      const statusPreviewCopies = ['text', 'kaomoji', 'both', 'status', 'none'].map((mode) => ({
         mode,
         text: t(mode === 'kaomoji'
           ? 'settings.statusDisplayDescKaomoji'
-          : (mode === 'status' ? 'settings.statusDisplayDescStatus' : 'settings.statusDisplayDescText')),
+          : (mode === 'status'
+            ? 'settings.statusDisplayDescStatus'
+            : (mode === 'both'
+              ? 'settings.statusDisplayDescBoth'
+              : (mode === 'none' ? 'settings.statusDisplayDescNone' : 'settings.statusDisplayDescText')))),
       }))
       const statusDotLegendItems = [
         ['ready', 'settings.statusLegendReady'],
@@ -1289,47 +1359,76 @@
             themeRow(),
             glowRow(),
             soundRow(),
-            h('div', { className: 'fm-set-row fm-set-row-col', key: 'statusDisplay' },
+            h('div', { className: 'fm-status-switches', role: 'group', 'aria-label': t('settings.statusDisplay'), key: 'statusDisplay' },
+              ...statusSwitchItems.map(([id, labelKey, hintKey, checked, disabled]) => h('div', {
+                key: `status-switch-${id}`,
+                className: `fm-status-switch-row${disabled ? ' is-disabled' : ''}`,
+              },
               h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t('settings.statusDisplay')),
-                h('div', { className: 'fm-set-hint' }, t('settings.statusDisplayHint')),
+                h('div', { className: 'fm-set-label' }, t(labelKey)),
+                h('div', { className: 'fm-set-hint' }, t(hintKey)),
               ),
-              h(SettingSegmented, {
-                label: t('settings.statusDisplay'),
-                value: globalStatusDisplay,
-                options: [
-                  { value: 'text', label: t('settings.statusDisplayText') },
-                  { value: 'kaomoji', label: t('settings.statusDisplayKaomoji') },
-                  { value: 'status', label: t('settings.statusDisplayStatus') },
-                ],
-                onChange: (value) => { if (globalStatusDisplay !== value) changeGlobalStatusDisplay(value) },
+              h('button', {
+                type: 'button',
+                role: 'switch',
+                className: 'fm-switch',
+                'data-status-switch': id,
+                'aria-checked': checked ? 'true' : 'false',
+                'aria-label': t(labelKey),
+                disabled,
+                onClick: () => toggleStatusSwitch(id),
               }),
+              )),
             ),
             h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
               h('span', {
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
                 'data-liquid-fill': 'false',
-                'data-botcolor': globalStatusDisplay === 'status' ? globalBotColor : undefined,
-                style: globalStatusDisplay === 'status' && /^#[0-9a-f]{6}$/i.test(globalBotColor) ? { '--fm-face-color': globalBotColor } : undefined,
+                'data-botcolor': (globalStatusDisplay === 'status' || globalStatusDisplay === 'both') ? globalBotColor : undefined,
+                style: (globalStatusDisplay === 'status' || globalStatusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(globalBotColor) ? { '--fm-face-color': globalBotColor } : undefined,
               },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
-                  globalStatusDisplay === 'status'
-                    ? h('span', { className: 'fm-status-demo-face', 'aria-hidden': 'true' },
-                      h(BotFace, {
-                        state: 'idle',
-                        size: 22,
-                        variant: 'header-bar',
-                        follow: false,
-                        appearance: { animate: false, color: globalBotColor },
-                        bubble: false,
-                      }),
-                    )
-                    : null,
-                  h('span', {
-                    key: `${globalStatusDisplay}:preview`,
-                    className: 'fm-status-preview-label-in',
-                  }, statusPreviewLabel),
+                  globalStatusDisplay === 'text'
+                    ? h('span', { key: 'preview-text', className: 'fm-status-preview-label-in' }, t('tab.memory'))
+                    : (globalStatusDisplay === 'both'
+                      ? [
+                        h('span', { key: 'preview-both-text', className: 'fm-status-preview-label-in' }, t('tab.memory')),
+                        h(BotFace, {
+                          key: 'preview-both-face',
+                          state: 'idle',
+                          size: 22,
+                          variant: 'header',
+                          follow: false,
+                          appearance: { animate: false, color: globalBotColor },
+                          bubble: false,
+                        }),
+                      ]
+                      : (globalStatusDisplay === 'kaomoji'
+                        ? h(BotFace, {
+                          key: 'preview-face',
+                          state: 'idle',
+                          size: 22,
+                          variant: 'header',
+                          follow: false,
+                          appearance: { animate: false, color: globalBotColor },
+                          bubble: false,
+                        })
+                        : (globalStatusDisplay === 'status'
+                          ? [
+                            h('span', { key: 'preview-demo-face', className: 'fm-status-demo-face', 'aria-hidden': 'true' },
+                              h(BotFace, {
+                                state: 'idle',
+                                size: 22,
+                                variant: 'header-bar',
+                                follow: false,
+                                appearance: { animate: false, color: globalBotColor },
+                                bubble: false,
+                              }),
+                            ),
+                            h('span', { key: 'preview-demo-text', className: 'fm-status-preview-label-in' }, t('tab.memory')),
+                          ]
+                          : null))),
                 ),
                 h(Icon, { name: 'down', size: 11 }),
               ),
@@ -1383,7 +1482,7 @@
                     if (event.target === target) target.querySelector?.('.fm-bot-face')?.click()
                   },
                 },
-                  h(BotFace, { state: stageState, size: 96, variant: 'preview' }),
+                  h(BotFace, { state: stageState, size: 84, variant: 'preview' }),
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
@@ -1439,16 +1538,17 @@
                         type: 'button',
                         role: 'radio',
                         className: 'fm-bot-color',
+                        title: t(labelKey),
                         'aria-checked': botPrefs.color === value ? 'true' : 'false',
                         'aria-label': t(labelKey),
                         onClick: () => { if (botPrefs.color !== value) setBotPrefs({ color: value }) },
                       },
                         h('span', { className: 'fm-bot-color-dot', 'data-botcolor': value, 'aria-hidden': 'true' }),
-                        h('span', null, t(labelKey)),
                       )),
                       h('label', {
                         className: `fm-bot-color fm-bot-color-picker${isCustomHex ? ' is-active' : ''}`,
                         title: t('settings.botColorCustom'),
+                        'aria-label': t('settings.botColorCustom'),
                       },
                         h('input', {
                           type: 'color',
@@ -1460,7 +1560,6 @@
                           },
                         }),
                         h('span', { className: 'fm-bot-color-dot fm-bot-color-dot-custom', 'aria-hidden': 'true', style: { background: globalBotColor.startsWith('#') ? globalBotColor : 'conic-gradient(#ff4d6d,#ffb703,#4cd964,#4d9bff,#b26bff,#ff4d6d)' } }),
-                        h('span', null, t('settings.botColorCustom')),
                       ),
                     ),
                     h('div', { className: 'fm-bot-more-colors' },
@@ -1475,7 +1574,6 @@
                       }),
                     ),
                   ),
-                  true,
                 ),
                 botField('settings.botInk', 'settings.botInkHint',
                   h('div', { className: 'fm-bot-select-box' },
@@ -2194,10 +2292,15 @@
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
       )
       const configBackupCard = globalMode
-        ? h(ConfigBackupCard, { t, status, saveSettings, busy })
+        ? h(ConfigBackupCard, { t, status, saveSettings, busy, notify: typeof props.onNotify === 'function' ? props.onNotify : null })
         : null
       const appearancePresetsCard = globalMode
-        ? h(AppearancePresetsCard, { t })
+        ? h(AppearancePresetsCard, {
+          t,
+          globalUi: props.globalUi,
+          onGlobalUiChange: typeof props.onGlobalUiChange === 'function' ? props.onGlobalUiChange : null,
+          onNotify: typeof props.onNotify === 'function' ? props.onNotify : null,
+        })
         : null
       const memoryImportCard = globalMode
         ? null
@@ -2228,51 +2331,44 @@
           }, 1250)
         }
       }
+      const renderSettingsNav = (items) => h(SettingsNavBar, {
+        label: t('settings.sectionNav'),
+        active: activeSection,
+        items: items.map(([id, icon, labelKey]) => h('button', {
+          key: id,
+          type: 'button',
+          className: 'fm-set-nav-link',
+          'data-target': id,
+          'data-active': activeSection === id ? 'true' : 'false',
+          'aria-current': activeSection === id ? 'true' : undefined,
+          onClick: (event) => scrollToSettingsSection(id, event),
+        }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
+      })
       const globalSectionNav = globalMode
-        ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
-          ...([
-            ['fm-set-bot', 'face', 'settings.botStudio'],
-            ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
-            ['fm-set-presets', 'star', 'preset.nav'],
-            ['fm-set-language', 'globe', 'settings.language'],
-            ['fm-set-plugin', 'shield', 'settings.plugin'],
-            ['fm-set-config', 'file', 'config.nav'],
-            ['fm-set-retrieval', 'flow', 'settings.retrieval'],
-            ['fm-set-habits', 'flow', 'settings.habits'],
-            ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
-          ]).map(([id, icon, labelKey]) => h('button', {
-            key: id,
-            type: 'button',
-            className: 'fm-set-nav-link',
-            'data-target': id,
-            'data-active': activeSection === id ? 'true' : 'false',
-            'aria-current': activeSection === id ? 'true' : undefined,
-            onClick: (event) => scrollToSettingsSection(id, event),
-          }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
-        )
+        ? renderSettingsNav([
+          ['fm-set-bot', 'face', 'settings.botStudio'],
+          ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
+          ['fm-set-presets', 'star', 'preset.nav'],
+          ['fm-set-language', 'globe', 'settings.language'],
+          ['fm-set-plugin', 'shield', 'settings.plugin'],
+          ['fm-set-config', 'file', 'config.nav'],
+          ['fm-set-retrieval', 'flow', 'settings.retrieval'],
+          ['fm-set-habits', 'flow', 'settings.habits'],
+          ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+        ])
         : null
       const settingsNav = globalMode
         ? globalSectionNav
         : (hasWorkspace
-          ? h('nav', { className: 'fm-set-nav', 'aria-label': t('settings.sectionNav') },
-            ...([
-              ['fm-set-project', 'book', 'settings.projectSettings'],
-              ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
-              ['fm-set-language', 'globe', 'settings.language'],
-              ['fm-set-appearance', 'sliders', 'settings.appearance'],
-              ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
-              ['fm-set-plugin', 'shield', 'settings.plugin'],
-              ['fm-set-retrieval', 'flow', 'settings.retrieval'],
-            ]).map(([id, icon, labelKey]) => h('button', {
-              key: id,
-              type: 'button',
-              className: 'fm-set-nav-link',
-              'data-target': id,
-              'data-active': activeSection === id ? 'true' : 'false',
-              'aria-current': activeSection === id ? 'true' : undefined,
-              onClick: (event) => scrollToSettingsSection(id, event),
-            }, h(Icon, { name: icon, size: 12 }), h('span', null, t(labelKey)))),
-          )
+          ? renderSettingsNav([
+            ['fm-set-project', 'book', 'settings.projectSettings'],
+            ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
+            ['fm-set-language', 'globe', 'settings.language'],
+            ['fm-set-appearance', 'sliders', 'settings.appearance'],
+            ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
+            ['fm-set-plugin', 'shield', 'settings.plugin'],
+            ['fm-set-retrieval', 'flow', 'settings.retrieval'],
+          ])
           : null)
       const projectSettingsCards = globalMode
         ? []
@@ -2297,9 +2393,11 @@
         globalMode
           ? [
             botStudioCard,
-            h('div', { className: 'fm-settings-stack', key: 'globalAppearanceStack' }, globalAppearanceCard, appearancePresetsCard, languageCard),
-            h('div', { className: 'fm-settings-stack', key: 'pluginStack' }, pluginCard, configBackupCard, retrievalCard, globalHabitsCard),
-            tidyCopyCard,
+            h(BalancedSettingsMasonry, {
+              key: 'globalMasonry',
+              cards: [globalAppearanceCard, appearancePresetsCard, languageCard, pluginCard, configBackupCard, retrievalCard, globalHabitsCard, tidyCopyCard].filter(Boolean),
+              measureKey: `global:${globalUi.theme}:${uiLocale}`,
+            }),
           ]
           : [
             h(BalancedSettingsMasonry, {

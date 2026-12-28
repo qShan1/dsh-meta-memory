@@ -91,11 +91,12 @@
       }
     }
 
-    function MemoryGraphPanel({ c }) {
+    function MemoryGraphPanel({ c, standalone = false }) {
       const { t, withParams, openSection, prefs } = c
+      const openEntry = typeof c.openEntry === 'function' ? c.openEntry : openSection
       const workspaceKey = c.workspace || c.overview?.workspace || ''
       const revision = c.overview?.revision ?? ''
-      const [open, setOpen] = useState(false)
+      const [open, setOpen] = useState(standalone === true)
       const [loading, setLoading] = useState(false)
       const [error, setError] = useState('')
       const [graph, setGraph] = useState(null)
@@ -227,13 +228,41 @@
         if (movedRef.current) window.setTimeout(() => { movedRef.current = false }, 0)
       }
 
-      const onWheel = (event) => {
-        event.preventDefault?.()
-        const delta = Number(event.deltaY) || 0
-        if (delta === 0) return
-        const factor = delta < 0 ? 1.08 : 0.92
-        setView((prev) => ({ ...prev, k: Math.max(0.55, Math.min(2.2, prev.k * factor)) }))
-      }
+      const zoomAt = useCallback((factor, clientX, clientY) => {
+        const el = svgRef.current
+        const rect = el && typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null
+        const hasRect = Boolean(rect && rect.width > 0 && rect.height > 0)
+        const anchorX = Number.isFinite(clientX) ? clientX : (hasRect ? rect.left + rect.width / 2 : NaN)
+        const anchorY = Number.isFinite(clientY) ? clientY : (hasRect ? rect.top + rect.height / 2 : NaN)
+        setView((prev) => {
+          const nextK = Math.max(0.55, Math.min(2.4, prev.k * factor))
+          if (Math.abs(nextK - prev.k) < 0.0001) return prev
+          if (!hasRect || !Number.isFinite(anchorX) || !Number.isFinite(anchorY)) {
+            return { ...prev, k: nextK }
+          }
+          const px = ((anchorX - rect.left) / rect.width) * GRAPH_W
+          const py = ((anchorY - rect.top) / rect.height) * GRAPH_H
+          const gx = (px - prev.x) / prev.k
+          const gy = (py - prev.y) / prev.k
+          return { x: px - gx * nextK, y: py - gy * nextK, k: nextK }
+        })
+      }, [])
+
+      // React 的 onWheel 在根节点是 passive，preventDefault 无效会导致页面跟着滚；这里用原生非 passive 监听。
+      useEffect(() => {
+        if (!open || graph === null) return undefined
+        const el = svgRef.current
+        if (!el || typeof el.addEventListener !== 'function') return undefined
+        const handler = (event) => {
+          event.preventDefault()
+          const delta = Number(event.deltaY) || 0
+          if (delta === 0) return
+          const factor = delta < 0 ? 1.12 : 0.89
+          zoomAt(factor, event.clientX, event.clientY)
+        }
+        el.addEventListener('wheel', handler, { passive: false })
+        return () => el.removeEventListener('wheel', handler)
+      }, [open, graph, loading, error, zoomAt])
 
       const renderGraph = () => {
         if (loading && graph === null) {
@@ -293,13 +322,13 @@
                 event.stopPropagation()
                 if (movedRef.current) { movedRef.current = false; return }
                 setSelected(node.id)
-                if (typeof openSection === 'function') openSection(node.title)
+                if (typeof openEntry === 'function') openEntry(node.title)
               },
               onKeyDown: (event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
                   setSelected(node.id)
-                  if (typeof openSection === 'function') openSection(node.title)
+                  if (typeof openEntry === 'function') openEntry(node.title)
                 }
               },
             },
@@ -328,7 +357,12 @@
                 onChange: (event) => setQuery(String(event?.target?.value ?? '')),
               }),
             ),
-                        h('button', { type: 'button', className: 'fm-btn ghost fm-graph-reset', onClick: resetView },
+                        h('div', { className: 'fm-graph-zoom', role: 'group', 'aria-label': t('graph.title') },
+              h('button', { type: 'button', className: 'fm-btn ghost fm-graph-zoom-btn', onClick: () => zoomAt(0.86, NaN, NaN), title: t('graph.zoomOut'), 'aria-label': t('graph.zoomOut') }, '−'),
+              h('span', { className: 'fm-graph-zoom-value' }, `${Math.round(view.k * 100)}%`),
+              h('button', { type: 'button', className: 'fm-btn ghost fm-graph-zoom-btn', onClick: () => zoomAt(1.16, NaN, NaN), title: t('graph.zoomIn'), 'aria-label': t('graph.zoomIn') }, '+'),
+            ),
+            h('button', { type: 'button', className: 'fm-btn ghost fm-graph-reset', onClick: resetView },
               h(Icon, { name: 'refresh', size: 12 }), t('graph.reset')),
           ),
           h('div', { className: 'fm-graph-canvas-wrap' },
@@ -343,8 +377,10 @@
               onPointerUp: endDrag,
               onPointerCancel: endDrag,
               onPointerLeave: endDrag,
-              onWheel,
-              onDoubleClick: (event) => { if (event.target === svgRef.current) resetView() },
+              onDoubleClick: (event) => {
+                const target = event?.target
+                if (target === svgRef.current || target?.classList?.contains?.('fm-graph-backdrop')) resetView()
+              },
             },
             h('defs', null,
               h('pattern', { id: 'fm-graph-dots', width: 22, height: 22, patternUnits: 'userSpaceOnUse' },
@@ -373,21 +409,27 @@
         )
       }
 
-      return h('div', { className: 'fm-card fm-anim fm-graph-card', id: 'fm-graph' },
-        h('button', {
+      const headerContent = [
+        h('span', { key: 'graph-icon', className: 'fm-graph-toggle-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'flow', size: 14 })),
+        h('span', { key: 'graph-copy', className: 'fm-graph-toggle-copy' },
+          h('span', { className: 'fm-graph-toggle-title' }, t('graph.title')),
+          h('span', { className: 'fm-graph-toggle-sub' }, t('graph.subtitle')),
+        ),
+        graph ? h('span', { key: 'graph-badge', className: 'fm-badge' }, t('graph.summary', { nodes: nodes.length, edges: edges.length })) : null,
+      ]
+      const header = standalone
+        ? h('div', { className: 'fm-graph-head' }, ...headerContent)
+        : h('button', {
           type: 'button',
           className: 'fm-graph-toggle',
           'aria-expanded': open ? 'true' : 'false',
           onClick: toggleOpen,
         },
-        h('span', { className: 'fm-graph-toggle-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'flow', size: 14 })),
-        h('span', { className: 'fm-graph-toggle-copy' },
-          h('span', { className: 'fm-graph-toggle-title' }, t('graph.title')),
-          h('span', { className: 'fm-graph-toggle-sub' }, t('graph.subtitle')),
-        ),
-        graph ? h('span', { className: 'fm-badge' }, t('graph.summary', { nodes: nodes.length, edges: edges.length })) : null,
+        ...headerContent,
         h('span', { className: `fm-graph-chevron${open ? ' is-open' : ''}`, 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 13 })),
-        ),
-        open ? renderGraph() : null,
+        )
+      return h('div', { className: `fm-card fm-anim fm-graph-card${standalone ? ' is-standalone' : ''}`, id: standalone ? 'fm-graph-page' : 'fm-graph' },
+        header,
+        standalone || open ? renderGraph() : null,
       )
     }

@@ -11,6 +11,7 @@ function ConfigBackupCard(props) {
   const t = props.t
   const status = props.status && typeof props.status === 'object' ? props.status : {}
   const saveSettings = typeof props.saveSettings === 'function' ? props.saveSettings : async () => false
+  const notify = typeof props.notify === 'function' ? props.notify : null
   const busy = props.busy === true
   const fileRef = useRef(null)
   const [preview, setPreview] = useState(null)
@@ -18,7 +19,17 @@ function ConfigBackupCard(props) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  const exportConfig = () => {
+  const showResult = (text) => {
+    if (notify) notify(text)
+    else setMessage(text)
+  }
+  const showFailure = (text) => {
+    if (notify) notify(text, true)
+    else setError(text)
+  }
+
+  const exportConfig = async () => {
+    if (busy || working) return
     setMessage('')
     setError('')
     const settings = {}
@@ -31,24 +42,51 @@ function ConfigBackupCard(props) {
       exportedAt: new Date().toISOString(),
       settings,
     }
+    const count = Object.keys(settings).length
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+    const fileName = `dsh-meta-memory-settings-${stamp}.json`
     try {
+      setWorking(true)
       const text = JSON.stringify(payload, null, 2)
-      if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
-        setError(t('config.downloadFailed'))
+      const picker = typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function'
+        ? window.showSaveFilePicker
+        : null
+      if (picker) {
+        let handle = null
+        try {
+          handle = await picker.call(window, {
+            suggestedName: fileName,
+            types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+          })
+        } catch (failure) {
+          if (failure && (failure.name === 'AbortError' || failure.name === 'NotAllowedError')) return
+          handle = null
+        }
+        if (handle) {
+          const writable = await handle.createWritable()
+          await writable.write(text)
+          await writable.close()
+          showResult(t('config.exported', { count }))
+          return
+        }
+      }
+      if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof document === 'undefined') {
+        showFailure(t('config.downloadFailed'))
         return
       }
       const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
       const link = document.createElement('a')
-      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
       link.href = url
-      link.download = `dsh-meta-memory-settings-${stamp}.json`
+      link.download = fileName
       document.body.appendChild(link)
       link.click()
       link.remove()
       setTimeout(() => { try { URL.revokeObjectURL(url) } catch { /* 忽略 */ } }, 1000)
-      setMessage(t('config.exported', { count: Object.keys(settings).length }))
+      showResult(t('config.exportStarted', { count }))
     } catch {
-      setError(t('config.downloadFailed'))
+      showFailure(t('config.downloadFailed'))
+    } finally {
+      setWorking(false)
     }
   }
 
@@ -71,7 +109,7 @@ function ConfigBackupCard(props) {
         ? parsed.settings
         : parsed
       if (source === null || typeof source !== 'object' || Array.isArray(source)) {
-        setError(t('config.invalid'))
+        showFailure(t('config.invalid'))
         return
       }
       const patch = {}
@@ -79,12 +117,12 @@ function ConfigBackupCard(props) {
         if (Object.hasOwn(source, key) && source[key] !== undefined && source[key] !== null) patch[key] = source[key]
       }
       if (Object.keys(patch).length === 0) {
-        setError(t('config.empty'))
+        showFailure(t('config.empty'))
         return
       }
       setPreview({ fileName: file.name || 'settings.json', patch, count: Object.keys(patch).length })
     } catch {
-      setError(t('config.invalid'))
+      showFailure(t('config.invalid'))
     }
   }
 
@@ -96,13 +134,13 @@ function ConfigBackupCard(props) {
     try {
       const ok = await saveSettings(preview.patch)
       if (ok === false) {
-        setError(t('config.failed'))
+        showFailure(t('config.failed'))
         return
       }
-      setMessage(t('config.done', { count: preview.count }))
+      showResult(t('config.done', { count: preview.count }))
       setPreview(null)
     } catch {
-      setError(t('config.failed'))
+      showFailure(t('config.failed'))
     } finally {
       setWorking(false)
     }
@@ -117,7 +155,7 @@ function ConfigBackupCard(props) {
     ),
     h('div', { className: 'fm-config-actions' },
       h('button', { type: 'button', className: 'fm-btn', disabled: busy || working, onClick: exportConfig },
-        h(Icon, { name: 'file', size: 12 }), t('config.export')),
+        h(Icon, { name: 'file', size: 12 }), working ? t('config.exporting') : t('config.export')),
       h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy || working, onClick: () => fileRef.current?.click() },
         h(Icon, { name: 'inbox', size: 12 }), t('config.import')),
       h('input', {

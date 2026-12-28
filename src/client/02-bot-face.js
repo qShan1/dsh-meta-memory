@@ -846,27 +846,29 @@
       return BOT_FACE_OUTFITS.includes(value) ? value : 'none'
     }
 
-    function botFaceOutfitNode(outfitId) {
+    function botFaceOutfitSpec(outfitId) {
       const id = botFaceNormalizeOutfit(outfitId)
-      if (id === 'none') return null
-      const star = (x, y, s, fill, opacity) => h('path', {
-        key: `st-${x}-${y}`,
-        d: 'M0 -9 L2.3 -2.3 L9 0 L2.3 2.3 L0 9 L-2.3 2.3 L-9 0 L-2.3 -2.3 Z',
-        transform: `translate(${x} ${y}) scale(${s})`,
-        fill,
-        opacity,
+      if (id === 'none') return { id, parts: [] }
+      const star = (x, y, s, fill, opacity) => ({
+        tag: 'path',
+        attrs: {
+          d: 'M0 -9 L2.3 -2.3 L9 0 L2.3 2.3 L0 9 L-2.3 2.3 L-9 0 L-2.3 -2.3 Z',
+          transform: `translate(${x} ${y}) scale(${s})`,
+          fill,
+          opacity,
+        },
       })
       let parts = []
       if (id === 'santa') {
         parts = [
-          h('path', { key: 'hat', d: 'M25 36 C27 20 44 8 68 9 C70 20 73 28 78 34 C62 29 42 31 25 36 Z', fill: '#d93b3b' }),
-          h('path', { key: 'hat-shade', d: 'M60 11 C70 16 74 26 78 34 C72 31 65 30 58 30 C61 23 61 16 60 11 Z', fill: '#b32626', opacity: '.75' }),
-          h('rect', { key: 'brim', x: 19, y: 31, width: 60, height: 11, rx: 5.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 }),
-          h('circle', { key: 'pom', cx: 74, cy: 11, r: 7.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 }),
-          h('circle', { key: 'pom-hi', cx: 71.5, cy: 8.5, r: 2.2, fill: '#ffffff', opacity: '.9' }),
-          h('circle', { key: 'snow1', cx: 16, cy: 56, r: 2, fill: '#ffffff', opacity: '.92' }),
-          h('circle', { key: 'snow2', cx: 86, cy: 62, r: 1.6, fill: '#ffffff', opacity: '.85' }),
-          h('circle', { key: 'snow3', cx: 82, cy: 24, r: 1.4, fill: '#ffffff', opacity: '.8' }),
+          { tag: 'path', attrs: { d: 'M25 36 C27 20 44 8 68 9 C70 20 73 28 78 34 C62 29 42 31 25 36 Z', fill: '#d93b3b' } },
+          { tag: 'path', attrs: { d: 'M60 11 C70 16 74 26 78 34 C72 31 65 30 58 30 C61 23 61 16 60 11 Z', fill: '#b32626', opacity: '.75' } },
+          { tag: 'rect', attrs: { x: 19, y: 31, width: 60, height: 11, rx: 5.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 } },
+          { tag: 'circle', attrs: { cx: 74, cy: 11, r: 7.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 } },
+          { tag: 'circle', attrs: { cx: 71.5, cy: 8.5, r: 2.2, fill: '#ffffff', opacity: '.9' } },
+          { tag: 'circle', attrs: { cx: 16, cy: 56, r: 2, fill: '#ffffff', opacity: '.92' } },
+          { tag: 'circle', attrs: { cx: 86, cy: 62, r: 1.6, fill: '#ffffff', opacity: '.85' } },
+          { tag: 'circle', attrs: { cx: 82, cy: 24, r: 1.4, fill: '#ffffff', opacity: '.8' } },
         ]
       } else if (id === 'starlight') {
         parts = [
@@ -876,24 +878,67 @@
           star(8, 62, 0.62, '#ffe7a3', '.86'),
           star(79, 88, 0.78, '#ffd45c', '.92'),
           star(20, 84, 0.52, '#fff2c4', '.82'),
-          h('circle', { key: 'glint1', cx: 32, cy: 10, r: 1.4, fill: '#ffffff', opacity: '.9' }),
-          h('circle', { key: 'glint2', cx: 68, cy: 4, r: 1.1, fill: '#ffffff', opacity: '.8' }),
-          h('circle', { key: 'glint3', cx: 96, cy: 36, r: 1.2, fill: '#ffd45c', opacity: '.85' }),
+          { tag: 'circle', attrs: { cx: 32, cy: 10, r: 1.4, fill: '#ffffff', opacity: '.9' } },
+          { tag: 'circle', attrs: { cx: 68, cy: 4, r: 1.1, fill: '#ffffff', opacity: '.8' } },
+          { tag: 'circle', attrs: { cx: 96, cy: 36, r: 1.2, fill: '#ffd45c', opacity: '.85' } },
         ]
       } else if (id === 'angel') {
         parts = [
-          h('ellipse', { key: 'halo', cx: 50, cy: 6, rx: 19, ry: 5.5, fill: 'none', stroke: '#f4c84f', strokeWidth: 3.6 }),
-          h('ellipse', { key: 'halo-hi', cx: 50, cy: 6, rx: 19, ry: 5.5, fill: 'none', stroke: '#fff1b8', strokeWidth: 1.1, opacity: '.9' }),
-          h('path', { key: 'wing-l', d: 'M14 48 C4 40 2 54 8 60 C2 62 4 72 12 72 C10 80 20 84 26 76 C22 66 20 56 14 48 Z', fill: '#ffffff', stroke: '#d7e3ff', strokeWidth: 1.8 }),
-          h('path', { key: 'wing-r', d: 'M86 48 C96 40 98 54 92 60 C98 62 96 72 88 72 C90 80 80 84 74 76 C78 66 80 56 86 48 Z', fill: '#ffffff', stroke: '#d7e3ff', strokeWidth: 1.8 }),
+          { tag: 'ellipse', attrs: { cx: 50, cy: 6, rx: 19, ry: 5.5, fill: 'none', stroke: '#f4c84f', strokeWidth: 3.6 } },
+          { tag: 'ellipse', attrs: { cx: 50, cy: 6, rx: 19, ry: 5.5, fill: 'none', stroke: '#fff1b8', strokeWidth: 1.1, opacity: '.9' } },
+          { tag: 'path', attrs: { d: 'M14 48 C4 40 2 54 8 60 C2 62 4 72 12 72 C10 80 20 84 26 76 C22 66 20 56 14 48 Z', fill: '#ffffff', stroke: '#d7e3ff', strokeWidth: 1.8 } },
+          { tag: 'path', attrs: { d: 'M86 48 C96 40 98 54 92 60 C98 62 96 72 88 72 C90 80 80 84 74 76 C78 66 80 56 86 48 Z', fill: '#ffffff', stroke: '#d7e3ff', strokeWidth: 1.8 } },
           star(50, 18, 0.42, '#ffe9a6', '.9'),
           star(26, 84, 0.38, '#ffe9a6', '.85'),
           star(76, 86, 0.34, '#ffe9a6', '.8'),
         ]
       }
-      return h('span', { className: 'fm-bot-outfit', 'data-outfit': id, 'aria-hidden': 'true' },
-        h('svg', { viewBox: '0 0 100 100', focusable: 'false' }, ...parts),
-      )
+      return { id, parts }
+    }
+
+    // 把小元装扮直接挂进 bbot 小脸内部的动态分组，随头部一起旋转/呼吸/位移；不再用独立覆盖层。
+    function botFaceApplyOutfit(faceEl, outfitId) {
+      if (!faceEl || typeof document === 'undefined' || typeof document.createElementNS !== 'function') return
+      const spec = botFaceOutfitSpec(outfitId)
+      const children = faceEl.children
+      let host = children && children.length > 0 ? children[children.length - 1] : null
+      if (!host || String(host.tagName || '').toLowerCase() !== 'g') {
+        host = typeof faceEl.querySelector === 'function' ? faceEl.querySelector('g') : null
+      }
+      if (!host || typeof host.appendChild !== 'function') return
+      let layer = null
+      if (host.children && host.children.length > 0) {
+        for (let i = 0; i < host.children.length; i += 1) {
+          const child = host.children[i]
+          if (child && String(child.getAttribute?.('class') || '').includes('fm-bot-outfit-g')) {
+            layer = child
+            break
+          }
+        }
+      }
+      if (spec.id === 'none' || spec.parts.length === 0) {
+        if (layer && layer.parentNode) layer.parentNode.removeChild(layer)
+        return
+      }
+      const ns = 'http://www.w3.org/2000/svg'
+      if (!layer) {
+        layer = document.createElementNS(ns, 'g')
+        layer.setAttribute('class', 'fm-bot-outfit-g')
+        layer.setAttribute('pointer-events', 'none')
+        host.appendChild(layer)
+      }
+      layer.setAttribute('data-outfit', spec.id)
+      layer.setAttribute('transform', 'translate(-64 -64) scale(1.28)')
+      while (layer.firstChild) layer.removeChild(layer.firstChild)
+      for (const part of spec.parts) {
+        const node = document.createElementNS(ns, part.tag)
+        for (const [name, value] of Object.entries(part.attrs)) {
+          if (value === undefined || value === null) continue
+          const attr = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+          node.setAttribute(attr, String(value))
+        }
+        layer.appendChild(node)
+      }
     }
 
     function botFaceDefaultPrefs() {
@@ -1297,6 +1342,13 @@
           try { face.destroy() } catch { /* 宿主销毁阶段忽略 */ }
         }
       }, [follow, animate, pupilsOn, mouthOn])
+
+      // 装扮跟随小脸内部动态分组：创建/重建 bbot 小脸或切换装扮后都要重新挂载。
+      const outfitId = botFaceNormalizeOutfit(aiOutfit !== '' ? aiOutfit : appearance.outfit)
+      useEffect(() => {
+        const svgEl = faceRef.current && faceRef.current.el
+        if (svgEl) botFaceApplyOutfit(svgEl, outfitId)
+      }, [outfitId, follow, animate, pupilsOn, mouthOn])
 
       useEffect(() => {
         const svgEl = faceRef.current && faceRef.current.el
@@ -1779,8 +1831,6 @@
           onPointerDown: (event) => { event?.stopPropagation?.() },
         }, h('span', { className: 'fm-bot-bubble-text' }, bubble.text))
         : null
-      const outfitId = botFaceNormalizeOutfit(aiOutfit !== '' ? aiOutfit : appearance.outfit)
-      const outfitNode = botFaceOutfitNode(outfitId)
       return h('span', {
         className: `fm-bot-wrap${bubbleEnabled ? '' : ' is-bubble-off'}`,
         'data-bot-variant': variant,
@@ -1794,7 +1844,7 @@
         'data-bubble-size': bubbleSize,
         'data-bubble-tempo': bubbleTempo,
         'data-face-act': faceAct,
-      }, hostNode, outfitNode, bubblePortal
+      }, hostNode, bubblePortal
         ? (bubbleNode && portalPos ? h(bubblePortal, null, bubbleNode) : null)
         : bubbleNode)
     }

@@ -431,10 +431,12 @@
       const linkExiting = linkActive && activeLinkFace.exiting === true
       const linkSide = activeLinkFace?.side === -1 ? 'left' : 'right'
       const aiActive = aiFace !== null
-      const aiOnly = aiActive && statusDisplay !== 'kaomoji' && !linkActive
-      const hasBotFace = statusDisplay === 'kaomoji' || linkActive || aiActive
+      const alwaysFace = statusDisplay === 'kaomoji' || statusDisplay === 'both'
+      const noneMode = statusDisplay === 'none'
+      const aiOnly = aiActive && !alwaysFace && !linkActive && !noneMode
+      const hasBotFace = alwaysFace || (!noneMode && (linkActive || aiActive))
       let botState = 'idle'
-      if (statusDisplay === 'kaomoji') {
+      if (alwaysFace) {
         if (writePhase !== '') botState = writePhase
         else if (menuActive) botState = 'open'
         else if (statusMood !== '') botState = statusMood
@@ -445,8 +447,9 @@
         botState = 'idle'
       }
       const buttonPhase = hasBotFace ? (aiOnly ? 'text' : botState) : 'text'
-      const buttonLabel = hasBotFace ? (aiOnly ? tr('tab.memory') : botState) : tr('tab.memory')
-      const faceKey = statusDisplay === 'kaomoji' ? 'kaomoji-face' : (linkActive ? `link-face-${activeLinkFace.id}` : 'ai-face')
+      const buttonLabel = hasBotFace ? (aiOnly || statusDisplay === 'both' ? tr('tab.memory') : botState) : tr('tab.memory')
+      const faceKey = alwaysFace ? `${statusDisplay}-face` : (linkActive ? `link-face-${activeLinkFace.id}` : 'ai-face')
+      const coloredFace = statusDisplay === 'status' || statusDisplay === 'both'
       const buttonFace = hasBotFace
         ? h('span', {
           key: faceKey,
@@ -457,7 +460,7 @@
           size: 24,
           variant: statusDisplay === 'status' ? 'header-bar' : 'header',
           bubblePortal: Portal || undefined,
-          appearance: statusDisplay === 'status' ? { color: headerBotColor } : undefined,
+          appearance: coloredFace ? { color: headerBotColor } : undefined,
           aiAction: aiFace || undefined,
         }))
         : null
@@ -852,7 +855,7 @@
         ),
         )
         : null
-      const headerCustomColor = statusDisplay === 'status' && /^#[0-9a-f]{6}$/i.test(headerBotColor) ? headerBotColor : ''
+      const headerCustomColor = (statusDisplay === 'status' || statusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(headerBotColor) ? headerBotColor : ''
       const headerColorStyle = headerCustomColor ? { '--fm-face-color': headerCustomColor, '--fm-hbtn-accent': headerCustomColor } : undefined
       return h('span', { className: 'fm-hbtn-wrap', ref: anchorRef },
         h('button', {
@@ -867,22 +870,21 @@
           'data-label': buttonLabel,
           'data-face-on': hasBotFace ? 'true' : 'false',
           'data-link-exit': linkExiting ? linkSide : 'none',
-          'data-botcolor': statusDisplay === 'status' ? headerBotColor : undefined,
+          'data-botcolor': (statusDisplay === 'status' || statusDisplay === 'both') ? headerBotColor : undefined,
           style: headerColorStyle,
-          onClick: (event) => {
-            if (event?.target?.closest?.('.fm-hbtn-face')) return
+          onClick: () => {
             toggleMenu()
           },
         },
         h('span', { className: 'fm-hbtn-dot', 'data-state': dotState, 'aria-hidden': 'true' }),
         h('span', { className: 'fm-hbtn-label' },
-          statusDisplay === 'status' || statusDisplay === 'kaomoji'
+          statusDisplay === 'status'
             ? [
               h('span', {
                 key: 'status-text',
                 className: 'fm-hbtn-label-in fm-hbtn-label-text',
-                'data-on': hasBotFace && statusDisplay === 'status' ? 'false' : (statusDisplay === 'kaomoji' ? 'false' : 'true'),
-                'aria-hidden': hasBotFace && statusDisplay === 'status' ? 'true' : (statusDisplay === 'kaomoji' ? 'true' : undefined),
+                'data-on': hasBotFace ? 'false' : 'true',
+                'aria-hidden': hasBotFace ? 'true' : undefined,
               }, tr('tab.memory')),
               h('span', {
                 key: 'status-face-slot',
@@ -890,9 +892,30 @@
                 'data-on': hasBotFace ? 'true' : 'false',
               }, buttonFace),
             ]
-            : (buttonFace !== null
-              ? buttonFace
-              : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel)),
+            : (statusDisplay === 'both'
+              ? [
+                h('span', {
+                  key: 'both-text',
+                  className: 'fm-hbtn-label-in fm-hbtn-label-text is-both',
+                  'data-on': 'true',
+                }, tr('tab.memory')),
+                h('span', {
+                  key: 'both-face-slot',
+                  className: 'fm-hbtn-face-slot',
+                  'data-on': hasBotFace ? 'true' : 'false',
+                }, buttonFace),
+              ]
+              : (statusDisplay === 'kaomoji'
+                ? h('span', {
+                  key: 'kaomoji-face-slot',
+                  className: 'fm-hbtn-face-slot',
+                  'data-on': hasBotFace ? 'true' : 'false',
+                }, buttonFace)
+                : (statusDisplay === 'none'
+                  ? null
+                  : (buttonFace !== null
+                    ? buttonFace
+                    : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel))))),
         ),
         h('span', { className: 'fm-hbtn-chevron', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
         ),

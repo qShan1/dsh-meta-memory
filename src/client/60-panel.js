@@ -551,13 +551,14 @@
       const panelContext = {
         overview, t, tree, status, prefs, copiedKey, workspace, resolvedWorkspaceRef, withParams,
         handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery,
+        openEntry: (title) => { selectTab('tree'); openSection(title) },
         initializeBusy, initializeMemory, closeDetail,
         firstLoad, groups, sections, healthCodes, reviewIssues,
         fullText, setFullText, scopes, scope, setScopeFilter, searching, page,
         saveProjectSettings, projectSettingsBusy, metaBusy, saveDetailMeta, setDetailAutoRecall,
         activeCat, dirQuery, filteredGroups, detail, collapsedMap, setCollapsed, hasDirFilter, matchedCount,
       }
-      const split = tab === 'tree'
+      const hasDetail = detail !== null || detailLoading !== null
       const tabIndex = Math.max(0, TAB_IDS.indexOf(tab))
       const stateLabel = healthCodes.length > 0 && state === 'ready'
         ? t('state.attentionCount', { count: healthCodes.length })
@@ -611,6 +612,7 @@
             onHabitsChanged: () => { load(true, false) },
             onSaveSettings: saveSettings,
             onSaveProjectSettings: saveProjectSettings,
+            onNotify: showToast,
             onLearning: () => selectTab('learning'),
             onInitialize: initializeMemory,
             onDeleteMemory: deleteProjectMemory,
@@ -643,19 +645,35 @@
           onRetentionChange: (days) => saveProjectSettings({ historyRetentionDays: days }),
           onRestored: () => { load(true, false) },
         })
-      } else if (split) {
-        content = h('div', { className: `fm-layout split${detail !== null || detailLoading !== null ? ' has-detail' : ''}` },
-          h('div', {
+      } else if (tab === 'graph') {
+        content = h('div', {
+          key: tab,
+          className: 'fm-main fm-anim',
+          id: 'fm-panel-graph',
+          role: 'tabpanel',
+          'aria-labelledby': 'fm-tab-graph',
+        }, h(MemoryGraphPanel, { c: panelContext, standalone: true }))
+      } else if (tab === 'tree') {
+        content = hasDetail
+          ? h('div', { className: 'fm-layout split has-detail' },
+            h('div', {
+              key: tab,
+              className: 'fm-main fm-anim',
+              id: `fm-panel-${tab}`,
+              role: 'tabpanel',
+              'aria-labelledby': `fm-tab-${tab}`,
+            }, panelOutlineTab(panelContext)),
+            h('div', { className: 'fm-side' },
+              detailLoading !== null ? panelSkeletonCard(6) : panelDetailCard(panelContext),
+            ),
+          )
+          : h('div', {
             key: tab,
             className: 'fm-main fm-anim',
             id: `fm-panel-${tab}`,
             role: 'tabpanel',
             'aria-labelledby': `fm-tab-${tab}`,
-          }, panelOutlineTab(panelContext)),
-          h('div', { className: 'fm-side' },
-            detailLoading !== null ? panelSkeletonCard(6) : panelDetailCard(panelContext),
-          ),
-        )
+          }, panelOutlineTab(panelContext))
       } else {
         content = h('div', {
           key: tab,
@@ -774,7 +792,7 @@
           onClick: () => selectTab(id),
         },
         h(Icon, {
-          name: id === 'overview' ? 'home' : id === 'handoff' ? 'book' : id === 'tree' ? 'layers' : id === 'history' ? 'clock' : id === 'learning' ? 'spark' : 'settings',
+          name: id === 'overview' ? 'home' : id === 'handoff' ? 'book' : id === 'tree' ? 'layers' : id === 'graph' ? 'flow' : id === 'history' ? 'clock' : id === 'learning' ? 'spark' : 'settings',
           size: 13,
         }),
         h('span', null, t(`tab.${id}`)))),

@@ -30,7 +30,10 @@ function MemoryRecyclePanel(props) {
       setRevision(typeof data?.revision === 'string' ? data.revision : '')
       setServerWarning(data?.warning === true || typeof data?.warning === 'string' ? t('recycle.warning') : '')
     } catch (failure) {
-      if (mine === seqRef.current) setError(errorTextFor(t, failure))
+      if (mine === seqRef.current) {
+        setError(errorTextFor(t, failure))
+        setItems([])
+      }
     } finally {
       if (mine === seqRef.current) setLoading(false)
     }
@@ -48,6 +51,7 @@ function MemoryRecyclePanel(props) {
       setNote('')
       setError('')
       setConfirmId('')
+      if (items === null) setLoading(true)
     }
     setOpen((value) => !value)
   }
@@ -85,9 +89,9 @@ function MemoryRecyclePanel(props) {
   const count = list?.length ?? 0
   const renderBody = () => {
     if (loading && list === null) {
-      return h('div', { className: 'fm-graph-state' }, h('span', { className: 'fm-graph-spinner', 'aria-hidden': 'true' }), t('recycle.loading'))
+      return h('div', { className: 'fm-graph-state fm-recycle-loading', role: 'status' }, h('span', { className: 'fm-graph-spinner', 'aria-hidden': 'true' }), t('recycle.loading'))
     }
-    if (error !== '' && list === null) {
+    if (error !== '' && (list === null || list.length === 0)) {
       return h('div', { className: 'fm-graph-state fm-graph-error' },
         h('span', null, error),
         h('button', { type: 'button', className: 'fm-btn ghost', onClick: load }, h(Icon, { name: 'refresh', size: 12 }), t('action.retry')),
@@ -190,7 +194,7 @@ function MemoryRecyclePanel(props) {
             onClick: load,
           }, h(Icon, { name: 'refresh', size: 12 }), t('action.refresh')),
         ),
-        ...renderBody(),
+        renderBody(),
       )
       : null,
   )

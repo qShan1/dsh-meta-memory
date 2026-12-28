@@ -505,7 +505,7 @@ test('交互与架构：深链复制、tab 键盘切换、长记忆目录双栏�
   assert.ok(source.includes('onTabKeyDown'), '支持方向键切换 tab')
   assert.ok(source.includes('fm-tab-ind'), 'tab 有滑动指示条')
   assert.ok(source.includes('fm-skeleton'), '首次加载显示骨架屏')
-  assert.ok(source.includes("const split = tab === 'tree'"), '目录页固定双栏：左大纲右正文')
+  assert.ok(source.includes('const hasDetail = detail !== null || detailLoading !== null'), '目录页无详情时单栏全宽，有详情时双栏')
   assert.ok(source.includes('empty.copyPrompt'), '空态提供复制写入提示')
 })
 
@@ -1448,22 +1448,33 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.ok(json.includes('settings.prefsNoProject'))
   assert.equal(json.includes('fm-swatches'), false, '全局设置不混入按项目的界面偏好控件')
   assert.ok(json.includes('tab.memory'), '默认状态按钮显示元记忆')
-  const radios = []
+  const statusSwitches = []
   const walk = (node) => {
     if (Array.isArray(node)) { node.forEach(walk); return }
     if (!node || typeof node !== 'object') return
-    if (node.props?.role === 'radio') radios.push(node)
+    if (node.props?.role === 'switch' && node.props?.['data-status-switch']) statusSwitches.push(node)
     if (Array.isArray(node.children)) node.children.forEach(walk)
   }
   walk(tree)
-  const kaomojiRadio = radios.find((node) => JSON.stringify(node.children).includes('settings.statusDisplayKaomoji'))
-  assert.ok(kaomojiRadio, '状态按钮显示方式提供动态颜文字选项')
-  kaomojiRadio.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '状态按钮显示方式保存到全局偏好，并保留外观模式默认值')
+  const switchOf = (id) => statusSwitches.find((node) => node.props?.['data-status-switch'] === id)
+  assert.equal(switchOf('text')?.props['aria-checked'], 'true', '默认开启元记忆文字开关')
+  assert.equal(switchOf('face')?.props['aria-checked'], 'false', '默认关闭动态小元开关')
+  assert.equal(switchOf('linked')?.props['aria-checked'], 'false', '默认关闭状态联动开关')
+  switchOf('face').props.onClick()
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '文字与小元可同时开启，保存为 both')
+  assert.ok(source.includes("'both'") && source.includes('function statusFromToggles') === false && source.includes('const statusFromToggles'), '状态开关按 both/text/kaomoji/none 映射')
+  const radios = []
+  const walkRadios = (node) => {
+    if (Array.isArray(node)) { node.forEach(walkRadios); return }
+    if (!node || typeof node !== 'object') return
+    if (node.props?.role === 'radio') radios.push(node)
+    if (Array.isArray(node.children)) node.children.forEach(walkRadios)
+  }
+  walkRadios(tree)
   const darkRadio = radios.find((node) => JSON.stringify(node.children).includes('settings.themeDark'))
   assert.ok(darkRadio, '全局设置提供深色外观模式')
   darkRadio.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'dark', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '外观模式保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', neuralFlow: true, theme: 'dark', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '外观模式保存到全局偏好')
   const switches = []
   const collectSwitches = (node) => {
     if (Array.isArray(node)) { node.forEach(collectSwitches); return }
@@ -1475,7 +1486,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const glowSwitch = switches[0]
   assert.ok(glowSwitch, '全局设置提供背景光晕开关')
   glowSwitch.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'kaomoji', neuralFlow: true, theme: 'dark', glow: false, sound: false, soundRev: 2, bot: defaultBot }, '背景光晕保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', neuralFlow: true, theme: 'dark', glow: false, sound: false, soundRev: 2, bot: defaultBot }, '背景光晕保存到全局偏好')
   assert.ok(source.includes("const GLOBAL_UI_KEY = 'dsh-meta-memory:ui-global'"))
   assert.ok(source.includes('function normalizeStatusDisplay'))
   assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('function BotFace(') && source.includes('BbotFaceLib.createFace'))
@@ -1554,7 +1565,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   const outfitOptions = nodes.filter((n) => n.props?.className?.includes('fm-bot-outfit-option'))
   assert.equal(outfitOptions.length, 4, '装扮区提供不装扮、圣诞帽、星光闪闪与小天使四项')
   assert.ok(collect(outfitOptions[1]).some((n) => n.props?.['data-bot-outfit'] === 'santa'), '装扮预览按选项渲染对应挂件而不是普通小脸')
-  assert.ok(source.includes('.fm-bot-outfit{position:absolute;inset:-14%;z-index:3') && source.includes('.fm-bot-outfit-preview{position:relative;display:grid'), '装扮挂件定位在小脸外层并保持可见')
+  assert.ok(source.includes('function botFaceApplyOutfit') && source.includes("layer.setAttribute('class', 'fm-bot-outfit-g')") && !source.includes('outfitNode'), '装扮挂进小脸内部动态分组，跟随小脸一起旋转和呼吸')
   assert.ok(source.includes('.fm-bot-detail-option{display:flex;flex-direction:column'), '细分控件样式位于桌面媒体查询之外，默认宽度下生效')
   const detailOptions = nodes.filter((n) => n.props?.className?.includes('fm-bot-detail-option'))
   assert.equal(detailOptions.length, 4, '表情与细节提供四个可视化预览按钮')
@@ -1974,7 +1985,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.ok(openFace, '头部按钮渲染内置小脸宿主')
   assert.ok(openFace.props.className.includes('fm-face-host'), '头部小脸同样使用内置小脸宿主')
   assert.equal(openFace.props['data-state'], 'open')
-  kaomojiButton.props.onClick()
+  kaomojiButton.props.onClick({ target: { closest: (selector) => selector === '.fm-hbtn-face' ? {} : null } })
   await new Promise((resolve) => setTimeout(resolve, 160))
   render()
   const idleKaomojiButton = find(lastTree, (node) => node.props?.className === 'fm-hbtn')[0]
@@ -2324,7 +2335,7 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.ok(source.includes('function BalancedSettingsMasonry'), '项目设置按实测卡片高度贪心平衡双栏，不再留大块空白')
   assert.ok(source.includes("window.addEventListener('scroll', onScroll, true)"), '全局设置滚动时按实际滚动容器联动高亮分区导航')
   assert.ok(source.includes("const ragEnabled = typeof status.ragEnabled === 'boolean'") && source.includes('saveSettings({ ragEnabled: false })'), '检索增强总开关独立持久化，关闭语义来源不连带总开关')
-  assert.ok(source.includes("globalStatusDisplay === 'status' ? globalBotColor : undefined") && source.includes("'--fm-face-color': globalBotColor"), '状态联动预览与头部按钮共用所选小元颜色')
+  assert.ok(source.includes("(statusDisplay === 'status' || statusDisplay === 'both') ? headerBotColor : undefined") && source.includes("'--fm-face-color': globalBotColor"), '状态联动/并排预览与头部按钮共用所选小元颜色')
   assert.ok(source.includes('min-width:106px;gap:7px;padding:0 10px 0 11px') && source.includes('width:60px;min-width:60px;height:24px'), '状态联动预览胶囊与文字/动态小元模式保持等宽')
   assert.ok(source.includes("selectConversationView(PANEL)"), '右上角打开项目记忆面板直接切到当前会话的元记忆视图')
 })
@@ -2386,7 +2397,7 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   assert.ok(historyJson.includes('history.confirmRestore') && historyJson.includes('history.restoreWarning'), '回滚需要二次确认')
   assert.ok(historyJson.includes('fm-hist-line-del') && historyJson.includes('fm-hist-line-add'), '差异逐行渲染删除与新增')
   assert.equal(find(historyTree, (node) => node.props?.className?.includes('fm-tab')).length >= 5, true, '五个标签包含历史标签')
-  assert.ok(source.includes("const TAB_IDS = ['overview', 'handoff', 'tree', 'history', 'learning', 'settings']"), '历史标签加入标签栏')
+  assert.ok(source.includes("const TAB_IDS = ['overview', 'handoff', 'tree', 'graph', 'history', 'learning', 'settings']"), '关系图与历史标签加入标签栏')
   assert.ok(source.includes('--fm-tab-width') && source.includes('--fm-seg-index') && source.includes('--fm-seg-count'), '标签指示条与分段滑块使用可复用内联变量')
   assert.ok(source.includes('.fm-status-copy-stack') && source.includes('.fm-status-preview-sub.is-on'), '外观预览说明交叉淡入避免高度跳动')
   assert.ok(source.includes('.fm-face-host .bwface') && !source.includes('.fm-bot-body-shape') && !source.includes('.fm-bot-liquid-wrap'), '旧自研小脸样式已清理，只保留内置小脸宿主样式')
@@ -3076,6 +3087,33 @@ test('项目设置：关闭记忆新鲜度与衰退后隐藏维护提醒间隔�
   assert.equal(offJson.includes('settings.tidyReminderDays'), false, '关闭后不显示无效的维护提醒间隔选项')
 })
 
+test('回收站：首次展开立即显示加载态，不会先抽搐成空白', () => {
+  const overview = {
+    ok: true, revision: 'rev-recycle', workspace: 'E:/demo/recycle', file: 'PROJECT_MEMORY.md', state: 'ready',
+    handoff: '', tree: { exists: true, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' },
+    habits: { exists: false, chars: 0, updatedAt: 0 }, rules: {}, projectSettings: {},
+  }
+  const mounted = mountClientView({
+    props: { sessionId: 'sess-recycle', workspace: 'E:/demo/recycle' },
+    overrides: { Panel: { tab: 'history', loading: false, overview } },
+  })
+  const find = (node, predicate, out = []) => {
+    if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
+    if (!node || typeof node !== 'object') return out
+    if (predicate(node)) out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
+    return out
+  }
+  const toggle = find(mounted.tree, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-recycle-toggle'))[0]
+  assert.ok(toggle, '历史页底部挂载回收站折叠入口')
+  toggle.props.onClick()
+  const opened = mounted.render()
+  const body = find(opened, (node) => node.props?.className === 'fm-recycle-body')
+  assert.equal(body.length, 1, '点击后展开回收站正文')
+  assert.ok(JSON.stringify(body[0]).includes('recycle.loading'), '打开第一帧直接显示加载态，不出现已展开但内容为空')
+})
+
 test('P0 批：回收站、旧记忆导入、配置备份与外观方案已接入界面并有中英文案', () => {
   for (const marker of [
     'function MemoryRecyclePanel',
@@ -3094,4 +3132,47 @@ test('P0 批：回收站、旧记忆导入、配置备份与外观方案已接�
     assert.ok(typeof zh[key] === 'string' && zh[key].length > 0, `中文缺少 ${key}`)
     assert.ok(typeof en[key] === 'string' && en[key].length > 0, `英文缺少 ${key}`)
   }
+})
+
+test('同类修复：外观方案切换后全局状态开关同步，提示走浮层不挤动页面', () => {
+  const store = new Map()
+  const localStorage = {
+    getItem(key) { return store.has(key) ? store.get(key) : null },
+    setItem(key, value) { store.set(key, String(value)) },
+    removeItem(key) { store.delete(key) },
+  }
+  const mounted = mountClientView({
+    clientOptions: { AbortController, localStorage },
+    t: (key) => key,
+    overrides: { HubPanel: { catalog: null, loading: false, hubView: 'settings' } },
+  })
+  const find = (node, predicate, out = []) => {
+    if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
+    if (!node || typeof node !== 'object') return out
+    if (predicate(node)) out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
+    return out
+  }
+  const presetCard = find(mounted.tree, (node) => node.props?.className === 'fm-card fm-anim fm-preset-card')[0]
+  assert.ok(presetCard, '全局设置挂载外观方案卡片')
+  const applyButtons = find(presetCard, (node) => node.props?.className === 'fm-preset-apply')
+  assert.ok(applyButtons.length >= 3, '内置三档外观方案可点击')
+  applyButtons[2].props.onClick()
+  assert.equal(JSON.parse(store.get('dsh-meta-memory:ui-global')).statusDisplay, 'status', '应用第三档方案后状态按钮保存为联动模式')
+  const next = mounted.render()
+  const linked = find(next, (node) => node.props?.role === 'switch' && node.props?.['data-status-switch'] === 'linked')[0]
+  assert.equal(linked?.props?.['aria-checked'], 'true', '外观方案改动后三开关立即同步为联动')
+  const toast = find(next, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-toast'))
+  assert.ok(toast.length > 0 && JSON.stringify(toast[0]).includes('preset.applied'), '方案应用提示使用全局浮层，不在卡片里撑高页面')
+})
+
+test('同类修复：关系图点击节点进入详情、中心缩放、双击重置与窄栏适配', () => {
+  assert.ok(source.includes("openEntry: (title) => { selectTab('tree'); openSection(title) }"), '关系图节点点击后切回目录并打开详情')
+  assert.ok(source.includes("const openEntry = typeof c.openEntry === 'function' ? c.openEntry : openSection") && source.includes("if (typeof openEntry === 'function') openEntry(node.title)"), '独立关系图使用返回目录的入口')
+  assert.ok(source.includes("target?.classList?.contains?.('fm-graph-backdrop')"), '双击画布背景可以重置视图')
+  assert.ok(source.includes('const anchorX = Number.isFinite(clientX)') && source.includes('rect.left + rect.width / 2'), '按钮缩放以画布中心为锚点')
+  assert.ok(source.includes('.fm-graph-card.is-standalone .fm-graph-canvas-wrap{min-height:0}'), '独立关系图画布不再强制 420px 留白')
+  assert.ok(source.includes('@container fm (max-width:520px){.fm-tab .fm-icon{display:none}'), '主标签栏在窄面板下收紧，避免文字互相压住')
+  assert.ok(!source.includes("closest?.('.fm-hbtn-face')\")") && !source.includes("event?.target?.closest?.('.fm-hbtn-face')"), '右上角小脸区域与按钮其他位置一样可点开菜单')
+  assert.ok(source.includes('const showFailure = (text) =>') && source.includes("showFailure(t('config.invalid'))"), '配置导入错误改走浮层提示，不撑高卡片')
 })

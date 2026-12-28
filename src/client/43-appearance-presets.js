@@ -58,7 +58,10 @@ function writeAppearanceSchemes(list) {
 
 function AppearancePresetsCard(props) {
   const t = props.t
-  const [prefs, updateGlobalUi] = useGlobalUiPrefs()
+  const [internalPrefs, updateInternalUi] = useGlobalUiPrefs()
+  const prefs = props.globalUi !== null && typeof props.globalUi === 'object' ? props.globalUi : internalPrefs
+  const updateGlobalUi = typeof props.onGlobalUiChange === 'function' ? props.onGlobalUiChange : updateInternalUi
+  const notify = typeof props.onNotify === 'function' ? props.onNotify : null
   const [schemes, setSchemes] = useState(() => readAppearanceSchemes())
   const [draftName, setDraftName] = useState('')
   const [editingId, setEditingId] = useState('')
@@ -68,6 +71,12 @@ function AppearancePresetsCard(props) {
   const [error, setError] = useState('')
 
   const flash = (nextMessage, nextError = '') => {
+    if (notify) {
+      const text = nextMessage !== '' ? nextMessage : nextError
+      if (text !== '') notify(text, nextError !== '')
+      if (nextMessage === '' && nextError === '') { setMessage(''); setError('') }
+      return
+    }
     setMessage(nextMessage)
     setError(nextError)
   }
