@@ -91,12 +91,12 @@
       }
     }
 
-    function MemoryGraphPanel({ c, standalone = false }) {
+    function MemoryGraphPanel({ c, standalone = false, embedded = false }) {
       const { t, withParams, openSection, prefs } = c
       const openEntry = typeof c.openEntry === 'function' ? c.openEntry : openSection
       const workspaceKey = c.workspace || c.overview?.workspace || ''
       const revision = c.overview?.revision ?? ''
-      const [open, setOpen] = useState(standalone === true)
+      const [open, setOpen] = useState(standalone === true || embedded === true)
       const [loading, setLoading] = useState(false)
       const [error, setError] = useState('')
       const [graph, setGraph] = useState(null)
@@ -251,7 +251,7 @@
       // React 的 onWheel 在根节点是 passive，preventDefault 无效会导致页面跟着滚；这里用原生非 passive 监听。
       useEffect(() => {
         if (!open || graph === null) return undefined
-        const el = svgRef.current
+        const el = (svgRef.current && svgRef.current.parentElement) || svgRef.current
         if (!el || typeof el.addEventListener !== 'function') return undefined
         const handler = (event) => {
           event.preventDefault()
@@ -418,7 +418,7 @@
         graph ? h('span', { key: 'graph-badge', className: 'fm-badge' }, t('graph.summary', { nodes: nodes.length, edges: edges.length })) : null,
       ]
       const header = standalone
-        ? h('div', { className: 'fm-graph-head' }, ...headerContent)
+        ? h('div', { className: `fm-graph-head${embedded ? ' fm-graph-head-embedded' : ''}` }, ...headerContent)
         : h('button', {
           type: 'button',
           className: 'fm-graph-toggle',
@@ -428,7 +428,7 @@
         ...headerContent,
         h('span', { className: `fm-graph-chevron${open ? ' is-open' : ''}`, 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 13 })),
         )
-      return h('div', { className: `fm-card fm-anim fm-graph-card${standalone ? ' is-standalone' : ''}`, id: standalone ? 'fm-graph-page' : 'fm-graph' },
+      return h('div', { className: `fm-card fm-anim fm-graph-card${standalone ? ' is-standalone' : ''}${embedded ? ' is-embedded fm-graph-embedded' : ''}`, id: embedded ? 'fm-graph-embedded' : (standalone ? 'fm-graph-page' : 'fm-graph') },
         header,
         standalone || open ? renderGraph() : null,
       )

@@ -460,6 +460,9 @@
       'recall.skip': '已排除 {count} 条候选',
       'dir.full': '本地全文',
       'dir.fullHint': '检索标题或正文，按相关度排序',
+      'dir.viewLabel': '目录视图',
+      'dir.viewList': '目录',
+      'dir.viewGraph': '关系图',
       'dir.scope': '全部适用条件',
       'dir.ranked': '相关度前 20 条',
       'dir.wait': '正在检索本地记忆…',
@@ -820,6 +823,8 @@
       'settings.globalAppearance': '外观与动效',
       'settings.globalAppearanceHint': '以下外观设置只影响元记忆面板与右上角「元记忆」按钮，不改变 DSH 其他界面；外观模式与背景光晕全局生效，项目内的密度、强调色与动效在具体项目的「项目设置」里调整。',
       'settings.statusDisplay': '状态按钮显示',
+      'settings.statusButtonWidth': '按钮宽度',
+      'settings.statusButtonWidthHint': '拖动滑块调整右上角按钮宽度。',
       'settings.statusDisplayHint': '三个开关分别控制「元记忆」文字、动态小元和状态联动；前两个可以同时开启。',
       'settings.statusDisplayText': '元记忆',
       'settings.statusSwitchTextHint': '始终显示「元记忆」三个字',
@@ -1929,6 +1934,9 @@
       'recall.skip': '{count} candidates excluded',
       'dir.full': 'Local full text',
       'dir.fullHint': 'Search titles and text by relevance',
+      'dir.viewLabel': 'Directory view',
+      'dir.viewList': 'Directory',
+      'dir.viewGraph': 'Relation graph',
       'dir.scope': 'All conditions',
       'dir.ranked': 'Top 20 by relevance',
       'dir.wait': 'Searching local memory…',
@@ -2289,6 +2297,8 @@
       'settings.globalAppearance': 'Appearance & motion',
       'settings.globalAppearanceHint': 'These appearance options affect only the Meta Memory panel and header button, not the rest of DSH. Appearance mode and background glow apply globally; per-project density, accent and motion are adjusted in that project\'s Project settings.',
       'settings.statusDisplay': 'Header button display',
+      'settings.statusButtonWidth': 'Button width',
+      'settings.statusButtonWidthHint': 'Drag the slider to resize the header button.',
       'settings.statusDisplayHint': 'Three switches control the label, the animated face and state-linked mode; the first two can be on together.',
       'settings.statusDisplayText': 'Meta Memory',
       'settings.statusSwitchTextHint': 'Always show the “Meta Memory” label',
@@ -2972,6 +2982,15 @@ function translateWith(dict, key, params) {
       return [t, pref]
     }
 
+    const STATUS_BUTTON_WIDTH = { min: 72, max: 168, step: 4, default: 100 }
+
+    function normalizeStatusButtonWidth(value) {
+      const n = Number(value)
+      if (!Number.isFinite(n)) return STATUS_BUTTON_WIDTH.default
+      const clamped = Math.max(STATUS_BUTTON_WIDTH.min, Math.min(STATUS_BUTTON_WIDTH.max, n))
+      return Math.round(clamped / STATUS_BUTTON_WIDTH.step) * STATUS_BUTTON_WIDTH.step
+    }
+
     function normalizeStatusDisplay(value) {
       return STATUS_DISPLAYS.includes(value) ? value : 'text'
     }
@@ -2996,6 +3015,7 @@ function translateWith(dict, key, params) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
       return {
         statusDisplay: normalizeStatusDisplay(value.statusDisplay),
+        statusButtonWidth: normalizeStatusButtonWidth(value.statusButtonWidth),
         neuralFlow: value.neuralFlow !== false,
         theme: normalizeTheme(value.theme),
         glow: value.glow !== false,
@@ -3006,7 +3026,7 @@ function translateWith(dict, key, params) {
     }
 
     function readGlobalUiPrefs() {
-      const fallback = { statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: botFaceDefaultPrefs() }
+      const fallback = { statusDisplay: 'text', statusButtonWidth: STATUS_BUTTON_WIDTH.default, neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: botFaceDefaultPrefs() }
       try {
         const storage = globalUiStorage()
         const raw = storage ? storage.getItem(GLOBAL_UI_KEY) : null

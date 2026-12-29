@@ -1461,7 +1461,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.equal(switchOf('face')?.props['aria-checked'], 'false', '默认关闭动态小元开关')
   assert.equal(switchOf('linked')?.props['aria-checked'], 'false', '默认关闭状态联动开关')
   switchOf('face').props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '文字与小元可同时开启，保存为 both')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '文字与小元可同时开启，保存为 both')
   assert.ok(source.includes("'both'") && source.includes('function statusFromToggles') === false && source.includes('const statusFromToggles'), '状态开关按 both/text/kaomoji/none 映射')
   const radios = []
   const walkRadios = (node) => {
@@ -1474,7 +1474,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const darkRadio = radios.find((node) => JSON.stringify(node.children).includes('settings.themeDark'))
   assert.ok(darkRadio, '全局设置提供深色外观模式')
   darkRadio.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', neuralFlow: true, theme: 'dark', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '外观模式保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'dark', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '外观模式保存到全局偏好')
   const switches = []
   const collectSwitches = (node) => {
     if (Array.isArray(node)) { node.forEach(collectSwitches); return }
@@ -1486,7 +1486,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const glowSwitch = switches[0]
   assert.ok(glowSwitch, '全局设置提供背景光晕开关')
   glowSwitch.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', neuralFlow: true, theme: 'dark', glow: false, sound: false, soundRev: 2, bot: defaultBot }, '背景光晕保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'dark', glow: false, sound: false, soundRev: 2, bot: defaultBot }, '背景光晕保存到全局偏好')
   assert.ok(source.includes("const GLOBAL_UI_KEY = 'dsh-meta-memory:ui-global'"))
   assert.ok(source.includes('function normalizeStatusDisplay'))
   assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('function BotFace(') && source.includes('BbotFaceLib.createFace'))
@@ -1587,7 +1587,9 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.ok(source.includes('BOT_FACE_FUN_COLORS') && source.includes('fm-bot-colors') && source.includes('botMoreColorOptions') && source.includes('settings.botColorMore'), '主配色一行展示常用色 + 自定义 + 更多配色下拉（含奇葩配色）')
   assert.ok(source.includes('BOT_FACE_PUPILS') && source.includes('BOT_FACE_PUPIL_SHAPES') && source.includes('botFaceNormalizePupil') && source.includes('botFaceApplyPupils') && source.includes('fm-pupil-deco') && source.includes('MutationObserver') && source.includes("'data-bot-pupil': appearance.pupil"), '眼睛纹理会把瞳孔小圆点换成星星眼/爱心眼/闪光/十字/猫瞳并跟随目光移动')
   assert.ok(source.includes('BOT_FACE_PUPIL_COLORS') && source.includes('botFaceNormalizePupilColor') && source.includes('botFaceApplyPupils(faceRef.current, appearance.pupil, appearance.pupilColor)') && source.includes("'data-bot-pupil-color': appearance.pupilColor") && source.includes('getComputedStyle(head).fill') && source.includes('botFaceMixHex'), '星星眼/爱心眼配色可跟随小脸当前实际颜色或使用金粉糖果，并写入宿主属性')
-  assert.ok(source.includes('gradient: { cx: \'38%\'') && source.includes("'#ffe680'") && source.includes("'#f59f00'") && source.includes("'#ff9ab5'") && source.includes("'#ff4d79'") && source.includes('fm-pupil-glint') && source.includes('paint-order:stroke fill') && source.includes('radialGradient') && source.includes('travelScale: 0.72'), '星星眼与爱心眼使用带渐变、描边与高光的可爱造型，不是单色硬折线')
+  assert.ok(source.includes("'#ffe9a6'") && source.includes("'#e8a91e'") && source.includes("'#ffc2d1'") && source.includes("'#e25273'") && source.includes('fm-pupil-glint') && source.includes('paint-order:stroke fill') && source.includes('radialGradient') && source.includes('travelScale: 0.78'), '星星眼与爱心眼使用带渐变、描边与高光的可爱造型，不是单色硬折线')
+  assert.ok(source.includes('botFaceSkinHex(value') && source.includes('fm-bubble-style-grid') && source.includes('fm-bubble-style-card') && source.includes('fm-update-auto-inline'), '更多配色色块使用真实色值、气泡样式提供可视化预览、自动检查已并入检测按钮左侧')
+  assert.ok(source.includes('data-bot-draggable') && source.includes('onFacePointerMove') && source.includes('--fm-bot-pull-sx') && source.includes('finishFaceDrag'), '小元支持鼠标拖拽拉扯变形与松手回弹')
   assert.ok(source.includes('.bwface .fm-pupil-deco .fm-pupil-glint{fill:#fff}') && source.includes('.fm-bot-face[data-bubble-style="terminal"] .bwface .fm-pupil-deco .fm-pupil-main{fill:#0e1a14!important;stroke:none!important}'), '瞳孔高光与终端样式覆盖规则存在')
   assert.ok(!source.includes('botFaceTextureDataUri') && !source.includes('botFaceApplyTexture(') && !source.includes('botTextureUpload') && !source.includes('botFaceNormalizeTextureImage'), '不再提供整脸纹理图片上传，自定义入口改为瞳孔形状')
   assert.ok(source.includes('BOT_FACE_DETAIL_MODES') && source.includes('botFaceNormalizeDetailMode') && source.includes('pupilsOn') && source.includes('mouthOn'), '细节内容可按瞳孔/嘴型自由组合')
@@ -1625,7 +1627,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   clickAttr('fm-switch', 'aria-label', 'settings.botNap')
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
-    statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2,
+    statusDisplay: 'text', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2,
     bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, fxEnabled: false, fxVolume: 30, fxTimbre: 'glass', liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
@@ -2397,7 +2399,7 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   assert.ok(historyJson.includes('history.confirmRestore') && historyJson.includes('history.restoreWarning'), '回滚需要二次确认')
   assert.ok(historyJson.includes('fm-hist-line-del') && historyJson.includes('fm-hist-line-add'), '差异逐行渲染删除与新增')
   assert.equal(find(historyTree, (node) => node.props?.className?.includes('fm-tab')).length >= 5, true, '五个标签包含历史标签')
-  assert.ok(source.includes("const TAB_IDS = ['overview', 'handoff', 'tree', 'graph', 'history', 'learning', 'settings']"), '关系图与历史标签加入标签栏')
+  assert.ok(source.includes("const TAB_IDS = ['overview', 'tree', 'history', 'learning', 'settings']") && source.includes('dir.viewGraph') && source.includes('fm-subtabs'), '关系图并入目录二级标签，顶层保留五个标签')
   assert.ok(source.includes('--fm-tab-width') && source.includes('--fm-seg-index') && source.includes('--fm-seg-count'), '标签指示条与分段滑块使用可复用内联变量')
   assert.ok(source.includes('.fm-status-copy-stack') && source.includes('.fm-status-preview-sub.is-on'), '外观预览说明交叉淡入避免高度跳动')
   assert.ok(source.includes('.fm-face-host .bwface') && !source.includes('.fm-bot-body-shape') && !source.includes('.fm-bot-liquid-wrap'), '旧自研小脸样式已清理，只保留内置小脸宿主样式')
@@ -3167,7 +3169,7 @@ test('同类修复：外观方案切换后全局状态开关同步，提示走�
 })
 
 test('同类修复：关系图点击节点进入详情、中心缩放、双击重置与窄栏适配', () => {
-  assert.ok(source.includes("openEntry: (title) => { selectTab('tree'); openSection(title) }"), '关系图节点点击后切回目录并打开详情')
+  assert.ok(source.includes("openEntry: (title) => { openSection(title) }") && source.includes('embedded: true'), '关系图节点点击后在右侧直接打开详情，不再跳回目录')
   assert.ok(source.includes("const openEntry = typeof c.openEntry === 'function' ? c.openEntry : openSection") && source.includes("if (typeof openEntry === 'function') openEntry(node.title)"), '独立关系图使用返回目录的入口')
   assert.ok(source.includes("target?.classList?.contains?.('fm-graph-backdrop')"), '双击画布背景可以重置视图')
   assert.ok(source.includes('const anchorX = Number.isFinite(clientX)') && source.includes('rect.left + rect.width / 2'), '按钮缩放以画布中心为锚点')

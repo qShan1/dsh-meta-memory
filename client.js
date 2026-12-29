@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.3.3'
+    const PLUGIN_VERSION = '1.3.4'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -61,7 +61,7 @@ window.__ModuleLoader__.load({
       try { window.dispatchEvent(new CustomEvent(UI_LOCALE_EVENT, { detail: next })) } catch { /* 忽略 */ }
       return next
     }
-    const TAB_IDS = ['overview', 'handoff', 'tree', 'graph', 'history', 'learning', 'settings']
+    const TAB_IDS = ['overview', 'tree', 'history', 'learning', 'settings']
     const STATES = {
       missing: 'state.missing',
       empty: 'state.empty',
@@ -680,30 +680,28 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     // 星星眼与爱心眼是带渐变和高光的可爱款（金色星星 / 粉红爱心），其余沿用 --face-pupil。
     const BOT_FACE_PUPIL_SHAPES = {
       star: {
-        d: 'M0 -8.2 L2.5 -3.44 L7.8 -2.53 L4.04 1.31 L4.82 6.63 L0 4.25 L-4.82 6.63 L-4.04 1.31 L-7.8 -2.53 L-2.5 -3.44 Z',
-        stroke: '#f08c00',
-        strokeWidth: 1.25,
-        travelScale: 0.72,
-        gradient: { cx: '38%', cy: '30%', r: '78%', stops: [['0', '#ffe680'], ['0.55', '#ffc12e'], ['1', '#f59f00']] },
+        d: 'M0 -6.9 L2.15 -2.9 L6.55 -2.15 L3.4 1.1 L4.1 5.55 L0 3.55 L-4.1 5.55 L-3.4 1.1 L-6.55 -2.15 L-2.15 -2.9 Z',
+        stroke: '#d5961a',
+        strokeWidth: 1.05,
+        travelScale: 0.78,
+        gradient: { cx: '40%', cy: '28%', r: '78%', stops: [['0', '#ffe9a6'], ['0.55', '#f7c948'], ['1', '#e8a91e']] },
         glints: [
-          { tag: 'ellipse', cx: -2.6, cy: -2.8, rx: 1.8, ry: 1.15, rotate: -28, opacity: 0.95 },
-          { tag: 'circle', cx: 2.5, cy: 1.5, r: 0.8, opacity: 0.9 },
+          { tag: 'ellipse', cx: -1.9, cy: -2.35, rx: 1.25, ry: 0.78, rotate: -28, opacity: 0.85 },
         ],
       },
       heart: {
-        d: 'M0 7.81 C-4.39 4.51 -8.78 1.1 -8.78 -2.56 C-8.78 -5.73 -6.22 -7.81 -3.54 -7.81 C-1.83 -7.81 -0.49 -6.95 0 -5.73 C0.49 -6.95 1.83 -7.81 3.54 -7.81 C6.22 -7.81 8.78 -5.73 8.78 -2.56 C8.78 1.1 4.39 4.51 0 7.81Z',
-        stroke: '#e62e5c',
-        strokeWidth: 1,
-        travelScale: 0.72,
-        gradient: { cx: '35%', cy: '28%', r: '80%', stops: [['0', '#ff9ab5'], ['0.55', '#ff4d79'], ['1', '#e62e5c']] },
+        d: 'M0 6.6 C-1.7 5.25 -6.9 1.9 -6.9 -2.15 C-6.9 -4.95 -4.75 -6.7 -2.75 -6.7 C-1.25 -6.7 -0.35 -5.8 0 -4.75 C0.35 -5.8 1.25 -6.7 2.75 -6.7 C4.75 -6.7 6.9 -4.95 6.9 -2.15 C6.9 1.9 1.7 5.25 0 6.6 Z',
+        stroke: '#d94c6a',
+        strokeWidth: 1.05,
+        travelScale: 0.78,
+        gradient: { cx: '38%', cy: '28%', r: '80%', stops: [['0', '#ffc2d1'], ['0.55', '#f57690'], ['1', '#e25273']] },
         glints: [
-          { tag: 'ellipse', cx: -3.1, cy: -2.9, rx: 1.85, ry: 1.15, rotate: -28, opacity: 0.95 },
-          { tag: 'circle', cx: 3.3, cy: 1.1, r: 0.78, opacity: 0.9 },
+          { tag: 'ellipse', cx: -2.25, cy: -2.55, rx: 1.25, ry: 0.78, rotate: -28, opacity: 0.8 },
         ],
       },
-      sparkle: { d: 'M0 -6.4 C.8 -2.4 2.4 -.8 6.4 0 C2.4 .8 .8 2.4 0 6.4 C-.8 2.4 -2.4 .8 -6.4 0 C-2.4 -.8 -.8 -2.4 0 -6.4 Z' },
-      cross: { d: 'M-1.7 -5.6 H1.7 V-1.7 H5.6 V1.7 H1.7 V5.6 H-1.7 V1.7 H-5.6 V-1.7 H-1.7 Z' },
-      cat: { rx: 2.3, ry: 5.9 },
+      sparkle: { d: 'M0 -6.2 C.55 -2.05 1.95 -.65 6.2 0 C1.95 .65 .55 2.05 0 6.2 C-.55 2.05 -1.95 .65 -6.2 0 C-1.95 -.65 -.55 -2.05 0 -6.2 Z' },
+      cross: { d: 'M-1.45 -5.3 Q-1.45 -6 -0.75 -6 H0.75 Q1.45 -6 1.45 -5.3 V-1.45 H5.3 Q6 -1.45 6 -0.75 V0.75 Q6 1.45 5.3 1.45 H1.45 V5.3 Q1.45 6 0.75 6 H-0.75 Q-1.45 6 -1.45 5.3 V1.45 H-5.3 Q-6 1.45 -6 0.75 V-0.75 Q-6 -1.45 -5.3 -1.45 H-1.45 Z' },
+      cat: { rx: 2.0, ry: 5.4 },
     }
     const BOT_FACE_MORPH_MAP = {
       idle: [1, 1, 0], content: [1.04, 0.96, -2], relieved: [1.07, 0.93, 3], happy: [1.08, 0.92, 0],
@@ -1234,6 +1232,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const sleepingRef = useRef(false)
       const wakeFaceRef = useRef(null)
       const pokeRef = useRef({ times: [], timer: null })
+      const dragRef = useRef({ active: false, moved: false, pointerId: null, startX: 0, startY: 0 })
+      const suppressPokeRef = useRef(false)
       const reactionTimerRef = useRef(null)
       const aiOutfitTimerRef = useRef(null)
       const aiEmoteTimerRef = useRef(null)
@@ -1828,6 +1828,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       }, [state, bubbleEnabled, bubbleAutoEnabled, bubbleMood, bubbleLang, bubbleStyle, animate, smart, variant, bubbleTempo, react])
 
       const onPoke = (event) => {
+        if (suppressPokeRef.current) {
+          suppressPokeRef.current = false
+          event?.preventDefault?.()
+          event?.stopPropagation?.()
+          return
+        }
         const face = faceRef.current
         const host = hostRef.current
         if (face && poke) {
@@ -1922,6 +1928,75 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           })
         }
       }
+      const canDrag = poke && animate && (variant === 'preview' || variant === 'hero' || variant === 'empty')
+      const setPullVars = (host, x, y, angle, sx, sy, rot) => {
+        if (!host || !host.style || typeof host.style.setProperty !== 'function') return
+        host.style.setProperty('--fm-bot-pull-x', `${x.toFixed(2)}px`)
+        host.style.setProperty('--fm-bot-pull-y', `${y.toFixed(2)}px`)
+        host.style.setProperty('--fm-bot-pull-angle', `${angle.toFixed(2)}deg`)
+        host.style.setProperty('--fm-bot-pull-sx', sx.toFixed(3))
+        host.style.setProperty('--fm-bot-pull-sy', sy.toFixed(3))
+        host.style.setProperty('--fm-bot-pull-rot', `${rot.toFixed(2)}deg`)
+      }
+      const onFacePointerDown = (event) => {
+        if (!canDrag || !event) return
+        if (event.pointerType === 'mouse' && event.button !== 0) return
+        const host = hostRef.current
+        if (!host) return
+        dragRef.current = {
+          active: true, moved: false, pointerId: event.pointerId ?? null,
+          startX: Number(event.clientX) || 0, startY: Number(event.clientY) || 0,
+        }
+        host.setAttribute('data-bot-dragging', 'true')
+        if (typeof host.setPointerCapture === 'function' && event.pointerId !== undefined) {
+          try { host.setPointerCapture(event.pointerId) } catch { /* 忽略 */ }
+        }
+      }
+      const onFacePointerMove = (event) => {
+        const drag = dragRef.current
+        if (!drag.active || !event || (drag.pointerId !== null && event.pointerId !== drag.pointerId)) return
+        const host = hostRef.current
+        const dx = (Number(event.clientX) || 0) - drag.startX
+        const dy = (Number(event.clientY) || 0) - drag.startY
+        const dist = Math.hypot(dx, dy)
+        if (dist < 4 && !drag.moved) return
+        drag.moved = true
+        const maxPull = Math.max(28, Math.min(58, size * 0.6))
+        const pull = maxPull * Math.tanh(dist / maxPull)
+        const ux = dx / dist
+        const uy = dy / dist
+        const x = ux * pull * 0.86
+        const y = uy * pull * 0.86
+        const strain = pull / maxPull
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI
+        const elong = strain * 0.2 + Math.sin(strain * Math.PI) * 0.055
+        const rot = Math.max(-10, Math.min(10, (dx / maxPull) * 6))
+        setPullVars(host, x, y, angle, 1 + elong, 1 - elong * 0.56, rot)
+        try { faceRef.current?.look?.(ux * (0.45 + strain * 0.45), uy * (0.35 + strain * 0.45), 180) } catch { /* 忽略 */ }
+      }
+      const finishFaceDrag = (event) => {
+        const drag = dragRef.current
+        if (!drag.active) return
+        drag.active = false
+        const host = hostRef.current
+        if (drag.pointerId !== null && host && typeof host.releasePointerCapture === 'function') {
+          try { host.releasePointerCapture(drag.pointerId) } catch { /* 忽略 */ }
+        }
+        if (drag.moved) {
+          suppressPokeRef.current = true
+          if (typeof setTimeout === 'function') {
+            const timer = setTimeout(() => { suppressPokeRef.current = false }, 220)
+            if (timer !== null && typeof timer === 'object' && typeof timer.unref === 'function') timer.unref()
+          }
+          triggerReaction('boing')
+        }
+        if (host) {
+          host.removeAttribute('data-bot-dragging')
+          const release = () => setPullVars(host, 0, 0, 0, 1, 1, 0)
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(release)
+          else release()
+        }
+      }
       const hostNode = h('span', {
         ref: hostRef,
         className: `fm-bot-face fm-face-host${typeof props?.className === 'string' && props.className !== '' ? ` ${props.className}` : ''}`,
@@ -1942,6 +2017,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         'data-bot-anim': animate ? 'on' : 'off',
         'data-bot-smart': smart ? 'on' : 'off',
         'data-react': react ? 'on' : 'off',
+        'data-bot-draggable': canDrag ? 'true' : 'false',
+        onPointerDown: onFacePointerDown,
+        onPointerMove: onFacePointerMove,
+        onPointerUp: finishFaceDrag,
+        onPointerCancel: finishFaceDrag,
+        onLostPointerCapture: finishFaceDrag,
         onClick: onPoke,
       })
       useEffect(() => {
@@ -2767,6 +2848,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'recall.skip': '已排除 {count} 条候选',
       'dir.full': '本地全文',
       'dir.fullHint': '检索标题或正文，按相关度排序',
+      'dir.viewLabel': '目录视图',
+      'dir.viewList': '目录',
+      'dir.viewGraph': '关系图',
       'dir.scope': '全部适用条件',
       'dir.ranked': '相关度前 20 条',
       'dir.wait': '正在检索本地记忆…',
@@ -3127,6 +3211,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.globalAppearance': '外观与动效',
       'settings.globalAppearanceHint': '以下外观设置只影响元记忆面板与右上角「元记忆」按钮，不改变 DSH 其他界面；外观模式与背景光晕全局生效，项目内的密度、强调色与动效在具体项目的「项目设置」里调整。',
       'settings.statusDisplay': '状态按钮显示',
+      'settings.statusButtonWidth': '按钮宽度',
+      'settings.statusButtonWidthHint': '拖动滑块调整右上角按钮宽度。',
       'settings.statusDisplayHint': '三个开关分别控制「元记忆」文字、动态小元和状态联动；前两个可以同时开启。',
       'settings.statusDisplayText': '元记忆',
       'settings.statusSwitchTextHint': '始终显示「元记忆」三个字',
@@ -4236,6 +4322,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'recall.skip': '{count} candidates excluded',
       'dir.full': 'Local full text',
       'dir.fullHint': 'Search titles and text by relevance',
+      'dir.viewLabel': 'Directory view',
+      'dir.viewList': 'Directory',
+      'dir.viewGraph': 'Relation graph',
       'dir.scope': 'All conditions',
       'dir.ranked': 'Top 20 by relevance',
       'dir.wait': 'Searching local memory…',
@@ -4596,6 +4685,8 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.globalAppearance': 'Appearance & motion',
       'settings.globalAppearanceHint': 'These appearance options affect only the Meta Memory panel and header button, not the rest of DSH. Appearance mode and background glow apply globally; per-project density, accent and motion are adjusted in that project\'s Project settings.',
       'settings.statusDisplay': 'Header button display',
+      'settings.statusButtonWidth': 'Button width',
+      'settings.statusButtonWidthHint': 'Drag the slider to resize the header button.',
       'settings.statusDisplayHint': 'Three switches control the label, the animated face and state-linked mode; the first two can be on together.',
       'settings.statusDisplayText': 'Meta Memory',
       'settings.statusSwitchTextHint': 'Always show the “Meta Memory” label',
@@ -5279,6 +5370,15 @@ function translateWith(dict, key, params) {
       return [t, pref]
     }
 
+    const STATUS_BUTTON_WIDTH = { min: 72, max: 168, step: 4, default: 100 }
+
+    function normalizeStatusButtonWidth(value) {
+      const n = Number(value)
+      if (!Number.isFinite(n)) return STATUS_BUTTON_WIDTH.default
+      const clamped = Math.max(STATUS_BUTTON_WIDTH.min, Math.min(STATUS_BUTTON_WIDTH.max, n))
+      return Math.round(clamped / STATUS_BUTTON_WIDTH.step) * STATUS_BUTTON_WIDTH.step
+    }
+
     function normalizeStatusDisplay(value) {
       return STATUS_DISPLAYS.includes(value) ? value : 'text'
     }
@@ -5303,6 +5403,7 @@ function translateWith(dict, key, params) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
       return {
         statusDisplay: normalizeStatusDisplay(value.statusDisplay),
+        statusButtonWidth: normalizeStatusButtonWidth(value.statusButtonWidth),
         neuralFlow: value.neuralFlow !== false,
         theme: normalizeTheme(value.theme),
         glow: value.glow !== false,
@@ -5313,7 +5414,7 @@ function translateWith(dict, key, params) {
     }
 
     function readGlobalUiPrefs() {
-      const fallback = { statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: botFaceDefaultPrefs() }
+      const fallback = { statusDisplay: 'text', statusButtonWidth: STATUS_BUTTON_WIDTH.default, neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: botFaceDefaultPrefs() }
       try {
         const storage = globalUiStorage()
         const raw = storage ? storage.getItem(GLOBAL_UI_KEY) : null
@@ -5483,7 +5584,7 @@ function translateWith(dict, key, params) {
 
     function normalizePrefs(raw) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
-      const defaultTab = ['overview', 'handoff', 'tree'].includes(value.defaultTab) ? value.defaultTab : UI_DEFAULTS.defaultTab
+      const defaultTab = ['overview', 'tree'].includes(value.defaultTab) ? value.defaultTab : UI_DEFAULTS.defaultTab
       const density = value.density === 'compact' ? 'compact' : 'comfortable'
       const motion = value.motion === 'reduced' ? 'reduced' : 'full'
       const accent = ['theme', 'violet', 'amber', 'teal', 'rose', 'mist'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
@@ -8744,6 +8845,92 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-hbtn[data-display="status"] .fm-hbtn-face .fm-bot-face{width:24px;height:24px}
 .fm-hbtn[data-display="none"]{height:30px;padding:0 7px;gap:4px}
 .fm-hbtn[data-display="none"] .fm-hbtn-label{display:none}
+/* === 1.3.4 修复批次：固定按钮宽度 / 紧凑开关 / 目录两栏 / 气泡预览 / 可拖拽拉拽 === */
+.fm-hbtn{width:var(--fm-hbtn-width,100px);min-width:var(--fm-hbtn-width,100px);max-width:var(--fm-hbtn-width,100px);box-sizing:border-box;justify-content:center;padding:0 6px!important;gap:4px!important;overflow:hidden}
+.fm-hbtn[data-display="both"] .fm-hbtn-label{position:relative;justify-content:center;min-width:62px;padding:0 2px}
+.fm-hbtn[data-display="both"] .fm-hbtn-label-text{position:absolute!important;inset:0;z-index:0;display:inline-flex!important;align-items:center;justify-content:center;font-size:10.5px;line-height:1;letter-spacing:0;white-space:nowrap}
+.fm-hbtn[data-display="both"] .fm-hbtn-face-slot{position:relative;z-index:1;width:22px;min-width:22px}
+.fm-hbtn[data-display="both"] .fm-hbtn-face{width:22px;min-width:22px;max-width:22px}
+.fm-hbtn[data-display="both"] .fm-hbtn-face .fm-bot-face{width:20px;height:20px}
+.fm-status-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.fm-status-option{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.1));background:transparent;color:var(--dsw-alias-label-tertiary,#8b949e);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,color .18s ease,opacity .18s ease}
+.fm-status-option:hover:not(:disabled){border-color:var(--fm-accent-line);color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-status-option.is-on{background:var(--fm-accent-soft);border-color:var(--fm-accent-line);color:var(--fm-accent)}
+.fm-status-option.is-on .fm-status-option-dot{background:var(--fm-accent);border-color:var(--fm-accent)}
+.fm-status-option:disabled{opacity:.42;cursor:not-allowed}
+.fm-status-option-dot{width:7px;height:7px;border-radius:50%;border:1px solid currentColor;background:transparent;flex:none}
+.fm-status-width-row{display:flex;align-items:center;gap:10px;margin-top:9px;padding-top:9px;border-top:1px dashed var(--dsw-alias-border-l1,rgba(0,0,0,.09))}
+.fm-status-width-row .fm-set-label{flex:none;font-size:11.5px;margin:0}
+.fm-status-width-slider{flex:1;min-width:80px;accent-color:var(--fm-accent);cursor:pointer}
+.fm-status-width-val{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
+.fm-status-showcase .fm-status-preview-pill{width:var(--fm-hbtn-width,100px);min-width:var(--fm-hbtn-width,100px);max-width:var(--fm-hbtn-width,100px);box-sizing:border-box;justify-content:center;overflow:hidden}
+/* 设置顶部导航：隐藏横向滚动条，只保留可点击标签 */
+.fm-set-nav{scrollbar-width:none;-ms-overflow-style:none;gap:3px;padding:4px}
+.fm-set-nav::-webkit-scrollbar{display:none;width:0;height:0}
+.fm-set-nav .fm-set-nav-link{padding:0 7px;font-size:11px;gap:4px}
+.fm-set-nav .fm-set-nav-link .fm-icon{width:11px;height:11px;flex:none}
+/* 小元定制：装扮与细节并排紧凑 */
+.fm-bot-studio{gap:10px}
+.fm-bot-stage{min-height:0;padding:8px 12px;gap:8px}
+.fm-bot-stage-face{width:54px;height:54px;border-radius:16px}
+.fm-bot-stage-face .fm-bot-face{width:46px;height:46px}
+.fm-bot-controls{gap:8px}
+.fm-bot-section{gap:8px 10px;padding-top:10px}
+.fm-bot-section .fm-bot-group{padding:7px 9px 8px;border-radius:10px}
+.fm-bot-outfit-preview{width:32px;height:32px}
+.fm-bot-outfit-preview .fm-bot-face{width:26px;height:26px}
+.fm-bot-detail-preview{width:26px;height:26px}
+.fm-bot-detail-preview .fm-bot-face{width:20px;height:20px}
+/* 目录二级标签 + 固定两栏 */
+.fm-subtabs{display:flex;align-items:center;gap:4px;width:max-content;max-width:100%;margin-bottom:8px;padding:3px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-subtab{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background-color .18s ease,color .18s ease}
+.fm-subtab:hover{color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-subtab.is-on{background:var(--fm-accent-soft);color:var(--fm-accent)}
+.fm-layout.split.is-directory{grid-template-columns:minmax(280px,1.08fr) minmax(260px,.92fr);align-items:start}
+.fm-layout.split.is-directory.is-graph{grid-template-columns:minmax(300px,1.3fr) minmax(220px,.7fr)}
+.fm-layout.split.is-directory .fm-tree-pane{min-width:0}
+.fm-layout.split.is-directory .fm-side{position:static!important;top:auto!important;max-height:none!important;overflow:visible!important}
+.fm-layout.split.is-directory .fm-outline-list{max-height:none;overflow:visible;padding-right:0;overscroll-behavior:auto}
+.fm-layout.split.is-directory .fm-tree-card{position:relative}
+.fm-detail-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:clamp(190px,34vh,280px);color:var(--dsw-alias-label-tertiary,#8b949e);text-align:center;border-style:dashed}
+.fm-detail-empty-text{font-size:12px;line-height:1.55;max-width:220px}
+.fm-graph-card.is-embedded{position:static;margin:0;border-radius:14px;box-shadow:none;overflow:hidden}
+.fm-graph-card.is-embedded .fm-graph-head{padding:9px 11px 7px;border-bottom:0}
+.fm-graph-card.is-embedded .fm-graph-toggle-sub{display:none}
+.fm-graph-card.is-embedded .fm-graph-body{padding:8px 9px 9px}
+.fm-graph-card.is-embedded .fm-graph-foot{padding:6px 2px 0;font-size:10.5px}
+.fm-graph-card.is-embedded .fm-graph-canvas-wrap{height:clamp(240px,38vh,360px)}
+.fm-graph-card.is-embedded .fm-graph-canvas-wrap .fm-graph-svg{height:100%;touch-action:none}
+.fm-root[data-theme="dark"] .fm-subtabs{background:rgba(255,255,255,.04)}
+@media (max-width:900px){
+  .fm-layout.split.is-directory,.fm-layout.split.is-directory.is-graph{grid-template-columns:minmax(0,1fr)}
+  .fm-layout.split.is-directory .fm-tree-pane{display:block}
+}
+/* 气泡整体样式：可视化预览卡 */
+.fm-bubble-style-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:7px;width:100%}
+.fm-bubble-style-card{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 6px 6px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.1));border-radius:11px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;cursor:pointer;transition:border-color .18s ease,background-color .18s ease,color .18s ease,transform .18s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-bubble-style-card:hover{transform:translateY(-1px);border-color:var(--fm-accent-line);color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bubble-style-card.is-active{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent)}
+.fm-bubble-style-stage{display:flex;align-items:center;justify-content:center;width:100%;height:36px;padding:3px 5px;box-sizing:border-box;border-radius:8px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);overflow:hidden}
+.fm-bubble-style-card.is-active .fm-bubble-style-stage{background:color-mix(in srgb,var(--fm-accent) 8%,var(--dsw-alias-bg-layer-1,#fff))}
+.fm-bubble-style-sample.fm-bot-bubble{position:static!important;inset:auto!important;transform:none!important;translate:none!important;animation:none!important;opacity:1!important;display:inline-flex!important;align-items:center;max-width:100%;min-height:0!important;margin:0!important;padding:4px 8px!important;font-size:10px!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:none!important}
+.fm-bubble-style-sample.fm-bot-bubble::after{display:none!important}
+.fm-bubble-style-sample .fm-bot-bubble-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-bubble-style-sample[data-bubble-style="minimal"]{border-radius:999px}
+.fm-bubble-style-sample[data-bubble-style="glass"]{background:linear-gradient(135deg,rgba(255,255,255,.78),rgba(230,238,255,.42));border:1px solid var(--fm-accent-line);color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bubble-style-sample[data-bubble-style="terminal"]{background:#0d1520!important;border:1px solid rgba(124,255,178,.48)!important;color:#a8ffc4!important;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.fm-bubble-style-sample[data-bubble-style="pixel"]{border-radius:3px!important;border:2px solid var(--dsw-alias-border-l2,rgba(0,0,0,.35))!important;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700}
+.fm-bubble-style-name{font-size:10px;font-weight:600;line-height:1.25;text-align:center}
+/* 更新区：自动检查下拉紧贴检测按钮左侧 */
+.fm-update-actions{flex-wrap:wrap;align-items:center;gap:7px}
+.fm-update-auto-inline{display:flex;align-items:center;flex:none;max-width:172px}
+.fm-update-auto-inline .fm-select{height:30px;font-size:11px}
+/* 可拖拽小元：拉扯时整体位移 + 沿拉扯方向拉长/侧向压扁 + 轻微倾斜，松手弹回 */
+.fm-bot-face[data-bot-draggable="true"]{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transform-origin:50% 58%;transform:translate3d(var(--fm-bot-pull-x,0px),var(--fm-bot-pull-y,0px),0) rotate(var(--fm-bot-pull-angle,0deg)) scale(var(--fm-bot-pull-sx,1),var(--fm-bot-pull-sy,1)) rotate(calc(var(--fm-bot-pull-angle,0deg) * -1)) rotate(var(--fm-bot-pull-rot,0deg));transition:transform .66s cubic-bezier(.2,1.55,.36,1);will-change:transform}
+.fm-bot-face[data-bot-draggable="true"][data-bot-dragging="true"]{cursor:grabbing;transition:none;z-index:6}
+@media (prefers-reduced-motion:reduce){
+  .fm-bot-face[data-bot-draggable="true"]{transition:none}
+}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -9747,6 +9934,7 @@ function appearanceSchemeSnapshot() {
     glow: prefs.glow,
     sound: prefs.sound,
     statusDisplay: prefs.statusDisplay,
+    statusButtonWidth: prefs.statusButtonWidth,
     neuralFlow: prefs.neuralFlow,
     bot: prefs.bot && typeof prefs.bot === 'object' ? prefs.bot : botFaceDefaultPrefs(),
   }
@@ -9815,6 +10003,7 @@ function AppearancePresetsCard(props) {
     const s = item.settings || {}
     return prefs.theme === (s.theme ?? prefs.theme) && prefs.glow === (s.glow ?? prefs.glow)
       && prefs.sound === (s.sound ?? prefs.sound) && prefs.statusDisplay === (s.statusDisplay ?? prefs.statusDisplay)
+      && prefs.statusButtonWidth === (s.statusButtonWidth ?? prefs.statusButtonWidth)
       && prefs.neuralFlow === (s.neuralFlow ?? prefs.neuralFlow)
       && JSON.stringify(prefs.bot ?? {}) === JSON.stringify(s.bot ?? {})
   }
@@ -11120,6 +11309,23 @@ function ConfigBackupCard(props) {
                 },
               }, h(Icon, { name: 'refresh', size: 12 }), t('settings.updateRefreshNow'))
               : null,
+            h('div', { className: 'fm-update-auto-inline' },
+              h(SelectMenu, {
+                id: 'update-check-interval',
+                label: t('settings.autoCheckLabel'),
+                value: autoPrefs.mode,
+                options: [
+                  ['startup', t('settings.autoCheckStartup')],
+                  ['1', t('settings.autoCheckEvery1')],
+                  ['3', t('settings.autoCheckEvery3')],
+                  ['7', t('settings.autoCheckEvery7')],
+                  ['14', t('settings.autoCheckEvery14')],
+                  ['30', t('settings.autoCheckEvery30')],
+                  ['off', t('settings.autoCheckOff')],
+                ],
+                onChange: (next) => setAutoCheck(setUpdateCheckMode(next)),
+              }),
+            ),
             h('button', {
               type: 'button',
               className: `fm-btn fm-refresh fm-update-btn${updating ? ' fm-spinning' : ''}`,
@@ -11131,27 +11337,6 @@ function ConfigBackupCard(props) {
             h('span', null, updating ? t('settings.checkingUpdate') : t('settings.checkUpdate')),
             ),
           ),
-        ),
-        h('div', { className: 'fm-set-row fm-update-auto-row' },
-          h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('settings.autoCheckLabel')),
-            h('div', { className: 'fm-set-hint' }, t('settings.autoCheckHint')),
-          ),
-          h(SelectMenu, {
-            id: 'update-check-interval',
-            label: t('settings.autoCheckLabel'),
-            value: autoPrefs.mode,
-            options: [
-              ['startup', t('settings.autoCheckStartup')],
-              ['1', t('settings.autoCheckEvery1')],
-              ['3', t('settings.autoCheckEvery3')],
-              ['7', t('settings.autoCheckEvery7')],
-              ['14', t('settings.autoCheckEvery14')],
-              ['30', t('settings.autoCheckEvery30')],
-              ['off', t('settings.autoCheckOff')],
-            ],
-            onChange: (next) => setAutoCheck(setUpdateCheckMode(next)),
-          }),
         ),
         h('div', {
           id: 'fm-announce-list',
@@ -11661,20 +11846,24 @@ function ConfigBackupCard(props) {
           const scrollerTop = scroller ? scroller.getBoundingClientRect().top : 0
           const scrollerBottom = scroller ? scroller.getBoundingClientRect().bottom : (window.innerHeight || 800)
           const threshold = scrollerTop + 88
-          let current = ids[0]
-          for (const id of ids) {
+          const visibleSections = ids.map((id) => {
             const section = settings.querySelector(`#${id}`)
-            if (!section || typeof section.getBoundingClientRect !== 'function') continue
+            if (!section || typeof section.getBoundingClientRect !== 'function') return null
             const rect = section.getBoundingClientRect()
-            if (rect.top <= threshold) current = id
+            if (rect.height <= 1) return null
+            return { id, top: rect.top, bottom: rect.bottom }
+          }).filter(Boolean).sort((a, b) => a.top - b.top)
+          if (visibleSections.length === 0) return
+          let current = visibleSections[0].id
+          for (const item of visibleSections) {
+            if (item.top <= threshold) current = item.id
           }
           const atBottom = scroller
             ? scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 6
             : (window.scrollY || 0) + scrollerBottom >= (document.documentElement?.scrollHeight ?? document.body?.scrollHeight ?? 0) - 6
           if (atBottom) {
-            for (let i = ids.length - 1; i >= 0; i -= 1) {
-              if (settings.querySelector(`#${ids[i]}`)) { current = ids[i]; break }
-            }
+            const last = visibleSections[visibleSections.length - 1]
+            if (last && last.bottom >= scrollerTop + 1) current = last.id
           }
           setActiveSection((prev) => (prev === current ? prev : current))
         }
@@ -11923,7 +12112,7 @@ function ConfigBackupCard(props) {
       const moreColorSelectValue = isFunColor || isMoreBotColor || isCustomHex ? globalBotColor : ''
       const botMoreColorOptions = [
         ['', t('settings.botColorMore')],
-        ...moreBotColorOptions.map(([value, labelKey]) => [value, t(labelKey), value]),
+        ...moreBotColorOptions.map(([value, labelKey]) => [value, t(labelKey), botFaceSkinHex(value, 'idle') || value]),
         ...BOT_FACE_FUN_COLORS.map(([hex, labelKey]) => [hex, t(labelKey), hex]),
         ...(isCustomHex ? [[globalBotColor, `${t('settings.botColorCustom')} ${globalBotColor}`, globalBotColor]] : []),
       ]
@@ -12574,7 +12763,6 @@ function ConfigBackupCard(props) {
                 value: prefs.defaultTab,
                 options: [
                   { value: 'overview', label: t('tab.overview') },
-                  { value: 'handoff', label: t('tab.handoff') },
                   { value: 'tree', label: t('tab.tree') },
                 ],
                 onChange: (value) => update({ defaultTab: value }),
@@ -12719,6 +12907,13 @@ function ConfigBackupCard(props) {
         ['empty', 'settings.statusLegendEmpty'],
         ['disabled', 'settings.statusLegendDisabled'],
       ]
+      const statusButtonWidthValue = normalizeStatusButtonWidth(globalUi.statusButtonWidth)
+      const statusPreviewStyle = {
+        '--fm-hbtn-width': `${statusButtonWidthValue}px`,
+        ...((globalStatusDisplay === 'status' || globalStatusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(globalBotColor)
+          ? { '--fm-face-color': globalBotColor, '--fm-hbtn-accent': globalBotColor }
+          : {}),
+      }
       const globalAppearanceCard = props.globalMode === true
         ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance' },
             h('div', { className: 'fm-card-head' },
@@ -12731,33 +12926,40 @@ function ConfigBackupCard(props) {
             themeRow(),
             glowRow(),
             soundRow(),
-            h('div', { className: 'fm-status-switches', role: 'group', 'aria-label': t('settings.statusDisplay'), key: 'statusDisplay' },
-              ...statusSwitchItems.map(([id, labelKey, hintKey, checked, disabled]) => h('div', {
+            h('div', { className: 'fm-status-options', role: 'group', 'aria-label': t('settings.statusDisplay'), key: 'statusDisplay' },
+              ...statusSwitchItems.map(([id, labelKey, hintKey, checked, disabled]) => h('button', {
                 key: `status-switch-${id}`,
-                className: `fm-status-switch-row${disabled ? ' is-disabled' : ''}`,
-              },
-              h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t(labelKey)),
-                h('div', { className: 'fm-set-hint' }, t(hintKey)),
-              ),
-              h('button', {
                 type: 'button',
                 role: 'switch',
-                className: 'fm-switch',
+                className: `fm-status-option${checked ? ' is-on' : ''}`,
                 'data-status-switch': id,
                 'aria-checked': checked ? 'true' : 'false',
-                'aria-label': t(labelKey),
+                title: t(hintKey),
                 disabled,
                 onClick: () => toggleStatusSwitch(id),
+              }, h('span', { className: 'fm-status-option-dot', 'aria-hidden': 'true' }), t(labelKey))),
+            ),
+            h('div', { className: 'fm-status-width-row' },
+              h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
+              h('input', {
+                id: 'fm-status-width',
+                type: 'range',
+                className: 'fm-status-width-slider',
+                min: STATUS_BUTTON_WIDTH.min,
+                max: STATUS_BUTTON_WIDTH.max,
+                step: STATUS_BUTTON_WIDTH.step,
+                value: statusButtonWidthValue,
+                'aria-label': t('settings.statusButtonWidth'),
+                onChange: (event) => updateGlobalUi({ statusButtonWidth: normalizeStatusButtonWidth(event.target.value) }),
               }),
-              )),
+              h('span', { className: 'fm-status-width-val' }, `${statusButtonWidthValue}px`),
             ),
             h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
               h('span', {
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
                 'data-liquid-fill': 'false',
                 'data-botcolor': (globalStatusDisplay === 'status' || globalStatusDisplay === 'both') ? globalBotColor : undefined,
-                style: (globalStatusDisplay === 'status' || globalStatusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(globalBotColor) ? { '--fm-face-color': globalBotColor } : undefined,
+                style: statusPreviewStyle,
               },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
@@ -13069,12 +13271,30 @@ function ConfigBackupCard(props) {
                 ]),
                 botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
                 botField('settings.botBubbleStyle', null,
-                  h(SettingSegmented, {
-                    label: t('settings.botBubbleStyle'),
-                    value: bubbleStyleValue,
-                    options: botBubbleStyleOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
-                    onChange: (next) => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(next) }),
-                  }),
+                  h('div', { className: 'fm-bubble-style-grid', role: 'radiogroup', 'aria-label': t('settings.botBubbleStyle') },
+                    ...botBubbleStyleOptions.map(([value, labelKey]) => {
+                      const active = bubbleStyleValue === value
+                      return h('button', {
+                        key: value,
+                        type: 'button',
+                        role: 'radio',
+                        'aria-checked': active ? 'true' : 'false',
+                        className: `fm-bubble-style-card${active ? ' is-active' : ''}`,
+                        onClick: () => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(value) }),
+                      },
+                        h('span', { className: 'fm-bubble-style-stage', 'aria-hidden': 'true' },
+                          h('span', {
+                            className: `fm-bot-bubble fm-bubble-style-sample${value === 'minimal' ? ' is-tag' : ''}`,
+                            'data-bubble-style': value,
+                            'data-bubble-pos': 'top',
+                            'data-bubble-size': 'medium',
+                            'data-mood': 'lively',
+                          }, h('span', { className: 'fm-bot-bubble-text' }, t(labelKey))),
+                        ),
+                        h('span', { className: 'fm-bubble-style-name' }, t(labelKey)),
+                      )
+                    }),
+                  ),
                   true,
                 ),
                 ]),
@@ -16142,7 +16362,7 @@ function MemoryImportWizard(props) {
       const [fullText, setFullText] = useState(false)
       const [scopeFilter, setScopeFilter] = useState('')
       const [searchPage, setSearchPage] = useState(null)
-      useEffect(() => { setScopeFilter(''); setSearchPage(null) }, [resolvedWorkspace, sessionId])
+      useEffect(() => { setScopeFilter(''); setSearchPage(null); setTreeView('list') }, [resolvedWorkspace, sessionId])
       const [collapsed, setCollapsed] = useState({})
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [projectSettingsBusy, setProjectSettingsBusy] = useState(false)
@@ -16151,6 +16371,7 @@ function MemoryImportWizard(props) {
       const [scrollMode, setScrollMode] = useState('self')
       const [botFlash, setBotFlash] = useState('')
       const [metaBusy, setMetaBusy] = useState(false)
+      const [treeView, setTreeView] = useState('list')
       const lastTabRef = useRef(readPrefs(workspace).defaultTab)
       useEffect(() => {
         const nonce = props?.navigationNonce
@@ -16632,8 +16853,8 @@ function MemoryImportWizard(props) {
       const panelContext = {
         overview, t, tree, status, prefs, copiedKey, workspace, resolvedWorkspaceRef, withParams,
         handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery,
-        openEntry: (title) => { selectTab('tree'); openSection(title) },
-        initializeBusy, initializeMemory, closeDetail,
+        openEntry: (title) => { openSection(title) },
+        initializeBusy, initializeMemory, closeDetail, treeView, setTreeView,
         firstLoad, groups, sections, healthCodes, reviewIssues,
         fullText, setFullText, scopes, scope, setScopeFilter, searching, page,
         saveProjectSettings, projectSettingsBusy, metaBusy, saveDetailMeta, setDetailAutoRecall,
@@ -16726,35 +16947,49 @@ function MemoryImportWizard(props) {
           onRetentionChange: (days) => saveProjectSettings({ historyRetentionDays: days }),
           onRestored: () => { load(true, false) },
         })
-      } else if (tab === 'graph') {
-        content = h('div', {
-          key: tab,
-          className: 'fm-main fm-anim',
-          id: 'fm-panel-graph',
-          role: 'tabpanel',
-          'aria-labelledby': 'fm-tab-graph',
-        }, h(MemoryGraphPanel, { c: panelContext, standalone: true }))
       } else if (tab === 'tree') {
-        content = hasDetail
-          ? h('div', { className: 'fm-layout split has-detail' },
-            h('div', {
-              key: tab,
-              className: 'fm-main fm-anim',
-              id: `fm-panel-${tab}`,
-              role: 'tabpanel',
-              'aria-labelledby': `fm-tab-${tab}`,
-            }, panelOutlineTab(panelContext)),
-            h('div', { className: 'fm-side' },
-              detailLoading !== null ? panelSkeletonCard(6) : panelDetailCard(panelContext),
-            ),
-          )
-          : h('div', {
-            key: tab,
-            className: 'fm-main fm-anim',
-            id: `fm-panel-${tab}`,
-            role: 'tabpanel',
-            'aria-labelledby': `fm-tab-${tab}`,
-          }, panelOutlineTab(panelContext))
+        const graphView = treeView === 'graph'
+        const treePane = h('div', {
+          key: tab,
+          className: 'fm-tree-pane fm-anim',
+          id: `fm-panel-${tab}`,
+          role: 'tabpanel',
+          'aria-labelledby': `fm-tab-${tab}`,
+        },
+          h('div', { className: 'fm-subtabs', role: 'tablist', 'aria-label': t('dir.viewLabel') },
+            h('button', {
+              type: 'button',
+              role: 'tab',
+              className: `fm-subtab${!graphView ? ' is-on' : ''}`,
+              'aria-selected': !graphView ? 'true' : 'false',
+              onClick: () => setTreeView('list'),
+            }, t('dir.viewList')),
+            h('button', {
+              type: 'button',
+              role: 'tab',
+              className: `fm-subtab${graphView ? ' is-on' : ''}`,
+              'aria-selected': graphView ? 'true' : 'false',
+              onClick: () => setTreeView('graph'),
+            }, t('dir.viewGraph')),
+          ),
+          graphView
+            ? h(MemoryGraphPanel, { c: panelContext, standalone: true, embedded: true })
+            : panelOutlineTab(panelContext),
+        )
+        const sidePane = h('div', { className: 'fm-side' },
+          detailLoading !== null
+            ? panelSkeletonCard(6)
+            : (detail !== null
+              ? panelDetailCard(panelContext)
+              : h('div', { className: 'fm-card fm-detail-empty' },
+                h(Icon, { name: 'book', size: 22 }),
+                h('div', { className: 'fm-detail-empty-text' }, t('outline.hint')),
+              )),
+        )
+        content = h('div', { className: `fm-layout split is-directory${hasDetail ? ' has-detail' : ''}${graphView ? ' is-graph' : ''}` },
+          treePane,
+          sidePane,
+        )
       } else {
         content = h('div', {
           key: tab,
@@ -16762,7 +16997,7 @@ function MemoryImportWizard(props) {
           id: `fm-panel-${tab}`,
           role: 'tabpanel',
           'aria-labelledby': `fm-tab-${tab}`,
-        }, tab === 'overview' ? panelOverviewTab(panelContext) : panelHandoffTab(panelContext))
+        }, panelOverviewTab(panelContext))
       }
 
       return h('div', {
@@ -17179,7 +17414,7 @@ function MemoryImportWizard(props) {
     }
 
     function panelOverviewTab(c) {
-      const { overview, t, tree, prefs, copiedKey, workspace, resolvedWorkspaceRef, withParams, handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery, firstLoad, groups, sections } = c
+      const { overview, t, tree, prefs, copiedKey, workspace, resolvedWorkspaceRef, withParams, handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery, setTreeView, firstLoad, groups, sections } = c
       const statCard = (opts) => panelStatCard(opts, firstLoad)
       const emptyState = panelEmptyState
       const missingGuide = () => panelMissingGuide(c)
@@ -17230,11 +17465,15 @@ function MemoryImportWizard(props) {
       const dormantItems = decayItems.filter((item) => item.age >= 45)
       const latestAge = ages.length > 0 ? Math.min(...ages) : 0
       const decayOverdue = tidyDays > 0 && ages.length > 0 && latestAge >= tidyDays
-      const openDecayItem = (title) => {
-        setCatFilter('all')
+      const openOutline = (title, all = true) => {
+        if (all) setCatFilter('all')
         setDirQuery('')
+        if (typeof setTreeView === 'function') setTreeView('list')
         selectTab('tree')
         openSection(title)
+      }
+      const openDecayItem = (title) => {
+        openOutline(title)
       }
       const decayBar = decayEnabled
         ? h(DecayBar, {
@@ -17258,10 +17497,7 @@ function MemoryImportWizard(props) {
         : null
       const healthBlock = panelHealthCard(c, { freshness: decayBar })
       const openRecentItem = (title) => {
-        setCatFilter('all')
-        setDirQuery('')
-        selectTab('tree')
-        openSection(title)
+        openOutline(title)
       }
       const recentSections = sections
         .filter((section) => Number(section?.updatedAt) > 0)
@@ -17277,7 +17513,7 @@ function MemoryImportWizard(props) {
           h('button', {
             type: 'button',
             className: 'fm-btn ghost',
-            onClick: () => { setCatFilter('all'); setDirQuery(''); selectTab('tree') },
+            onClick: () => { setCatFilter('all'); setDirQuery(''); if (typeof setTreeView === 'function') setTreeView('list'); selectTab('tree') },
           }, t('overview.recentAll'), h(Icon, { name: 'chevron', size: 12 })),
         ),
         h('div', { className: 'fm-cr-split' },
@@ -17327,6 +17563,7 @@ function MemoryImportWizard(props) {
       const openCategory = (id) => {
         setCatFilter(id)
         setDirQuery('')
+        if (typeof setTreeView === 'function') setTreeView('list')
         selectTab('tree')
       }
       const categoryFlow = h(OverviewCategories, {
@@ -17942,12 +18179,12 @@ function MemoryImportWizard(props) {
       }
     }
 
-    function MemoryGraphPanel({ c, standalone = false }) {
+    function MemoryGraphPanel({ c, standalone = false, embedded = false }) {
       const { t, withParams, openSection, prefs } = c
       const openEntry = typeof c.openEntry === 'function' ? c.openEntry : openSection
       const workspaceKey = c.workspace || c.overview?.workspace || ''
       const revision = c.overview?.revision ?? ''
-      const [open, setOpen] = useState(standalone === true)
+      const [open, setOpen] = useState(standalone === true || embedded === true)
       const [loading, setLoading] = useState(false)
       const [error, setError] = useState('')
       const [graph, setGraph] = useState(null)
@@ -18102,7 +18339,7 @@ function MemoryImportWizard(props) {
       // React 的 onWheel 在根节点是 passive，preventDefault 无效会导致页面跟着滚；这里用原生非 passive 监听。
       useEffect(() => {
         if (!open || graph === null) return undefined
-        const el = svgRef.current
+        const el = (svgRef.current && svgRef.current.parentElement) || svgRef.current
         if (!el || typeof el.addEventListener !== 'function') return undefined
         const handler = (event) => {
           event.preventDefault()
@@ -18269,7 +18506,7 @@ function MemoryImportWizard(props) {
         graph ? h('span', { key: 'graph-badge', className: 'fm-badge' }, t('graph.summary', { nodes: nodes.length, edges: edges.length })) : null,
       ]
       const header = standalone
-        ? h('div', { className: 'fm-graph-head' }, ...headerContent)
+        ? h('div', { className: `fm-graph-head${embedded ? ' fm-graph-head-embedded' : ''}` }, ...headerContent)
         : h('button', {
           type: 'button',
           className: 'fm-graph-toggle',
@@ -18279,7 +18516,7 @@ function MemoryImportWizard(props) {
         ...headerContent,
         h('span', { className: `fm-graph-chevron${open ? ' is-open' : ''}`, 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 13 })),
         )
-      return h('div', { className: `fm-card fm-anim fm-graph-card${standalone ? ' is-standalone' : ''}`, id: standalone ? 'fm-graph-page' : 'fm-graph' },
+      return h('div', { className: `fm-card fm-anim fm-graph-card${standalone ? ' is-standalone' : ''}${embedded ? ' is-embedded fm-graph-embedded' : ''}`, id: embedded ? 'fm-graph-embedded' : (standalone ? 'fm-graph-page' : 'fm-graph') },
         header,
         standalone || open ? renderGraph() : null,
       )
@@ -20251,7 +20488,10 @@ function MemoryRecyclePanel(props) {
         )
         : null
       const headerCustomColor = (statusDisplay === 'status' || statusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(headerBotColor) ? headerBotColor : ''
-      const headerColorStyle = headerCustomColor ? { '--fm-face-color': headerCustomColor, '--fm-hbtn-accent': headerCustomColor } : undefined
+      const headerColorStyle = {
+        '--fm-hbtn-width': `${normalizeStatusButtonWidth(globalUi?.statusButtonWidth)}px`,
+        ...(headerCustomColor ? { '--fm-face-color': headerCustomColor, '--fm-hbtn-accent': headerCustomColor } : {}),
+      }
       return h('span', { className: 'fm-hbtn-wrap', ref: anchorRef },
         h('button', {
           type: 'button',

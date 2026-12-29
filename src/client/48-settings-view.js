@@ -289,20 +289,24 @@
           const scrollerTop = scroller ? scroller.getBoundingClientRect().top : 0
           const scrollerBottom = scroller ? scroller.getBoundingClientRect().bottom : (window.innerHeight || 800)
           const threshold = scrollerTop + 88
-          let current = ids[0]
-          for (const id of ids) {
+          const visibleSections = ids.map((id) => {
             const section = settings.querySelector(`#${id}`)
-            if (!section || typeof section.getBoundingClientRect !== 'function') continue
+            if (!section || typeof section.getBoundingClientRect !== 'function') return null
             const rect = section.getBoundingClientRect()
-            if (rect.top <= threshold) current = id
+            if (rect.height <= 1) return null
+            return { id, top: rect.top, bottom: rect.bottom }
+          }).filter(Boolean).sort((a, b) => a.top - b.top)
+          if (visibleSections.length === 0) return
+          let current = visibleSections[0].id
+          for (const item of visibleSections) {
+            if (item.top <= threshold) current = item.id
           }
           const atBottom = scroller
             ? scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 6
             : (window.scrollY || 0) + scrollerBottom >= (document.documentElement?.scrollHeight ?? document.body?.scrollHeight ?? 0) - 6
           if (atBottom) {
-            for (let i = ids.length - 1; i >= 0; i -= 1) {
-              if (settings.querySelector(`#${ids[i]}`)) { current = ids[i]; break }
-            }
+            const last = visibleSections[visibleSections.length - 1]
+            if (last && last.bottom >= scrollerTop + 1) current = last.id
           }
           setActiveSection((prev) => (prev === current ? prev : current))
         }
@@ -551,7 +555,7 @@
       const moreColorSelectValue = isFunColor || isMoreBotColor || isCustomHex ? globalBotColor : ''
       const botMoreColorOptions = [
         ['', t('settings.botColorMore')],
-        ...moreBotColorOptions.map(([value, labelKey]) => [value, t(labelKey), value]),
+        ...moreBotColorOptions.map(([value, labelKey]) => [value, t(labelKey), botFaceSkinHex(value, 'idle') || value]),
         ...BOT_FACE_FUN_COLORS.map(([hex, labelKey]) => [hex, t(labelKey), hex]),
         ...(isCustomHex ? [[globalBotColor, `${t('settings.botColorCustom')} ${globalBotColor}`, globalBotColor]] : []),
       ]
@@ -1202,7 +1206,6 @@
                 value: prefs.defaultTab,
                 options: [
                   { value: 'overview', label: t('tab.overview') },
-                  { value: 'handoff', label: t('tab.handoff') },
                   { value: 'tree', label: t('tab.tree') },
                 ],
                 onChange: (value) => update({ defaultTab: value }),
@@ -1347,6 +1350,13 @@
         ['empty', 'settings.statusLegendEmpty'],
         ['disabled', 'settings.statusLegendDisabled'],
       ]
+      const statusButtonWidthValue = normalizeStatusButtonWidth(globalUi.statusButtonWidth)
+      const statusPreviewStyle = {
+        '--fm-hbtn-width': `${statusButtonWidthValue}px`,
+        ...((globalStatusDisplay === 'status' || globalStatusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(globalBotColor)
+          ? { '--fm-face-color': globalBotColor, '--fm-hbtn-accent': globalBotColor }
+          : {}),
+      }
       const globalAppearanceCard = props.globalMode === true
         ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance' },
             h('div', { className: 'fm-card-head' },
@@ -1359,33 +1369,40 @@
             themeRow(),
             glowRow(),
             soundRow(),
-            h('div', { className: 'fm-status-switches', role: 'group', 'aria-label': t('settings.statusDisplay'), key: 'statusDisplay' },
-              ...statusSwitchItems.map(([id, labelKey, hintKey, checked, disabled]) => h('div', {
+            h('div', { className: 'fm-status-options', role: 'group', 'aria-label': t('settings.statusDisplay'), key: 'statusDisplay' },
+              ...statusSwitchItems.map(([id, labelKey, hintKey, checked, disabled]) => h('button', {
                 key: `status-switch-${id}`,
-                className: `fm-status-switch-row${disabled ? ' is-disabled' : ''}`,
-              },
-              h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t(labelKey)),
-                h('div', { className: 'fm-set-hint' }, t(hintKey)),
-              ),
-              h('button', {
                 type: 'button',
                 role: 'switch',
-                className: 'fm-switch',
+                className: `fm-status-option${checked ? ' is-on' : ''}`,
                 'data-status-switch': id,
                 'aria-checked': checked ? 'true' : 'false',
-                'aria-label': t(labelKey),
+                title: t(hintKey),
                 disabled,
                 onClick: () => toggleStatusSwitch(id),
+              }, h('span', { className: 'fm-status-option-dot', 'aria-hidden': 'true' }), t(labelKey))),
+            ),
+            h('div', { className: 'fm-status-width-row' },
+              h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
+              h('input', {
+                id: 'fm-status-width',
+                type: 'range',
+                className: 'fm-status-width-slider',
+                min: STATUS_BUTTON_WIDTH.min,
+                max: STATUS_BUTTON_WIDTH.max,
+                step: STATUS_BUTTON_WIDTH.step,
+                value: statusButtonWidthValue,
+                'aria-label': t('settings.statusButtonWidth'),
+                onChange: (event) => updateGlobalUi({ statusButtonWidth: normalizeStatusButtonWidth(event.target.value) }),
               }),
-              )),
+              h('span', { className: 'fm-status-width-val' }, `${statusButtonWidthValue}px`),
             ),
             h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
               h('span', {
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
                 'data-liquid-fill': 'false',
                 'data-botcolor': (globalStatusDisplay === 'status' || globalStatusDisplay === 'both') ? globalBotColor : undefined,
-                style: (globalStatusDisplay === 'status' || globalStatusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(globalBotColor) ? { '--fm-face-color': globalBotColor } : undefined,
+                style: statusPreviewStyle,
               },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': 'ready', 'aria-hidden': 'true' }),
                 h('span', { className: 'fm-status-preview-label' },
@@ -1697,12 +1714,30 @@
                 ]),
                 botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
                 botField('settings.botBubbleStyle', null,
-                  h(SettingSegmented, {
-                    label: t('settings.botBubbleStyle'),
-                    value: bubbleStyleValue,
-                    options: botBubbleStyleOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
-                    onChange: (next) => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(next) }),
-                  }),
+                  h('div', { className: 'fm-bubble-style-grid', role: 'radiogroup', 'aria-label': t('settings.botBubbleStyle') },
+                    ...botBubbleStyleOptions.map(([value, labelKey]) => {
+                      const active = bubbleStyleValue === value
+                      return h('button', {
+                        key: value,
+                        type: 'button',
+                        role: 'radio',
+                        'aria-checked': active ? 'true' : 'false',
+                        className: `fm-bubble-style-card${active ? ' is-active' : ''}`,
+                        onClick: () => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(value) }),
+                      },
+                        h('span', { className: 'fm-bubble-style-stage', 'aria-hidden': 'true' },
+                          h('span', {
+                            className: `fm-bot-bubble fm-bubble-style-sample${value === 'minimal' ? ' is-tag' : ''}`,
+                            'data-bubble-style': value,
+                            'data-bubble-pos': 'top',
+                            'data-bubble-size': 'medium',
+                            'data-mood': 'lively',
+                          }, h('span', { className: 'fm-bot-bubble-text' }, t(labelKey))),
+                        ),
+                        h('span', { className: 'fm-bubble-style-name' }, t(labelKey)),
+                      )
+                    }),
+                  ),
                   true,
                 ),
                 ]),

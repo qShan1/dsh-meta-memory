@@ -856,7 +856,10 @@
         )
         : null
       const headerCustomColor = (statusDisplay === 'status' || statusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(headerBotColor) ? headerBotColor : ''
-      const headerColorStyle = headerCustomColor ? { '--fm-face-color': headerCustomColor, '--fm-hbtn-accent': headerCustomColor } : undefined
+      const headerColorStyle = {
+        '--fm-hbtn-width': `${normalizeStatusButtonWidth(globalUi?.statusButtonWidth)}px`,
+        ...(headerCustomColor ? { '--fm-face-color': headerCustomColor, '--fm-hbtn-accent': headerCustomColor } : {}),
+      }
       return h('span', { className: 'fm-hbtn-wrap', ref: anchorRef },
         h('button', {
           type: 'button',

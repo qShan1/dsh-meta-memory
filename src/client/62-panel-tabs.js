@@ -197,7 +197,7 @@
     }
 
     function panelOverviewTab(c) {
-      const { overview, t, tree, prefs, copiedKey, workspace, resolvedWorkspaceRef, withParams, handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery, firstLoad, groups, sections } = c
+      const { overview, t, tree, prefs, copiedKey, workspace, resolvedWorkspaceRef, withParams, handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery, setTreeView, firstLoad, groups, sections } = c
       const statCard = (opts) => panelStatCard(opts, firstLoad)
       const emptyState = panelEmptyState
       const missingGuide = () => panelMissingGuide(c)
@@ -248,11 +248,15 @@
       const dormantItems = decayItems.filter((item) => item.age >= 45)
       const latestAge = ages.length > 0 ? Math.min(...ages) : 0
       const decayOverdue = tidyDays > 0 && ages.length > 0 && latestAge >= tidyDays
-      const openDecayItem = (title) => {
-        setCatFilter('all')
+      const openOutline = (title, all = true) => {
+        if (all) setCatFilter('all')
         setDirQuery('')
+        if (typeof setTreeView === 'function') setTreeView('list')
         selectTab('tree')
         openSection(title)
+      }
+      const openDecayItem = (title) => {
+        openOutline(title)
       }
       const decayBar = decayEnabled
         ? h(DecayBar, {
@@ -276,10 +280,7 @@
         : null
       const healthBlock = panelHealthCard(c, { freshness: decayBar })
       const openRecentItem = (title) => {
-        setCatFilter('all')
-        setDirQuery('')
-        selectTab('tree')
-        openSection(title)
+        openOutline(title)
       }
       const recentSections = sections
         .filter((section) => Number(section?.updatedAt) > 0)
@@ -295,7 +296,7 @@
           h('button', {
             type: 'button',
             className: 'fm-btn ghost',
-            onClick: () => { setCatFilter('all'); setDirQuery(''); selectTab('tree') },
+            onClick: () => { setCatFilter('all'); setDirQuery(''); if (typeof setTreeView === 'function') setTreeView('list'); selectTab('tree') },
           }, t('overview.recentAll'), h(Icon, { name: 'chevron', size: 12 })),
         ),
         h('div', { className: 'fm-cr-split' },
@@ -345,6 +346,7 @@
       const openCategory = (id) => {
         setCatFilter(id)
         setDirQuery('')
+        if (typeof setTreeView === 'function') setTreeView('list')
         selectTab('tree')
       }
       const categoryFlow = h(OverviewCategories, {

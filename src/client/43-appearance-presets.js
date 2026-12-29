@@ -28,6 +28,7 @@ function appearanceSchemeSnapshot() {
     glow: prefs.glow,
     sound: prefs.sound,
     statusDisplay: prefs.statusDisplay,
+    statusButtonWidth: prefs.statusButtonWidth,
     neuralFlow: prefs.neuralFlow,
     bot: prefs.bot && typeof prefs.bot === 'object' ? prefs.bot : botFaceDefaultPrefs(),
   }
@@ -96,6 +97,7 @@ function AppearancePresetsCard(props) {
     const s = item.settings || {}
     return prefs.theme === (s.theme ?? prefs.theme) && prefs.glow === (s.glow ?? prefs.glow)
       && prefs.sound === (s.sound ?? prefs.sound) && prefs.statusDisplay === (s.statusDisplay ?? prefs.statusDisplay)
+      && prefs.statusButtonWidth === (s.statusButtonWidth ?? prefs.statusButtonWidth)
       && prefs.neuralFlow === (s.neuralFlow ?? prefs.neuralFlow)
       && JSON.stringify(prefs.bot ?? {}) === JSON.stringify(s.bot ?? {})
   }

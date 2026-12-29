@@ -61,7 +61,7 @@
       const [fullText, setFullText] = useState(false)
       const [scopeFilter, setScopeFilter] = useState('')
       const [searchPage, setSearchPage] = useState(null)
-      useEffect(() => { setScopeFilter(''); setSearchPage(null) }, [resolvedWorkspace, sessionId])
+      useEffect(() => { setScopeFilter(''); setSearchPage(null); setTreeView('list') }, [resolvedWorkspace, sessionId])
       const [collapsed, setCollapsed] = useState({})
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [projectSettingsBusy, setProjectSettingsBusy] = useState(false)
@@ -70,6 +70,7 @@
       const [scrollMode, setScrollMode] = useState('self')
       const [botFlash, setBotFlash] = useState('')
       const [metaBusy, setMetaBusy] = useState(false)
+      const [treeView, setTreeView] = useState('list')
       const lastTabRef = useRef(readPrefs(workspace).defaultTab)
       useEffect(() => {
         const nonce = props?.navigationNonce
@@ -551,8 +552,8 @@
       const panelContext = {
         overview, t, tree, status, prefs, copiedKey, workspace, resolvedWorkspaceRef, withParams,
         handleCopy, load, refreshQuiet, selectTab, openSection, setCatFilter, setDirQuery,
-        openEntry: (title) => { selectTab('tree'); openSection(title) },
-        initializeBusy, initializeMemory, closeDetail,
+        openEntry: (title) => { openSection(title) },
+        initializeBusy, initializeMemory, closeDetail, treeView, setTreeView,
         firstLoad, groups, sections, healthCodes, reviewIssues,
         fullText, setFullText, scopes, scope, setScopeFilter, searching, page,
         saveProjectSettings, projectSettingsBusy, metaBusy, saveDetailMeta, setDetailAutoRecall,
@@ -645,35 +646,49 @@
           onRetentionChange: (days) => saveProjectSettings({ historyRetentionDays: days }),
           onRestored: () => { load(true, false) },
         })
-      } else if (tab === 'graph') {
-        content = h('div', {
-          key: tab,
-          className: 'fm-main fm-anim',
-          id: 'fm-panel-graph',
-          role: 'tabpanel',
-          'aria-labelledby': 'fm-tab-graph',
-        }, h(MemoryGraphPanel, { c: panelContext, standalone: true }))
       } else if (tab === 'tree') {
-        content = hasDetail
-          ? h('div', { className: 'fm-layout split has-detail' },
-            h('div', {
-              key: tab,
-              className: 'fm-main fm-anim',
-              id: `fm-panel-${tab}`,
-              role: 'tabpanel',
-              'aria-labelledby': `fm-tab-${tab}`,
-            }, panelOutlineTab(panelContext)),
-            h('div', { className: 'fm-side' },
-              detailLoading !== null ? panelSkeletonCard(6) : panelDetailCard(panelContext),
-            ),
-          )
-          : h('div', {
-            key: tab,
-            className: 'fm-main fm-anim',
-            id: `fm-panel-${tab}`,
-            role: 'tabpanel',
-            'aria-labelledby': `fm-tab-${tab}`,
-          }, panelOutlineTab(panelContext))
+        const graphView = treeView === 'graph'
+        const treePane = h('div', {
+          key: tab,
+          className: 'fm-tree-pane fm-anim',
+          id: `fm-panel-${tab}`,
+          role: 'tabpanel',
+          'aria-labelledby': `fm-tab-${tab}`,
+        },
+          h('div', { className: 'fm-subtabs', role: 'tablist', 'aria-label': t('dir.viewLabel') },
+            h('button', {
+              type: 'button',
+              role: 'tab',
+              className: `fm-subtab${!graphView ? ' is-on' : ''}`,
+              'aria-selected': !graphView ? 'true' : 'false',
+              onClick: () => setTreeView('list'),
+            }, t('dir.viewList')),
+            h('button', {
+              type: 'button',
+              role: 'tab',
+              className: `fm-subtab${graphView ? ' is-on' : ''}`,
+              'aria-selected': graphView ? 'true' : 'false',
+              onClick: () => setTreeView('graph'),
+            }, t('dir.viewGraph')),
+          ),
+          graphView
+            ? h(MemoryGraphPanel, { c: panelContext, standalone: true, embedded: true })
+            : panelOutlineTab(panelContext),
+        )
+        const sidePane = h('div', { className: 'fm-side' },
+          detailLoading !== null
+            ? panelSkeletonCard(6)
+            : (detail !== null
+              ? panelDetailCard(panelContext)
+              : h('div', { className: 'fm-card fm-detail-empty' },
+                h(Icon, { name: 'book', size: 22 }),
+                h('div', { className: 'fm-detail-empty-text' }, t('outline.hint')),
+              )),
+        )
+        content = h('div', { className: `fm-layout split is-directory${hasDetail ? ' has-detail' : ''}${graphView ? ' is-graph' : ''}` },
+          treePane,
+          sidePane,
+        )
       } else {
         content = h('div', {
           key: tab,
@@ -681,7 +696,7 @@
           id: `fm-panel-${tab}`,
           role: 'tabpanel',
           'aria-labelledby': `fm-tab-${tab}`,
-        }, tab === 'overview' ? panelOverviewTab(panelContext) : panelHandoffTab(panelContext))
+        }, panelOverviewTab(panelContext))
       }
 
       return h('div', {

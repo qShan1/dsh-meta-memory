@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.3.3'
+    const PLUGIN_VERSION = '1.3.4'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -61,7 +61,7 @@ window.__ModuleLoader__.load({
       try { window.dispatchEvent(new CustomEvent(UI_LOCALE_EVENT, { detail: next })) } catch { /* 忽略 */ }
       return next
     }
-    const TAB_IDS = ['overview', 'handoff', 'tree', 'graph', 'history', 'learning', 'settings']
+    const TAB_IDS = ['overview', 'tree', 'history', 'learning', 'settings']
     const STATES = {
       missing: 'state.missing',
       empty: 'state.empty',
