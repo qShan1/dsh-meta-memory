@@ -50,9 +50,8 @@
           autoComplete: 'off', 'aria-label': l(name), ...extra }))
       return h('section', { className: 'fm-card fm-learn-quality' },
         h('div', { className: 'fm-learn-row' },
-          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'shield', size: 16 }), l('quality')),
+          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'shield', size: 16 }), l('quality'), fmHelpTip(l('qualityHint'))),
           h('button', { type: 'button', className: 'fm-btn', disabled: busy, onClick: () => act('evaluate') }, l('test'))),
-        h('p', { className: 'fm-sub' }, l('qualityHint')),
         h('div', { className: 'fm-learn-stats' },
           stat('top1', rate(q.top1, q.positive)), stat('hit', rate(q.hit, q.positive)),
           stat('fp', rate(q.falsePositive, q.negative)), stat('mean', q.total ? q.meanChars : '—')),
@@ -89,8 +88,7 @@
                 'aria-label': l('deleteCase') + ' ' + c.query, onClick: async () => { if (await act('removeCase', { id: c.id }) && editing === c.id) startEdit(null) } }, h(Icon, { name: 'trash', size: 15 })))
           })),
         last && h('details', { className: 'fm-learn-fold' },
-          h('summary', null, l('history', { n: recent.length }), h('span', { className: 'fm-sub' }, checkText(last))),
-          h('p', { className: 'fm-sub' }, l('historyHint')),
+          h('summary', null, l('history', { n: recent.length }), fmHelpTip(l('historyHint')), h('span', { className: 'fm-sub' }, checkText(last))),
           ...recent.map((r, i) => h('div', { key: i, className: 'fm-learn-run' },
             h('time', null, time(r.at)),
             h('div', { className: 'fm-learn-meter', 'aria-hidden': true },
@@ -98,8 +96,7 @@
             h('strong', null, rate(r.passed, r.total)),
             h('span', { className: 'fm-sub' }, checkText(r))))),
         h('details', { className: 'fm-learn-fold' },
-          h('summary', null, l('retention')),
-          h('p', { className: 'fm-sub' }, l('cohortHint')),
+          h('summary', null, l('retention'), fmHelpTip(l('cohortHint'))),
           ...q.retention.map(r => h('p', { className: 'fm-sub', key: r.days }, l('cohort', r)))))
     }
 

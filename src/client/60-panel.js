@@ -725,8 +725,7 @@
             ? h('div', { className: 'fm-hero-icon fm-hero-bot' }, h(BotFace, { state: heroBotState, size: 60, variant: 'hero' }))
             : null,
           h('div', { className: 'fm-grow' },
-            h('h2', { className: 'fm-title' }, title),
-            h('p', { className: 'fm-sub' }, t('panel.subtitle')),
+            h('h2', { className: 'fm-title' }, title, fmHelpTip(t('panel.subtitle'))),
             overview !== null
               ? h('div', { className: 'fm-hero-meta' },
                 h('span', { className: 'fm-chip-status' }, h('span', { className: 'fm-orb', 'aria-hidden': 'true' }), stateLabel),

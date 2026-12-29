@@ -557,8 +557,7 @@
         h('div', { className: 'fm-card' },
           h('div', { className: 'fm-card-head' },
             h('div', null,
-              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('history.title')),
-              h('p', { className: 'fm-card-sub' }, t('history.hint')),
+              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('history.title'), fmHelpTip(t('history.hint'))),
             ),
             h('button', {
               type: 'button',

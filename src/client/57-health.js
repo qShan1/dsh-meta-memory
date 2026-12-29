@@ -471,8 +471,7 @@
       return h('div', { className: `fm-card fm-anim fm-inject-card${open ? ' is-open' : ''}` },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'send', size: 14 }), t('overview.injectPreview')),
-            h('p', { className: 'fm-card-sub' }, t('overview.injectPreviewHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'send', size: 14 }), t('overview.injectPreview'), fmHelpTip(t('overview.injectPreviewHint'))),
           ),
           h('div', { className: 'fm-inject-actions' },
             open

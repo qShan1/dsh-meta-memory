@@ -374,11 +374,11 @@
         : 10
       const subagentMode = ['readonly', 'off', 'inherit'].includes(status.subagentMode) ? status.subagentMode : 'readonly'
       const on = (value) => value === true
+      const helpTip = fmHelpTip
       function row(key, label, hint, control) {
         return h('div', { className: 'fm-set-row', key },
           h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, label),
-            hint ? h('div', { className: 'fm-set-hint' }, hint) : null,
+            h('div', { className: 'fm-set-label' }, label, hint ? helpTip(hint) : null),
           ),
           control,
         )
@@ -571,6 +571,10 @@
         ['santa', 'settings.botOutfitSanta'],
         ['starlight', 'settings.botOutfitStarlight'],
         ['angel', 'settings.botOutfitAngel'],
+        ['cat', 'settings.botOutfitCat'],
+        ['crown', 'settings.botOutfitCrown'],
+        ['devil', 'settings.botOutfitDevil'],
+        ['bow', 'settings.botOutfitBow'],
       ]
       const selectInlineOptions = (options) => options.map(([value, labelKey]) => [value, t(labelKey)])
       const bubbleOn = botPrefs.bubble !== false
@@ -605,9 +609,8 @@
       ]
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
-          h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
+          h('span', { className: 'fm-bot-field-label' }, t(labelKey), hintKey ? helpTip(t(hintKey)) : null),
         ),
-        hintKey ? h('div', { className: 'fm-bot-field-hint' }, t(hintKey)) : null,
         control,
       )
       // 小脸定制内部按 tab 分组；三段都渲染在 DOM 里，用 hidden 切换以保留控件状态与可测性。
@@ -619,8 +622,7 @@
       )
       const botGroup = (titleKey, hintKey, children) => h('div', { className: 'fm-bot-group' },
         h('div', { className: 'fm-bot-group-head' },
-          h('span', { className: 'fm-bot-group-title' }, t(titleKey)),
-          hintKey ? h('span', { className: 'fm-bot-group-hint' }, t(hintKey)) : null,
+          h('span', { className: 'fm-bot-group-title' }, t(titleKey), hintKey ? helpTip(t(hintKey)) : null),
         ),
         h('div', { className: 'fm-bot-group-body' }, ...(Array.isArray(children) ? children : [children])),
       )
@@ -629,8 +631,7 @@
         'data-disabled': disabled ? 'true' : 'false',
       },
       h('div', { className: 'fm-bot-toggle-info' },
-        h('div', { className: 'fm-bot-toggle-label' }, t(labelKey)),
-        hintKey ? h('div', { className: 'fm-bot-toggle-hint' }, t(hintKey)) : null,
+        h('div', { className: 'fm-bot-toggle-label' }, t(labelKey), hintKey ? helpTip(t(hintKey)) : null),
       ),
       h('div', { className: 'fm-bot-toggle-side' },
         h('span', { className: 'fm-bot-bubble-state' }, t(checked ? `${labelKey}On` : `${labelKey}Off`)),
@@ -733,8 +734,7 @@
         : null
       const budgetRow = h('div', { className: 'fm-set-row', key: 'budget' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.budget')),
-          h('div', { className: 'fm-set-hint' }, t('settings.budgetHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.budget'), helpTip(t('settings.budgetHint'))),
           h('div', { className: 'fm-preset-row' },
             ...budgetPresets.map((value) => h('button', {
               key: value,
@@ -770,8 +770,7 @@
       )
       const sceneRow = h('div', { className: 'fm-set-row', key: 'scene' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.scene')),
-          h('div', { className: 'fm-set-hint' }, t('settings.sceneHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.scene'), helpTip(t('settings.sceneHint'))),
           h('div', { className: 'fm-preset-row' },
             ...scenePresets.map(([value, labelKey]) => h('button', {
               key: value,
@@ -789,8 +788,7 @@
       const customRow = scene === 'custom'
         ? h('div', { className: 'fm-set-row fm-set-row-col', key: 'customGuidance' },
             h('div', { className: 'fm-set-info' },
-              h('div', { className: 'fm-set-label' }, t('settings.sceneCustomLabel')),
-              h('div', { className: 'fm-set-hint' }, t('settings.sceneDescCustom')),
+              h('div', { className: 'fm-set-label' }, t('settings.sceneCustomLabel'), helpTip(t('settings.sceneDescCustom'))),
             ),
             h('textarea', {
               className: 'fm-input fm-textarea',
@@ -822,8 +820,7 @@
       const projectEnabled = projectSettings.enabled !== false
       const enabledRow = h('div', { className: 'fm-set-row', key: 'projectEnabled' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.projectEnabled')),
-          h('div', { className: 'fm-set-hint' }, t('settings.projectEnabledHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.projectEnabled'), helpTip(t('settings.projectEnabledHint'))),
           projectEnabled ? null : h('div', { className: 'fm-set-hint fm-set-warn' }, t('settings.projectDisabledHint')),
         ),
         h('button', {
@@ -839,8 +836,7 @@
       const initializeRow = props.hasMemory === false
         ? h('div', { className: 'fm-set-row', key: 'initialize' },
             h('div', { className: 'fm-set-info' },
-              h('div', { className: 'fm-set-label' }, t('settings.initialize')),
-              h('div', { className: 'fm-set-hint' }, t('settings.initializeHint')),
+              h('div', { className: 'fm-set-label' }, t('settings.initialize'), helpTip(t('settings.initializeHint'))),
             ),
             h('button', {
               type: 'button',
@@ -864,8 +860,7 @@
       }, [hasUnsavedDraft])
       const memoryLanguageRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'memoryLanguage' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.memoryLanguage')),
-          h('div', { className: 'fm-set-hint' }, t('settings.memoryLanguageHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.memoryLanguage'), helpTip(t('settings.memoryLanguageHint'))),
         ),
         h(SettingSegmented, {
           label: t('settings.memoryLanguage'),
@@ -880,8 +875,7 @@
       )
       const memoryStyleRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'memoryStyle' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.memoryStyle')),
-          h('div', { className: 'fm-set-hint' }, t('settings.memoryStyleHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.memoryStyle'), helpTip(t('settings.memoryStyleHint'))),
         ),
         h('div', { className: 'fm-style-chips', role: 'radiogroup', 'aria-label': t('settings.memoryStyle') },
           ...memoryStylePresets.map(([value, labelKey]) => {
@@ -910,8 +904,7 @@
       )
       const extraGuidanceRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'extraGuidance' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.extraGuidance')),
-          h('div', { className: 'fm-set-hint' }, t('settings.extraGuidanceHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.extraGuidance'), helpTip(t('settings.extraGuidanceHint'))),
         ),
         h('textarea', {
           className: 'fm-input fm-textarea',
@@ -941,8 +934,7 @@
       )
       const captureModeRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'captureMode' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.captureMode')),
-          h('div', { className: 'fm-set-hint' }, t('settings.captureModeHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.captureMode'), helpTip(t('settings.captureModeHint'))),
         ),
         h(SettingSegmented, {
           label: t('settings.captureMode'),
@@ -956,11 +948,9 @@
       )
       const subagentModeRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'subagentMode' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.subagent')),
-          h('div', { className: 'fm-set-hint' }, t('settings.subagentHint')),
-          h('div', { className: 'fm-set-hint' }, t(subagentMode === 'off'
+          h('div', { className: 'fm-set-label' }, t('settings.subagent'), helpTip(`${t('settings.subagentHint')} ${t(subagentMode === 'off'
             ? 'settings.subagentDescOff'
-            : (subagentMode === 'inherit' ? 'settings.subagentDescInherit' : 'settings.subagentDescReadonly'))),
+            : (subagentMode === 'inherit' ? 'settings.subagentDescInherit' : 'settings.subagentDescReadonly'))}`)),
         ),
         h(SettingSegmented, {
           label: t('settings.subagent'),
@@ -993,8 +983,7 @@
       const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt')),
-            h('p', { className: 'fm-card-sub' }, t('settings.tidyPromptHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt'), helpTip(t('settings.tidyPromptHint'))),
           ),
           h('span', {
             className: 'fm-badge fm-tidy-badge',
@@ -1069,8 +1058,7 @@
         ? h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
-                h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings'), helpTip(t('settings.projectSettingsHint'))),
               ),
             ),
             enabledRow,
@@ -1079,12 +1067,11 @@
             customRow,
             typeof props.onLearning === 'function' && h('div', { className: 'fm-set-row' },
               h('div', { className: 'fm-grow' },
-                h('div', { className: 'fm-set-label' }, t('learn.title')),
-                h('div', { className: 'fm-set-hint' }, t('learn.linkHint'))),
+                h('div', { className: 'fm-set-label' }, t('learn.title'), helpTip(t('learn.linkHint'))),
+              ),
               h('button', { type: 'button', className: 'fm-btn', onClick: props.onLearning },
                 h(Icon, { name: 'spark', size: 14 }), t('learn.link'))),
-            h('div', { className: 'fm-set-group', key: 'memory-personalization' }, t('settings.memoryPersonalization')),
-            h('div', { className: 'fm-set-group-hint', key: 'memory-personalization-hint' }, t('settings.memoryPersonalizationHint')),
+            h('div', { className: 'fm-set-group', key: 'memory-personalization' }, t('settings.memoryPersonalization'), helpTip(t('settings.memoryPersonalizationHint'))),
             memoryLanguageRow,
             memoryStyleRow,
             extraGuidanceRow,
@@ -1119,8 +1106,7 @@
         : h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
-                h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings'), helpTip(t('settings.projectSettingsHint'))),
               ),
             ),
             h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsNoProject')),
@@ -1129,8 +1115,7 @@
         ? h('div', { className: 'fm-card fm-anim fm-project-habits', key: 'projectHabits', id: 'fm-set-project-habits' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.projectHabits')),
-                h('p', { className: 'fm-card-sub' }, t('settings.projectHabitsHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.projectHabits'), helpTip(`${t('settings.projectHabitsHint')} ${t('settings.projectEvolveMovedHint')}`)),
               ),
               h('span', { className: 'fm-badge' }, projectHabitState),
             ),
@@ -1139,11 +1124,9 @@
               (value) => saveProjectSettings({ autoHabits: value }),
               projectBusy,
             ),
-            h('div', { className: 'fm-set-hint fm-project-evolve-note' }, t('settings.projectEvolveMovedHint')),
             h('div', { className: 'fm-set-row', key: 'projectMemoryLimit' },
               h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t('settings.projectMemoryLimit')),
-                h('div', { className: 'fm-set-hint' }, t('settings.projectMemoryLimitHint')),
+                h('div', { className: 'fm-set-label' }, t('settings.projectMemoryLimit'), helpTip(t('settings.projectMemoryLimitHint'))),
                 h('div', { className: 'fm-preset-row' },
                   ...memoryLimitPresets.map((value) => h('button', {
                     key: value,
@@ -1193,8 +1176,7 @@
         ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
-                h('p', { className: 'fm-card-sub' }, props.subtitle || t('settings.subtitle')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle'))),
                 h('div', { className: 'fm-prefs-scope', title: props.workspace }, t('settings.prefsScope'), h('span', { className: 'fm-prefs-path' }, props.workspace)),
               ),
             ),
@@ -1268,8 +1250,7 @@
         : h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
-                h('p', { className: 'fm-card-sub' }, props.subtitle || t('settings.subtitle')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle'))),
               ),
             ),
             h('p', { className: 'fm-card-sub' }, t('settings.prefsNoProject')),
@@ -1277,8 +1258,7 @@
       const languageCard = h('div', { className: 'fm-card fm-anim fm-lang-card', id: 'fm-set-language' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'globe', size: 14 }), t('settings.language')),
-            h('p', { className: 'fm-card-sub' }, t('settings.languageHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'globe', size: 14 }), t('settings.language'), helpTip(t('settings.languageHint'))),
           ),
         ),
         row('language', t('settings.languageLabel'), '',
@@ -1353,6 +1333,9 @@
       const statusButtonWidthValue = normalizeStatusButtonWidth(globalUi.statusButtonWidth)
       const statusPreviewStyle = {
         '--fm-hbtn-width': `${statusButtonWidthValue}px`,
+        width: `${statusButtonWidthValue}px`,
+        minWidth: `${statusButtonWidthValue}px`,
+        maxWidth: `${statusButtonWidthValue}px`,
         ...((globalStatusDisplay === 'status' || globalStatusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(globalBotColor)
           ? { '--fm-face-color': globalBotColor, '--fm-hbtn-accent': globalBotColor }
           : {}),
@@ -1361,8 +1344,7 @@
         ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('settings.globalAppearance')),
-                h('p', { className: 'fm-card-sub' }, t('settings.globalAppearanceHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('settings.globalAppearance'), helpTip(`${t('settings.globalAppearanceHint')} ${t('settings.prefsNoProject')}`)),
               ),
               h('span', { className: 'fm-badge' }, t(statusDisplayKey)),
             ),
@@ -1410,16 +1392,17 @@
                     ? h('span', { key: 'preview-text', className: 'fm-status-preview-label-in' }, t('tab.memory'))
                     : (globalStatusDisplay === 'both'
                       ? [
-                        h('span', { key: 'preview-both-text', className: 'fm-status-preview-label-in' }, t('tab.memory')),
-                        h(BotFace, {
-                          key: 'preview-both-face',
-                          state: 'idle',
-                          size: 22,
-                          variant: 'header',
-                          follow: false,
-                          appearance: { animate: false, color: globalBotColor },
-                          bubble: false,
-                        }),
+                        h('span', { key: 'preview-both-text', className: 'fm-status-preview-label-in fm-status-preview-both-text' }, t('tab.memory')),
+                        h('span', { key: 'preview-both-face', className: 'fm-status-preview-face' },
+                          h(BotFace, {
+                            state: 'idle',
+                            size: 22,
+                            variant: 'header',
+                            follow: false,
+                            appearance: { animate: false, color: globalBotColor },
+                            bubble: false,
+                          }),
+                        ),
                       ]
                       : (globalStatusDisplay === 'kaomoji'
                         ? h(BotFace, {
@@ -1450,17 +1433,9 @@
                 h(Icon, { name: 'down', size: 11 }),
               ),
               h('div', { className: 'fm-status-preview-copy' },
-                h('div', { className: 'fm-status-preview-title' }, t('settings.statusPreview')),
-                h('div', { className: 'fm-status-copy-stack' },
-                  ...statusPreviewCopies.map((item) => h('div', {
-                    key: item.mode,
-                    className: `fm-status-preview-sub${item.mode === globalStatusDisplay ? ' is-on' : ''}`,
-                    'aria-hidden': item.mode === globalStatusDisplay ? 'false' : 'true',
-                  }, item.text)),
-                ),
+                h('div', { className: 'fm-status-preview-title' }, t('settings.statusPreview'), helpTip(statusPreviewCopies.find((item) => item.mode === globalStatusDisplay)?.text || '')),
               ),
             ),
-            h('p', { className: 'fm-card-sub fm-status-scope-note' }, t('settings.prefsNoProject')),
             h('div', { className: 'fm-status-dot-legend', role: 'list', 'aria-label': t('settings.statusDotLegend') },
               ...statusDotLegendItems.map(([state, labelKey]) => h('span', { className: 'fm-dot-legend-item', role: 'listitem', key: state },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': state, 'aria-hidden': 'true' }),
@@ -1473,8 +1448,7 @@
         ? h('div', { className: 'fm-card fm-anim fm-bot-studio-card', id: 'fm-set-bot', key: 'botStudio' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio')),
-                h('p', { className: 'fm-card-sub' }, t('settings.botStudioHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio'), helpTip(t('settings.botStudioHint'))),
               ),
               h('button', {
                 type: 'button',
@@ -1503,8 +1477,7 @@
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
-                    h('div', { className: 'fm-bot-stage-name' }, t('settings.botStageName')),
-                    h('div', { className: 'fm-bot-stage-cap' }, t('settings.botStageHint')),
+                    h('div', { className: 'fm-bot-stage-name' }, t('settings.botStageName'), helpTip(t('settings.botStageHint'))),
                   ),
                   h('div', { className: 'fm-bot-stage-states' },
                     ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('button', {
@@ -1520,31 +1493,33 @@
                 ),
               ),
               h('div', { className: 'fm-bot-controls' },
-                h('div', {
-                  className: 'fm-bot-tabs',
-                  role: 'tablist',
-                  'aria-label': t('settings.botStudio'),
-                  style: { '--fm-bot-tab-index': currentBotTabIndex },
-                },
-                  botTabs.length > 1
-                    ? h('span', { className: 'fm-bot-tab-ind', 'aria-hidden': 'true' })
-                    : null,
-                  ...botTabs.map(([id, icon, titleKey]) => h('button', {
-                    key: `bot-tab-${id}`,
-                    type: 'button',
-                    role: 'tab',
-                    id: `fm-bot-tab-${id}`,
-                    className: 'fm-bot-tab',
-                    'data-tab-key': `bot:${id}`,
-                    'data-bot-tab': id,
-                    'aria-selected': currentBotTab === id ? 'true' : 'false',
-                    'aria-controls': `fm-bot-panel-${id}`,
-                    tabIndex: currentBotTab === id ? 0 : -1,
-                    onClick: () => setBotTab(id),
-                    onKeyDown: tabKeyDown(botTabs.map(([itemId]) => `bot:${itemId}`), `bot:${currentBotTab}`, (nextKey) => setBotTab(nextKey.slice(4))),
-                  }, h(Icon, { name: icon, size: 12 }), h('span', null, t(titleKey)))),
+                h('div', { className: 'fm-bot-tabs-row' },
+                  h('div', {
+                    className: 'fm-bot-tabs',
+                    role: 'tablist',
+                    'aria-label': t('settings.botStudio'),
+                    style: { '--fm-bot-tab-index': currentBotTabIndex },
+                  },
+                    botTabs.length > 1
+                      ? h('span', { className: 'fm-bot-tab-ind', 'aria-hidden': 'true' })
+                      : null,
+                    ...botTabs.map(([id, icon, titleKey]) => h('button', {
+                      key: `bot-tab-${id}`,
+                      type: 'button',
+                      role: 'tab',
+                      id: `fm-bot-tab-${id}`,
+                      className: 'fm-bot-tab',
+                      'data-tab-key': `bot:${id}`,
+                      'data-bot-tab': id,
+                      'aria-selected': currentBotTab === id ? 'true' : 'false',
+                      'aria-controls': `fm-bot-panel-${id}`,
+                      tabIndex: currentBotTab === id ? 0 : -1,
+                      onClick: () => setBotTab(id),
+                      onKeyDown: tabKeyDown(botTabs.map(([itemId]) => `bot:${itemId}`), `bot:${currentBotTab}`, (nextKey) => setBotTab(nextKey.slice(4))),
+                    }, h(Icon, { name: icon, size: 12 }), h('span', null, t(titleKey)))),
+                  ),
+                  helpTip(t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
                 ),
-                h('p', { className: 'fm-bot-tab-hint' }, t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
                 botSection([
                 botGroup('settings.botGroupColors', null, [
                 botField('settings.botColor', 'settings.botColorHint',
@@ -1712,35 +1687,6 @@
                   ),
                 ),
                 ]),
-                botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
-                botField('settings.botBubbleStyle', null,
-                  h('div', { className: 'fm-bubble-style-grid', role: 'radiogroup', 'aria-label': t('settings.botBubbleStyle') },
-                    ...botBubbleStyleOptions.map(([value, labelKey]) => {
-                      const active = bubbleStyleValue === value
-                      return h('button', {
-                        key: value,
-                        type: 'button',
-                        role: 'radio',
-                        'aria-checked': active ? 'true' : 'false',
-                        className: `fm-bubble-style-card${active ? ' is-active' : ''}`,
-                        onClick: () => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(value) }),
-                      },
-                        h('span', { className: 'fm-bubble-style-stage', 'aria-hidden': 'true' },
-                          h('span', {
-                            className: `fm-bot-bubble fm-bubble-style-sample${value === 'minimal' ? ' is-tag' : ''}`,
-                            'data-bubble-style': value,
-                            'data-bubble-pos': 'top',
-                            'data-bubble-size': 'medium',
-                            'data-mood': 'lively',
-                          }, h('span', { className: 'fm-bot-bubble-text' }, t(labelKey))),
-                        ),
-                        h('span', { className: 'fm-bubble-style-name' }, t(labelKey)),
-                      )
-                    }),
-                  ),
-                  true,
-                ),
-                ]),
                 ], { hidden: currentBotTab !== 'appearance', id: 'fm-bot-panel-appearance', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-appearance' }),
                 botSection([
                 botGroup('settings.botGroupBehavior', 'settings.botBehaviorHint', [
@@ -1754,7 +1700,7 @@
                         'data-disabled': disabled ? 'true' : 'false',
                       },
                       h('div', { className: 'fm-bot-field-head' },
-                        h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
+                        h('span', { className: 'fm-bot-field-label' }, t(labelKey), helpTip(t(hintKey))),
                         h('button', {
                           type: 'button',
                           role: 'switch',
@@ -1765,7 +1711,6 @@
                           onClick: () => { if (!disabled) setBotPrefs({ [key]: !checked }) },
                         }),
                       ),
-                      h('div', { className: 'fm-bot-field-hint' }, t(hintKey)),
                       )
                     }),
                   ),
@@ -1797,6 +1742,35 @@
                 ], { hidden: currentBotTab !== 'behavior', id: 'fm-bot-panel-behavior', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-behavior' }),
                 botSection([
                 botToggleRow('settings.botBubble', 'settings.botBubbleHint', bubbleOn, () => setBotPrefs({ bubble: !bubbleOn }), false, 'fm-bot-toggle-master'),
+                botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
+                botField('settings.botBubbleStyle', null,
+                  h('div', { className: 'fm-bubble-style-grid', role: 'radiogroup', 'aria-label': t('settings.botBubbleStyle') },
+                    ...botBubbleStyleOptions.map(([value, labelKey]) => {
+                      const active = bubbleStyleValue === value
+                      return h('button', {
+                        key: value,
+                        type: 'button',
+                        role: 'radio',
+                        'aria-checked': active ? 'true' : 'false',
+                        className: `fm-bubble-style-card${active ? ' is-active' : ''}`,
+                        onClick: () => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(value) }),
+                      },
+                        h('span', { className: 'fm-bubble-style-stage', 'aria-hidden': 'true' },
+                          h('span', {
+                            className: `fm-bot-bubble fm-bubble-style-sample${value === 'minimal' ? ' is-tag' : ''}`,
+                            'data-bubble-style': value,
+                            'data-bubble-pos': 'top',
+                            'data-bubble-size': 'medium',
+                            'data-mood': 'lively',
+                          }, h('span', { className: 'fm-bot-bubble-text' }, t(labelKey))),
+                        ),
+                        h('span', { className: 'fm-bubble-style-name' }, t(labelKey)),
+                      )
+                    }),
+                  ),
+                  true,
+                ),
+                ]),
                 botGroup('settings.botGroupBubbleDisplay', null, [
                   botToggleRow('settings.botBubbleAuto', 'settings.botBubbleAutoHint', bubbleAutoOn, () => setBotPrefs({ bubbleAuto: !bubbleAutoOn }), !bubbleOn),
                   botToggleRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
@@ -1935,8 +1909,7 @@
         ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits')),
-                h('p', { className: 'fm-card-sub' }, t('settings.habitsHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits'), helpTip(t('settings.habitsHint'))),
               ),
               h('span', { className: 'fm-badge' }, habitState),
             ),
@@ -2040,8 +2013,7 @@
       }
       const fieldSettingRow = (key, label, hint, control) => h('div', { className: 'fm-set-row fm-set-row-col fm-set-field-row', key },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, label),
-          hint ? h('div', { className: 'fm-set-hint' }, hint) : null,
+          h('div', { className: 'fm-set-label' }, label, hint ? helpTip(hint) : null),
         ),
         control,
       )
@@ -2159,8 +2131,7 @@
       const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.retrieval')),
-            h('p', { className: 'fm-card-sub' }, t('settings.retrievalHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.retrieval'), helpTip(t('settings.retrievalHint'))),
           ),
         ),
         toggleRow('ragEnabled', t('settings.ragEnabled'), t('settings.ragEnabledHint'), ragEnabled, (value) => {
@@ -2189,14 +2160,12 @@
           retrievalTab === 'embedding'
             ? h('section', { className: 'fm-retrieval-group', key: 'embedding' },
             h('div', { className: 'fm-retrieval-group-head' },
-              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.embeddingTitle')),
+              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.embeddingTitle'), helpTip(t('settings.embeddingDesc'))),
               h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.embeddingOff') : t('settings.retrievalHybrid')),
             ),
-            h('p', { className: 'fm-retrieval-desc' }, t('settings.embeddingDesc')),
             h('div', { className: 'fm-set-row fm-set-row-col', key: 'embeddingMode' },
               h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t('settings.embeddingMode')),
-                h('div', { className: 'fm-set-hint' }, t('settings.embeddingModeHint')),
+                h('div', { className: 'fm-set-label' }, t('settings.embeddingMode'), helpTip(t('settings.embeddingModeHint'))),
               ),
               h(SettingSegmented, {
                 label: t('settings.embeddingMode'),
@@ -2224,7 +2193,7 @@
                     onMouseDown: (event) => { event?.preventDefault?.() },
                     onClick: () => { void setupLocalModel() },
                   }, retrievalModels.localSetup?.loading === true ? t('settings.retrievalDeploying') : t('settings.retrievalDeploy')),
-                  h('span', { className: 'fm-retrieval-note' }, t('settings.retrievalDeployHint')),
+                  helpTip(t('settings.retrievalDeployHint')),
                 ),
                 typeof retrievalModels.localSetup?.message === 'string' && retrievalModels.localSetup.message !== ''
                   ? h('div', { className: `fm-retrieval-fetch-msg${retrievalModels.localSetup.ok === false ? ' is-error' : ''}`, 'aria-live': 'polite' }, retrievalModels.localSetup.message)
@@ -2255,14 +2224,12 @@
           )
           : h('section', { className: 'fm-retrieval-group', key: 'rerank' },
             h('div', { className: 'fm-retrieval-group-head' },
-              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'sliders', size: 13 }), t('settings.rerankTitle')),
+              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'sliders', size: 13 }), t('settings.rerankTitle'), helpTip(t('settings.rerankDesc'))),
               h('span', { className: 'fm-badge' }, rerankMode === 'off' ? t('settings.embeddingOff') : (rerankMode === 'dashscope' ? t('settings.rerankDashscope') : t('settings.rerankOpenai'))),
             ),
-            h('p', { className: 'fm-retrieval-desc' }, t('settings.rerankDesc')),
             h('div', { className: 'fm-set-row fm-set-row-col', key: 'rerankMode' },
               h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t('settings.rerankMode')),
-                h('div', { className: 'fm-set-hint' }, t('settings.rerankModeHint')),
+                h('div', { className: 'fm-set-label' }, t('settings.rerankMode'), helpTip(`${t('settings.rerankModeHint')} ${rerankMode === 'dashscope' ? t('settings.rerankDashscopeDesc') : (rerankMode === 'openai' ? t('settings.rerankOpenaiDesc') : '')}`)),
               ),
               h(SettingSegmented, {
                 label: t('settings.rerankMode'),
@@ -2279,10 +2246,7 @@
                 },
               }),
             ),
-            rerankMode === 'dashscope'
-              ? h('p', { className: 'fm-retrieval-note' }, t('settings.rerankDashscopeDesc'))
-              : (rerankMode === 'openai' ? h('p', { className: 'fm-retrieval-note' }, t('settings.rerankOpenaiDesc')) : null),
-            rerankMode !== 'off'
+                        rerankMode !== 'off'
               ? textSettingRow('rerankBaseUrl', t('settings.rerankBaseUrl'), t('settings.rerankBaseUrlHint'), status.rerankBaseUrl ?? '', rerankMode === 'dashscope' ? retrievalLinks.qwenRerankUrl : 'http://127.0.0.1:8012/v1/rerank', 'url', rerankMode === 'dashscope' ? [
                   h('button', {
                     key: 'fill-rerank',
@@ -2306,8 +2270,7 @@
       const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.plugin')),
-            h('p', { className: 'fm-card-sub' }, t('settings.pluginHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.plugin'), helpTip(t('settings.pluginHint'))),
           ),
         ),
         toggleRow('inject', t('settings.inject'), t('settings.injectHint'),
@@ -2483,8 +2446,7 @@
       }
       return h('form', { onSubmit: run, className: 'fm-recall-preview' },
         h('details', { style: { marginBottom: '10px' } },
-          h('summary', { style: { cursor: 'pointer' } }, t('recall.aliases')),
-          h('p', { className: 'fm-set-hint' }, t('recall.aliasHint')),
+          h('summary', { style: { cursor: 'pointer' } }, t('recall.aliases'), fmHelpTip(t('recall.aliasHint'))),
           h('textarea', { className: 'fm-input fm-textarea', rows: 3, maxLength: 2000, value: draft,
             disabled: busy, 'aria-label': t('recall.aliases'), placeholder: t('recall.aliasExample'),
             onChange: (e) => { setDraft(e.target.value); setData(null); seq.current++; setPending(false) } }),

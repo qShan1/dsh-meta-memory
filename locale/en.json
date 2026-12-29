@@ -943,7 +943,7 @@
   "settings.botFaceActStandard": "Natural",
   "settings.botFaceActPlayful": "Playful",
   "settings.botPupil": "Pupil style",
-  "settings.botPupilHint": "Changes the pupil shape: Dot, Star, Heart, Sparkle, Cross or Cat; turn on pupils under Detailed expressions first.",
+  "settings.botPupilHint": "Adjust the pupil style; turn on pupils under Detailed expressions first.",
   "settings.botPupilDot": "Dot",
   "settings.botPupilStar": "Star eyes",
   "settings.botPupilHeart": "Heart eyes",
@@ -951,7 +951,7 @@
   "settings.botPupilCross": "Cross",
   "settings.botPupilCat": "Cat pupil",
   "settings.botPupilColor": "Pupil colors",
-  "settings.botPupilColorHint": "Only affects Star and Heart eyes: Follow face tints them with the current face color; Candy keeps gold stars and pink hearts.",
+  "settings.botPupilColorHint": "Only affects Star and Heart eyes; Candy keeps gold stars and pink hearts.",
   "settings.botPupilColorFollow": "Follow face",
   "settings.botPupilColorCandy": "Candy (gold / pink)",
   "settings.botFinish": "Finish",
@@ -1473,5 +1473,9 @@
   "habits.confirmClear": "Confirm clear",
   "habits.conflict": "User habits changed elsewhere. Reload before saving.",
   "habits.emptyBody": "Habits content cannot be empty; use Clear to remove it.",
-  "habits.tooLong": "User habits exceed the {limit}-character limit; shorten before saving."
+  "habits.tooLong": "User habits exceed the {limit}-character limit; shorten before saving.",
+  "settings.botOutfitCat": "Cat ears",
+  "settings.botOutfitCrown": "Crown",
+  "settings.botOutfitDevil": "Little devil",
+  "settings.botOutfitBow": "Bow"
 }

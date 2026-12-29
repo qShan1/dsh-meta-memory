@@ -46,8 +46,7 @@
       return h('div', { className: 'fm-card fm-anim fm-flow-card' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('overview.categories')),
-            h('p', { className: 'fm-card-sub' }, t('overview.categoriesHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('overview.categories'), fmHelpTip(t('overview.categoriesHint'))),
           ),
           h('button', {
             type: 'button',
@@ -108,8 +107,7 @@
       }
       return h('div', { className: 'fm-set-row fm-set-row-col', key: 'deleteMemory' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.deleteMemory')),
-          h('div', { className: 'fm-set-hint' }, t('settings.deleteMemoryHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.deleteMemory'), fmHelpTip(t('settings.deleteMemoryHint'))),
           confirm
             ? h('div', { className: 'fm-set-hint fm-set-warn', role: 'alert' }, t('settings.deleteMemoryWarning'))
             : null,

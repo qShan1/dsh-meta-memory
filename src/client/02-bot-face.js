@@ -34,11 +34,11 @@
       zen: ['relieved', 'content', 'sleepy', 'bored', 'happy'],
       silent: ['idle', 'content', 'unimpressed', 'bored', 'sleepy'],
     }
-    const BOT_FACE_MICRO_REACTIONS = ['blink', 'wink', 'nod']
+    const BOT_FACE_MICRO_REACTIONS = ['blink', 'nod']
     const BOT_FACE_MICRO_REACTIONS_BY_ACT = {
       calm: ['blink', 'nod'],
-      standard: ['blink', 'wink', 'nod', 'pop'],
-      playful: ['wink', 'nod', 'pop', 'boing', 'spin'],
+      standard: ['blink', 'nod', 'pop'],
+      playful: ['blink', 'nod', 'pop', 'boing', 'spin'],
     }
 
     // === 聊天气泡：跟随小脸的独立气泡；状态短句 + 性格预设语料 + 可选 DSH 模型短句 ===
@@ -838,7 +838,7 @@
     }
 
     // 小元装扮模板：全部用数据描述，渲染时按模板生成 SVG，不在各处复制样式逻辑。
-    const BOT_FACE_OUTFITS = ['none', 'santa', 'starlight', 'angel']
+    const BOT_FACE_OUTFITS = ['none', 'santa', 'starlight', 'angel', 'cat', 'crown', 'devil', 'bow']
 
     function botFaceNormalizeOutfit(value) {
       return BOT_FACE_OUTFITS.includes(value) ? value : 'none'
@@ -889,6 +889,37 @@
           star(50, 18, 0.42, '#ffe9a6', '.9'),
           star(26, 84, 0.38, '#ffe9a6', '.85'),
           star(76, 86, 0.34, '#ffe9a6', '.8'),
+        ]
+      } else if (id === 'cat') {
+        parts = [
+          { tag: 'path', attrs: { d: 'M19 36 L24 6 L47 25 Z', fill: '#f2b56b', stroke: '#d18c45', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M25 30 L28 14 L39 24 Z', fill: '#ffd6c6' } },
+          { tag: 'path', attrs: { d: 'M81 36 L76 6 L53 25 Z', fill: '#f2b56b', stroke: '#d18c45', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M75 30 L72 14 L61 24 Z', fill: '#ffd6c6' } },
+        ]
+      } else if (id === 'crown') {
+        parts = [
+          { tag: 'path', attrs: { d: 'M27 29 L25 8 L38 20 L50 4 L62 20 L75 8 L73 29 Z', fill: '#f7ca4c', stroke: '#c68d1c', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'rect', attrs: { x: 27, y: 26, width: 46, height: 8, rx: 2.5, fill: '#e8ad2d', stroke: '#c68d1c', strokeWidth: 1.4 } },
+          { tag: 'circle', attrs: { cx: 50, cy: 30, r: 2.6, fill: '#ff6f91' } },
+          { tag: 'circle', attrs: { cx: 37, cy: 30, r: 1.8, fill: '#6bc7ff' } },
+          { tag: 'circle', attrs: { cx: 63, cy: 30, r: 1.8, fill: '#6bc7ff' } },
+          { tag: 'circle', attrs: { cx: 50, cy: 11, r: 2.2, fill: '#fff3b8' } },
+        ]
+      } else if (id === 'devil') {
+        parts = [
+          { tag: 'path', attrs: { d: 'M20 33 C11 22 13 8 27 4 C25 13 29 20 40 26 Z', fill: '#8a5cf6', stroke: '#5c3bc0', strokeWidth: 1.8, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M80 33 C89 22 87 8 73 4 C75 13 71 20 60 26 Z', fill: '#8a5cf6', stroke: '#5c3bc0', strokeWidth: 1.8, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M24 28 C18 20 19 11 25 8 C26 15 29 20 35 24 Z', fill: '#b99cff', opacity: '.7' } },
+          { tag: 'path', attrs: { d: 'M76 28 C82 20 81 11 75 8 C74 15 71 20 65 24 Z', fill: '#b99cff', opacity: '.7' } },
+        ]
+      } else if (id === 'bow') {
+        parts = [
+          { tag: 'path', attrs: { d: 'M50 21 C37 5 17 6 17 19 C17 32 37 34 50 23 Z', fill: '#ff8fb3', stroke: '#e26692', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M50 21 C63 5 83 6 83 19 C83 32 63 34 50 23 Z', fill: '#ff8fb3', stroke: '#e26692', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M35 15 C29 19 29 24 35 27', fill: 'none', stroke: '#ffc1d4', strokeWidth: 1.8, strokeLinecap: 'round' } },
+          { tag: 'path', attrs: { d: 'M65 15 C71 19 71 24 65 27', fill: 'none', stroke: '#ffc1d4', strokeWidth: 1.8, strokeLinecap: 'round' } },
+          { tag: 'circle', attrs: { cx: 50, cy: 22, r: 6.2, fill: '#f2608c', stroke: '#d94c78', strokeWidth: 1.4 } },
         ]
       }
       return { id, parts }
@@ -1008,9 +1039,9 @@
 
     // AI 调用小元时的表情反应映射（仅一次性表演，不改当前记忆状态）。
     const BOT_FACE_AI_REACTIONS = {
-      happy: 'bounce', joy: 'bounce', excited: 'boing', love: 'bounce', shy: 'wink',
+      happy: 'bounce', joy: 'bounce', excited: 'boing', love: 'bounce', shy: 'blink',
       surprised: 'pop', curious: 'nod', thinking: 'nod', focus: 'nod', sleepy: 'boing',
-      sad: 'shake', worried: 'shake', smug: 'wink', confused: 'shake', content: 'nod', relieved: 'bounce',
+      sad: 'shake', worried: 'shake', smug: 'blink', confused: 'shake', content: 'nod', relieved: 'bounce',
     }
 
     function BotFace(props) {
@@ -1802,18 +1833,18 @@
         const dist = Math.hypot(dx, dy)
         if (dist < 4 && !drag.moved) return
         drag.moved = true
-        const maxPull = Math.max(28, Math.min(58, size * 0.6))
-        const pull = maxPull * Math.tanh(dist / maxPull)
         const ux = dx / dist
         const uy = dy / dist
-        const x = ux * pull * 0.86
-        const y = uy * pull * 0.86
-        const strain = pull / maxPull
+        const maxX = Math.max(5, Math.min(10, size * 0.15))
+        const maxY = Math.max(12, Math.min(24, size * 0.4))
+        const x = maxX * Math.tanh(dx / maxX)
+        const y = maxY * Math.tanh(dy / maxY)
+        const strain = Math.max(0, Math.min(1, dist / Math.max(28, size * 0.72)))
         const angle = Math.atan2(dy, dx) * 180 / Math.PI
-        const elong = strain * 0.2 + Math.sin(strain * Math.PI) * 0.055
-        const rot = Math.max(-10, Math.min(10, (dx / maxPull) * 6))
-        setPullVars(host, x, y, angle, 1 + elong, 1 - elong * 0.56, rot)
-        try { faceRef.current?.look?.(ux * (0.45 + strain * 0.45), uy * (0.35 + strain * 0.45), 180) } catch { /* 忽略 */ }
+        const elong = strain * 0.22 + Math.sin(strain * Math.PI) * 0.06
+        const rot = Math.max(-8, Math.min(8, (x / maxX) * 5))
+        setPullVars(host, x, y, angle, 1 + elong, 1 - elong * 0.5, rot)
+        try { faceRef.current?.look?.(ux * (0.35 + strain * 0.25), uy * (0.3 + strain * 0.25), 180) } catch { /* 忽略 */ }
       }
       const finishFaceDrag = (event) => {
         const drag = dragRef.current

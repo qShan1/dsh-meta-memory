@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.3.4'
+    const PLUGIN_VERSION = '1.3.5'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -193,11 +193,11 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       zen: ['relieved', 'content', 'sleepy', 'bored', 'happy'],
       silent: ['idle', 'content', 'unimpressed', 'bored', 'sleepy'],
     }
-    const BOT_FACE_MICRO_REACTIONS = ['blink', 'wink', 'nod']
+    const BOT_FACE_MICRO_REACTIONS = ['blink', 'nod']
     const BOT_FACE_MICRO_REACTIONS_BY_ACT = {
       calm: ['blink', 'nod'],
-      standard: ['blink', 'wink', 'nod', 'pop'],
-      playful: ['wink', 'nod', 'pop', 'boing', 'spin'],
+      standard: ['blink', 'nod', 'pop'],
+      playful: ['blink', 'nod', 'pop', 'boing', 'spin'],
     }
 
     // === 聊天气泡：跟随小脸的独立气泡；状态短句 + 性格预设语料 + 可选 DSH 模型短句 ===
@@ -997,7 +997,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     }
 
     // 小元装扮模板：全部用数据描述，渲染时按模板生成 SVG，不在各处复制样式逻辑。
-    const BOT_FACE_OUTFITS = ['none', 'santa', 'starlight', 'angel']
+    const BOT_FACE_OUTFITS = ['none', 'santa', 'starlight', 'angel', 'cat', 'crown', 'devil', 'bow']
 
     function botFaceNormalizeOutfit(value) {
       return BOT_FACE_OUTFITS.includes(value) ? value : 'none'
@@ -1048,6 +1048,37 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           star(50, 18, 0.42, '#ffe9a6', '.9'),
           star(26, 84, 0.38, '#ffe9a6', '.85'),
           star(76, 86, 0.34, '#ffe9a6', '.8'),
+        ]
+      } else if (id === 'cat') {
+        parts = [
+          { tag: 'path', attrs: { d: 'M19 36 L24 6 L47 25 Z', fill: '#f2b56b', stroke: '#d18c45', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M25 30 L28 14 L39 24 Z', fill: '#ffd6c6' } },
+          { tag: 'path', attrs: { d: 'M81 36 L76 6 L53 25 Z', fill: '#f2b56b', stroke: '#d18c45', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M75 30 L72 14 L61 24 Z', fill: '#ffd6c6' } },
+        ]
+      } else if (id === 'crown') {
+        parts = [
+          { tag: 'path', attrs: { d: 'M27 29 L25 8 L38 20 L50 4 L62 20 L75 8 L73 29 Z', fill: '#f7ca4c', stroke: '#c68d1c', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'rect', attrs: { x: 27, y: 26, width: 46, height: 8, rx: 2.5, fill: '#e8ad2d', stroke: '#c68d1c', strokeWidth: 1.4 } },
+          { tag: 'circle', attrs: { cx: 50, cy: 30, r: 2.6, fill: '#ff6f91' } },
+          { tag: 'circle', attrs: { cx: 37, cy: 30, r: 1.8, fill: '#6bc7ff' } },
+          { tag: 'circle', attrs: { cx: 63, cy: 30, r: 1.8, fill: '#6bc7ff' } },
+          { tag: 'circle', attrs: { cx: 50, cy: 11, r: 2.2, fill: '#fff3b8' } },
+        ]
+      } else if (id === 'devil') {
+        parts = [
+          { tag: 'path', attrs: { d: 'M20 33 C11 22 13 8 27 4 C25 13 29 20 40 26 Z', fill: '#8a5cf6', stroke: '#5c3bc0', strokeWidth: 1.8, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M80 33 C89 22 87 8 73 4 C75 13 71 20 60 26 Z', fill: '#8a5cf6', stroke: '#5c3bc0', strokeWidth: 1.8, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M24 28 C18 20 19 11 25 8 C26 15 29 20 35 24 Z', fill: '#b99cff', opacity: '.7' } },
+          { tag: 'path', attrs: { d: 'M76 28 C82 20 81 11 75 8 C74 15 71 20 65 24 Z', fill: '#b99cff', opacity: '.7' } },
+        ]
+      } else if (id === 'bow') {
+        parts = [
+          { tag: 'path', attrs: { d: 'M50 21 C37 5 17 6 17 19 C17 32 37 34 50 23 Z', fill: '#ff8fb3', stroke: '#e26692', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M50 21 C63 5 83 6 83 19 C83 32 63 34 50 23 Z', fill: '#ff8fb3', stroke: '#e26692', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M35 15 C29 19 29 24 35 27', fill: 'none', stroke: '#ffc1d4', strokeWidth: 1.8, strokeLinecap: 'round' } },
+          { tag: 'path', attrs: { d: 'M65 15 C71 19 71 24 65 27', fill: 'none', stroke: '#ffc1d4', strokeWidth: 1.8, strokeLinecap: 'round' } },
+          { tag: 'circle', attrs: { cx: 50, cy: 22, r: 6.2, fill: '#f2608c', stroke: '#d94c78', strokeWidth: 1.4 } },
         ]
       }
       return { id, parts }
@@ -1167,9 +1198,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
 
     // AI 调用小元时的表情反应映射（仅一次性表演，不改当前记忆状态）。
     const BOT_FACE_AI_REACTIONS = {
-      happy: 'bounce', joy: 'bounce', excited: 'boing', love: 'bounce', shy: 'wink',
+      happy: 'bounce', joy: 'bounce', excited: 'boing', love: 'bounce', shy: 'blink',
       surprised: 'pop', curious: 'nod', thinking: 'nod', focus: 'nod', sleepy: 'boing',
-      sad: 'shake', worried: 'shake', smug: 'wink', confused: 'shake', content: 'nod', relieved: 'bounce',
+      sad: 'shake', worried: 'shake', smug: 'blink', confused: 'shake', content: 'nod', relieved: 'bounce',
     }
 
     function BotFace(props) {
@@ -1961,18 +1992,18 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         const dist = Math.hypot(dx, dy)
         if (dist < 4 && !drag.moved) return
         drag.moved = true
-        const maxPull = Math.max(28, Math.min(58, size * 0.6))
-        const pull = maxPull * Math.tanh(dist / maxPull)
         const ux = dx / dist
         const uy = dy / dist
-        const x = ux * pull * 0.86
-        const y = uy * pull * 0.86
-        const strain = pull / maxPull
+        const maxX = Math.max(5, Math.min(10, size * 0.15))
+        const maxY = Math.max(12, Math.min(24, size * 0.4))
+        const x = maxX * Math.tanh(dx / maxX)
+        const y = maxY * Math.tanh(dy / maxY)
+        const strain = Math.max(0, Math.min(1, dist / Math.max(28, size * 0.72)))
         const angle = Math.atan2(dy, dx) * 180 / Math.PI
-        const elong = strain * 0.2 + Math.sin(strain * Math.PI) * 0.055
-        const rot = Math.max(-10, Math.min(10, (dx / maxPull) * 6))
-        setPullVars(host, x, y, angle, 1 + elong, 1 - elong * 0.56, rot)
-        try { faceRef.current?.look?.(ux * (0.45 + strain * 0.45), uy * (0.35 + strain * 0.45), 180) } catch { /* 忽略 */ }
+        const elong = strain * 0.22 + Math.sin(strain * Math.PI) * 0.06
+        const rot = Math.max(-8, Math.min(8, (x / maxX) * 5))
+        setPullVars(host, x, y, angle, 1 + elong, 1 - elong * 0.5, rot)
+        try { faceRef.current?.look?.(ux * (0.35 + strain * 0.25), uy * (0.3 + strain * 0.25), 180) } catch { /* 忽略 */ }
       }
       const finishFaceDrag = (event) => {
         const drag = dragRef.current
@@ -2110,7 +2141,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         zh: ['嗯？我刚眯了一小会儿。', '醒了醒了，耳朵先醒的。'], en: ['Hm? Just a tiny nap.', 'My ears woke up first.'] },
       { id: 'dizzy', event: 'poke', weight: 70, when: c => c.count >= 3, reaction: 'jitter', sound: 'wobble',
         zh: ['等一下，星星还没停。', '说好三下就休战！', '我得先找找北。'], en: ['Wait, the stars are still spinning.', 'Truce after three!', 'Which way is up?'] },
-      { id: 'double', event: 'poke', weight: 60, when: c => c.count === 2, reaction: 'wink', sound: 'answer',
+      { id: 'double', event: 'poke', weight: 60, when: c => c.count === 2, reaction: 'pop', sound: 'answer',
         zh: ['一人一下，轮到我了。', '暗号对上啦。', '左一下，右一下。'], en: ['My turn to tap back.', 'That’s our little knock!', 'Left tap, right tap.'] },
       { id: 'again', event: 'poke', weight: 50, when: c => c.recent && c.count === 1, reaction: 'nod', sound: 'answer',
         zh: ['这回我有准备。', '刚才那个节拍，再来？'], en: ['Ready this time.', 'That rhythm again?'] },
@@ -2126,7 +2157,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         zh: ['嘘，我小点声。', '夜深了，慢一点也好。'], en: ['Shh, I’ll keep it down.', 'A quiet little night.'] },
       { id: 'morning', event: 'idle', when: c => c.hour >= 5 && c.hour < 10, reaction: 'nod',
         zh: ['早呀，伸个懒腰。', '早安。今天从哪儿开始？'], en: ['Morning! Tiny stretch.', 'Good morning. Where to start?'] },
-      { id: 'afternoon', event: 'idle', when: c => c.hour >= 14 && c.hour < 17, reaction: 'wink',
+      { id: 'afternoon', event: 'idle', when: c => c.hour >= 14 && c.hour < 17, reaction: 'blink',
         zh: ['我想喝一小口阳光。', '休息一下眼睛？'], en: ['A sip of sunshine, please.', 'Time to rest your eyes?'] },
     ])
 
@@ -2302,8 +2333,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           h('span', { className: 'fm-yuan-wave', 'data-play': test === 'answer' ? '1' : '0', 'aria-hidden': 'true' },
             ...wave.map((v, i) => h('i', { key: i, style: { height: v + 'px', animationDelay: i * 19 + 'ms' } }))),
           h('div', { className: 'fm-grow' },
-            h('strong', null, t('yuan.sound')),
-            h('p', { className: 'fm-sub' }, t('yuan.soundHint'))),
+            h('strong', null, t('yuan.sound'), fmHelpTip(t('yuan.soundHint')))),
           h('button', { type: 'button', className: 'fm-switch', role: 'switch', 'aria-label': t('yuan.sound'),
             'aria-checked': fxEnabled, onClick: () => update({ fxEnabled: !fxEnabled }) })),
         fxEnabled && h('div', { className: 'fm-yuan-mixer' },
@@ -3068,6 +3098,10 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botOutfitSanta': '圣诞帽',
       'settings.botOutfitStarlight': '星光闪闪',
       'settings.botOutfitAngel': '小天使',
+      'settings.botOutfitCat': '猫耳朵',
+      'settings.botOutfitCrown': '小皇冠',
+      'settings.botOutfitDevil': '小恶魔',
+      'settings.botOutfitBow': '蝴蝶结',
             'settings.autoRefresh': '回到页面时自动刷新',
       'settings.autoRefreshHint': '切回 DSH 时静默检查记忆变化，不轮询。',
       'settings.plugin': '基础设置',
@@ -3327,7 +3361,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botFaceActStandard': '自然',
       'settings.botFaceActPlayful': '戏精',
       'settings.botPupil': '瞳孔形状',
-      'settings.botPupilHint': '改眼睛里的瞳孔造型：圆点、星星眼、爱心眼、闪光、十字星或猫瞳；需先在「细节表情」中开启瞳孔。',
+      'settings.botPupilHint': '调整眼睛里的瞳孔造型；需先在「细节表情」中开启瞳孔。',
       'settings.botPupilDot': '圆点',
       'settings.botPupilStar': '星星眼',
       'settings.botPupilHeart': '爱心眼',
@@ -3335,7 +3369,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botPupilCross': '十字星',
       'settings.botPupilCat': '猫瞳',
       'settings.botPupilColor': '瞳孔配色',
-      'settings.botPupilColorHint': '只影响星星眼和爱心眼：跟随小元会取当前小元颜色做同色系渐变；金粉糖果保留金色星星和粉红爱心。',
+      'settings.botPupilColorHint': '只影响星星眼和爱心眼；金粉糖果保留金色星星和粉红爱心。',
       'settings.botPupilColorFollow': '跟随小元',
       'settings.botPupilColorCandy': '金粉糖果',
       'settings.botFinish': '质感',
@@ -4542,6 +4576,10 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botOutfitSanta': 'Santa hat',
       'settings.botOutfitStarlight': 'Starlight',
       'settings.botOutfitAngel': 'Little angel',
+      'settings.botOutfitCat': 'Cat ears',
+      'settings.botOutfitCrown': 'Crown',
+      'settings.botOutfitDevil': 'Little devil',
+      'settings.botOutfitBow': 'Bow',
             'settings.autoRefresh': 'Refresh when returning to the page',
       'settings.autoRefreshHint': 'Silently check for changes when returning to DSH; no polling.',
       'settings.plugin': 'Basics',
@@ -4801,7 +4839,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botFaceActStandard': 'Natural',
       'settings.botFaceActPlayful': 'Playful',
       'settings.botPupil': 'Pupil style',
-      'settings.botPupilHint': 'Changes the pupil shape: Dot, Star, Heart, Sparkle, Cross or Cat; turn on pupils under Detailed expressions first.',
+      'settings.botPupilHint': 'Adjust the pupil style; turn on pupils under Detailed expressions first.',
       'settings.botPupilDot': 'Dot',
       'settings.botPupilStar': 'Star eyes',
       'settings.botPupilHeart': 'Heart eyes',
@@ -4809,7 +4847,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botPupilCross': 'Cross',
       'settings.botPupilCat': 'Cat pupil',
       'settings.botPupilColor': 'Pupil colors',
-      'settings.botPupilColorHint': 'Only affects Star and Heart eyes: Follow face tints them with the current face color; Candy keeps gold stars and pink hearts.',
+      'settings.botPupilColorHint': 'Only affects Star and Heart eyes; Candy keeps gold stars and pink hearts.',
       'settings.botPupilColorFollow': 'Follow face',
       'settings.botPupilColorCandy': 'Candy (gold / pink)',
       'settings.botFinish': 'Finish',
@@ -5437,6 +5475,16 @@ function translateWith(dict, key, params) {
         }
       } catch { /* 事件不可用时不影响保存 */ }
       return prefs
+    }
+
+    // 界面说明统一收进标题/字段名后的圆圈问号，悬停或聚焦时显示气泡；状态、警告、计数仍直接显示。
+    function fmHelpTip(text) {
+      const copy = typeof text === 'string' ? text.trim() : ''
+      if (!copy) return null
+      return h('span', { className: 'fm-help-tip', tabIndex: 0, 'aria-label': copy },
+        h('span', { className: 'fm-help-mark', 'aria-hidden': 'true' }, '?'),
+        h('span', { className: 'fm-help-bubble', role: 'tooltip' }, copy),
+      )
     }
 
     // 会话视图只拿得到 sessionId：缓存最近一次概览，重开面板时直接显示项目名与内容，再静默刷新。
@@ -8029,7 +8077,7 @@ function translateWith(dict, key, params) {
 .fm-root[data-theme="dark"] :is(.fm-hbtn,.fm-status-preview-pill)[data-botcolor="crimson"]{--fm-face-color:#ff7b93}
 .fm-root[data-theme="dark"] :is(.fm-hbtn,.fm-status-preview-pill)[data-botcolor="lime"]{--fm-face-color:#9bd26a}
 .fm-root[data-theme="dark"] :is(.fm-hbtn,.fm-status-preview-pill)[data-botcolor="plum"]{--fm-face-color:#c68cf0}
-.fm-hbtn[data-botcolor] .fm-hbtn-dot,.fm-status-preview-pill[data-botcolor] .fm-hbtn-dot{background:var(--fm-face-color,var(--dsw-alias-state-business-primary,#4f6bed))}
+/* 状态圆点始终使用语义色（就绪为蓝色），不跟随小元肤色 */
 .fm-bot-face[data-variant="header-bar"][data-state="success"]{animation:fm-hdr-bounce 1.5s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)) both}
 @keyframes fm-hdr-bounce{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-3px) scale(1.05,.96)}60%{transform:translateY(0) scale(.98,1.04)}100%{transform:translateY(0) scale(1)}}
 
@@ -8931,6 +8979,30 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 @media (prefers-reduced-motion:reduce){
   .fm-bot-face[data-bot-draggable="true"]{transition:none}
 }
+/* === 1.3.5 修复：文字叠在小元背后、宽度实时生效、状态点保持语义色、舞台不遮挡 === */
+.fm-hbtn[data-display="both"]{gap:3px;padding:0 5px!important}
+.fm-hbtn[data-display="both"] .fm-hbtn-label{position:relative;display:inline-grid;place-items:center;flex:1 1 auto;width:auto;min-width:0;max-width:none;height:28px;padding:0;overflow:hidden}
+.fm-hbtn[data-display="both"] .fm-hbtn-label-text{position:absolute!important;inset:0;z-index:0;display:inline-flex!important;align-items:center;justify-content:center;font-size:10.5px;line-height:1;letter-spacing:0;white-space:nowrap;opacity:1!important;visibility:visible!important;transform:none!important;animation:none!important}
+.fm-hbtn[data-display="both"] .fm-hbtn-face-slot{grid-area:1/1;position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:24px;min-width:24px;max-width:24px;height:26px}
+.fm-hbtn[data-display="both"] .fm-hbtn-face{width:24px;min-width:24px;max-width:24px;height:26px}
+.fm-hbtn[data-display="both"] .fm-hbtn-face .fm-bot-face{width:22px;height:22px}
+.fm-status-showcase[data-mode="both"] .fm-status-preview-pill{gap:4px;padding:0 6px}
+.fm-status-showcase[data-mode="both"] .fm-status-preview-label{position:relative;display:inline-grid;place-items:center;flex:1 1 auto;width:auto;min-width:0;max-width:none;height:26px;overflow:hidden}
+.fm-status-showcase[data-mode="both"] .fm-status-preview-both-text{position:absolute!important;inset:0;z-index:0;display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:0;font-size:10.5px;line-height:1;letter-spacing:0;white-space:nowrap}
+.fm-status-showcase[data-mode="both"] .fm-status-preview-face{grid-area:1/1;position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px}
+.fm-bot-stage{gap:12px}
+.fm-bot-stage-face{z-index:2}
+.fm-bot-stage-info{position:relative;z-index:1;flex:1 1 auto;min-width:0}
+/* 设置项说明收起：名字后的圆圈问号，悬停/聚焦显示气泡 */
+.fm-bot-tabs-row{display:flex;align-items:center;gap:7px;min-width:0}
+.fm-bot-tabs-row .fm-bot-tabs{flex:0 1 auto;min-width:0}
+.fm-help-tip{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:5px;vertical-align:middle;cursor:help;outline:none}
+.fm-help-mark{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 48%,transparent);font-size:9.5px;font-weight:700;line-height:1;color:var(--dsw-alias-label-tertiary,#8b949e);background:transparent;transition:color .15s ease,border-color .15s ease,background-color .15s ease}
+.fm-help-tip:hover .fm-help-mark,.fm-help-tip:focus-visible .fm-help-mark{color:var(--fm-accent,var(--dsw-alias-state-business-primary,#4f6bed));border-color:var(--fm-accent,var(--dsw-alias-state-business-primary,#4f6bed));background:var(--fm-accent-soft,rgba(79,107,237,.1))}
+.fm-help-tip:focus-visible .fm-help-mark{outline:2px solid var(--fm-accent-line,rgba(79,107,237,.38));outline-offset:1px}
+.fm-help-bubble{position:absolute;left:-2px;top:calc(100% + 8px);transform:translateY(-3px);width:max-content;min-width:140px;max-width:260px;padding:8px 10px;border-radius:9px;background:var(--dsw-alias-label-primary,#1f2328);color:var(--dsw-alias-bg-base,#fff);font-size:11px;font-weight:450;line-height:1.55;letter-spacing:0;text-align:left;white-space:normal;box-shadow:0 10px 26px rgba(0,0,0,.2);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease,visibility .14s;z-index:80}
+.fm-help-tip:hover .fm-help-bubble,.fm-help-tip:focus-visible .fm-help-bubble,.fm-help-tip:focus-within .fm-help-bubble{opacity:1;visibility:visible;transform:translateY(0)}
+@media (prefers-reduced-motion:reduce){.fm-help-bubble{transition:none}}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -9405,7 +9477,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
         }
       }, [rootRef])
       return h('div', { className: 'fm-foot' },
-        h('span', { className: 'fm-foot-hint' }, t('hint.readonly')),
+        fmHelpTip(t('hint.readonly')),
         canScroll
           ? h('button', {
             type: 'button',
@@ -10132,8 +10204,7 @@ function AppearancePresetsCard(props) {
   return h('div', { className: 'fm-card fm-anim fm-preset-card', id: 'fm-set-presets', key: 'presets' },
     h('div', { className: 'fm-card-head' },
       h('div', null,
-        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('preset.title')),
-        h('p', { className: 'fm-card-sub' }, t('preset.subtitle')),
+        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('preset.title'), fmHelpTip(t('preset.subtitle'))),
       ),
       h('span', { className: 'fm-badge' }, t('preset.count', { count: schemes.length, limit: APPEARANCE_SCHEME_LIMIT })),
     ),
@@ -10313,8 +10384,7 @@ function ConfigBackupCard(props) {
   return h('div', { className: 'fm-card fm-anim fm-config-card', id: 'fm-set-config', key: 'config' },
     h('div', { className: 'fm-card-head' },
       h('div', null,
-        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), t('config.title')),
-        h('p', { className: 'fm-card-sub' }, t('config.subtitle')),
+        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), t('config.title'), fmHelpTip(`${t('config.subtitle')} ${t('config.scopeHint')}`)),
       ),
     ),
     h('div', { className: 'fm-config-actions' },
@@ -10332,7 +10402,6 @@ function ConfigBackupCard(props) {
         onChange: pickFile,
       }),
     ),
-    h('p', { className: 'fm-set-hint' }, t('config.scopeHint')),
     preview
       ? h('div', { className: 'fm-config-preview', role: 'status' },
         h('div', { className: 'fm-config-preview-text' }, t('config.preview', { name: preview.fileName, count: preview.count })),
@@ -10649,8 +10718,7 @@ function ConfigBackupCard(props) {
       return h('div', { className: `fm-habits-manager${open ? ' is-open' : ''}`, 'data-scope': scope },
         h('div', { className: 'fm-habits-manager-head' },
           h('div', { className: 'fm-habits-manager-info' },
-            h('div', { className: 'fm-habits-manager-title' }, managerTitle),
-            h('div', { className: 'fm-set-hint' }, managerHint),
+            h('div', { className: 'fm-habits-manager-title' }, managerTitle, fmHelpTip(managerHint)),
           ),
           h('button', {
             type: 'button',
@@ -11202,8 +11270,7 @@ function ConfigBackupCard(props) {
       return h('div', { className: 'fm-card fm-anim fm-updates', 'data-open': annExpanded ? 'true' : 'false' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'bell', size: 14 }), t('settings.updates')),
-            h('p', { className: 'fm-card-sub' }, t('settings.updatesHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'bell', size: 14 }), t('settings.updates'), fmHelpTip(t('settings.updatesHint'))),
           ),
           h('div', { className: 'fm-updates-head-side' },
             h('span', { className: 'fm-badge fm-update-version' }, versionText),
@@ -11931,11 +11998,11 @@ function ConfigBackupCard(props) {
         : 10
       const subagentMode = ['readonly', 'off', 'inherit'].includes(status.subagentMode) ? status.subagentMode : 'readonly'
       const on = (value) => value === true
+      const helpTip = fmHelpTip
       function row(key, label, hint, control) {
         return h('div', { className: 'fm-set-row', key },
           h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, label),
-            hint ? h('div', { className: 'fm-set-hint' }, hint) : null,
+            h('div', { className: 'fm-set-label' }, label, hint ? helpTip(hint) : null),
           ),
           control,
         )
@@ -12128,6 +12195,10 @@ function ConfigBackupCard(props) {
         ['santa', 'settings.botOutfitSanta'],
         ['starlight', 'settings.botOutfitStarlight'],
         ['angel', 'settings.botOutfitAngel'],
+        ['cat', 'settings.botOutfitCat'],
+        ['crown', 'settings.botOutfitCrown'],
+        ['devil', 'settings.botOutfitDevil'],
+        ['bow', 'settings.botOutfitBow'],
       ]
       const selectInlineOptions = (options) => options.map(([value, labelKey]) => [value, t(labelKey)])
       const bubbleOn = botPrefs.bubble !== false
@@ -12162,9 +12233,8 @@ function ConfigBackupCard(props) {
       ]
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
-          h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
+          h('span', { className: 'fm-bot-field-label' }, t(labelKey), hintKey ? helpTip(t(hintKey)) : null),
         ),
-        hintKey ? h('div', { className: 'fm-bot-field-hint' }, t(hintKey)) : null,
         control,
       )
       // 小脸定制内部按 tab 分组；三段都渲染在 DOM 里，用 hidden 切换以保留控件状态与可测性。
@@ -12176,8 +12246,7 @@ function ConfigBackupCard(props) {
       )
       const botGroup = (titleKey, hintKey, children) => h('div', { className: 'fm-bot-group' },
         h('div', { className: 'fm-bot-group-head' },
-          h('span', { className: 'fm-bot-group-title' }, t(titleKey)),
-          hintKey ? h('span', { className: 'fm-bot-group-hint' }, t(hintKey)) : null,
+          h('span', { className: 'fm-bot-group-title' }, t(titleKey), hintKey ? helpTip(t(hintKey)) : null),
         ),
         h('div', { className: 'fm-bot-group-body' }, ...(Array.isArray(children) ? children : [children])),
       )
@@ -12186,8 +12255,7 @@ function ConfigBackupCard(props) {
         'data-disabled': disabled ? 'true' : 'false',
       },
       h('div', { className: 'fm-bot-toggle-info' },
-        h('div', { className: 'fm-bot-toggle-label' }, t(labelKey)),
-        hintKey ? h('div', { className: 'fm-bot-toggle-hint' }, t(hintKey)) : null,
+        h('div', { className: 'fm-bot-toggle-label' }, t(labelKey), hintKey ? helpTip(t(hintKey)) : null),
       ),
       h('div', { className: 'fm-bot-toggle-side' },
         h('span', { className: 'fm-bot-bubble-state' }, t(checked ? `${labelKey}On` : `${labelKey}Off`)),
@@ -12290,8 +12358,7 @@ function ConfigBackupCard(props) {
         : null
       const budgetRow = h('div', { className: 'fm-set-row', key: 'budget' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.budget')),
-          h('div', { className: 'fm-set-hint' }, t('settings.budgetHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.budget'), helpTip(t('settings.budgetHint'))),
           h('div', { className: 'fm-preset-row' },
             ...budgetPresets.map((value) => h('button', {
               key: value,
@@ -12327,8 +12394,7 @@ function ConfigBackupCard(props) {
       )
       const sceneRow = h('div', { className: 'fm-set-row', key: 'scene' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.scene')),
-          h('div', { className: 'fm-set-hint' }, t('settings.sceneHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.scene'), helpTip(t('settings.sceneHint'))),
           h('div', { className: 'fm-preset-row' },
             ...scenePresets.map(([value, labelKey]) => h('button', {
               key: value,
@@ -12346,8 +12412,7 @@ function ConfigBackupCard(props) {
       const customRow = scene === 'custom'
         ? h('div', { className: 'fm-set-row fm-set-row-col', key: 'customGuidance' },
             h('div', { className: 'fm-set-info' },
-              h('div', { className: 'fm-set-label' }, t('settings.sceneCustomLabel')),
-              h('div', { className: 'fm-set-hint' }, t('settings.sceneDescCustom')),
+              h('div', { className: 'fm-set-label' }, t('settings.sceneCustomLabel'), helpTip(t('settings.sceneDescCustom'))),
             ),
             h('textarea', {
               className: 'fm-input fm-textarea',
@@ -12379,8 +12444,7 @@ function ConfigBackupCard(props) {
       const projectEnabled = projectSettings.enabled !== false
       const enabledRow = h('div', { className: 'fm-set-row', key: 'projectEnabled' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.projectEnabled')),
-          h('div', { className: 'fm-set-hint' }, t('settings.projectEnabledHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.projectEnabled'), helpTip(t('settings.projectEnabledHint'))),
           projectEnabled ? null : h('div', { className: 'fm-set-hint fm-set-warn' }, t('settings.projectDisabledHint')),
         ),
         h('button', {
@@ -12396,8 +12460,7 @@ function ConfigBackupCard(props) {
       const initializeRow = props.hasMemory === false
         ? h('div', { className: 'fm-set-row', key: 'initialize' },
             h('div', { className: 'fm-set-info' },
-              h('div', { className: 'fm-set-label' }, t('settings.initialize')),
-              h('div', { className: 'fm-set-hint' }, t('settings.initializeHint')),
+              h('div', { className: 'fm-set-label' }, t('settings.initialize'), helpTip(t('settings.initializeHint'))),
             ),
             h('button', {
               type: 'button',
@@ -12421,8 +12484,7 @@ function ConfigBackupCard(props) {
       }, [hasUnsavedDraft])
       const memoryLanguageRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'memoryLanguage' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.memoryLanguage')),
-          h('div', { className: 'fm-set-hint' }, t('settings.memoryLanguageHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.memoryLanguage'), helpTip(t('settings.memoryLanguageHint'))),
         ),
         h(SettingSegmented, {
           label: t('settings.memoryLanguage'),
@@ -12437,8 +12499,7 @@ function ConfigBackupCard(props) {
       )
       const memoryStyleRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'memoryStyle' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.memoryStyle')),
-          h('div', { className: 'fm-set-hint' }, t('settings.memoryStyleHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.memoryStyle'), helpTip(t('settings.memoryStyleHint'))),
         ),
         h('div', { className: 'fm-style-chips', role: 'radiogroup', 'aria-label': t('settings.memoryStyle') },
           ...memoryStylePresets.map(([value, labelKey]) => {
@@ -12467,8 +12528,7 @@ function ConfigBackupCard(props) {
       )
       const extraGuidanceRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'extraGuidance' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.extraGuidance')),
-          h('div', { className: 'fm-set-hint' }, t('settings.extraGuidanceHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.extraGuidance'), helpTip(t('settings.extraGuidanceHint'))),
         ),
         h('textarea', {
           className: 'fm-input fm-textarea',
@@ -12498,8 +12558,7 @@ function ConfigBackupCard(props) {
       )
       const captureModeRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'captureMode' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.captureMode')),
-          h('div', { className: 'fm-set-hint' }, t('settings.captureModeHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.captureMode'), helpTip(t('settings.captureModeHint'))),
         ),
         h(SettingSegmented, {
           label: t('settings.captureMode'),
@@ -12513,11 +12572,9 @@ function ConfigBackupCard(props) {
       )
       const subagentModeRow = h('div', { className: 'fm-set-row fm-set-row-col', key: 'subagentMode' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.subagent')),
-          h('div', { className: 'fm-set-hint' }, t('settings.subagentHint')),
-          h('div', { className: 'fm-set-hint' }, t(subagentMode === 'off'
+          h('div', { className: 'fm-set-label' }, t('settings.subagent'), helpTip(`${t('settings.subagentHint')} ${t(subagentMode === 'off'
             ? 'settings.subagentDescOff'
-            : (subagentMode === 'inherit' ? 'settings.subagentDescInherit' : 'settings.subagentDescReadonly'))),
+            : (subagentMode === 'inherit' ? 'settings.subagentDescInherit' : 'settings.subagentDescReadonly'))}`)),
         ),
         h(SettingSegmented, {
           label: t('settings.subagent'),
@@ -12550,8 +12607,7 @@ function ConfigBackupCard(props) {
       const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt')),
-            h('p', { className: 'fm-card-sub' }, t('settings.tidyPromptHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt'), helpTip(t('settings.tidyPromptHint'))),
           ),
           h('span', {
             className: 'fm-badge fm-tidy-badge',
@@ -12626,8 +12682,7 @@ function ConfigBackupCard(props) {
         ? h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
-                h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings'), helpTip(t('settings.projectSettingsHint'))),
               ),
             ),
             enabledRow,
@@ -12636,12 +12691,11 @@ function ConfigBackupCard(props) {
             customRow,
             typeof props.onLearning === 'function' && h('div', { className: 'fm-set-row' },
               h('div', { className: 'fm-grow' },
-                h('div', { className: 'fm-set-label' }, t('learn.title')),
-                h('div', { className: 'fm-set-hint' }, t('learn.linkHint'))),
+                h('div', { className: 'fm-set-label' }, t('learn.title'), helpTip(t('learn.linkHint'))),
+              ),
               h('button', { type: 'button', className: 'fm-btn', onClick: props.onLearning },
                 h(Icon, { name: 'spark', size: 14 }), t('learn.link'))),
-            h('div', { className: 'fm-set-group', key: 'memory-personalization' }, t('settings.memoryPersonalization')),
-            h('div', { className: 'fm-set-group-hint', key: 'memory-personalization-hint' }, t('settings.memoryPersonalizationHint')),
+            h('div', { className: 'fm-set-group', key: 'memory-personalization' }, t('settings.memoryPersonalization'), helpTip(t('settings.memoryPersonalizationHint'))),
             memoryLanguageRow,
             memoryStyleRow,
             extraGuidanceRow,
@@ -12676,8 +12730,7 @@ function ConfigBackupCard(props) {
         : h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings')),
-                h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings'), helpTip(t('settings.projectSettingsHint'))),
               ),
             ),
             h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsNoProject')),
@@ -12686,8 +12739,7 @@ function ConfigBackupCard(props) {
         ? h('div', { className: 'fm-card fm-anim fm-project-habits', key: 'projectHabits', id: 'fm-set-project-habits' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.projectHabits')),
-                h('p', { className: 'fm-card-sub' }, t('settings.projectHabitsHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.projectHabits'), helpTip(`${t('settings.projectHabitsHint')} ${t('settings.projectEvolveMovedHint')}`)),
               ),
               h('span', { className: 'fm-badge' }, projectHabitState),
             ),
@@ -12696,11 +12748,9 @@ function ConfigBackupCard(props) {
               (value) => saveProjectSettings({ autoHabits: value }),
               projectBusy,
             ),
-            h('div', { className: 'fm-set-hint fm-project-evolve-note' }, t('settings.projectEvolveMovedHint')),
             h('div', { className: 'fm-set-row', key: 'projectMemoryLimit' },
               h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t('settings.projectMemoryLimit')),
-                h('div', { className: 'fm-set-hint' }, t('settings.projectMemoryLimitHint')),
+                h('div', { className: 'fm-set-label' }, t('settings.projectMemoryLimit'), helpTip(t('settings.projectMemoryLimitHint'))),
                 h('div', { className: 'fm-preset-row' },
                   ...memoryLimitPresets.map((value) => h('button', {
                     key: value,
@@ -12750,8 +12800,7 @@ function ConfigBackupCard(props) {
         ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
-                h('p', { className: 'fm-card-sub' }, props.subtitle || t('settings.subtitle')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle'))),
                 h('div', { className: 'fm-prefs-scope', title: props.workspace }, t('settings.prefsScope'), h('span', { className: 'fm-prefs-path' }, props.workspace)),
               ),
             ),
@@ -12825,8 +12874,7 @@ function ConfigBackupCard(props) {
         : h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance')),
-                h('p', { className: 'fm-card-sub' }, props.subtitle || t('settings.subtitle')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle'))),
               ),
             ),
             h('p', { className: 'fm-card-sub' }, t('settings.prefsNoProject')),
@@ -12834,8 +12882,7 @@ function ConfigBackupCard(props) {
       const languageCard = h('div', { className: 'fm-card fm-anim fm-lang-card', id: 'fm-set-language' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'globe', size: 14 }), t('settings.language')),
-            h('p', { className: 'fm-card-sub' }, t('settings.languageHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'globe', size: 14 }), t('settings.language'), helpTip(t('settings.languageHint'))),
           ),
         ),
         row('language', t('settings.languageLabel'), '',
@@ -12910,6 +12957,9 @@ function ConfigBackupCard(props) {
       const statusButtonWidthValue = normalizeStatusButtonWidth(globalUi.statusButtonWidth)
       const statusPreviewStyle = {
         '--fm-hbtn-width': `${statusButtonWidthValue}px`,
+        width: `${statusButtonWidthValue}px`,
+        minWidth: `${statusButtonWidthValue}px`,
+        maxWidth: `${statusButtonWidthValue}px`,
         ...((globalStatusDisplay === 'status' || globalStatusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(globalBotColor)
           ? { '--fm-face-color': globalBotColor, '--fm-hbtn-accent': globalBotColor }
           : {}),
@@ -12918,8 +12968,7 @@ function ConfigBackupCard(props) {
         ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('settings.globalAppearance')),
-                h('p', { className: 'fm-card-sub' }, t('settings.globalAppearanceHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('settings.globalAppearance'), helpTip(`${t('settings.globalAppearanceHint')} ${t('settings.prefsNoProject')}`)),
               ),
               h('span', { className: 'fm-badge' }, t(statusDisplayKey)),
             ),
@@ -12967,16 +13016,17 @@ function ConfigBackupCard(props) {
                     ? h('span', { key: 'preview-text', className: 'fm-status-preview-label-in' }, t('tab.memory'))
                     : (globalStatusDisplay === 'both'
                       ? [
-                        h('span', { key: 'preview-both-text', className: 'fm-status-preview-label-in' }, t('tab.memory')),
-                        h(BotFace, {
-                          key: 'preview-both-face',
-                          state: 'idle',
-                          size: 22,
-                          variant: 'header',
-                          follow: false,
-                          appearance: { animate: false, color: globalBotColor },
-                          bubble: false,
-                        }),
+                        h('span', { key: 'preview-both-text', className: 'fm-status-preview-label-in fm-status-preview-both-text' }, t('tab.memory')),
+                        h('span', { key: 'preview-both-face', className: 'fm-status-preview-face' },
+                          h(BotFace, {
+                            state: 'idle',
+                            size: 22,
+                            variant: 'header',
+                            follow: false,
+                            appearance: { animate: false, color: globalBotColor },
+                            bubble: false,
+                          }),
+                        ),
                       ]
                       : (globalStatusDisplay === 'kaomoji'
                         ? h(BotFace, {
@@ -13007,17 +13057,9 @@ function ConfigBackupCard(props) {
                 h(Icon, { name: 'down', size: 11 }),
               ),
               h('div', { className: 'fm-status-preview-copy' },
-                h('div', { className: 'fm-status-preview-title' }, t('settings.statusPreview')),
-                h('div', { className: 'fm-status-copy-stack' },
-                  ...statusPreviewCopies.map((item) => h('div', {
-                    key: item.mode,
-                    className: `fm-status-preview-sub${item.mode === globalStatusDisplay ? ' is-on' : ''}`,
-                    'aria-hidden': item.mode === globalStatusDisplay ? 'false' : 'true',
-                  }, item.text)),
-                ),
+                h('div', { className: 'fm-status-preview-title' }, t('settings.statusPreview'), helpTip(statusPreviewCopies.find((item) => item.mode === globalStatusDisplay)?.text || '')),
               ),
             ),
-            h('p', { className: 'fm-card-sub fm-status-scope-note' }, t('settings.prefsNoProject')),
             h('div', { className: 'fm-status-dot-legend', role: 'list', 'aria-label': t('settings.statusDotLegend') },
               ...statusDotLegendItems.map(([state, labelKey]) => h('span', { className: 'fm-dot-legend-item', role: 'listitem', key: state },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': state, 'aria-hidden': 'true' }),
@@ -13030,8 +13072,7 @@ function ConfigBackupCard(props) {
         ? h('div', { className: 'fm-card fm-anim fm-bot-studio-card', id: 'fm-set-bot', key: 'botStudio' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio')),
-                h('p', { className: 'fm-card-sub' }, t('settings.botStudioHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio'), helpTip(t('settings.botStudioHint'))),
               ),
               h('button', {
                 type: 'button',
@@ -13060,8 +13101,7 @@ function ConfigBackupCard(props) {
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
-                    h('div', { className: 'fm-bot-stage-name' }, t('settings.botStageName')),
-                    h('div', { className: 'fm-bot-stage-cap' }, t('settings.botStageHint')),
+                    h('div', { className: 'fm-bot-stage-name' }, t('settings.botStageName'), helpTip(t('settings.botStageHint'))),
                   ),
                   h('div', { className: 'fm-bot-stage-states' },
                     ...[['idle', 'state.ready'], ['writing', 'state.writing'], ['success', 'state.success']].map(([state, labelKey]) => h('button', {
@@ -13077,31 +13117,33 @@ function ConfigBackupCard(props) {
                 ),
               ),
               h('div', { className: 'fm-bot-controls' },
-                h('div', {
-                  className: 'fm-bot-tabs',
-                  role: 'tablist',
-                  'aria-label': t('settings.botStudio'),
-                  style: { '--fm-bot-tab-index': currentBotTabIndex },
-                },
-                  botTabs.length > 1
-                    ? h('span', { className: 'fm-bot-tab-ind', 'aria-hidden': 'true' })
-                    : null,
-                  ...botTabs.map(([id, icon, titleKey]) => h('button', {
-                    key: `bot-tab-${id}`,
-                    type: 'button',
-                    role: 'tab',
-                    id: `fm-bot-tab-${id}`,
-                    className: 'fm-bot-tab',
-                    'data-tab-key': `bot:${id}`,
-                    'data-bot-tab': id,
-                    'aria-selected': currentBotTab === id ? 'true' : 'false',
-                    'aria-controls': `fm-bot-panel-${id}`,
-                    tabIndex: currentBotTab === id ? 0 : -1,
-                    onClick: () => setBotTab(id),
-                    onKeyDown: tabKeyDown(botTabs.map(([itemId]) => `bot:${itemId}`), `bot:${currentBotTab}`, (nextKey) => setBotTab(nextKey.slice(4))),
-                  }, h(Icon, { name: icon, size: 12 }), h('span', null, t(titleKey)))),
+                h('div', { className: 'fm-bot-tabs-row' },
+                  h('div', {
+                    className: 'fm-bot-tabs',
+                    role: 'tablist',
+                    'aria-label': t('settings.botStudio'),
+                    style: { '--fm-bot-tab-index': currentBotTabIndex },
+                  },
+                    botTabs.length > 1
+                      ? h('span', { className: 'fm-bot-tab-ind', 'aria-hidden': 'true' })
+                      : null,
+                    ...botTabs.map(([id, icon, titleKey]) => h('button', {
+                      key: `bot-tab-${id}`,
+                      type: 'button',
+                      role: 'tab',
+                      id: `fm-bot-tab-${id}`,
+                      className: 'fm-bot-tab',
+                      'data-tab-key': `bot:${id}`,
+                      'data-bot-tab': id,
+                      'aria-selected': currentBotTab === id ? 'true' : 'false',
+                      'aria-controls': `fm-bot-panel-${id}`,
+                      tabIndex: currentBotTab === id ? 0 : -1,
+                      onClick: () => setBotTab(id),
+                      onKeyDown: tabKeyDown(botTabs.map(([itemId]) => `bot:${itemId}`), `bot:${currentBotTab}`, (nextKey) => setBotTab(nextKey.slice(4))),
+                    }, h(Icon, { name: icon, size: 12 }), h('span', null, t(titleKey)))),
+                  ),
+                  helpTip(t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
                 ),
-                h('p', { className: 'fm-bot-tab-hint' }, t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
                 botSection([
                 botGroup('settings.botGroupColors', null, [
                 botField('settings.botColor', 'settings.botColorHint',
@@ -13269,35 +13311,6 @@ function ConfigBackupCard(props) {
                   ),
                 ),
                 ]),
-                botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
-                botField('settings.botBubbleStyle', null,
-                  h('div', { className: 'fm-bubble-style-grid', role: 'radiogroup', 'aria-label': t('settings.botBubbleStyle') },
-                    ...botBubbleStyleOptions.map(([value, labelKey]) => {
-                      const active = bubbleStyleValue === value
-                      return h('button', {
-                        key: value,
-                        type: 'button',
-                        role: 'radio',
-                        'aria-checked': active ? 'true' : 'false',
-                        className: `fm-bubble-style-card${active ? ' is-active' : ''}`,
-                        onClick: () => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(value) }),
-                      },
-                        h('span', { className: 'fm-bubble-style-stage', 'aria-hidden': 'true' },
-                          h('span', {
-                            className: `fm-bot-bubble fm-bubble-style-sample${value === 'minimal' ? ' is-tag' : ''}`,
-                            'data-bubble-style': value,
-                            'data-bubble-pos': 'top',
-                            'data-bubble-size': 'medium',
-                            'data-mood': 'lively',
-                          }, h('span', { className: 'fm-bot-bubble-text' }, t(labelKey))),
-                        ),
-                        h('span', { className: 'fm-bubble-style-name' }, t(labelKey)),
-                      )
-                    }),
-                  ),
-                  true,
-                ),
-                ]),
                 ], { hidden: currentBotTab !== 'appearance', id: 'fm-bot-panel-appearance', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-appearance' }),
                 botSection([
                 botGroup('settings.botGroupBehavior', 'settings.botBehaviorHint', [
@@ -13311,7 +13324,7 @@ function ConfigBackupCard(props) {
                         'data-disabled': disabled ? 'true' : 'false',
                       },
                       h('div', { className: 'fm-bot-field-head' },
-                        h('span', { className: 'fm-bot-field-label' }, t(labelKey)),
+                        h('span', { className: 'fm-bot-field-label' }, t(labelKey), helpTip(t(hintKey))),
                         h('button', {
                           type: 'button',
                           role: 'switch',
@@ -13322,7 +13335,6 @@ function ConfigBackupCard(props) {
                           onClick: () => { if (!disabled) setBotPrefs({ [key]: !checked }) },
                         }),
                       ),
-                      h('div', { className: 'fm-bot-field-hint' }, t(hintKey)),
                       )
                     }),
                   ),
@@ -13354,6 +13366,35 @@ function ConfigBackupCard(props) {
                 ], { hidden: currentBotTab !== 'behavior', id: 'fm-bot-panel-behavior', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-behavior' }),
                 botSection([
                 botToggleRow('settings.botBubble', 'settings.botBubbleHint', bubbleOn, () => setBotPrefs({ bubble: !bubbleOn }), false, 'fm-bot-toggle-master'),
+                botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
+                botField('settings.botBubbleStyle', null,
+                  h('div', { className: 'fm-bubble-style-grid', role: 'radiogroup', 'aria-label': t('settings.botBubbleStyle') },
+                    ...botBubbleStyleOptions.map(([value, labelKey]) => {
+                      const active = bubbleStyleValue === value
+                      return h('button', {
+                        key: value,
+                        type: 'button',
+                        role: 'radio',
+                        'aria-checked': active ? 'true' : 'false',
+                        className: `fm-bubble-style-card${active ? ' is-active' : ''}`,
+                        onClick: () => setBotPrefs({ bubbleStyle: botFaceNormalizeBubbleStyle(value) }),
+                      },
+                        h('span', { className: 'fm-bubble-style-stage', 'aria-hidden': 'true' },
+                          h('span', {
+                            className: `fm-bot-bubble fm-bubble-style-sample${value === 'minimal' ? ' is-tag' : ''}`,
+                            'data-bubble-style': value,
+                            'data-bubble-pos': 'top',
+                            'data-bubble-size': 'medium',
+                            'data-mood': 'lively',
+                          }, h('span', { className: 'fm-bot-bubble-text' }, t(labelKey))),
+                        ),
+                        h('span', { className: 'fm-bubble-style-name' }, t(labelKey)),
+                      )
+                    }),
+                  ),
+                  true,
+                ),
+                ]),
                 botGroup('settings.botGroupBubbleDisplay', null, [
                   botToggleRow('settings.botBubbleAuto', 'settings.botBubbleAutoHint', bubbleAutoOn, () => setBotPrefs({ bubbleAuto: !bubbleAutoOn }), !bubbleOn),
                   botToggleRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
@@ -13492,8 +13533,7 @@ function ConfigBackupCard(props) {
         ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits')),
-                h('p', { className: 'fm-card-sub' }, t('settings.habitsHint')),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits'), helpTip(t('settings.habitsHint'))),
               ),
               h('span', { className: 'fm-badge' }, habitState),
             ),
@@ -13597,8 +13637,7 @@ function ConfigBackupCard(props) {
       }
       const fieldSettingRow = (key, label, hint, control) => h('div', { className: 'fm-set-row fm-set-row-col fm-set-field-row', key },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, label),
-          hint ? h('div', { className: 'fm-set-hint' }, hint) : null,
+          h('div', { className: 'fm-set-label' }, label, hint ? helpTip(hint) : null),
         ),
         control,
       )
@@ -13716,8 +13755,7 @@ function ConfigBackupCard(props) {
       const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.retrieval')),
-            h('p', { className: 'fm-card-sub' }, t('settings.retrievalHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.retrieval'), helpTip(t('settings.retrievalHint'))),
           ),
         ),
         toggleRow('ragEnabled', t('settings.ragEnabled'), t('settings.ragEnabledHint'), ragEnabled, (value) => {
@@ -13746,14 +13784,12 @@ function ConfigBackupCard(props) {
           retrievalTab === 'embedding'
             ? h('section', { className: 'fm-retrieval-group', key: 'embedding' },
             h('div', { className: 'fm-retrieval-group-head' },
-              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.embeddingTitle')),
+              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'flow', size: 13 }), t('settings.embeddingTitle'), helpTip(t('settings.embeddingDesc'))),
               h('span', { className: 'fm-badge' }, embeddingMode === 'off' ? t('settings.embeddingOff') : t('settings.retrievalHybrid')),
             ),
-            h('p', { className: 'fm-retrieval-desc' }, t('settings.embeddingDesc')),
             h('div', { className: 'fm-set-row fm-set-row-col', key: 'embeddingMode' },
               h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t('settings.embeddingMode')),
-                h('div', { className: 'fm-set-hint' }, t('settings.embeddingModeHint')),
+                h('div', { className: 'fm-set-label' }, t('settings.embeddingMode'), helpTip(t('settings.embeddingModeHint'))),
               ),
               h(SettingSegmented, {
                 label: t('settings.embeddingMode'),
@@ -13781,7 +13817,7 @@ function ConfigBackupCard(props) {
                     onMouseDown: (event) => { event?.preventDefault?.() },
                     onClick: () => { void setupLocalModel() },
                   }, retrievalModels.localSetup?.loading === true ? t('settings.retrievalDeploying') : t('settings.retrievalDeploy')),
-                  h('span', { className: 'fm-retrieval-note' }, t('settings.retrievalDeployHint')),
+                  helpTip(t('settings.retrievalDeployHint')),
                 ),
                 typeof retrievalModels.localSetup?.message === 'string' && retrievalModels.localSetup.message !== ''
                   ? h('div', { className: `fm-retrieval-fetch-msg${retrievalModels.localSetup.ok === false ? ' is-error' : ''}`, 'aria-live': 'polite' }, retrievalModels.localSetup.message)
@@ -13812,14 +13848,12 @@ function ConfigBackupCard(props) {
           )
           : h('section', { className: 'fm-retrieval-group', key: 'rerank' },
             h('div', { className: 'fm-retrieval-group-head' },
-              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'sliders', size: 13 }), t('settings.rerankTitle')),
+              h('div', { className: 'fm-retrieval-group-title' }, h(Icon, { name: 'sliders', size: 13 }), t('settings.rerankTitle'), helpTip(t('settings.rerankDesc'))),
               h('span', { className: 'fm-badge' }, rerankMode === 'off' ? t('settings.embeddingOff') : (rerankMode === 'dashscope' ? t('settings.rerankDashscope') : t('settings.rerankOpenai'))),
             ),
-            h('p', { className: 'fm-retrieval-desc' }, t('settings.rerankDesc')),
             h('div', { className: 'fm-set-row fm-set-row-col', key: 'rerankMode' },
               h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t('settings.rerankMode')),
-                h('div', { className: 'fm-set-hint' }, t('settings.rerankModeHint')),
+                h('div', { className: 'fm-set-label' }, t('settings.rerankMode'), helpTip(`${t('settings.rerankModeHint')} ${rerankMode === 'dashscope' ? t('settings.rerankDashscopeDesc') : (rerankMode === 'openai' ? t('settings.rerankOpenaiDesc') : '')}`)),
               ),
               h(SettingSegmented, {
                 label: t('settings.rerankMode'),
@@ -13836,10 +13870,7 @@ function ConfigBackupCard(props) {
                 },
               }),
             ),
-            rerankMode === 'dashscope'
-              ? h('p', { className: 'fm-retrieval-note' }, t('settings.rerankDashscopeDesc'))
-              : (rerankMode === 'openai' ? h('p', { className: 'fm-retrieval-note' }, t('settings.rerankOpenaiDesc')) : null),
-            rerankMode !== 'off'
+                        rerankMode !== 'off'
               ? textSettingRow('rerankBaseUrl', t('settings.rerankBaseUrl'), t('settings.rerankBaseUrlHint'), status.rerankBaseUrl ?? '', rerankMode === 'dashscope' ? retrievalLinks.qwenRerankUrl : 'http://127.0.0.1:8012/v1/rerank', 'url', rerankMode === 'dashscope' ? [
                   h('button', {
                     key: 'fill-rerank',
@@ -13863,8 +13894,7 @@ function ConfigBackupCard(props) {
       const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.plugin')),
-            h('p', { className: 'fm-card-sub' }, t('settings.pluginHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.plugin'), helpTip(t('settings.pluginHint'))),
           ),
         ),
         toggleRow('inject', t('settings.inject'), t('settings.injectHint'),
@@ -14040,8 +14070,7 @@ function ConfigBackupCard(props) {
       }
       return h('form', { onSubmit: run, className: 'fm-recall-preview' },
         h('details', { style: { marginBottom: '10px' } },
-          h('summary', { style: { cursor: 'pointer' } }, t('recall.aliases')),
-          h('p', { className: 'fm-set-hint' }, t('recall.aliasHint')),
+          h('summary', { style: { cursor: 'pointer' } }, t('recall.aliases'), fmHelpTip(t('recall.aliasHint'))),
           h('textarea', { className: 'fm-input fm-textarea', rows: 3, maxLength: 2000, value: draft,
             disabled: busy, 'aria-label': t('recall.aliases'), placeholder: t('recall.aliasExample'),
             onChange: (e) => { setDraft(e.target.value); setData(null); seq.current++; setPending(false) } }),
@@ -14221,8 +14250,8 @@ function MemoryImportWizard(props) {
       }),
     ),
     h('div', { className: 'fm-import-actions' },
-      h('span', { className: 'fm-set-hint' }, t('import.undoHint')),
       h('div', { className: 'fm-import-buttons' },
+        fmHelpTip(t('import.undoHint')),
         h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', onClick: () => { setCandidates(null); setPicked({}) } }, t('action.cancel')),
         h('button', { type: 'button', className: 'fm-btn', disabled: busy !== '' || pickedList.length === 0, onClick: runImport },
           busy === 'import' ? t('import.importing') : t('import.confirm', { count: pickedList.length })),
@@ -14233,8 +14262,7 @@ function MemoryImportWizard(props) {
   return h('div', { className: 'fm-card fm-anim fm-import-card', id: 'fm-set-import', key: 'memoryImport' },
     h('div', { className: 'fm-card-head' },
       h('div', null,
-        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'inbox', size: 14 }), t('import.title')),
-        h('p', { className: 'fm-card-sub' }, t('import.subtitle')),
+        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'inbox', size: 14 }), t('import.title'), fmHelpTip(t('import.subtitle'))),
       ),
     ),
     h('div', { className: 'fm-import-input-wrap' },
@@ -14249,13 +14277,13 @@ function MemoryImportWizard(props) {
         onChange: (event) => { setText(String(event?.target?.value ?? '')); setCandidates(null); setPicked({}); setError('') },
       }),
       h('div', { className: 'fm-import-tools' },
-        h('span', { className: 'fm-set-hint' }, t('import.scanHint')),
         h('div', { className: 'fm-import-buttons' },
           h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', onClick: () => fileRef.current?.click() },
             h(Icon, { name: 'file', size: 12 }), t('import.pickFile')),
           text !== '' ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', onClick: reset }, t('import.clear')) : null,
           h('button', { type: 'button', className: 'fm-btn', disabled: busy !== '' || text.trim() === '', onClick: scan },
             busy === 'scan' ? t('import.scanning') : t('import.scan')),
+          fmHelpTip(t('import.scanHint')),
         ),
       ),
       h('input', {
@@ -14831,8 +14859,7 @@ function MemoryImportWizard(props) {
         h('div', { className: 'fm-card' },
           h('div', { className: 'fm-card-head' },
             h('div', null,
-              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('history.title')),
-              h('p', { className: 'fm-card-sub' }, t('history.hint')),
+              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('history.title'), fmHelpTip(t('history.hint'))),
             ),
             h('button', {
               type: 'button',
@@ -14950,9 +14977,8 @@ function MemoryImportWizard(props) {
           autoComplete: 'off', 'aria-label': l(name), ...extra }))
       return h('section', { className: 'fm-card fm-learn-quality' },
         h('div', { className: 'fm-learn-row' },
-          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'shield', size: 16 }), l('quality')),
+          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'shield', size: 16 }), l('quality'), fmHelpTip(l('qualityHint'))),
           h('button', { type: 'button', className: 'fm-btn', disabled: busy, onClick: () => act('evaluate') }, l('test'))),
-        h('p', { className: 'fm-sub' }, l('qualityHint')),
         h('div', { className: 'fm-learn-stats' },
           stat('top1', rate(q.top1, q.positive)), stat('hit', rate(q.hit, q.positive)),
           stat('fp', rate(q.falsePositive, q.negative)), stat('mean', q.total ? q.meanChars : '—')),
@@ -14989,8 +15015,7 @@ function MemoryImportWizard(props) {
                 'aria-label': l('deleteCase') + ' ' + c.query, onClick: async () => { if (await act('removeCase', { id: c.id }) && editing === c.id) startEdit(null) } }, h(Icon, { name: 'trash', size: 15 })))
           })),
         last && h('details', { className: 'fm-learn-fold' },
-          h('summary', null, l('history', { n: recent.length }), h('span', { className: 'fm-sub' }, checkText(last))),
-          h('p', { className: 'fm-sub' }, l('historyHint')),
+          h('summary', null, l('history', { n: recent.length }), fmHelpTip(l('historyHint')), h('span', { className: 'fm-sub' }, checkText(last))),
           ...recent.map((r, i) => h('div', { key: i, className: 'fm-learn-run' },
             h('time', null, time(r.at)),
             h('div', { className: 'fm-learn-meter', 'aria-hidden': true },
@@ -14998,8 +15023,7 @@ function MemoryImportWizard(props) {
             h('strong', null, rate(r.passed, r.total)),
             h('span', { className: 'fm-sub' }, checkText(r))))),
         h('details', { className: 'fm-learn-fold' },
-          h('summary', null, l('retention')),
-          h('p', { className: 'fm-sub' }, l('cohortHint')),
+          h('summary', null, l('retention'), fmHelpTip(l('cohortHint'))),
           ...q.retention.map(r => h('p', { className: 'fm-sub', key: r.days }, l('cohort', r)))))
     }
 
@@ -15184,32 +15208,28 @@ function MemoryImportWizard(props) {
       const featureCount = Number(capture) + Number(data.background) + Number(data.evaluation)
       const routeChanged = data.model && (data.route?.provider !== data.model.provider || data.route?.model !== data.model.model)
       const feature = (key, enabled, icon, fn) => h('div', { key, className: 'fm-learn-option' + (enabled ? ' enabled' : '') },
-        h('div', { className: 'fm-learn-row' }, h('h4', null, h(Icon, { name: icon, size: 17 }), l(key)), toggle(key, enabled, fn, blocked && !enabled)),
-        h('p', { className: 'fm-sub' }, l(key + 'Hint')))
+        h('div', { className: 'fm-learn-row' }, h('h4', null, h(Icon, { name: icon, size: 17 }), l(key), fmHelpTip(l(key + 'Hint'))), toggle(key, enabled, fn, blocked && !enabled)))
       const settingsPanel = h('section', { className: 'fm-card fm-learn-controls' },
         h('div', { className: 'fm-learn-row' },
-          h('h3', { className: 'fm-learn-heading' }, l('title')),
+          h('h3', { className: 'fm-learn-heading' }, l('title'), fmHelpTip(l('hint'))),
           h('div', { className: 'fm-learn-inline' },
             data.busy ? h('span', { className: 'fm-learn-pill' }, l('busy')) : !blocked && h('span', {
               className: 'fm-learn-state' + (featureCount ? ' active' : '') }, featureCount ? l('enabledCount', { count: featureCount }) : l('allOff')), refresh)),
-        h('p', { className: 'fm-sub' }, l('hint')),
-        h('div', { className: 'fm-learn-scenes' }, h('strong', null, l('scene')),
+        h('div', { className: 'fm-learn-scenes' }, h('strong', null, l('scene'), fmHelpTip(l(scene) + (scene === 'custom' && settings.customGuidance ? ' ' + settings.customGuidance : ''))),
           ...['standard', 'dev', 'chat', 'design', 'custom'].map(id => h('button', {
             key: id, type: 'button', 'aria-pressed': scene === id, className: 'fm-preset' + (scene === id ? ' on' : ''),
             disabled: blocked || locked, onClick: () => { if (scene !== id) void onSave({ scene: id }) },
           }, t('settings.scene' + id[0].toUpperCase() + id.slice(1)))),
           scene === 'custom' && button('customEdit', onSettings, 'ghost')),
-        h('p', { className: 'fm-sub' }, l(scene), scene === 'custom' && settings.customGuidance ? ' ' + settings.customGuidance : ''),
         h('div', { className: 'fm-learn-grid' },
           feature('capture', capture, 'spark', () => configure('mode', capture ? 'off' : data.handling)),
           feature('background', data.background, 'flow', () => configure('background', !data.background)),
           feature('evaluation', data.evaluation, 'shield', () => configure('evaluation', !data.evaluation))),
         (handlingEnabled || data.pending.length > 0) && h('div', { className: 'fm-learn-capture' },
           h('div', { className: 'fm-learn-inline' },
-            h('strong', null, l('handling')),
+            h('strong', null, l('handling'), fmHelpTip(l(data.handling === 'smart' ? 'managedHint' : 'reviewHint'))),
             ...['smart', 'review'].map(mode => button(mode, () => configure('handling', mode),
-              mode === data.handling ? 'on' : '', blocked, { key: mode, 'aria-pressed': mode === data.handling })),
-            h('span', { className: 'fm-sub' }, l(data.handling === 'smart' ? 'managedHint' : 'reviewHint'))),
+              mode === data.handling ? 'on' : '', blocked, { key: mode, 'aria-pressed': mode === data.handling }))),
           capture && data.capture === 'explicit' && h('p', { className: 'fm-learn-caution' }, l('explicit')),
           capture && !blocked && h('div', { className: 'fm-learn-row fm-learn-model' },
             h('div', { className: 'fm-grow' }, h('strong', null, l(data.handling === 'smart' ? 'aiJudge' : 'model')),
@@ -15221,7 +15241,7 @@ function MemoryImportWizard(props) {
                   calls: data.stats.modelCalls }) : l('noUsage'))),
             toggle(data.handling === 'smart' ? 'aiJudge' : 'model', !!data.model, () => configure('model', !data.model), !data.route && !data.model))),
         !blocked && h('details', { className: 'fm-learn-fold fm-learn-preview' },
-          h('summary', null, l('preview'), h('span', { className: 'fm-sub' }, l('previewHint'))),
+          h('summary', null, l('preview'), fmHelpTip(l('previewHint'))),
           h('textarea', { rows: 3, 'aria-label': l('text'), placeholder: l('exampleText'), value: example, maxLength: 5000,
             onChange: e => { sampleVersion.current++; setExample(e.target.value); setPreview(null) } }),
           h('div', { className: 'fm-learn-inline' }, button('try', () => action('preview', { text: example }), 'primary', !example.trim()),
@@ -15237,10 +15257,9 @@ function MemoryImportWizard(props) {
       const report = data.report
       const summary = h('section', { className: 'fm-card fm-learn-report' },
         h('div', { className: 'fm-learn-row' },
-          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'flow', size: 16 }), l('report')),
+          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'flow', size: 16 }), l('report'), fmHelpTip(l(data.background ? 'cadence' : 'once'))),
           h('div', { className: 'fm-learn-inline' }, report && h('time', { className: 'fm-sub' }, formatHistoryTime(report.at, uiLocale)),
             button('run', () => action('distill')))),
-        h('p', { className: 'fm-sub' }, l(data.background ? 'cadence' : 'once')),
         report && (report.stale ? h('p', { className: 'fm-learn-caution' }, l('outdated')) :
           h('div', null, h('p', { className: 'fm-learn-line' }, l('counts', report.counts)),
             report.issues.length > 0 && h('details', { className: 'fm-learn-fold' },
@@ -15264,8 +15283,7 @@ function MemoryImportWizard(props) {
         filtered.length > limit && h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => setLimit(limit + 5) },
           l('more', { n: Math.min(5, filtered.length - limit) })))
       const storage = h('details', { className: 'fm-card fm-learn-storage', open: data.broken || undefined },
-        h('summary', null, l('manage')),
-        h('p', { className: 'fm-sub' }, l('private')),
+        h('summary', null, l('manage'), fmHelpTip(l('private'))),
         h('div', { className: 'fm-learn-inline' },
           !blocked && data.stats.rejected > 0 && button('forget', () => action('forgetIgnored'), 'ghost'),
           !reset && button('reset', () => setReset(true), 'ghost fm-learn-danger')),
@@ -15296,13 +15314,12 @@ function MemoryImportWizard(props) {
           activity.length > 0 && button(l('historyLink'), onHistory, 'ghost')),
         h('p', { className: 'fm-sub' }, l('smartStats', data.stats)),
         !questions.length && !ready && (data.mode !== 'off' || data.background) && h('div', { className: 'fm-learn-empty' },
-          h(Icon, { name: 'shield', size: 16 }), h('strong', null, l('noAction')), h('span', { className: 'fm-sub' }, l('noActionHint'))),
+          h(Icon, { name: 'shield', size: 16 }), h('strong', null, l('noAction'), fmHelpTip(l('noActionHint')))),
         ...questions.map(question => {
           const name = question.field ? [question.scope, question.field].filter(Boolean).join(' · ') : question.title
           const first = question.options[0].id
           return h('div', { className: 'fm-learn-draft', key: first },
-            h('strong', null, l('askValue', { name })),
-            h('p', { className: 'fm-sub' }, l('unchanged')),
+            h('strong', null, l('askValue', { name }), fmHelpTip(l('unchanged'))),
             h('div', { className: 'fm-learn-inline fm-learn-actions' },
               button(question.old ? l('keepOld', { value: question.old }) : l('neither'),
                 () => act('reject', { id: first, resolveSlot: true })),
@@ -15330,9 +15347,8 @@ function MemoryImportWizard(props) {
                   button(l('confirmUndo'), async () => { await act('undo', { id: row.id }); setUndo('') }, 'fm-learn-danger'))
                 : button(l('undo'), () => setUndo(row.id), 'ghost')))))),
         (data.mode !== 'off' || data.background) && h('details', { key: 'why', className: 'fm-learn-fold' },
-          h('summary', null, l('why')),
-          h('p', { className: 'fm-sub' }, l('managedFoot')),
-          h('p', { className: 'fm-sub' }, l('autoDetails'))))
+          h('summary', null, l('why'), fmHelpTip(l('managedFoot') + ' ' + l('autoDetails'))))
+        )
     }
 
     /** 概览流式轨迹：把分类节点用连续流线串起来，节点可点击进入对应目录；不依赖后端数据。 */
@@ -15373,8 +15389,7 @@ function MemoryImportWizard(props) {
         'aria-label': t('overview.flowAria'),
       },
         h('div', { className: 'fm-flow-band-head' },
-          h('span', { className: 'fm-flow-band-title' }, h(Icon, { name: 'spark', size: 13 }), t('overview.flow')),
-          h('span', { className: 'fm-flow-band-hint' }, t('overview.flowHint')),
+          h('span', { className: 'fm-flow-band-title' }, h(Icon, { name: 'spark', size: 13 }), t('overview.flow'), fmHelpTip(t('overview.flowHint'))),
         ),
         h('div', { className: 'fm-flow-band-scroll' },
           h('div', { className: 'fm-flow-stage', style: { minWidth: `${Math.max(320, count * 88)}px` } },
@@ -15499,8 +15514,7 @@ function MemoryImportWizard(props) {
       return h('div', { className: `${embedded ? 'fm-rules-embed' : 'fm-card fm-anim'} fm-rules-card` },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.rules')),
-            h('p', { className: 'fm-card-sub' }, t('settings.rulesHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.rules'), fmHelpTip(t('settings.rulesHint'))),
           ),
           h('div', { className: 'fm-rule-head-actions' },
             h('span', { className: 'fm-badge' }, t(scopeLabelKey)),
@@ -16025,8 +16039,7 @@ function MemoryImportWizard(props) {
       return h('div', { className: `fm-card fm-anim fm-inject-card${open ? ' is-open' : ''}` },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'send', size: 14 }), t('overview.injectPreview')),
-            h('p', { className: 'fm-card-sub' }, t('overview.injectPreviewHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'send', size: 14 }), t('overview.injectPreview'), fmHelpTip(t('overview.injectPreviewHint'))),
           ),
           h('div', { className: 'fm-inject-actions' },
             open
@@ -16100,8 +16113,7 @@ function MemoryImportWizard(props) {
         h('div', { className: 'fm-card fm-anim fm-neural-board' },
           h('div', { className: 'fm-card-head' },
             h('div', null,
-              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('hub.neuralTitle')),
-              h('p', { className: 'fm-card-sub' }, t('hub.neuralHint')),
+              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('hub.neuralTitle'), fmHelpTip(t('hub.neuralHint'))),
             ),
             h('span', { className: 'fm-badge' }, t('hub.projectCount', { count: projects.length })),
           ),
@@ -16203,8 +16215,7 @@ function MemoryImportWizard(props) {
       return h('div', { className: 'fm-card fm-anim fm-flow-card' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('overview.categories')),
-            h('p', { className: 'fm-card-sub' }, t('overview.categoriesHint')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('overview.categories'), fmHelpTip(t('overview.categoriesHint'))),
           ),
           h('button', {
             type: 'button',
@@ -16265,8 +16276,7 @@ function MemoryImportWizard(props) {
       }
       return h('div', { className: 'fm-set-row fm-set-row-col', key: 'deleteMemory' },
         h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.deleteMemory')),
-          h('div', { className: 'fm-set-hint' }, t('settings.deleteMemoryHint')),
+          h('div', { className: 'fm-set-label' }, t('settings.deleteMemory'), fmHelpTip(t('settings.deleteMemoryHint'))),
           confirm
             ? h('div', { className: 'fm-set-hint fm-set-warn', role: 'alert' }, t('settings.deleteMemoryWarning'))
             : null,
@@ -17026,8 +17036,7 @@ function MemoryImportWizard(props) {
             ? h('div', { className: 'fm-hero-icon fm-hero-bot' }, h(BotFace, { state: heroBotState, size: 60, variant: 'hero' }))
             : null,
           h('div', { className: 'fm-grow' },
-            h('h2', { className: 'fm-title' }, title),
-            h('p', { className: 'fm-sub' }, t('panel.subtitle')),
+            h('h2', { className: 'fm-title' }, title, fmHelpTip(t('panel.subtitle'))),
             overview !== null
               ? h('div', { className: 'fm-hero-meta' },
                 h('span', { className: 'fm-chip-status' }, h('span', { className: 'fm-orb', 'aria-hidden': 'true' }), stateLabel),
@@ -17307,8 +17316,7 @@ function MemoryImportWizard(props) {
       return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
         h('div', { className: 'fm-card-head fm-hf-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('overview.healthTitle')),
-            h('p', { className: 'fm-card-sub' }, t('overview.healthSub')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('overview.healthTitle'), fmHelpTip(t('overview.healthSub'))),
           ),
           h('span', { className: `fm-badge fm-hf-badge is-${tone}` }, summaryTitle),
         ),
@@ -17351,8 +17359,7 @@ function MemoryImportWizard(props) {
               : null,
             quarantineBad.length > 0 || quarantineStored.length > 0
               ? h('div', { className: 'fm-health-risks fm-quarantine' },
-                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'shield', size: 12 }), t('quarantine.title')),
-                h('div', { className: 'fm-health-hint' }, t('quarantine.hint')),
+                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'shield', size: 12 }), t('quarantine.title'), fmHelpTip(t('quarantine.hint'))),
                 ...quarantineBad.slice(0, 6).map((item, index) => h('div', { key: `q-${item.title}-${index}`, className: 'fm-quarantine-row' },
                   h('span', { className: 'fm-quarantine-name' }, item.title),
                   h('span', { className: 'fm-badge' }, item.label ?? item.reason ?? ''),
@@ -17402,8 +17409,7 @@ function MemoryImportWizard(props) {
                 h(Icon, { name: 'send', size: 13 }),
                 h('span', null, t('health.recipient')),
               ),
-              h('div', { className: 'fm-health-hint' }, t('health.copyHint')),
-              h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
+              fmHelpTip(`${t('health.copyHint')} ${t('health.attentionHint')}`),
             ),
           ),
           freshness
@@ -17507,8 +17513,7 @@ function MemoryImportWizard(props) {
       const recentCard = h('div', { key: 'recentRules', className: 'fm-card fm-anim fm-cr-card' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('overview.recentTitle')),
-            h('p', { className: 'fm-card-sub' }, t('overview.recentSub')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('overview.recentTitle'), fmHelpTip(t('overview.recentSub'))),
           ),
           h('button', {
             type: 'button',
@@ -17929,10 +17934,10 @@ function MemoryImportWizard(props) {
               h('option', { value: 'resolved' }, t('detail.statusResolved')),
               h('option', { value: 'superseded' }, t('detail.statusSuperseded')),
             ),
-            h('span', { className: 'fm-set-hint' }, t('detail.statusHint')),
+            fmHelpTip(t('detail.statusHint')),
           ),
           h('label', { className: 'fm-detail-field' },
-            h('span', { className: 'fm-set-label' }, t('detail.reviewAt')),
+            h('span', { className: 'fm-set-label' }, t('detail.reviewAt'), fmHelpTip(t('detail.reviewAtHint'))),
             h('div', { className: 'fm-detail-date-row' },
               h('input', {
                 type: 'date',
@@ -17949,10 +17954,9 @@ function MemoryImportWizard(props) {
                 onClick: () => setReviewAt(''),
               }, t('detail.clear')) : null,
             ),
-            h('span', { className: 'fm-set-hint' }, t('detail.reviewAtHint')),
           ),
           h('label', { className: 'fm-detail-field' },
-            h('span', { className: 'fm-set-label' }, t('detail.supersededBy')),
+            h('span', { className: 'fm-set-label' }, t('detail.supersededBy'), fmHelpTip(t('detail.supersededHint'))),
             h('select', {
               className: 'fm-select',
               value: supersededBy,
@@ -17970,8 +17974,7 @@ function MemoryImportWizard(props) {
                 disabled: Boolean(item.supersededBy),
               }, item.title)),
             ),
-            h('span', { className: 'fm-set-hint' }, t('detail.supersededHint')),
-          ),
+        ),
         ),
         !detail.kind ? h('div', { className: 'fm-set-hint' }, t('detail.metaKindHint')) : null,
         h('div', { className: 'fm-detail-meta-actions' },
@@ -17984,7 +17987,7 @@ function MemoryImportWizard(props) {
           forgetConfirm
             ? h('button', { type: 'button', className: 'fm-btn danger', disabled: forgetBusy, onClick: forgetEntry }, forgetBusy ? t('detail.forgetting') : t('detail.forgetConfirm'))
             : h('button', { type: 'button', className: 'fm-btn ghost danger', disabled: forgetBusy, onClick: () => { setForgetError(''); setForgetConfirm(true) } }, t('detail.forget')),
-          h('span', { className: 'fm-set-hint' }, t('detail.forgetHint')),
+          fmHelpTip(t('detail.forgetHint')),
           forgetConfirm
             ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: forgetBusy, onClick: () => setForgetConfirm(false) }, t('action.cancel'))
             : null,
@@ -17992,8 +17995,7 @@ function MemoryImportWizard(props) {
         forgetError !== '' ? h('div', { className: 'fm-error', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), h('span', { className: 'fm-error-text' }, forgetError)) : null,
         h('div', { className: 'fm-set-row fm-detail-auto-recall' },
           h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('detail.autoRecall')),
-            h('div', { className: 'fm-set-hint' }, t('detail.autoRecallHint')),
+            h('div', { className: 'fm-set-label' }, t('detail.autoRecall'), fmHelpTip(t('detail.autoRecallHint'))),
           ),
           h('button', {
             type: 'button',
@@ -18076,8 +18078,7 @@ function MemoryImportWizard(props) {
         !handoff && detail.revision ? h(DetailMetaEditor, c) : null,
         detail.revision ? h('div', { className: 'fm-set-row' },
           h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('protection.title')),
-            h('div', { className: 'fm-set-hint' }, t('protection.hint')),
+            h('div', { className: 'fm-set-label' }, t('protection.title'), fmHelpTip(t('protection.hint'))),
           ),
           h('button', {
             type: 'button', role: 'switch', className: 'fm-switch',
@@ -18708,7 +18709,7 @@ function MemoryRecyclePanel(props) {
     open
       ? h('div', { className: 'fm-recycle-body' },
         h('div', { className: 'fm-recycle-toolbar' },
-          h('span', { className: 'fm-set-hint' }, t('recycle.restoreHint')),
+          fmHelpTip(t('recycle.restoreHint')),
           h('button', {
             type: 'button',
             className: 'fm-btn ghost fm-graph-reset',
@@ -19142,8 +19143,7 @@ function MemoryRecyclePanel(props) {
             ? h('div', { className: 'fm-hero-icon fm-hero-bot' }, h(BotFace, { state: hubHeroState, size: 60, variant: 'hero' }))
             : null,
           h('div', { className: 'fm-grow' },
-            h('h2', { className: 'fm-title' }, t('hub.title')),
-            h('p', { className: 'fm-sub' }, t('hub.subtitle')),
+            h('h2', { className: 'fm-title' }, t('hub.title'), fmHelpTip(t('hub.subtitle'))),
             catalog !== null
               ? h('div', { className: 'fm-hero-meta' },
                 h('span', { className: 'fm-chip-status' },
@@ -19319,8 +19319,7 @@ function MemoryRecyclePanel(props) {
             onClick: toggleAttention,
           },
             h('span', { className: 'fm-queue-head-text' },
-              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'alert', size: 14 }), t('hub.attentionTitle')),
-              h('p', { className: 'fm-card-sub' }, t('hub.attentionHint')),
+              h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'alert', size: 14 }), t('hub.attentionTitle'), fmHelpTip(t('hub.attentionHint'))),
             ),
             h('span', { className: 'fm-queue-head-side' },
               h('span', { className: 'fm-badge fm-queue-badge' }, t('hub.attentionBadge', { count: queueProjects.length })),
@@ -20488,8 +20487,12 @@ function MemoryRecyclePanel(props) {
         )
         : null
       const headerCustomColor = (statusDisplay === 'status' || statusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(headerBotColor) ? headerBotColor : ''
+      const headerButtonWidth = normalizeStatusButtonWidth(globalUi?.statusButtonWidth)
       const headerColorStyle = {
-        '--fm-hbtn-width': `${normalizeStatusButtonWidth(globalUi?.statusButtonWidth)}px`,
+        '--fm-hbtn-width': `${headerButtonWidth}px`,
+        width: `${headerButtonWidth}px`,
+        minWidth: `${headerButtonWidth}px`,
+        maxWidth: `${headerButtonWidth}px`,
         ...(headerCustomColor ? { '--fm-face-color': headerCustomColor, '--fm-hbtn-accent': headerCustomColor } : {}),
       }
       return h('span', { className: 'fm-hbtn-wrap', ref: anchorRef },

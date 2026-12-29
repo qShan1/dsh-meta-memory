@@ -113,8 +113,7 @@
       return h('div', { className: `fm-habits-manager${open ? ' is-open' : ''}`, 'data-scope': scope },
         h('div', { className: 'fm-habits-manager-head' },
           h('div', { className: 'fm-habits-manager-info' },
-            h('div', { className: 'fm-habits-manager-title' }, managerTitle),
-            h('div', { className: 'fm-set-hint' }, managerHint),
+            h('div', { className: 'fm-habits-manager-title' }, managerTitle, fmHelpTip(managerHint)),
           ),
           h('button', {
             type: 'button',

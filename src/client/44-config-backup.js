@@ -149,8 +149,7 @@ function ConfigBackupCard(props) {
   return h('div', { className: 'fm-card fm-anim fm-config-card', id: 'fm-set-config', key: 'config' },
     h('div', { className: 'fm-card-head' },
       h('div', null,
-        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), t('config.title')),
-        h('p', { className: 'fm-card-sub' }, t('config.subtitle')),
+        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), t('config.title'), fmHelpTip(`${t('config.subtitle')} ${t('config.scopeHint')}`)),
       ),
     ),
     h('div', { className: 'fm-config-actions' },
@@ -168,7 +167,6 @@ function ConfigBackupCard(props) {
         onChange: pickFile,
       }),
     ),
-    h('p', { className: 'fm-set-hint' }, t('config.scopeHint')),
     preview
       ? h('div', { className: 'fm-config-preview', role: 'status' },
         h('div', { className: 'fm-config-preview-text' }, t('config.preview', { name: preview.fileName, count: preview.count })),

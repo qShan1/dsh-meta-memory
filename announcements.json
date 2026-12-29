@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.5",
+      "date": "2026-12-29",
+      "version": "1.3.5",
+      "title": {
+        "zh": "元记忆 1.3.5 已发布",
+        "en": "Meta Memory 1.3.5 released"
+      },
+      "body": {
+        "zh": "本版继续修复界面与交互细节：元记忆与动态小元同时开启时文字叠在小元背后，状态按钮宽度调整实时生效，状态圆点保持蓝色语义色；气泡整体样式移入聊天气泡，新增猫耳朵、小皇冠、小恶魔、蝴蝶结四套装扮，移除会变成单眼的双击/待机 wink，修复舞台文字被拖拽小元遮挡。全局设置与其他界面的说明文字统一改为名称后的圆圈问号，悬停或聚焦显示气泡；计数、告警、时间、状态等实时信息仍直接显示。",
+        "en": "This release fixes more UI and interaction details: when both Meta Memory text and the animated face are enabled, the label now sits behind the face; header button width adjustments take effect immediately; and the status dot keeps its semantic blue. Bubble overall style moves into Chat bubble, four outfits are added (cat ears, crown, devil, bow), the double-click/idle wink that could show a single eye is removed, and stage text is no longer covered while dragging the face. Descriptive hints across Global Settings and other screens now use a circled question mark with a hover/focus bubble, while counts, warnings, times and live status remain visible directly."
+      }
+    },
+    {
       "id": "1.3.4",
       "date": "2026-12-29",
       "version": "1.3.4",

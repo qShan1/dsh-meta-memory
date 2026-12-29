@@ -420,8 +420,7 @@
             ? h('div', { className: 'fm-hero-icon fm-hero-bot' }, h(BotFace, { state: hubHeroState, size: 60, variant: 'hero' }))
             : null,
           h('div', { className: 'fm-grow' },
-            h('h2', { className: 'fm-title' }, t('hub.title')),
-            h('p', { className: 'fm-sub' }, t('hub.subtitle')),
+            h('h2', { className: 'fm-title' }, t('hub.title'), fmHelpTip(t('hub.subtitle'))),
             catalog !== null
               ? h('div', { className: 'fm-hero-meta' },
                 h('span', { className: 'fm-chip-status' },

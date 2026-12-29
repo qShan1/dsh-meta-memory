@@ -398,7 +398,7 @@
         }
       }, [rootRef])
       return h('div', { className: 'fm-foot' },
-        h('span', { className: 'fm-foot-hint' }, t('hint.readonly')),
+        fmHelpTip(t('hint.readonly')),
         canScroll
           ? h('button', {
             type: 'button',

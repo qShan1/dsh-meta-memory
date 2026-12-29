@@ -10,13 +10,12 @@
           activity.length > 0 && button(l('historyLink'), onHistory, 'ghost')),
         h('p', { className: 'fm-sub' }, l('smartStats', data.stats)),
         !questions.length && !ready && (data.mode !== 'off' || data.background) && h('div', { className: 'fm-learn-empty' },
-          h(Icon, { name: 'shield', size: 16 }), h('strong', null, l('noAction')), h('span', { className: 'fm-sub' }, l('noActionHint'))),
+          h(Icon, { name: 'shield', size: 16 }), h('strong', null, l('noAction'), fmHelpTip(l('noActionHint')))),
         ...questions.map(question => {
           const name = question.field ? [question.scope, question.field].filter(Boolean).join(' · ') : question.title
           const first = question.options[0].id
           return h('div', { className: 'fm-learn-draft', key: first },
-            h('strong', null, l('askValue', { name })),
-            h('p', { className: 'fm-sub' }, l('unchanged')),
+            h('strong', null, l('askValue', { name }), fmHelpTip(l('unchanged'))),
             h('div', { className: 'fm-learn-inline fm-learn-actions' },
               button(question.old ? l('keepOld', { value: question.old }) : l('neither'),
                 () => act('reject', { id: first, resolveSlot: true })),
@@ -44,8 +43,7 @@
                   button(l('confirmUndo'), async () => { await act('undo', { id: row.id }); setUndo('') }, 'fm-learn-danger'))
                 : button(l('undo'), () => setUndo(row.id), 'ghost')))))),
         (data.mode !== 'off' || data.background) && h('details', { key: 'why', className: 'fm-learn-fold' },
-          h('summary', null, l('why')),
-          h('p', { className: 'fm-sub' }, l('managedFoot')),
-          h('p', { className: 'fm-sub' }, l('autoDetails'))))
+          h('summary', null, l('why'), fmHelpTip(l('managedFoot') + ' ' + l('autoDetails'))))
+        )
     }
 

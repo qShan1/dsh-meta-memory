@@ -186,7 +186,7 @@ function MemoryRecyclePanel(props) {
     open
       ? h('div', { className: 'fm-recycle-body' },
         h('div', { className: 'fm-recycle-toolbar' },
-          h('span', { className: 'fm-set-hint' }, t('recycle.restoreHint')),
+          fmHelpTip(t('recycle.restoreHint')),
           h('button', {
             type: 'button',
             className: 'fm-btn ghost fm-graph-reset',

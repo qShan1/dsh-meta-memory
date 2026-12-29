@@ -21,7 +21,7 @@
         zh: ['嗯？我刚眯了一小会儿。', '醒了醒了，耳朵先醒的。'], en: ['Hm? Just a tiny nap.', 'My ears woke up first.'] },
       { id: 'dizzy', event: 'poke', weight: 70, when: c => c.count >= 3, reaction: 'jitter', sound: 'wobble',
         zh: ['等一下，星星还没停。', '说好三下就休战！', '我得先找找北。'], en: ['Wait, the stars are still spinning.', 'Truce after three!', 'Which way is up?'] },
-      { id: 'double', event: 'poke', weight: 60, when: c => c.count === 2, reaction: 'wink', sound: 'answer',
+      { id: 'double', event: 'poke', weight: 60, when: c => c.count === 2, reaction: 'pop', sound: 'answer',
         zh: ['一人一下，轮到我了。', '暗号对上啦。', '左一下，右一下。'], en: ['My turn to tap back.', 'That’s our little knock!', 'Left tap, right tap.'] },
       { id: 'again', event: 'poke', weight: 50, when: c => c.recent && c.count === 1, reaction: 'nod', sound: 'answer',
         zh: ['这回我有准备。', '刚才那个节拍，再来？'], en: ['Ready this time.', 'That rhythm again?'] },
@@ -37,7 +37,7 @@
         zh: ['嘘，我小点声。', '夜深了，慢一点也好。'], en: ['Shh, I’ll keep it down.', 'A quiet little night.'] },
       { id: 'morning', event: 'idle', when: c => c.hour >= 5 && c.hour < 10, reaction: 'nod',
         zh: ['早呀，伸个懒腰。', '早安。今天从哪儿开始？'], en: ['Morning! Tiny stretch.', 'Good morning. Where to start?'] },
-      { id: 'afternoon', event: 'idle', when: c => c.hour >= 14 && c.hour < 17, reaction: 'wink',
+      { id: 'afternoon', event: 'idle', when: c => c.hour >= 14 && c.hour < 17, reaction: 'blink',
         zh: ['我想喝一小口阳光。', '休息一下眼睛？'], en: ['A sip of sunshine, please.', 'Time to rest your eyes?'] },
     ])
 

@@ -1,3 +1,13 @@
+    // 界面说明统一收进标题/字段名后的圆圈问号，悬停或聚焦时显示气泡；状态、警告、计数仍直接显示。
+    function fmHelpTip(text) {
+      const copy = typeof text === 'string' ? text.trim() : ''
+      if (!copy) return null
+      return h('span', { className: 'fm-help-tip', tabIndex: 0, 'aria-label': copy },
+        h('span', { className: 'fm-help-mark', 'aria-hidden': 'true' }, '?'),
+        h('span', { className: 'fm-help-bubble', role: 'tooltip' }, copy),
+      )
+    }
+
     // 会话视图只拿得到 sessionId：缓存最近一次概览，重开面板时直接显示项目名与内容，再静默刷新。
     const SESSION_OVERVIEW_CACHE = new Map()
     function rememberSessionOverview(sessionId, overview) {

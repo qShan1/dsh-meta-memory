@@ -943,7 +943,7 @@
   "settings.botFaceActStandard": "自然",
   "settings.botFaceActPlayful": "戏精",
   "settings.botPupil": "瞳孔形状",
-  "settings.botPupilHint": "改眼睛里的瞳孔造型：圆点、星星眼、爱心眼、闪光、十字星或猫瞳；需先在「细节表情」中开启瞳孔。",
+  "settings.botPupilHint": "调整眼睛里的瞳孔造型；需先在「细节表情」中开启瞳孔。",
   "settings.botPupilDot": "圆点",
   "settings.botPupilStar": "星星眼",
   "settings.botPupilHeart": "爱心眼",
@@ -951,7 +951,7 @@
   "settings.botPupilCross": "十字星",
   "settings.botPupilCat": "猫瞳",
   "settings.botPupilColor": "瞳孔配色",
-  "settings.botPupilColorHint": "只影响星星眼和爱心眼：跟随小元会取当前小元颜色做同色系渐变；金粉糖果保留金色星星和粉红爱心。",
+  "settings.botPupilColorHint": "只影响星星眼和爱心眼；金粉糖果保留金色星星和粉红爱心。",
   "settings.botPupilColorFollow": "跟随小元",
   "settings.botPupilColorCandy": "金粉糖果",
   "settings.botFinish": "质感",
@@ -1473,5 +1473,9 @@
   "habits.confirmClear": "确认清空",
   "habits.conflict": "用户习惯已被其他操作修改，请重新读取后再保存。",
   "habits.emptyBody": "用户习惯正文不能为空；要清空请使用「清空」。",
-  "habits.tooLong": "用户习惯超过 {limit} 字上限，请精简后再保存。"
+  "habits.tooLong": "用户习惯超过 {limit} 字上限，请精简后再保存。",
+  "settings.botOutfitCat": "猫耳朵",
+  "settings.botOutfitCrown": "小皇冠",
+  "settings.botOutfitDevil": "小恶魔",
+  "settings.botOutfitBow": "蝴蝶结"
 }

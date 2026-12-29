@@ -90,8 +90,7 @@
       return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
         h('div', { className: 'fm-card-head fm-hf-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('overview.healthTitle')),
-            h('p', { className: 'fm-card-sub' }, t('overview.healthSub')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('overview.healthTitle'), fmHelpTip(t('overview.healthSub'))),
           ),
           h('span', { className: `fm-badge fm-hf-badge is-${tone}` }, summaryTitle),
         ),
@@ -134,8 +133,7 @@
               : null,
             quarantineBad.length > 0 || quarantineStored.length > 0
               ? h('div', { className: 'fm-health-risks fm-quarantine' },
-                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'shield', size: 12 }), t('quarantine.title')),
-                h('div', { className: 'fm-health-hint' }, t('quarantine.hint')),
+                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'shield', size: 12 }), t('quarantine.title'), fmHelpTip(t('quarantine.hint'))),
                 ...quarantineBad.slice(0, 6).map((item, index) => h('div', { key: `q-${item.title}-${index}`, className: 'fm-quarantine-row' },
                   h('span', { className: 'fm-quarantine-name' }, item.title),
                   h('span', { className: 'fm-badge' }, item.label ?? item.reason ?? ''),
@@ -185,8 +183,7 @@
                 h(Icon, { name: 'send', size: 13 }),
                 h('span', null, t('health.recipient')),
               ),
-              h('div', { className: 'fm-health-hint' }, t('health.copyHint')),
-              h('div', { className: 'fm-health-hint' }, t('health.attentionHint')),
+              fmHelpTip(`${t('health.copyHint')} ${t('health.attentionHint')}`),
             ),
           ),
           freshness
@@ -290,8 +287,7 @@
       const recentCard = h('div', { key: 'recentRules', className: 'fm-card fm-anim fm-cr-card' },
         h('div', { className: 'fm-card-head' },
           h('div', null,
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('overview.recentTitle')),
-            h('p', { className: 'fm-card-sub' }, t('overview.recentSub')),
+            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('overview.recentTitle'), fmHelpTip(t('overview.recentSub'))),
           ),
           h('button', {
             type: 'button',
@@ -712,10 +708,10 @@
               h('option', { value: 'resolved' }, t('detail.statusResolved')),
               h('option', { value: 'superseded' }, t('detail.statusSuperseded')),
             ),
-            h('span', { className: 'fm-set-hint' }, t('detail.statusHint')),
+            fmHelpTip(t('detail.statusHint')),
           ),
           h('label', { className: 'fm-detail-field' },
-            h('span', { className: 'fm-set-label' }, t('detail.reviewAt')),
+            h('span', { className: 'fm-set-label' }, t('detail.reviewAt'), fmHelpTip(t('detail.reviewAtHint'))),
             h('div', { className: 'fm-detail-date-row' },
               h('input', {
                 type: 'date',
@@ -732,10 +728,9 @@
                 onClick: () => setReviewAt(''),
               }, t('detail.clear')) : null,
             ),
-            h('span', { className: 'fm-set-hint' }, t('detail.reviewAtHint')),
           ),
           h('label', { className: 'fm-detail-field' },
-            h('span', { className: 'fm-set-label' }, t('detail.supersededBy')),
+            h('span', { className: 'fm-set-label' }, t('detail.supersededBy'), fmHelpTip(t('detail.supersededHint'))),
             h('select', {
               className: 'fm-select',
               value: supersededBy,
@@ -753,8 +748,7 @@
                 disabled: Boolean(item.supersededBy),
               }, item.title)),
             ),
-            h('span', { className: 'fm-set-hint' }, t('detail.supersededHint')),
-          ),
+        ),
         ),
         !detail.kind ? h('div', { className: 'fm-set-hint' }, t('detail.metaKindHint')) : null,
         h('div', { className: 'fm-detail-meta-actions' },
@@ -767,7 +761,7 @@
           forgetConfirm
             ? h('button', { type: 'button', className: 'fm-btn danger', disabled: forgetBusy, onClick: forgetEntry }, forgetBusy ? t('detail.forgetting') : t('detail.forgetConfirm'))
             : h('button', { type: 'button', className: 'fm-btn ghost danger', disabled: forgetBusy, onClick: () => { setForgetError(''); setForgetConfirm(true) } }, t('detail.forget')),
-          h('span', { className: 'fm-set-hint' }, t('detail.forgetHint')),
+          fmHelpTip(t('detail.forgetHint')),
           forgetConfirm
             ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: forgetBusy, onClick: () => setForgetConfirm(false) }, t('action.cancel'))
             : null,
@@ -775,8 +769,7 @@
         forgetError !== '' ? h('div', { className: 'fm-error', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), h('span', { className: 'fm-error-text' }, forgetError)) : null,
         h('div', { className: 'fm-set-row fm-detail-auto-recall' },
           h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('detail.autoRecall')),
-            h('div', { className: 'fm-set-hint' }, t('detail.autoRecallHint')),
+            h('div', { className: 'fm-set-label' }, t('detail.autoRecall'), fmHelpTip(t('detail.autoRecallHint'))),
           ),
           h('button', {
             type: 'button',
@@ -859,8 +852,7 @@
         !handoff && detail.revision ? h(DetailMetaEditor, c) : null,
         detail.revision ? h('div', { className: 'fm-set-row' },
           h('div', { className: 'fm-set-info' },
-            h('div', { className: 'fm-set-label' }, t('protection.title')),
-            h('div', { className: 'fm-set-hint' }, t('protection.hint')),
+            h('div', { className: 'fm-set-label' }, t('protection.title'), fmHelpTip(t('protection.hint'))),
           ),
           h('button', {
             type: 'button', role: 'switch', className: 'fm-switch',
