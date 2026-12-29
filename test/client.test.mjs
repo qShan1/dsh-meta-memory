@@ -3192,3 +3192,79 @@ test('同类修复：关系图点击节点进入详情、中心缩放、双击�
   assert.ok(!source.includes("closest?.('.fm-hbtn-face')\")") && !source.includes("event?.target?.closest?.('.fm-hbtn-face')"), '右上角小脸区域与按钮其他位置一样可点开菜单')
   assert.ok(source.includes('const showFailure = (text) =>') && source.includes("showFailure(t('config.invalid'))"), '配置导入错误改走浮层提示，不撑高卡片')
 })
+
+test('小元轮廓造型：复用参考站十二种现成剪影与眼位并持久化，装扮角色卡跟随当前造型，轮廓带轻微呼吸姿态', () => {
+  assert.ok(source.includes("const BOT_FACE_SHAPES = ['round', 'cloud', 'drop', 'hex', 'heart', 'flower', 'square', 'clover', 'sparkle', 'tablet', 'wedge', 'house']"), '提供参考站十二种剪影')
+  assert.ok(source.includes('const BOT_FACE_RIGS = {') && source.includes('ref: "blob-front"') && source.includes('ref: "teardrop"') && source.includes('ref: "clover"') && source.includes('ref: "sparkle"') && source.includes('ref: "tablet"') && source.includes('ref: "wedge"') && source.includes('ref: "house"'), '轮廓数据直接取自参考站 rig 的 body 路径与 body/eyes 盒')
+  assert.ok(source.includes('function botFaceRigGeometry') && source.includes('BOT_FACE_RIG_DIAMETER') && source.includes('BOT_FACE_RIG_EYE_SCALE') && !source.includes('function botFacePolarPath') && !source.includes('function botFaceShapePath'), '轮廓改为按参考 rig 几何换算，不再自绘极坐标剪影')
+  assert.ok(source.includes("if (value === 'classic' || value === 'egg' || value === 'blob' || value === 'blob-front') return 'round'") && source.includes("if (value === 'teardrop') return 'drop'"), '旧偏好 classic/egg/blob/teardrop 回退到对应新造型，未知值不破坏渲染')
+  assert.ok(source.includes('function botFaceApplyShape') && source.includes("headHost.replaceChild(buildHead('bwf-head'), oldHead)") && source.includes("clipPath[id$=\"-head\"]") && source.includes('BOT_FACE_RIG_EYE_SCALE'), '运行时原位替换头部路径、裁剪，并按参考眼位缩放眼睛容器')
+  assert.ok(source.includes('botFaceApplyShape(svgEl, shapeId)') && source.includes('fm-bot-pose') && source.includes("headEl.parentNode && String(headEl.parentNode.tagName || '').toLowerCase() === 'g'"), '轮廓重建后重新套用；装扮仍挂进 vendor 头部动态分组，姿态外层只负责轻微摆动')
+  assert.ok(source.includes(".fm-bot-face[data-bot-anim=\"on\"][data-bot-shape]:not([data-bot-shape=\"round\"]) .fm-bot-pose") && source.includes('@keyframes fm-bot-shape-pose'), '非圆轮廓带轻微呼吸姿态，减少动态时不生效')
+  assert.ok(source.includes('.fm-bot-shapes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))'), '十二种造型按两行六列排布')
+  for (const key of ['botGroupShapes', 'botShapeRound', 'botShapeCloud', 'botShapeDrop', 'botShapeHex', 'botShapeHeart', 'botShapeFlower', 'botShapeSquare', 'botShapeClover', 'botShapeSparkle', 'botShapeTablet', 'botShapeWedge', 'botShapeHouse']) {
+    assert.ok(typeof zh[`settings.${key}`] === 'string' && typeof en[`settings.${key}`] === 'string', `中英文案成对提供 settings.${key}`)
+    assert.ok(typeof zh[`settings.${key}Desc`] !== 'undefined' || typeof zh[`settings.${key}Hint`] !== 'undefined', `中英文案成对提供 settings.${key} 说明`)
+  }
+  for (const key of ['botShapeRound', 'botShapeCloud', 'botShapeDrop', 'botShapeHex', 'botShapeHeart', 'botShapeFlower', 'botShapeSquare', 'botShapeClover', 'botShapeSparkle', 'botShapeTablet', 'botShapeWedge', 'botShapeHouse']) {
+    assert.ok(typeof zh[`settings.${key}Desc`] === 'string' && typeof en[`settings.${key}Desc`] === 'string', `中英文案成对提供 settings.${key}Desc`)
+  }
+  for (const key of ['botOutfitNoneDesc', 'botOutfitSantaDesc', 'botOutfitStarlightDesc', 'botOutfitAngelDesc', 'botOutfitCatDesc', 'botOutfitCrownDesc', 'botOutfitDevilDesc', 'botOutfitBowDesc']) {
+    assert.ok(typeof zh[`settings.${key}`] === 'string' && typeof en[`settings.${key}`] === 'string', `装扮角色卡说明中英文成对提供 settings.${key}`)
+  }
+
+  const store = new Map()
+  const localStorage = {
+    getItem(key) { return store.has(key) ? store.get(key) : null },
+    setItem(key, value) { store.set(key, String(value)) },
+    removeItem(key) { store.delete(key) },
+  }
+  const collect = (node, out = []) => {
+    if (Array.isArray(node)) { node.forEach((item) => collect(item, out)); return out }
+    if (!node || typeof node !== 'object') return out
+    out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((item) => collect(item, out))
+    return out
+  }
+  const { tree } = mountClientView({
+    clientOptions: { AbortController, localStorage },
+    t: (key) => key,
+    overrides: {
+      HubPanel: {
+        catalog: null, loading: false, hubView: 'settings',
+        viewPrefs: { query: '', filter: 'all', sort: 'default', statusDisplay: 'text' },
+      },
+    },
+  })
+  const nodes = collect(tree)
+  const shapeOptions = nodes.filter((n) => typeof n.props?.className === 'string' && n.props.className.includes('fm-bot-shape-option'))
+  assert.equal(shapeOptions.length, 12, '轮廓造型区提供十二个单选项')
+  assert.ok(shapeOptions.every((n) => n.props.role === 'radio' && typeof n.props.onClick === 'function' && collect(n).some((child) => child.props?.['data-bot-face'] === '1')), '每个轮廓选项内都有对应小脸预览且可点击')
+  assert.equal(shapeOptions.filter((n) => n.props['aria-checked'] === 'true').length, 1, '默认只有一个轮廓被选中')
+  for (const id of ['round', 'cloud', 'drop', 'hex', 'heart', 'flower', 'square', 'clover', 'sparkle', 'tablet', 'wedge', 'house']) {
+    assert.ok(shapeOptions.some((n) => collect(n).some((child) => child.props?.['data-bot-shape'] === id)), `造型选项包含 ${id} 的预览`)
+  }
+  const cloudOption = shapeOptions.find((n) => collect(n).some((child) => child.props?.['data-bot-shape'] === 'cloud'))
+  assert.ok(cloudOption, '云朵选项预览按 cloud 渲染')
+  cloudOption.props.onClick()
+  assert.equal(JSON.parse(store.get('dsh-meta-memory:ui-global')).bot.shape, 'cloud', '选择云朵后立即写入全局偏好')
+
+  const outfitOptions = nodes.filter((n) => typeof n.props?.className === 'string' && n.props.className.includes('fm-bot-outfit-option'))
+  assert.equal(outfitOptions.length, 8, '装扮仍提供八项角色卡')
+  assert.ok(outfitOptions.every((n) => collect(n).some((child) => child.props?.className === 'fm-bot-outfit-desc') && collect(n).some((child) => child.props?.className === 'fm-bot-outfit-copy')), '装扮卡包含头像、名字与一句说明')
+  const santaCard = outfitOptions.find((n) => collect(n).some((child) => child.props?.['data-bot-outfit'] === 'santa'))
+  assert.ok(santaCard && collect(santaCard).some((child) => child.props?.['data-bot-outfit'] === 'santa') && collect(santaCard).some((child) => child.props?.['data-bot-shape'] === 'round'), '装扮角色卡预览默认跟随圆团')
+  const remounted = mountClientView({
+    clientOptions: { AbortController, localStorage },
+    t: (key) => key,
+    overrides: {
+      HubPanel: {
+        catalog: null, loading: false, hubView: 'settings',
+        viewPrefs: { query: '', filter: 'all', sort: 'default', statusDisplay: 'text' },
+      },
+    },
+  })
+  const remountNodes = collect(remounted.tree)
+  const cloudSanta = remountNodes.find((n) => typeof n.props?.className === 'string' && n.props.className.includes('fm-bot-outfit-option') && collect(n).some((child) => child.props?.['data-bot-outfit'] === 'santa'))
+  assert.ok(cloudSanta && collect(cloudSanta).some((child) => child.props?.['data-bot-outfit'] === 'santa') && collect(cloudSanta).some((child) => child.props?.['data-bot-shape'] === 'cloud'), '重新挂载后装扮角色卡预览跟随已保存的云朵轮廓')
+})

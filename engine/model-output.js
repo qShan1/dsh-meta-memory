@@ -16,7 +16,7 @@ function compactItem(item, search) {
   const title = String(item.title ?? '')
   const scope = String(item.appliesTo ?? '')
   if (riskyContext(title) || riskyContext(scope)) return '（敏感条目已略）'
-  const head = [memoryKindLabel(item.kind), scope].filter(Boolean).join('·')
+  const head = [item.pinned === true ? '置顶' : '', memoryKindLabel(item.kind), scope].filter(Boolean).join('·')
   const excerpt = contextLines(item.excerpt).replace(/\s+/gu, ' ')
   const source = search && item.file && !riskyContext(item.file) ? '（来源 ' + clip(item.file, 100) + '）' : ''
   const label = (head ? '【' + head + '】' : '') + clip(title, MAX_TITLE_CHARS) + source

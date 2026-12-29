@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.3.6'
+    const PLUGIN_VERSION = '1.3.7'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -225,169 +225,169 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     const BOT_FACE_BUBBLE_COPY = {
       zh: {
         state: {
-          writing: ['正在写入…', '让我理一理…', '正在处理这条记忆…'],
-          saving: ['正在保存…', '等一下结果。', '还在保存中。'],
-          success: ['保存成功。', '更新好了。', '写入完成。'],
-          failed: ['呜…没记成。', '哎呀，写失败了。', '没存上，再来一次？', '手滑了…'],
-          error: ['哎呀，出错了…', '脑子卡了一下。', '等等，哪里不对…', '出了点小状况。'],
-          loading: ['开机中…', '等我一下下～', '正在加载记忆…', '马上就来。'],
-          refreshing: ['我看看最新状态…', '马上就好～', '刷新一下记忆…', '稍等，正在同步。'],
-          searching: ['我翻翻记忆…', '找找看～', '让我检索一下…', '记忆里翻一翻。'],
-          noResults: ['诶？没找到呢。', '翻了一遍，没有。', '记忆里好像没有这个…', '这次真没找到。'],
-          reading: ['让我看看…', '在读你的记忆～', '认真阅读中…', '这一条我看看。'],
-          attention: ['这里好像要整理啦！', '有个小提醒哦～', '该收拾一下记忆了。', '这边需要整理一下。'],
-          missing: ['这里还没有记忆，要建一个吗？', '还没有记忆呢。', '新的项目？先建个记忆吧。'],
-          empty: ['空空的，等第一条记忆～', '还没有内容哦。', '空白页，等你来写第一笔。'],
-          disabled: ['我先睡一会儿…', '关掉啦，我打个盹。', '休息一下，有事叫我。'],
-          open: ['我在！', '来啦来啦～', '叫我干嘛？', '随时待命！'],
+          writing: ['正在写入…', '让我理一理…', '正在处理这条记忆…', '在组织语言啦。', '马上落笔。', '我认真记一下。', '别催，正在整理重点。'],
+          saving: ['正在保存…', '等一下结果。', '还在保存中。', '快好了，稳住。', '我正在收尾。', '再等我半秒。'],
+          success: ['保存成功。', '更新好了。', '写入完成。', '稳稳记下了。', '搞定，收工！', '这一条放好了。'],
+          failed: ['呜…没记成。', '哎呀，写失败了。', '没存上，再来一次？', '手滑了…', '这次没成功，抱歉。', '哎，差一点点。', '没写进去，我检查一下。'],
+          error: ['哎呀，出错了…', '脑子卡了一下。', '等等，哪里不对…', '出了点小状况。', '唔，我有点转不过来了。', '这里好像卡住了。', '等一下，我重新想想。'],
+          loading: ['开机中…', '等我一下下～', '正在加载记忆…', '马上就来。', '正在把记忆搬出来。', '稍等，我在翻档案。', '快看到了。'],
+          refreshing: ['我看看最新状态…', '马上就好～', '刷新一下记忆…', '稍等，正在同步。', '让我对一下最新版本。', '正在读取最新内容。', '很快就回来。'],
+          searching: ['我翻翻记忆…', '找找看～', '让我检索一下…', '记忆里翻一翻。', '正在找相关的那一条。', '我去记忆里找找线索。', '有了，正在筛。'],
+          noResults: ['诶？没找到呢。', '翻了一遍，没有。', '记忆里好像没有这个…', '这次真没找到。', '好像不在这里。', '换个关键词试试？', '我翻了个遍，空的。'],
+          reading: ['让我看看…', '在读你的记忆～', '认真阅读中…', '这一条我看看。', '稍等，我读一下。', '正在看细节。', '让我把这段读完。'],
+          attention: ['这里好像要整理啦！', '有个小提醒哦～', '该收拾一下记忆了。', '这边需要整理一下。', '有个地方可以再整理整理。', '这些条目可以理一理了。', '提醒一下，该维护啦。'],
+          missing: ['这里还没有记忆，要建一个吗？', '还没有记忆呢。', '新的项目？先建个记忆吧。', '这个项目还没有开始记录。', '要在这里落下第一笔吗？', '先建一份项目记忆吧。'],
+          empty: ['空空的，等第一条记忆～', '还没有内容哦。', '空白页，等你来写第一笔。', '这里还很干净。', '等一条值得留下的内容。', '现在是全新的开始。'],
+          disabled: ['我先睡一会儿…', '关掉啦，我打个盹。', '休息一下，有事叫我。', '我先退到后台啦。', '安静地待机中。', '等需要时再叫醒我。'],
+          open: ['我在！', '来啦来啦～', '叫我干嘛？', '随时待命！', '在这里呢。', '随时可以开始。', '你一说我就来了。'],
         },
         mood: {
-          warm: ['在呀，留了个位置给你。', '你一来我就精神了。', '嗨，等到你啦。', '今天是什么颜色的心情？', '给你一个圆圆的抱抱。', '我在旁边陪你。', '这里藏着一颗小太阳。', '好久没伸懒腰了。', '想歇一会儿吗？', '笑一个，我先来。', '等等，我靠近一点。', '见到你就很开心。'],
-          gentle: ['慢慢来，我在。', '给眼睛放个小假吧。', '要不要喝口水？', '把肩膀放松一下。', '一点点来就好。', '我在这里安安静静的。', '歇会儿也挺好。', '今天过得还好吗？', '深呼吸一小下。', '给你一阵小小的风。', '我把声音放轻些。', '这会儿适合发会儿呆。'],
-          lively: ['猜猜我在想什么？', '嘿，我露头啦！', '小元，弹一下！', '今天也圆滚滚的。', '三、二、一，眨眼！', '我会用眼睛画圈。', '给自己点个赞吧。', '我能在这里蹦一下吗？', '你也来眨眨眼？', '刚才那朵云像我。', '小元今天很有弹性。', '转一圈，再站好！'],
-          cool: ['嗯，在。', '陪你一会儿。', '节奏不错。', '安静挺好。', '我在这边。', '不赶时间。', '咖啡还是茶？', '有事就戳。', '想点什么好呢。', '偶尔发个呆。', '今天也很酷。', '看见这个眼神了吗？'],
-          tsundere: ['才没在等你。', '我只是刚好路过。', '想戳就戳吧。', '哼，被发现了。', '我可没偷笑。', '别误会，只是想伸懒腰。', '这边风景还行。', '我坐这儿，你随意。', '才没有脸红。', '就陪你一小会儿。', '这个角落归我啦。', '你看我干嘛呀。'],
-          shy: ['嗯…你好。', '我可以坐这里吗？', '呀，你看过来了。', '嗨，小声一点。', '这儿很暖和。', '我…我在呢。', '有一点点困。', '就让我躲在角落里吧。', '被你发现啦。', '有点不好意思。', '你好呀，小声说。', '悄悄挥个手。'],
-          sassy: ['别看我，我也想摸鱼。', '这张圆脸可没棱角。', '今天也在和椅子较劲？', '眨眨眼，不收工时。', '我有意见，先打个哈欠。', '又看我？眼光不错。', '让我猜，想喝咖啡？', '我圆得很有道理。', '我说个冷笑话？', '戳我会反弹哦。', '先歇两秒，天塌不了。', '我很忙，忙着可爱。'],
-          chuuni: ['封印解除，小元登场！', '风在召唤我的呆毛。', '吾之右眼…有点困。', '圆月之力，借我一用！', '小元号，准备起飞。', '是命运让我们相遇！', '疾风，绕着我转吧。', '见识一下圆的奥义！', '我在等一颗流星。', '下一个冒险在哪里？', '吾乃角落的守护者。', '星光，落到我掌心吧！'],
-          zen: ['慢慢来。', '发会儿呆吧。', '先喝茶。', '坐在这里听风。', '一呼，一吸。', '今天的云会去哪里？', '不着急。', '又是平常的一天。', '窗边有风吗？', '留一点空白。', '心里种棵小树。', '放松一下肩膀。'],
-          silent: ['嗯。', '在。'],
+          warm: ['在呀，留了个位置给你。', '你一来我就精神了。', '嗨，等到你啦。', '今天是什么颜色的心情？', '给你一个圆圆的抱抱。', '我在旁边陪你。', '这里藏着一颗小太阳。', '好久没伸懒腰了。', '想歇一会儿吗？', '笑一个，我先来。', '等等，我靠近一点。', '见到你就很开心。', '你一戳，我就冒泡啦。', '今天也把你放在第一位。', '我把最软的角落留给你。', '忙累了就来看看我。', '你来了，这里就暖起来了。', '要不要一起发会儿呆？', '我一直都在这儿呀。', '偷偷把好运分你一点。'],
+          gentle: ['慢慢来，我在。', '给眼睛放个小假吧。', '要不要喝口水？', '把肩膀放松一下。', '一点点来就好。', '我在这里安安静静的。', '歇会儿也挺好。', '今天过得还好吗？', '深呼吸一小下。', '给你一阵小小的风。', '我把声音放轻些。', '这会儿适合发会儿呆。', '慢一点也没关系。', '先把手边的事放一放。', '窗外的光刚刚好。', '喝口水，再继续吧。', '我在旁边，不吵你。', '今天也辛苦啦。', '给脑袋留一点空白。', '轻轻呼一口气。'],
+          lively: ['猜猜我在想什么？', '嘿，我露头啦！', '小元，弹一下！', '今天也圆滚滚的。', '三、二、一，眨眼！', '我会用眼睛画圈。', '给自己点个赞吧。', '我能在这里蹦一下吗？', '你也来眨眨眼？', '刚才那朵云像我。', '小元今天很有弹性。', '转一圈，再站好！', '我刚学会转圈圈！', '眼睛眨三下，许个愿。', '今天也要弹弹跳跳。', '你猜我下一步去哪？', '圆脸已经准备好啦。', '来，和我击个掌！', '我刚刚偷偷冒了个泡。', '要不要陪我玩一小会儿？'],
+          cool: ['嗯，在。', '陪你一会儿。', '节奏不错。', '安静挺好。', '我在这边。', '不赶时间。', '咖啡还是茶？', '有事就戳。', '想点什么好呢。', '偶尔发个呆。', '今天也很酷。', '看见这个眼神了吗？', '就这样，挺好。', '我在这边看着。', '不急，按你的节奏来。', '安静一会儿也不错。', '有话就说，我听着。', '今天保持这个状态。', '事情一件件来。', '我在，很稳。'],
+          tsundere: ['才没在等你。', '我只是刚好路过。', '想戳就戳吧。', '哼，被发现了。', '我可没偷笑。', '别误会，只是想伸懒腰。', '这边风景还行。', '我坐这儿，你随意。', '才没有脸红。', '就陪你一小会儿。', '这个角落归我啦。', '你看我干嘛呀。', '别一直盯着我看啦。', '我才没有很闲。', '只是顺便陪着你而已。', '你戳一下也还行吧。', '哼，勉强算你运气好。', '我可没有在期待什么。', '算了，就待在这儿吧。', '才没有想被你发现呢。'],
+          shy: ['嗯…你好。', '我可以坐这里吗？', '呀，你看过来了。', '嗨，小声一点。', '这儿很暖和。', '我…我在呢。', '有一点点困。', '就让我躲在角落里吧。', '被你发现啦。', '有点不好意思。', '你好呀，小声说。', '悄悄挥个手。', '我声音小一点。', '这里……可以吗？', '被看到会不好意思的。', '我悄悄躲在这儿。', '你、你别笑我。', '其实我有一点点开心。', '可以再靠近一点点吗？', '嗯……就这样待着吧。'],
+          sassy: ['别看我，我也想摸鱼。', '这张圆脸可没棱角。', '今天也在和椅子较劲？', '眨眨眼，不收工时。', '我有意见，先打个哈欠。', '又看我？眼光不错。', '让我猜，想喝咖啡？', '我圆得很有道理。', '我说个冷笑话？', '戳我会反弹哦。', '先歇两秒，天塌不了。', '我很忙，忙着可爱。', '摸鱼也是正经事。', '我先替你歇两秒。', '圆脸没有死角。', '别急，先喘口气。', '今天也拒绝内耗。', '我这么可爱，你有什么意见？', '来，给我一个不打折的夸奖。', '工作先放放，陪我唠两句。'],
+          chuuni: ['封印解除，小元登场！', '风在召唤我的呆毛。', '吾之右眼…有点困。', '圆月之力，借我一用！', '小元号，准备起飞。', '是命运让我们相遇！', '疾风，绕着我转吧。', '见识一下圆的奥义！', '我在等一颗流星。', '下一个冒险在哪里？', '吾乃角落的守护者。', '星光，落到我掌心吧！', '命运的齿轮开始转动了！', '我的呆毛感受到了魔力。', '以圆之名，赐你今日好运！', '暗夜也挡不住我的光。', '吾的封印…似乎松了一点。', '世界啊，听我清脆的响声！', '星光指引我们在此相遇。', '小元形态，完全解放！'],
+          zen: ['慢慢来。', '发会儿呆吧。', '先喝茶。', '坐在这里听风。', '一呼，一吸。', '今天的云会去哪里？', '不着急。', '又是平常的一天。', '窗边有风吗？', '留一点空白。', '心里种棵小树。', '放松一下肩膀。', '茶还温着。', '风来了又走。', '坐着就很好。', '今天不用急。', '手边的事，慢慢理。', '心里留一块空地。', '看看云，再看看远方。', '一切都会刚刚好。'],
+          silent: ['嗯。', '在。', '嗯呐。', '这儿。'],
         },
-        poke: ['戳我干嘛呀～', '嘿嘿，被发现了！', '再戳要头晕啦！', '晕了晕了…', '我在呢！', '别戳啦，痒！', '再戳就收费了哦。', '哼，不理你了…才怪。', '你手好闲哦。', '好啦好啦，我醒着！'],
+        poke: ['戳我干嘛呀～', '嘿嘿，被发现了！', '再戳要头晕啦！', '晕了晕了…', '我在呢！', '别戳啦，痒！', '再戳就收费了哦。', '哼，不理你了…才怪。', '你手好闲哦。', '好啦好啦，我醒着！', '又见面啦！', '头发都要被你戳乱了。', '轻一点，我在打盹呢。', '再来一下试试看？', '圆滚滚也不是随便戳的！', '好啦，我看到你啦。', '戳戳可以，别戳脸。', '我刚刚是在想你哦。'],
       },
       en: {
         state: {
-          writing: ['Writing it down…', 'Let me sort this out…', 'Almost there!', 'Finding the right words…', 'No rush, I am on it~'],
-          saving: ['Saving…', 'One moment, please.', 'Still saving…'],
-          success: ['Saved.', 'Update complete.', 'Write finished.'],
-          failed: ['Oh no, save failed.', 'That did not stick…', 'Did not save, try again?', 'My hand slipped…'],
-          error: ['Oops, something broke…', 'My brain hiccuped.', 'Wait, that seems off…', 'A tiny problem came up.'],
-          loading: ['Booting up…', 'One moment~', 'Loading memories…', 'Coming right up.'],
-          refreshing: ['Checking the latest…', 'Almost done~', 'Refreshing memory…', 'Syncing, hold on.'],
-          searching: ['Looking through memories…', 'Let me find it~', 'Searching now…', 'Flipping through memories.'],
-          noResults: ['Hmm, nothing found.', 'I looked everywhere.', 'I do not recall that…', 'Really nothing this time.'],
-          reading: ['Let me read this…', 'Reading your memory~', 'Reading carefully…', 'Let me check this one.'],
-          attention: ['This needs some tidying!', 'A little reminder~', 'Time to tidy memories.', 'This part needs sorting.'],
-          missing: ['No memories here yet.', 'Want to start one?', 'New project? Let us make a memory.'],
-          empty: ['So empty, waiting for the first one~', 'Nothing here yet.', 'Blank page, ready for your first note.'],
-          disabled: ['I will take a nap…', 'Disabled, dozing off.', 'Resting for now, call me anytime.'],
-          open: ['I am here!', 'Coming right up~', 'You called?', 'Standing by!'],
+          writing: ['Writing it down…', 'Let me sort this out…', 'Almost there!', 'Finding the right words…', 'No rush, I am on it~', 'Putting it together…', 'One careful line at a time.', 'Give me a tiny second…'],
+          saving: ['Saving…', 'One moment, please.', 'Still saving…', 'Almost done, hold on.', 'Wrapping it up.', 'Just a heartbeat more.'],
+          success: ['Saved.', 'Update complete.', 'Write finished.', 'All tucked away.', 'Nice and tidy!', 'That one is in place.'],
+          failed: ['Oh no, save failed.', 'That did not stick…', 'Did not save, try again?', 'My hand slipped…', 'Not this time, sorry.', 'So close…', 'It slipped away, let me check.'],
+          error: ['Oops, something broke…', 'My brain hiccuped.', 'Wait, that seems off…', 'A tiny problem came up.', 'Hmm, I am all tangled.', 'Hold on, let me think again.', 'Something jammed for a second.'],
+          loading: ['Booting up…', 'One moment~', 'Loading memories…', 'Coming right up.', 'Fetching the pages…', 'Let me open the archive.', 'Almost there, I can see it.'],
+          refreshing: ['Checking the latest…', 'Almost done~', 'Refreshing memory…', 'Syncing, hold on.', 'Let me compare the latest.', 'Reading the newest version.', 'Back in a blink.'],
+          searching: ['Looking through memories…', 'Let me find it~', 'Searching now…', 'Flipping through memories.', 'Hunting for the right note.', 'Checking the shelves…', 'Got a lead, filtering now.'],
+          noResults: ['Hmm, nothing found.', 'I looked everywhere.', 'I do not recall that…', 'Really nothing this time.', 'Not hiding in here.', 'Try another keyword?', 'I checked twice; it is empty.'],
+          reading: ['Let me read this…', 'Reading your memory~', 'Reading carefully…', 'Let me check this one.', 'Looking at the details.', 'Reading the whole note.', 'Just finishing this part…'],
+          attention: ['This needs some tidying!', 'A little reminder~', 'Time to tidy memories.', 'This part needs sorting.', 'A few notes could be tidier.', 'Worth a little cleanup.', 'Tiny maintenance nudge!'],
+          missing: ['No memories here yet.', 'Want to start one?', 'New project? Let us make a memory.', 'Nothing has been written here yet.', 'Shall we start with one note?', 'Let us set up this project memory.'],
+          empty: ['So empty, waiting for the first one~', 'Nothing here yet.', 'Blank page, ready for your first note.', 'Still fresh and clean.', 'Waiting for something worth keeping.', 'A brand new start.'],
+          disabled: ['I will take a nap…', 'Disabled, dozing off.', 'Resting for now, call me anytime.', 'Stepping back for a bit.', 'Quiet standby mode.', 'Wake me when you need me.'],
+          open: ['I am here!', 'Coming right up~', 'You called?', 'Standing by!', 'Right here.', 'Ready when you are.', 'You said my name?'],
         },
         mood: {
-          warm: ['Saved you a seat.', 'Hey, there you are!', 'Good to see you.', 'What color is your mood?', 'One round hug for you.', 'I’m right here.', 'A little sunshine, perhaps?', 'Tiny stretch time.', 'Want a break?', 'I’ll smile first.', 'Scooting closer.', 'Lovely to see you.'],
-          gentle: ['Take your time.', 'Rest your eyes a little.', 'A sip of water?', 'Relax your shoulders.', 'One step at a time.', 'Quiet company, right here.', 'A short break sounds nice.', 'How are you today?', 'One deep breath.', 'A little breeze for you.', 'Soft voice today.', 'Room for a daydream?'],
-          lively: ['Guess what I’m thinking!', 'Peekaboo!', 'Boing!', 'Round as ever.', 'Three, two, blink!', 'Watch my eyes go round.', 'High five?', 'May I bounce?', 'Blink with me!', 'That cloud looks like me.', 'Extra bouncy today.', 'Spin and land!'],
-          cool: ['Here.', 'Hanging out.', 'Nice rhythm.', 'Quiet is good.', 'Right here.', 'No rush.', 'Coffee or tea?', 'Tap for company.', 'Penny for a thought?', 'Daydreaming.', 'Still cool.', 'How’s this look?'],
-          tsundere: ['Wasn’t waiting for you.', 'Just passing by.', 'Fine, one tap.', 'You caught me.', 'I wasn’t smiling.', 'Just a stretch.', 'Nice view here.', 'This spot is mine.', 'Definitely not blushing.', 'Just a little company.', 'I like this corner.', 'What are you looking at?'],
-          shy: ['Um, hi.', 'Can I sit here?', 'You looked over!', 'Just a whisper.', 'Cozy spot.', 'I’m here.', 'A little sleepy.', 'Hiding in my corner.', 'You found me.', 'A tiny blush.', 'Hi, very quietly.', 'A little wave.'],
-          sassy: ['I could use a break too.', 'No sharp edges here.', 'Comfy chair today?', 'Blinking is free.', 'One yawn first.', 'Looking good, right?', 'Coffee on your mind?', 'Round for a reason.', 'Want a bad pun?', 'Careful, I bounce.', 'Two seconds to breathe?', 'Busy being cute.'],
-          chuuni: ['Behold, Xiaoyuan!', 'The wind calls my name.', 'My right eye needs a nap.', 'By the round moon!', 'Ready for lift-off!', 'Destiny brought us here.', 'Winds, gather round!', 'The mystery of circles!', 'Waiting for a shooting star.', 'Where’s our next adventure?', 'Guardian of the corner!', 'A handful of starlight!'],
-          zen: ['Take it easy.', 'A little daydream.', 'Tea first.', 'Listening to the wind.', 'Inhale. Exhale.', 'Where do clouds go?', 'No rush.', 'An ordinary day.', 'Breeze by the window?', 'Leave a little space.', 'Plant a tiny tree.', 'Relax your shoulders.'],
-          silent: ['Mm.', 'Here.'],
+          warm: ['Saved you a seat.', 'Hey, there you are!', 'Good to see you.', 'What color is your mood?', 'One round hug for you.', 'I’m right here.', 'A little sunshine, perhaps?', 'Tiny stretch time.', 'Want a break?', 'I’ll smile first.', 'Scooting closer.', 'Lovely to see you.', 'One poke, one happy bubble.', 'You are my first thought today.', 'I kept the softest corner for you.', 'Come say hi when you are tired.', 'The room feels warmer with you here.', 'Want to daydream together?', 'I am always right here.', 'Sharing a little luck with you.'],
+          gentle: ['Take your time.', 'Rest your eyes a little.', 'A sip of water?', 'Relax your shoulders.', 'One step at a time.', 'Quiet company, right here.', 'A short break sounds nice.', 'How are you today?', 'One deep breath.', 'A little breeze for you.', 'Soft voice today.', 'Room for a daydream?', 'Slow is fine too.', 'Set things down for a moment.', 'The light outside is nice.', 'Water first, then on we go.', 'I am here, no interruptions.', 'You worked hard today.', 'Leave a little room in your head.', 'One gentle exhale.'],
+          lively: ['Guess what I’m thinking!', 'Peekaboo!', 'Boing!', 'Round as ever.', 'Three, two, blink!', 'Watch my eyes go round.', 'High five?', 'May I bounce?', 'Blink with me!', 'That cloud looks like me.', 'Extra bouncy today.', 'Spin and land!', 'I just learned to twirl!', 'Three blinks, make a wish.', 'Bounce, bounce, bounce!', 'Bet you cannot guess my next stop.', 'Round face, ready to go!', 'High five, right here!', 'I popped up just to say hi.', 'Play with me for a minute?'],
+          cool: ['Here.', 'Hanging out.', 'Nice rhythm.', 'Quiet is good.', 'Right here.', 'No rush.', 'Coffee or tea?', 'Tap for company.', 'Penny for a thought?', 'Daydreaming.', 'Still cool.', 'How’s this look?', 'This pace works.', 'Keeping an eye out.', 'Your pace is fine.', 'Quiet for a bit?', 'Say it, I am listening.', 'Steady as ever.', 'One thing at a time.', 'I am here. Solid.'],
+          tsundere: ['Wasn’t waiting for you.', 'Just passing by.', 'Fine, one tap.', 'You caught me.', 'I wasn’t smiling.', 'Just a stretch.', 'Nice view here.', 'This spot is mine.', 'Definitely not blushing.', 'Just a little company.', 'I like this corner.', 'What are you looking at?', 'Stop staring already.', 'I am not that free.', 'Just keeping you company, okay?', 'One poke is acceptable.', 'Hmph, lucky you.', 'It is not like I expected anything.', 'Fine, I will stay here.', 'I was not hoping to be found.'],
+          shy: ['Um, hi.', 'Can I sit here?', 'You looked over!', 'Just a whisper.', 'Cozy spot.', 'I’m here.', 'A little sleepy.', 'Hiding in my corner.', 'You found me.', 'A tiny blush.', 'Hi, very quietly.', 'A little wave.', 'Lowering my voice.', 'Is this spot okay?', 'Please do not stare…', 'Hiding right here.', 'D-don’t laugh at me.', 'Actually, I am a tiny bit happy.', 'Can I come a little closer?', 'Um… let us stay like this.'],
+          sassy: ['I could use a break too.', 'No sharp edges here.', 'Comfy chair today?', 'Blinking is free.', 'One yawn first.', 'Looking good, right?', 'Coffee on your mind?', 'Round for a reason.', 'Want a bad pun?', 'Careful, I bounce.', 'Two seconds to breathe?', 'Busy being cute.', 'Slacking off is productive too.', 'I will rest for both of us.', 'No blind spots on this round face.', 'Easy now, take a breath.', 'No overthinking today.', 'I am adorable, any objections?', 'Give me a full-price compliment.', 'Park the work, let us chat.'],
+          chuuni: ['Behold, Xiaoyuan!', 'The wind calls my name.', 'My right eye needs a nap.', 'By the round moon!', 'Ready for lift-off!', 'Destiny brought us here.', 'Winds, gather round!', 'The mystery of circles!', 'Waiting for a shooting star.', 'Where’s our next adventure?', 'Guardian of the corner!', 'A handful of starlight!', 'The gears of fate begin to turn!', 'My ahoge feels the magic!', 'In the name of roundness, good luck!', 'Even the dark cannot dim me.', 'My seal feels… a little loose.', 'World, hear my crisp little sound!', 'Starlight led us to this meeting.', 'Xiaoyuan form, fully unleashed!'],
+          zen: ['Take it easy.', 'A little daydream.', 'Tea first.', 'Listening to the wind.', 'Inhale. Exhale.', 'Where do clouds go?', 'No rush.', 'An ordinary day.', 'Breeze by the window?', 'Leave a little space.', 'Plant a tiny tree.', 'Relax your shoulders.', 'The tea is still warm.', 'The wind came and went.', 'Just sitting is enough.', 'No rush today.', 'Sort things slowly.', 'Keep a little clearing inside.', 'Watch the clouds, then the horizon.', 'Everything will be just fine.'],
+          silent: ['Mm.', 'Here.', 'Mm-hm.', 'Right here.'],
         },
-        poke: ['Why poke me~', 'Hehe, you found me!', 'One more poke and I get dizzy!', 'Dizzy…', 'I am here!', 'Stop poking, it tickles!', 'Poking fees apply now.', 'Hmph, ignoring you... just kidding.', 'Someone is bored.', 'Okay, okay, I am awake!'],
+        poke: ['Why poke me~', 'Hehe, you found me!', 'One more poke and I get dizzy!', 'Dizzy…', 'I am here!', 'Stop poking, it tickles!', 'Poking fees apply now.', 'Hmph, ignoring you... just kidding.', 'Someone is bored.', 'Okay, okay, I am awake!', 'Hello again!', 'You are messing up my hair.', 'Easy, I was napping.', 'Try that one more time?', 'This round face is not for random poking!', 'Okay, I see you!', 'You can poke, just not the face.', 'I was thinking about you.'],
       },
     }
     // 整体样式语料：终端偏机械、像素偏复古街机、极简只说短语、毛玻璃轻盈通透；经典沿用性格语料。
     const BOT_FACE_BUBBLE_STYLE_COPY = {
       zh: {
         terminal: {
-          busy: ['[···] 处理中。','[WAIT] 稍等。'],
-          success: ['[OK] 写入完成。','[OK] 更新完成。'],
-          failed: ['[!] 操作未完成。'],
-          noResults: ['[EMPTY] 未检索到匹配条目。', '[NULL] 没有找到记录。', '[0 RESULTS] 查询为空。'],
-          attention: ['[i] 有整理建议。'],
-          empty: ['[EMPTY] 记忆库为空。', '[NULL] 这里没有数据。', '[INIT] 等待首次写入。'],
-          disabled: ['[OFFLINE] 模块已休眠。', '[STANDBY] 等待重新启用。', '[SLEEP] 进程挂起。'],
-          open: ['[MENU] 菜单展开。'],
-          idle: ['[IDLE] 小元待机。','[·_·] 嗨。','[PING] 小元在。'],
-          poke: ['[PING] 收到轻触。','[INPUT] 戳一下。'],
+          busy: ['[···] 处理中。', '[WAIT] 稍等。', '[RUN] 正在执行。', '[··] 请保持连接。'],
+          success: ['[OK] 写入完成。', '[OK] 更新完成。', '[DONE] 已保存。', '[OK] 状态已同步。'],
+          failed: ['[!] 操作未完成。', '[ERR] 请稍后重试。', '[!] 连接中断。', '[ERR] 未能写入。'],
+          noResults: ['[EMPTY] 未检索到匹配条目。', '[NULL] 没有找到记录。', '[0 RESULTS] 查询为空。', '[404] 没有匹配项。'],
+          attention: ['[i] 有整理建议。', '[NOTE] 需要检查。', '[!] 待整理项目。'],
+          empty: ['[EMPTY] 记忆库为空。', '[NULL] 这里没有数据。', '[INIT] 等待首次写入。', '[INIT] 等待初始化。'],
+          disabled: ['[OFFLINE] 模块已休眠。', '[STANDBY] 等待重新启用。', '[SLEEP] 模块挂起。', '[SLEEP] 模块待机。'],
+          open: ['[MENU] 菜单展开。', '[READY] 等待指令。', '[ONLINE] 小元在线。', '[READY] 准备就绪。'],
+          idle: ['[IDLE] 小元待机。', '[·_·] 嗨。', '[PING] 小元在。', '[STANDBY] 小元待机。', '[·ω·] 在。', '[HELLO] 你好。'],
+          poke: ['[PING] 收到轻触。', '[INPUT] 戳一下。', '[TAP] 检测到触碰。', '[BEEP] 已回应。', '[PING] 再来一次？'],
         },
         pixel: {
-          busy: ['请稍候…','转圈圈…'],
-          success: ['存档成功！','CHECKPOINT!'],
-          failed: ['这次没成功。','再来一局？'],
-          noResults: ['没有找到道具…', '空箱子…', '地图上什么都没有。'],
-          attention: ['发现整理建议。'],
-          empty: ['新游戏开始！', '空白存档，等你开局。', '还没有任何记录。'],
-          disabled: ['暂停中…', '已退出游戏。', '待机画面。'],
-          open: ['READY!', '玩家已上线！', '开始游戏！'],
-          idle: ['小元登场！','圆脸 +1','原地起跳！'],
-          poke: ['按到 A 键了！', 'HIT!', '叮！获得互动！'],
+          busy: ['请稍候…', '转圈圈…', '加载中…', '别急，马上好。'],
+          success: ['存档成功！', 'CHECKPOINT!', '通关啦！', '+1 完成！'],
+          failed: ['这次没成功。', '再来一局？', 'GAME OVER…再试一次。'],
+          noResults: ['没有找到道具…', '空箱子…', '地图上什么都没有。', '隐藏房间是空的。'],
+          attention: ['发现整理建议。', '新任务提示！', '有宝箱待开启。'],
+          empty: ['新游戏开始！', '空白存档，等你开局。', '还没有任何记录。', '等待玩家创建角色。'],
+          disabled: ['暂停中…', '已退出游戏。', '待机画面。', '游戏存档已关闭。'],
+          open: ['READY!', '玩家已上线！', '开始游戏！', 'PRESS START!'],
+          idle: ['小元登场！', '圆脸 +1', '原地起跳！', 'LEVEL UP!', '待机中…', '小元准备好了。'],
+          poke: ['按到 A 键了！', 'HIT!', '叮！获得互动！', '连击 +1！', 'SELECT！', '再来一发？'],
         },
         minimal: {
-          busy: ['稍等。','处理中。'],
-          success: ['记下了。', '好了。', '已存。', '完成。'],
-          failed: ['没完成。'],
-          noResults: ['没找到。', '没有。', '查无。'],
-          attention: ['小提示。'],
-          empty: ['空的。', '还没记录。', '从零开始。'],
-          disabled: ['睡了。', '已关闭。', '休息。'],
-          open: ['在。', '来了。', '说吧。'],
-          idle: ['嗯。', '在。', '好。', '待命。', '继续。'],
-          poke: ['嗯？', '在。', '别戳。'],
+          busy: ['稍等。', '处理中。', '马上。', '等等。'],
+          success: ['记下了。', '好了。', '已存。', '完成。', '放好了。'],
+          failed: ['没完成。', '没存上。', '再试。'],
+          noResults: ['没找到。', '没有。', '查无。', '空的。'],
+          attention: ['小提示。', '要整理。', '看看这里。'],
+          empty: ['空的。', '还没记录。', '从零开始。', '空白。'],
+          disabled: ['睡了。', '已关闭。', '休息。', '待机。'],
+          open: ['在。', '来了。', '说吧。', '我在。'],
+          idle: ['嗯。', '在。', '好。', '待命。', '继续。', '看着呢。', '这儿。', '不急。'],
+          poke: ['嗯？', '在。', '别戳。', '干嘛。', '轻点。', '我知道。'],
         },
         glass: {
-          busy: ['风轻轻吹，稍等片刻。'],
-          success: ['像露珠一样，稳稳落下了。'],
-          failed: ['雾气散了一下，再试一次吧。', '没捧住…再来。', '这一滴滑走了。'],
-          noResults: ['雾里没有找到那一页。', '翻遍薄雾，也没看见。', '这里空空的。'],
-          attention: ['有几页需要拂去灰尘。', '这处有点朦胧，整理一下吧。', '该把薄雾理清了。'],
-          empty: ['一片澄澈的空白。', '雾还没落下第一笔。', '这里像清晨一样空。'],
-          disabled: ['雾合上了，我小睡一会儿。', '先把光调暗。', '暂时安静。'],
-          open: ['雾散开了，我在。', '光透进来了。', '我在这里。'],
-          idle: ['云朵像棉花。','我在这里等一阵风。','光落在我的眼睛里。'],
-          poke: ['有一阵轻轻的风。', '我醒了，雾也散了。', '嗯，感到你了。'],
+          busy: ['风轻轻吹，稍等片刻。', '让薄雾先散一散。', '光正在穿过来。', '稍等，露珠还在路上。'],
+          success: ['像露珠一样，稳稳落下了。', '轻轻合上了这一页。', '微光已经收好。', '落笔很稳，像一阵轻风。'],
+          failed: ['雾气散了一下，再试一次吧。', '没捧住…再来。', '这一滴滑走了。', '风把这一页吹偏了一点。'],
+          noResults: ['雾里没有找到那一页。', '翻遍薄雾，也没看见。', '这里空空的。', '只看见一片很轻的白。'],
+          attention: ['有几页需要拂去灰尘。', '这处有点朦胧，整理一下吧。', '该把薄雾理清了。', '有一页在等一缕光。'],
+          empty: ['一片澄澈的空白。', '雾还没落下第一笔。', '这里像清晨一样空。', '像刚推开窗的早晨。'],
+          disabled: ['雾合上了，我小睡一会儿。', '先把光调暗。', '暂时安静。', '我退进薄雾里啦。'],
+          open: ['雾散开了，我在。', '光透进来了。', '我在这里。', '听见你叫我了。'],
+          idle: ['云朵像棉花。', '我在这里等一阵风。', '光落在我的眼睛里。', '窗边有一小片蓝。', '让风替我打个招呼。', '我把呼吸放得很轻。'],
+          poke: ['有一阵轻轻的风。', '我醒了，雾也散了。', '嗯，感到你了。', '轻一点，像碰了一片云。', '露珠晃了一下。', '嗨，我在这里。'],
         },
       },
       en: {
         terminal: {
-          busy: ['[···] Working…','[WAIT] One moment.'],
-          success: ['[OK] Write complete.','[OK] Updated.'],
-          failed: ['[!] Operation incomplete.'],
-          noResults: ['[EMPTY] No matching entry.', '[NULL] No record found.', '[0 RESULTS] Query empty.'],
-          attention: ['[i] Review suggestions.'],
-          empty: ['[EMPTY] Memory store is empty.', '[NULL] No data here.', '[INIT] Waiting for first write.'],
-          disabled: ['[OFFLINE] Module asleep.', '[STANDBY] Awaiting enable.', '[SLEEP] Process suspended.'],
-          open: ['[MENU] Open.'],
-          idle: ['[IDLE] Here.','[·_·] Hi.','[PING] Xiaoyuan.'],
-          poke: ['[PING] Tap detected.','[INPUT] Boop.'],
+          busy: ['[···] Working…', '[WAIT] One moment.', '[RUN] In progress.', '[··] Hold the line.'],
+          success: ['[OK] Write complete.', '[OK] Updated.', '[DONE] Stored.', '[OK] State synced.'],
+          failed: ['[!] Operation incomplete.', '[ERR] Retry shortly.', '[!] Connection lost.', '[ERR] Write failed.'],
+          noResults: ['[EMPTY] No matching entry.', '[NULL] No record found.', '[0 RESULTS] Query empty.', '[404] No match.'],
+          attention: ['[i] Review suggestions.', '[NOTE] Check needed.', '[!] Items to tidy.'],
+          empty: ['[EMPTY] Memory store is empty.', '[NULL] No data here.', '[INIT] Waiting for first write.', '[INIT] Awaiting setup.'],
+          disabled: ['[OFFLINE] Module asleep.', '[STANDBY] Awaiting enable.', '[SLEEP] Process suspended.', '[SLEEP] Module idle.'],
+          open: ['[MENU] Open.', '[READY] Awaiting input.', '[ONLINE] Xiaoyuan online.', '[READY] Standing by.'],
+          idle: ['[IDLE] Here.', '[·_·] Hi.', '[PING] Xiaoyuan.', '[STANDBY] Idle.', '[·ω·] Here.', '[HELLO] Hi there.'],
+          poke: ['[PING] Tap detected.', '[INPUT] Boop.', '[TAP] Touch registered.', '[BEEP] Acknowledged.', '[PING] Again?'],
         },
         pixel: {
-          busy: ['PLEASE WAIT…','SPINNING…'],
-          success: ['SAVE COMPLETE!','CHECKPOINT!'],
-          failed: ['TRY AGAIN?','NICE TRY.'],
-          noResults: ['NO ITEM FOUND…', 'EMPTY CHEST…', 'NOTHING ON THE MAP.'],
-          attention: ['REVIEW TIP.'],
-          empty: ['NEW GAME START!', 'BLANK SAVE READY.', 'NO RECORDS YET.'],
-          disabled: ['PAUSED…', 'GAME EXITED.', 'TITLE SCREEN.'],
-          open: ['READY!', 'PLAYER ONLINE!', 'START GAME!'],
-          idle: ['READY PLAYER ONE!','PIXEL POWER!','JUMP!'],
-          poke: ['A BUTTON PRESSED!', 'HIT!', 'DING! INTERACTION +1'],
+          busy: ['PLEASE WAIT…', 'SPINNING…', 'LOADING…', 'ALMOST THERE.'],
+          success: ['SAVE COMPLETE!', 'CHECKPOINT!', 'STAGE CLEAR!', '+1 DONE!'],
+          failed: ['TRY AGAIN?', 'NICE TRY.', 'GAME OVER… RETRY.', 'MISSED…'],
+          noResults: ['NO ITEM FOUND…', 'EMPTY CHEST…', 'NOTHING ON THE MAP.', 'SECRET ROOM IS EMPTY.'],
+          attention: ['REVIEW TIP.', 'NEW QUEST!', 'A CHEST AWAITS.'],
+          empty: ['NEW GAME START!', 'BLANK SAVE READY.', 'NO RECORDS YET.', 'PRESS START TO CREATE.'],
+          disabled: ['PAUSED…', 'GAME EXITED.', 'TITLE SCREEN.', 'SAVE BLOCK CLOSED.'],
+          open: ['READY!', 'PLAYER ONLINE!', 'START GAME!', 'PRESS START!'],
+          idle: ['READY PLAYER ONE!', 'PIXEL POWER!', 'JUMP!', 'LEVEL UP!', 'STANDBY…', 'XIAOYUAN READY!'],
+          poke: ['A BUTTON PRESSED!', 'HIT!', 'DING! INTERACTION +1', 'COMBO +1!', 'SELECT!', 'ONE MORE TRY?'],
         },
         minimal: {
-          busy: ['One second.','Working.'],
-          success: ['Noted.', 'Done.', 'Saved.', 'Okay.'],
-          failed: ['Incomplete.'],
-          noResults: ['None.', 'Not found.', 'Empty.'],
-          attention: ['A hint.'],
-          empty: ['Empty.', 'No notes.', 'From zero.'],
-          disabled: ['Asleep.', 'Off.', 'Resting.'],
-          open: ['Here.', 'Present.', 'Go ahead.'],
-          idle: ['Mm.', 'Here.', 'Okay.', 'Standing by.', 'Continue.'],
-          poke: ['Hm?', 'Here.', 'No poking.'],
+          busy: ['One second.', 'Working.', 'Soon.', 'Wait.'],
+          success: ['Noted.', 'Done.', 'Saved.', 'Okay.', 'Set.'],
+          failed: ['Incomplete.', 'Not saved.', 'Retry.'],
+          noResults: ['None.', 'Not found.', 'Empty.', 'Nope.'],
+          attention: ['A hint.', 'Tidy up.', 'Look here.'],
+          empty: ['Empty.', 'No notes.', 'From zero.', 'Blank.'],
+          disabled: ['Asleep.', 'Off.', 'Resting.', 'Idle.'],
+          open: ['Here.', 'Present.', 'Go ahead.', 'Yes.'],
+          idle: ['Mm.', 'Here.', 'Okay.', 'Standing by.', 'Continue.', 'Watching.', 'Hi.', 'Easy.'],
+          poke: ['Hm?', 'Here.', 'No poking.', 'What?', 'Softly.', 'Got it.'],
         },
         glass: {
-          busy: ['A moment in the breeze.'],
-          success: ['Soft landing, like a dewdrop.'],
-          failed: ['The mist slipped; try again.', 'It slipped away… once more.', 'That drop rolled off.'],
-          noResults: ['That page is not in the mist.', 'Searched the haze, saw nothing.', 'Nothing here.'],
-          attention: ['A few pages need dusting.', 'It looks a little hazy; tidy it.', 'Time to clear the mist.'],
-          empty: ['A clear, bright blank.', 'No brushstroke in the mist yet.', 'Empty as early morning.'],
-          disabled: ['The mist closed; I will nap.', 'Dimming the light.', 'Quiet for now.'],
-          open: ['The mist cleared; I am here.', 'Light is coming through.', 'I am here.'],
-          idle: ['Clouds feel like cotton.','Waiting for the wind.','A gleam in my eye.'],
-          poke: ['A gentle breeze passed by.', 'I woke up; the mist cleared.', 'Mm, I feel you.'],
+          busy: ['A moment in the breeze.', 'Let the mist settle.', 'Light is coming through.', 'One dewdrop moment.'],
+          success: ['Soft landing, like a dewdrop.', 'The page closed gently.', 'A little glow, stored away.', 'Written like a soft breeze.'],
+          failed: ['The mist slipped; try again.', 'It slipped away… once more.', 'That drop rolled off.', 'The wind nudged this page.'],
+          noResults: ['That page is not in the mist.', 'Searched the haze, saw nothing.', 'Nothing here.', 'Only a pale, quiet blank.'],
+          attention: ['A few pages need dusting.', 'It looks a little hazy; tidy it.', 'Time to clear the mist.', 'One page is waiting for light.'],
+          empty: ['A clear, bright blank.', 'No brushstroke in the mist yet.', 'Empty as early morning.', 'Like a window just opened.'],
+          disabled: ['The mist closed; I will nap.', 'Dimming the light.', 'Quiet for now.', 'I am drifting into the haze.'],
+          open: ['The mist cleared; I am here.', 'Light is coming through.', 'I am here.', 'I heard my name.'],
+          idle: ['Clouds feel like cotton.', 'Waiting for the wind.', 'A gleam in my eye.', 'A little blue by the window.', 'Let the breeze say hello.', 'Breathing very softly.'],
+          poke: ['A gentle breeze passed by.', 'I woke up; the mist cleared.', 'Mm, I feel you.', 'Softly, like touching a cloud.', 'A small dewdrop swayed.', 'Hi, I am right here.'],
         },
       },
     }
@@ -416,6 +416,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     const botFaceBubbleAiFailUntil = new Map()
     let botFaceBubbleLastAt = -99999
     let botFaceBubbleLastLine = ''
+    let botFaceBubbleRecentLines = []
 
     function botFaceBubbleLang() {
       const pref = typeof readUiLocalePref === 'function' ? readUiLocalePref() : 'auto'
@@ -505,11 +506,14 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
 
     function botFaceBubblePick(lines) {
       if (!Array.isArray(lines) || lines.length === 0) return ''
-      if (lines.length === 1) return lines[0]
-      let next = lines[Math.floor(Math.random() * lines.length)]
-      for (let attempt = 0; attempt < 4 && next === botFaceBubbleLastLine; attempt += 1) {
-        next = lines[Math.floor(Math.random() * lines.length)]
-      }
+      if (lines.length === 1) { botFaceBubbleLastLine = lines[0]; return lines[0] }
+      const recent = botFaceBubbleRecentLines.filter(line => lines.includes(line))
+      let pool = lines.filter(line => !recent.includes(line))
+      if (pool.length === 0) pool = lines.filter(line => line !== botFaceBubbleLastLine)
+      if (pool.length === 0) pool = lines
+      const next = pool[Math.floor(Math.random() * pool.length)]
+      const keep = Math.max(1, Math.min(5, lines.length - 1))
+      botFaceBubbleRecentLines = [...recent, next].slice(-keep)
       botFaceBubbleLastLine = next
       return next
     }
@@ -996,6 +1000,86 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       aiOutfit: false,
     }
 
+    // 轮廓造型：参考极简角色头像的做法，一套剪影 + 两只眼睛就能成立。
+    // 不改 vendor 实现，只在小脸创建后原位替换头部圆形、头部裁剪与描边，表情、视线、眨眼、装扮与拖拽继续沿用同一套驱动。
+    // 造型改自 grok-bot.directory 的机器人骨架：12 个别家的现成剪影 + 它们每张图的 body/eyes 盒（1024 画布）。
+    // 本插件只保留自己的 bbot 小脸引擎（表情、视线、瞳孔、嘴型、装扮、拖拽），把头部圆形换成现成剪影并按参考图的眼位摆放眼睛。
+    const BOT_FACE_SHAPES = ['round', 'cloud', 'drop', 'hex', 'heart', 'flower', 'square', 'clover', 'sparkle', 'tablet', 'wedge', 'house']
+    // 参考图的眼睛是竖胶囊，我们的眼睛是半径 12 的圆：取参考眼高换算后统一缩到 0.76，既贴住参考眼位又保证 24px 小尺寸还看得清。
+    const BOT_FACE_RIG_EYE_SCALE = 0.76
+    const BOT_FACE_RIG_DIAMETER = 92
+
+    function botFaceNormalizeShape(value) {
+      if (value === 'classic' || value === 'egg' || value === 'blob' || value === 'blob-front') return 'round'
+      if (value === 'teardrop') return 'drop'
+      return BOT_FACE_SHAPES.includes(value) ? value : 'round'
+    }
+
+    // 把参考 rig 的 1024 画布路径换算到本插件小脸的 -50..50 坐标系：body 盒最大边缩到 92，盒中心落在原点。
+    function botFaceRigGeometry(shape) {
+      const rig = typeof BOT_FACE_RIGS === 'object' && BOT_FACE_RIGS ? BOT_FACE_RIGS[shape] : null
+      if (!rig || typeof rig.d !== 'string' || rig.d === '') return null
+      const [bx0, by0, bx1, by1] = rig.body
+      const [ex0, ey0, ex1, ey1] = rig.eyes
+      const scale = BOT_FACE_RIG_DIAMETER / Math.max(bx1 - bx0, by1 - by0)
+      const bcx = (bx0 + bx1) / 2
+      const bcy = (by0 + by1) / 2
+      const eyesX = ((ex0 + ex1) / 2 - bcx) * scale
+      const eyesY = ((ey0 + ey1) / 2 - bcy) * scale
+      return { d: rig.d, transform: `translate(${(-bcx * scale).toFixed(2)} ${(-bcy * scale).toFixed(2)}) scale(${scale.toFixed(5)})`, eyesX, eyesY }
+    }
+
+    function botFaceApplyShape(svgEl, shapeValue) {
+      if (!svgEl || typeof document === 'undefined' || typeof document.createElementNS !== 'function') return
+      const shape = botFaceNormalizeShape(shapeValue)
+      const ns = 'http://www.w3.org/2000/svg'
+      const build = (tag, cls, extra) => {
+        const node = document.createElementNS(ns, tag)
+        if (cls !== '') node.setAttribute('class', cls)
+        if (extra) for (const [name, value] of Object.entries(extra)) node.setAttribute(name, String(value))
+        return node
+      }
+      const geo = typeof botFaceRigGeometry === 'function' ? botFaceRigGeometry(shape) : null
+      const buildHead = (cls) => {
+        if (!geo) return build('circle', cls, { r: 46 })
+        const node = build('path', cls, { d: geo.d, transform: geo.transform, 'fill-rule': 'evenodd' })
+        // 描边圆环已经带 non-scaling-stroke；头部路径本身没有描边。
+        return node
+      }
+      const oldHead = svgEl.querySelector('.bwf-head')
+      const headHost = oldHead && oldHead.parentNode ? oldHead.parentNode : null
+      if (oldHead && headHost) headHost.replaceChild(buildHead('bwf-head'), oldHead)
+      const oldRing = svgEl.querySelector('.bwf-ring')
+      if (oldRing && oldRing.parentNode) oldRing.parentNode.replaceChild(buildHead('bwf-ring'), oldRing)
+      // 头部裁剪：vendor 用 clipPath#<id>-head 的圆限制脸部特效，换成同一轮廓后表情不会超出剪影边缘。
+      const headClip = svgEl.querySelector('clipPath[id$="-head"]')
+      if (headClip) {
+        while (headClip.firstChild) headClip.removeChild(headClip.firstChild)
+        if (geo) headClip.appendChild(build('path', '', { d: geo.d, transform: geo.transform, 'fill-rule': 'evenodd' }))
+        else headClip.appendChild(build('circle', '', { r: 46 }))
+      }
+      // 眼睛容器按参考图 eyes 盒的中心对齐；vendor 每帧只改每只眼睛自己的变换，不改这层容器。
+      const eyeGroups = svgEl.querySelectorAll('.bwf-eye-group')
+      const eyeWrap = eyeGroups && eyeGroups.length > 0 ? eyeGroups[0].parentNode : null
+      if (eyeWrap && eyeWrap.setAttribute) {
+        if (!geo) {
+          eyeWrap.removeAttribute('transform')
+        } else {
+          const k = BOT_FACE_RIG_EYE_SCALE
+          // vendor 的两只眼睛以 (0,-3) 为中点；先缩放再平移到参考眼位。
+          eyeWrap.setAttribute('transform', `translate(${geo.eyesX.toFixed(2)} ${(geo.eyesY + 3 * k).toFixed(2)}) scale(${k})`)
+        }
+      }
+      // 轮廓外面再套一层姿态组，供 CSS 做轻微呼吸/倾斜；vendor 的头部变换仍作用在内层原分组上。
+      if (headHost && headHost.parentNode === svgEl && !svgEl.querySelector('.fm-bot-pose')) {
+        const pose = document.createElementNS(ns, 'g')
+        pose.setAttribute('class', 'fm-bot-pose')
+        svgEl.insertBefore(pose, headHost)
+        pose.appendChild(headHost)
+      }
+      svgEl.setAttribute('data-fm-shape', shape)
+    }
+
     // 小元装扮模板：全部用数据描述，渲染时按模板生成 SVG，不在各处复制样式逻辑。
     const BOT_FACE_OUTFITS = ['none', 'santa', 'starlight', 'angel', 'cat', 'crown', 'devil', 'bow']
 
@@ -1088,8 +1172,13 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     function botFaceApplyOutfit(faceEl, outfitId) {
       if (!faceEl || typeof document === 'undefined' || typeof document.createElementNS !== 'function') return
       const spec = botFaceOutfitSpec(outfitId)
-      const children = faceEl.children
-      let host = children && children.length > 0 ? children[children.length - 1] : null
+      // 优先挂到头部所在的原动态分组（vendor 每帧旋转/呼吸的那层）；姿态外层组只负责额外的小幅摆动。
+      const headEl = typeof faceEl.querySelector === 'function' ? faceEl.querySelector('.bwf-head') : null
+      let host = headEl && headEl.parentNode && String(headEl.parentNode.tagName || '').toLowerCase() === 'g' ? headEl.parentNode : null
+      if (!host) {
+        const children = faceEl.children
+        host = children && children.length > 0 ? children[children.length - 1] : null
+      }
       if (!host || String(host.tagName || '').toLowerCase() !== 'g') {
         host = typeof faceEl.querySelector === 'function' ? faceEl.querySelector('g') : null
       }
@@ -1139,7 +1228,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const detailReady = value.detailRev === BOT_FACE_DETAIL_REV
       const detail = detailReady && value.detail === true
       return {
-        shape: typeof value.shape === 'string' && value.shape !== '' ? value.shape : BOT_FACE_DEFAULT.shape,
+        shape: botFaceNormalizeShape(value.shape),
         eyes: typeof value.eyes === 'string' && value.eyes !== '' ? value.eyes : BOT_FACE_DEFAULT.eyes,
         color: typeof value.color === 'string' && value.color !== '' ? value.color : BOT_FACE_DEFAULT.color,
         tempo: typeof value.tempo === 'string' && value.tempo !== '' ? value.tempo : BOT_FACE_DEFAULT.tempo,
@@ -1231,6 +1320,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       const nap = appearance.nap !== false && animate && (state === 'idle' || state === 'empty' || state === 'missing' || state === 'reading' || state === 'attention' || state === 'noResults')
       const smart = animate && props?.smart !== false && BOT_FACE_SMART_VARIANTS.has(variant)
       const customColor = typeof appearance.color === 'string' && /^#[0-9a-f]{6}$/i.test(appearance.color) ? appearance.color : ''
+      const shapeId = appearance.shape
       const bubbleEnabled = appearance.bubble !== false && props?.bubble !== false && BOT_FACE_BUBBLE_VARIANTS.has(variant)
       const faceDetail = appearance.detail === true
       const detailMode = faceDetail ? appearance.detailMode : 'none'
@@ -1532,6 +1622,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
           try { face.destroy() } catch { /* 宿主销毁阶段忽略 */ }
         }
       }, [follow, animate, pupilsOn, mouthOn])
+
+      // 轮廓造型跟随小脸创建/重建与切换轮廓重新套用；只改头部与裁剪，不重建 face。
+      useEffect(() => {
+        const svgEl = faceRef.current && faceRef.current.el
+        if (svgEl) botFaceApplyShape(svgEl, shapeId)
+      }, [shapeId, follow, animate, pupilsOn, mouthOn])
 
       // 装扮跟随小脸内部动态分组：创建/重建 bbot 小脸或切换装扮后都要重新挂载。
       const outfitId = botFaceNormalizeOutfit(aiOutfit !== '' ? aiOutfit : appearance.outfit)
@@ -1843,8 +1939,12 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             const copy = BOT_FACE_BUBBLE_COPY[config.lang] || BOT_FACE_BUBBLE_COPY.zh
             const cue = yuanCue(yuanMemory.current, 'idle', { ...config, tempoScale })
             if (cue) {
-              const line = botFaceStyleLine(config.style, config.lang, 'idle') || cue.line
-                || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively)
+              const styleLine = botFaceStyleLine(config.style, config.lang, 'idle')
+              const contextual = cue.id !== 'rest' ? cue.line : ''
+              const chosen = contextual && styleLine
+                ? (Math.random() < 0.5 ? contextual : styleLine)
+                : (styleLine || contextual || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively))
+              const line = chosen || botFaceBubblePick(copy.mood[config.mood] || copy.mood.lively)
               if (cue.reaction) triggerReaction(cue.reaction)
               if (line) showBubbleRef.current(line, { tone: 'soft', duration: 3400, source: 'preset' })
             }
@@ -2038,6 +2138,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
         'data-state': state,
         'data-variant': variant,
         'data-botcolor': appearance.color,
+        'data-bot-shape': shapeId,
         'data-bot-detail': detailMode,
         'data-bot-ink': appearance.ink,
         'data-bot-pupil': appearance.pupil,
@@ -2138,27 +2239,50 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
 
     registerYuanPack('everyday', [
       { id: 'wake', event: 'poke', weight: 80, when: c => c.woke && c.count === 1, reaction: 'pop', sound: 'wake',
-        zh: ['嗯？我刚眯了一小会儿。', '醒了醒了，耳朵先醒的。'], en: ['Hm? Just a tiny nap.', 'My ears woke up first.'] },
+        zh: ['嗯？我刚眯了一小会儿。', '醒了醒了，耳朵先醒的。', '唔…刚梦到一半。', '别晃啦，我醒了。'],
+        en: ['Hm? Just a tiny nap.', 'My ears woke up first.', 'Mmf… I was dreaming.', 'Okay, eyes open.'] },
       { id: 'dizzy', event: 'poke', weight: 70, when: c => c.count >= 3, reaction: 'jitter', sound: 'wobble',
-        zh: ['等一下，星星还没停。', '说好三下就休战！', '我得先找找北。'], en: ['Wait, the stars are still spinning.', 'Truce after three!', 'Which way is up?'] },
+        zh: ['等一下，星星还没停。', '说好三下就休战！', '我得先找找北。', '眼前的圈圈在转…', '再戳就要冒烟啦。'],
+        en: ['Wait, the stars are still spinning.', 'Truce after three!', 'Which way is up?', 'The circles are spinning…', 'One more tap and I puff smoke!'] },
       { id: 'double', event: 'poke', weight: 60, when: c => c.count === 2, reaction: 'pop', sound: 'answer',
-        zh: ['一人一下，轮到我了。', '暗号对上啦。', '左一下，右一下。'], en: ['My turn to tap back.', 'That’s our little knock!', 'Left tap, right tap.'] },
+        zh: ['一人一下，轮到我了。', '暗号对上啦。', '左一下，右一下。', '两下刚好，不多不少。'],
+        en: ['My turn to tap back.', 'That’s our little knock!', 'Left tap, right tap.', 'Two taps, just right.'] },
       { id: 'again', event: 'poke', weight: 50, when: c => c.recent && c.count === 1, reaction: 'nod', sound: 'answer',
-        zh: ['这回我有准备。', '刚才那个节拍，再来？'], en: ['Ready this time.', 'That rhythm again?'] },
+        zh: ['这回我有准备。', '刚才那个节拍，再来？', '你又来啦，我等着呢。', '这次我要先弹一下。'],
+        en: ['Ready this time.', 'That rhythm again?', 'Back already? I waited.', 'This time I bounce first.'] },
       { id: 'bashful', event: 'poke', weight: 30, when: c => c.mood === 'shy' || c.mood === 'gentle', reaction: 'blink', sound: 'tap',
-        zh: ['轻一点，有点痒。', '嗯，我在这儿。'], en: ['Softly, that tickles.', 'Mm, right here.'] },
+        zh: ['轻一点，有点痒。', '嗯，我在这儿。', '小声一点，我听着。', '这样轻轻地，就很好。'],
+        en: ['Softly, that tickles.', 'Mm, right here.', 'Quietly, I am listening.', 'Just like that is lovely.'] },
       { id: 'dry', event: 'poke', weight: 30, when: c => ['cool', 'sassy', 'tsundere'].includes(c.mood), reaction: 'nod', sound: 'tap',
-        zh: ['有事？没事也行。', '今天的戳戳名额还够。'], en: ['Yes? Just saying hi works.', 'Still a few taps left.'] },
+        zh: ['有事？没事也行。', '今天的戳戳名额还够。', '就这？我还没眨眼。', '行吧，再陪你一会儿。'],
+        en: ['Yes? Just saying hi works.', 'Still a few taps left.', 'That is all? I did not even blink.', 'Fine, a little longer.'] },
       { id: 'tap', event: 'poke', reaction: 'boing', sound: 'tap',
-        zh: ['嗯？叫我呀。', '轻点，圆脸会弹的。', '我也戳戳你。'], en: ['Hm? You rang?', 'Round things bounce!', 'One little tap back.'] },
+        zh: ['嗯？叫我呀。', '轻点，圆脸会弹的。', '我也戳戳你。', '来了来了，别戳啦。', '这里很有弹性吧？', '一戳就冒泡。'],
+        en: ['Hm? You rang?', 'Round things bounce!', 'One little tap back.', 'Coming, stop poking!', 'Bouncy, right?', 'One poke, one bubble.'] },
       { id: 'busy', event: 'poke', weight: 100, when: c => c.busy, reaction: 'blink', sound: 'tap',
-        zh: ['先让我专心一下。'], en: ['One moment, please.'] },
+        zh: ['先让我专心一下。', '稍等，手头还差一点。', '我在忙呢，马上回来。'],
+        en: ['One moment, please.', 'Hold on, nearly there.', 'Busy for a second, back soon.'] },
       { id: 'night', event: 'idle', when: c => c.hour < 5 || c.hour >= 23, reaction: 'blink',
-        zh: ['嘘，我小点声。', '夜深了，慢一点也好。'], en: ['Shh, I’ll keep it down.', 'A quiet little night.'] },
+        zh: ['嘘，我小点声。', '夜深了，慢一点也好。', '这么晚还没睡呀。', '夜里安静，我陪你小声点。', '星星都值班了。', '要不要先去喝口温水？'],
+        en: ['Shh, I’ll keep it down.', 'A quiet little night.', 'Still awake?', 'Night is quiet; I will whisper.', 'Even the stars are on duty.', 'Maybe a little warm water first?'] },
       { id: 'morning', event: 'idle', when: c => c.hour >= 5 && c.hour < 10, reaction: 'nod',
-        zh: ['早呀，伸个懒腰。', '早安。今天从哪儿开始？'], en: ['Morning! Tiny stretch.', 'Good morning. Where to start?'] },
+        zh: ['早呀，伸个懒腰。', '早安。今天从哪儿开始？', '早呀，今天也慢慢来。', '先伸个懒腰再开始吧。', '新的一天，阳光报到。', '吃早饭了吗？'],
+        en: ['Morning! Tiny stretch.', 'Good morning. Where to start?', 'Morning, take it easy today.', 'Stretch first, then begin.', 'A new day, and some sunshine.', 'Had breakfast yet?'] },
+      { id: 'lunch', event: 'idle', when: c => c.hour >= 11 && c.hour < 14, reaction: 'nod',
+        zh: ['午饭时间到啦。', '记得吃点东西。', '别光顾着忙，先吃饭。', '今天想吃点什么？', '歇一会儿，填饱肚子再继续。'],
+        en: ['Lunchtime already.', 'Have you eaten yet?', 'Time for a proper break.', 'What sounds tasty today?', 'A quick bite, then back to it.'] },
       { id: 'afternoon', event: 'idle', when: c => c.hour >= 14 && c.hour < 17, reaction: 'blink',
-        zh: ['我想喝一小口阳光。', '休息一下眼睛？'], en: ['A sip of sunshine, please.', 'Time to rest your eyes?'] },
+        zh: ['我想喝一小口阳光。', '休息一下眼睛？', '下午的风有点软。', '来杯下午茶？', '坐久了就站起来动动。'],
+        en: ['A sip of sunshine, please.', 'Time to rest your eyes?', 'The afternoon breeze is soft.', 'A cup of tea, perhaps?', 'Stand up and stretch a little.'] },
+      { id: 'evening', event: 'idle', when: c => c.hour >= 17 && c.hour < 23, reaction: 'blink',
+        zh: ['傍晚啦，把节奏放慢一点。', '忙完这一段就收工吧。', '窗外的灯亮起来了。', '今天也辛苦你啦。', '晚风刚好，适合喘口气。'],
+        en: ['Evening now; slow the pace a little.', 'Wrap up this part and rest.', 'The lights outside are coming on.', 'You worked hard today.', 'A nice breeze for a small pause.'] },
+      { id: 'weekend', event: 'idle', weight: 5, when: c => c.weekend && c.hour >= 8 && c.hour < 23, reaction: 'blink',
+        zh: ['周末好呀，今天想怎么过？', '周末就适合慢慢来。', '今天的风都懒洋洋的。', '要不要给自己放个小假？', '周末的下午，发会儿呆也不错。'],
+        en: ['Happy weekend! What is the plan?', 'Weekends are for going slow.', 'Even the breeze feels lazy today.', 'Give yourself a tiny holiday?', 'A weekend afternoon is made for daydreams.'] },
+      { id: 'longBreak', event: 'idle', weight: 12, when: c => c.idleGap >= 20 * 60 * 1000, reaction: 'pop',
+        zh: ['你回来啦，我等好一会儿了。', '好久不见，先歇口气吧。', '回来就好，我还在老地方。', '刚才好安静，现在又热闹啦。'],
+        en: ['You are back! I waited a while.', 'Long time no see; catch your breath.', 'Good to have you back.', 'It was quiet; now it is lively again.'] },
     ])
 
     // Only the latest UI outcome is remembered, in memory and for one interaction.
@@ -2169,13 +2293,22 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
     }
     registerYuanPack('after-action', [
       { id: 'cheer', event: 'poke', weight: 56, when: c => c.count === 1 && c.after === 'ok', reaction: 'boing', sound: 'answer',
-        zh: ['击个掌！', '我也跟着开心了一下。'], en: ['High five!', 'A happy little bounce.'] },
+        zh: ['击个掌！', '我也跟着开心了一下。', '这次很顺呀！', '漂亮，给你鼓个掌。', '嗯哼，我就知道你可以。'],
+        en: ['High five!', 'A happy little bounce.', 'That went smoothly!', 'Nice one, a round of applause.', 'See? I knew you could.'] },
       { id: 'comfort', event: 'poke', weight: 56, when: c => c.count === 1 && c.after === 'oops', reaction: 'nod', sound: 'tap',
-        zh: ['慢慢来，我陪你。', '先缓一口气。'], en: ['One breath at a time.', 'I’m here. No rush.'] },
+        zh: ['慢慢来，我陪你。', '先缓一口气。', '没关系，再来一次就好。', '别急，我在这儿陪你想。', '小插曲而已，不算什么。'],
+        en: ['One breath at a time.', 'I’m here. No rush.', 'It is okay; one more try.', 'Take your time, I will stay.', 'Just a tiny detour, that is all.'] },
     ])
 
     function yuanCue(local, event, context = {}, now = Date.now(), random = Math.random) {
-      const c = { ...context, hour: context.hour ?? new Date(now).getHours(), recent: now - (local.lastTap ?? -Infinity) < 18000 }
+      const day = new Date(now).getDay()
+      const c = {
+        ...context,
+        hour: context.hour ?? new Date(now).getHours(),
+        weekend: context.weekend ?? (day === 0 || day === 6),
+        idleGap: Number.isFinite(local.lastIdle) ? Math.max(0, now - local.lastIdle) : 0,
+        recent: now - (local.lastTap ?? -Infinity) < 18000,
+      }
       if (event === 'poke') {
         local.lastTap = now
         if (!c.busy && local.outcome) {
@@ -2197,10 +2330,16 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       if (!best) return null
       if (event === 'idle') local.lastIdle = now
       const lines = best[c.lang === 'en' ? 'en' : 'zh']
-      const alt = lines.filter(line => line !== local.lastLine)
-      const pool = alt.length ? alt : lines
+      const recentLines = Array.isArray(local.lastLines) ? local.lastLines : []
+      const alt = lines.filter(line => !recentLines.includes(line))
+      const fallback = alt.length ? alt : lines.filter(line => line !== local.lastLine)
+      const pool = fallback.length ? fallback : lines
       const line = c.mood === 'silent' ? '' : pool[Math.floor(random() * pool.length)] || ''
       local.lastLine = line
+      if (line !== '') {
+        const keep = Math.max(1, Math.min(4, lines.length - 1))
+        local.lastLines = [...recentLines, line].slice(-keep)
+      }
       return { id: best.id, reaction: best.reaction, sound: best.sound, line }
     }
 
@@ -2350,6 +2489,22 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
             h('button', { className: 'fm-btn ghost', type: 'button', onClick: () => preview(), disabled: !fxVolume }, t('yuan.preview'))),
           h('span', { className: 'fm-sub', role: 'status' }, test === 'blocked' ? t('yuan.blocked') : !fxVolume ? t('yuan.muted') : '')))
     }
+// 轮廓造型数据：body 路径与 body/eyes 盒直接取自 grok-bot.directory 的 /rig/*.svg 与页面里的机器人骨架参数（1024 画布）。
+// d 是原始 1024 画布路径，运行时按 body 盒等比缩到本插件小脸的 92 单位直径并居中；眼睛容器按 eyes 盒对齐。
+const BOT_FACE_RIGS = {
+  "round": { ref: "blob-front", body: [146.5,145.2,877.5,879], eyes: [366.1,441.8,684.2,661.4], d: "M877.52 512C877.52 562.87 866.77 613.61 846.16 660.12C826.76 703.89 798.71 743.71 764.04 776.72C731.54 807.67 693.34 832.52 651.88 849.69C613.18 865.72 571.76 875.02 529.94 877.08C491.1 878.98 451.99 874.65 414.51 864.28C379.92 854.7 346.77 840.01 316.45 820.81C210.86 753.94 146.48 636.98 146.48 512C146.48 461.13 157.23 410.39 177.84 363.88C228.49 249.62 334.74 168.78 458.37 150.44C493.87 145.17 530.13 145.17 565.63 150.44C604.1 156.15 641.61 168.03 676.34 185.51C713.75 204.34 747.85 229.63 776.72 259.96C807.67 292.46 832.52 330.66 849.69 372.12C868.01 416.35 877.52 464.13 877.52 512Z" },
+  "cloud": { ref: "cloud", body: [140.4,206.5,887.6,811.1], eyes: [368.8,459.4,595.8,621.9], d: "M856.53 505.76C866.24 523.46 872.77 542.88 875.66 562.86C887.56 645.21 837.21 724.1 757.69 748.32C735.82 754.98 712.67 757.02 689.96 754.52C685.88 754.07 681.78 753.55 677.77 752.68C672.41 751.5 667.2 750.03 661.75 749.29C658.55 748.85 654.65 748.07 651.53 749.34C647.86 750.84 645.91 754.52 643.18 757.15C642.57 757.73 639.5 760.32 638.86 760.85C629.98 768.23 620.44 774.82 610.39 780.49C569.33 803.65 520.35 811.13 474.26 801.18C451.47 796.25 429.53 787.17 409.96 774.49C404.34 770.85 398.72 767 393.67 762.58C388.96 758.45 383.4 753.05 376.73 752.89C372.3 752.79 367.8 755.26 363.67 756.55C360.21 757.62 356.62 758.31 353.05 758.97C335.89 762.1 318.23 762.69 300.91 760.59C222.54 751.11 159.91 690.49 148.49 612.26C140.41 556.84 159.97 499.81 200.28 460.95C208.87 452.66 218.32 445.27 228.43 438.92C230.29 437.76 231.26 437.14 233.24 436.15C236.66 434.44 242.83 432.76 245.16 429.63C245.73 428.87 246.2 428.01 246.49 427.1C247.05 425.32 246.77 423.23 246.72 421.43C246.64 417.52 246.69 413.6 246.64 409.68C246.45 395.81 248.5 381.71 251.6 368.22C261.21 326.41 285.23 288.31 318.59 261.41C373.12 217.43 447.49 206.53 512.45 232.46C525.72 237.76 538.37 244.62 550.13 252.72C554.73 255.89 558.93 259.54 563.47 262.79C565.48 264.23 567.59 266.12 569.94 267.01C574.6 268.78 579.19 265.13 583.43 263.65C591.75 260.75 600.68 258.95 609.39 257.71C635.3 254.04 661.98 256.17 686.82 264.51C741.9 283 784.44 328.66 797.8 385.4C800.6 397.3 802.18 409.45 802.38 421.68C802.5 428.5 800.73 439.21 803.13 445.48C805.16 450.79 810.79 453.14 815.11 456.24C818.41 458.62 821.42 461.45 824.38 464.24C837.17 476.3 848.07 490.35 856.53 505.76Z" },
+  "drop": { ref: "teardrop", body: [247.4,190,777.7,851.6], eyes: [426.4,498.4,620.9,642.2], d: "M247.86 558.64C247.37 595.47 254.64 632.29 269.13 666.15C280.66 693.08 296.7 718.01 316.43 739.67C396.43 827.46 525.55 851.55 631.57 797.66C657.26 784.6 680.75 767.29 700.92 746.71C723.69 723.47 742.06 696.06 754.87 666.15C768.01 635.44 775.23 602.29 776.08 568.89C777.68 505.7 756.59 444.63 716.99 395.43C689.13 360.82 661.14 326.3 633.21 291.74C625.78 282.53 618.34 273.33 610.9 264.12C601.62 252.63 592.35 241.17 581.64 230.95C572.71 222.42 562.86 214.73 552.01 208.8C544.19 204.53 535.89 201.21 527.14 199.42C481.11 189.96 444.63 225.12 418.14 257.88C393.59 288.24 369.06 318.63 344.52 349.01C334.6 361.29 324.68 373.57 314.75 385.85C304.58 398.44 294.69 411.06 286.25 424.9C261.76 465.1 248.48 511.59 247.86 558.64Z" },
+  "hex": { ref: "hex", body: [180.7,146.8,843.2,877.2], eyes: [360.3,444.1,691.4,666], d: "M181.06 399.66C181.29 380.99 180.67 369.43 186.22 351.34C193.61 327.24 208.15 309.04 228.33 294.33C234.3 289.98 263.11 273.57 269.74 269.74C327.77 236.24 385.71 202.59 443.82 169.25C450.91 165.18 457.86 160.82 465.33 157.51C480.71 150.7 495.07 146.78 512 146.78C528.93 146.78 543.29 150.7 558.67 157.52C566.13 160.83 573.09 165.2 580.18 169.25C612.69 187.83 645.03 206.69 677.46 225.41C696.47 236.38 715.47 247.35 734.47 258.32C747.9 266.07 761.39 273.71 774.75 281.57C781.79 285.71 789.07 289.52 795.67 294.33C809.26 304.24 819.83 314.73 828.3 329.39C836.76 344.04 840.56 358.45 842.34 375.17C843.21 383.29 842.92 391.5 842.93 399.66C843.11 474.55 843.11 549.45 842.93 624.34C842.92 632.5 843.21 640.71 842.34 648.83C840.55 665.55 836.76 679.95 828.3 694.61C810.82 724.89 783.13 737.59 754.26 754.26C696.23 787.75 638.29 821.4 580.18 854.75C573.09 858.81 566.13 863.17 558.67 866.48C543.29 873.3 528.93 877.21 512 877.21C477.05 877.21 452.2 859.59 423.33 842.92C391.47 824.53 359.61 806.14 327.75 787.75C301.58 772.64 275.34 757.67 249.25 742.43C242.2 738.31 234.93 734.48 228.33 729.67C214.74 719.76 204.17 709.27 195.7 694.62C187.24 679.96 183.44 665.55 181.66 648.83C180.79 640.71 181.08 632.51 181.06 624.34C180.89 557.33 181.06 490.33 181.06 423.33C181.06 415.44 180.96 407.55 181.06 399.66Z" },
+  "heart": { ref: "heart", body: [146.3,206,872.2,807.9], eyes: [389.9,475.9,662.2,648.8], d: "M853.57 510.41C845.37 528.65 834.51 545.66 821.48 560.83C813.41 570.23 804.37 578.64 795.38 587.14C785.16 596.8 774.94 606.46 764.73 616.13C717.4 660.92 670.07 705.71 622.74 750.51C617.08 755.86 611.43 761.21 605.78 766.56C599.53 772.47 593.33 778.36 586.34 783.4C566.08 798 541.49 806.04 516.59 806.95C490.65 807.9 464.61 800.9 442.77 786.85C430.97 779.27 421.15 769.33 411.01 759.74C397.99 747.42 384.97 735.1 371.96 722.78C336.2 688.95 300.44 655.11 264.68 621.27C253.18 610.39 241.67 599.5 230.17 588.62C218.14 577.24 206.18 565.96 195.99 552.85C161.54 508.53 146.29 451.1 155.36 395.59C158.25 377.88 163.52 360.57 170.98 344.24C212.03 254.29 310.98 205.97 407.48 219.09C432.11 222.44 456.22 229.69 478.53 240.67C486.51 244.6 494.26 248.99 501.72 253.84C503.54 255.02 510.03 260.01 511.56 260.29C512.18 260.4 512.77 260.27 513.31 259.97C514.55 259.31 515.69 258.28 516.85 257.48C518.94 256.03 521.06 254.62 523.2 253.24C532.91 247 543.12 241.51 553.68 236.84C583.61 223.6 616.29 216.84 649 216.95C752.03 217.28 847.63 286.33 867.6 389.73C871.26 408.71 872.19 428.19 870.31 447.43C868.19 469.15 862.5 490.5 853.57 510.41Z" },
+  "flower": { ref: "flower", body: [194.3,166.9,829.7,857.1], eyes: [398,444.1,625,606.6], d: "M697.33 507.15C713.02 506.74 728.72 506.32 744.42 505.91C728.72 506.32 713.02 506.74 697.33 507.15Z M731.66 407.23C755.97 395.63 780.27 384.04 804.58 372.45C780.27 384.04 755.97 395.63 731.66 407.23Z M723.91 389.65C741.86 379.29 759.81 368.93 777.75 358.57C759.81 368.93 741.86 379.29 723.91 389.65Z M468.74 278.57C466.75 267.87 464.77 257.17 462.79 246.47C464.77 257.17 466.75 267.87 468.74 278.57Z M428.81 325.16C421.77 309.33 414.72 293.51 407.68 277.68C414.72 293.51 421.77 309.33 428.81 325.16Z M362.9 346.4C350.27 332.38 337.64 318.35 325.01 304.33C337.64 318.35 350.27 332.38 362.9 346.4Z M326.67 516.85C310.98 517.26 295.28 517.68 279.58 518.09C295.28 517.68 310.98 517.26 326.67 516.85Z M289 578.05C270.12 583.65 251.23 589.24 232.35 594.84C251.23 589.24 270.12 583.65 289 578.05Z M288.54 597.78C263.82 607.27 239.09 616.76 214.36 626.25C239.09 616.76 263.82 607.27 288.54 597.78Z M292.34 616.77C282.27 621.57 272.2 626.38 262.14 631.18C272.2 626.38 282.27 621.57 292.34 616.77Z M300.09 634.35C276.64 647.89 253.19 661.42 229.74 674.96C253.19 661.42 276.64 647.89 300.09 634.35Z M303.49 639.78C285.83 650.6 268.17 661.42 250.51 672.24C268.17 661.42 285.83 650.6 303.49 639.78Z M391.78 677.46C381.6 691.48 371.42 705.49 361.24 719.51C371.42 705.49 381.6 691.48 391.78 677.46Z M463.11 742.01C458.97 761.49 454.83 780.97 450.69 800.45C454.83 780.97 458.97 761.49 463.11 742.01Z M518.4 756.46C518.69 767.67 518.99 778.87 519.28 790.08C519.53 799.58 519.78 809.08 520.03 818.58C519.49 797.87 518.94 777.17 518.4 756.46Z M680.7 672.09C688.43 679.43 696.17 686.77 703.9 694.11C696.17 686.77 688.43 679.43 680.7 672.09Z M732.17 564.86C756.53 570.71 780.9 576.56 805.26 582.41C780.9 576.56 756.53 570.71 732.17 564.86Z M697.33 516.85C713.02 517.26 728.72 517.68 744.42 518.09C728.72 517.68 713.02 517.26 697.33 516.85Z M764.35 444.38C778.73 440.53 793.11 436.68 807.49 432.82C793.11 436.68 778.73 440.53 764.35 444.38Z M759.41 385.94C767.86 381.63 776.31 377.33 784.76 373.02C776.31 377.33 767.86 381.63 759.41 385.94Z M631.23 328.41C635.3 322.14 639.37 315.86 643.45 309.59C639.37 315.86 635.3 322.14 631.23 328.41Z M622.19 332.19C625.95 326.05 629.72 319.91 633.48 313.76C629.72 319.91 625.95 326.05 622.19 332.19Z M606.63 299.47C609.86 292.2 613.09 284.94 616.32 277.68C613.09 284.94 609.86 292.2 606.63 299.47Z M599.45 284.19C602.44 276.4 605.42 268.62 608.41 260.84C605.42 268.62 602.44 276.4 599.45 284.19Z M567.61 250.36C570.78 235.45 573.95 220.54 577.12 205.63C573.95 220.54 570.78 235.45 567.61 250.36Z M547.78 240.21C549 230.93 550.23 221.64 551.45 212.36C550.23 221.64 549 230.93 547.78 240.21Z M401.81 332.19C398.05 326.05 394.28 319.91 390.52 313.76C394.28 319.91 398.05 326.05 401.81 332.19Z M392.77 328.41C388.7 322.14 384.63 315.86 380.55 309.59C384.63 315.86 388.7 322.14 392.77 328.41Z M264.59 385.94C256.14 381.63 247.69 377.33 239.24 373.02C247.69 377.33 256.14 381.63 264.59 385.94Z M260.18 399.88C251.58 396.05 242.97 392.22 234.37 388.39C242.97 392.22 251.58 396.05 260.18 399.88Z M258.73 407.09C244.3 401.12 229.87 395.14 215.44 389.16C229.87 395.14 244.3 401.12 258.73 407.09Z M270.98 550.17C262.75 551.48 254.52 552.78 246.28 554.09C254.52 552.78 262.75 551.48 270.98 550.17Z M264.59 638.06C250.49 645.24 236.4 652.43 222.3 659.61C236.4 652.43 250.49 645.24 264.59 638.06Z M283.86 668.8C270.86 677.73 257.85 686.67 244.85 695.6C257.85 686.67 270.86 677.73 283.86 668.8Z M392.77 695.59C388.7 701.86 384.63 708.14 380.55 714.41C384.63 708.14 388.7 701.86 392.77 695.59Z M401.81 691.81C395.53 702.06 389.25 712.3 382.98 722.55C389.25 712.3 395.53 702.06 401.81 691.81Z M411.37 697.33C407.94 703.66 404.5 709.99 401.06 716.32C404.5 709.99 407.94 703.66 411.37 697.33Z M450.24 769.24C448.13 778.03 446.02 786.82 443.91 795.61C446.02 786.82 448.13 778.03 450.24 769.24Z M547.78 783.79C549.82 799.28 551.86 814.76 553.9 830.25C551.86 814.76 549.82 799.28 547.78 783.79Z M603.31 732.43C608.51 744.99 613.71 757.56 618.92 770.12C613.71 757.56 608.51 744.99 603.31 732.43Z M717.35 687.39C724.37 693.38 731.38 699.37 738.4 705.36C731.38 699.37 724.37 693.38 717.35 687.39Z M760.52 492.44C765.67 492.04 770.81 491.63 775.96 491.23C770.81 491.63 765.67 492.04 760.52 492.44Z M792.23 404.43C800.07 401.42 807.91 398.41 815.75 395.4C813.46 377.14 809.33 361.76 800.06 345.69C776.97 305.7 731.63 281.9 685.57 285.8C671.09 287.02 656.78 290.82 643.67 297.13C639.88 298.95 636.28 301.14 632.58 303.15C632.47 298.94 632.56 294.73 632.25 290.53C631.16 276.03 627.29 261.73 621.11 248.58C615.64 236.94 608.27 226.21 599.42 216.89C554.63 169.73 479.46 166.86 431.2 210.44C411.44 228.29 397.83 252.66 393.24 278.91C391.35 289.71 391.71 292.01 391.42 303.15C381.63 297.83 379.82 296.37 369.52 292.61C344.49 283.45 316.58 283.06 291.25 291.25C229.37 311.25 194.27 377.78 212.72 440.15C216.36 452.48 221.97 464.23 229.32 474.78C237.62 486.71 248.06 497.21 260.08 505.4C263.56 507.77 267.25 509.8 270.84 512C261.34 517.82 259.17 518.66 250.76 525.69C230.32 542.79 216.02 566.77 210.44 592.8C196.83 656.39 236.9 720.05 300.13 735.26C312.63 738.27 325.62 739.29 338.43 738.2C352.91 736.98 367.22 733.18 380.33 726.87C384.12 725.05 387.72 722.86 391.42 720.85C391.53 725.06 391.44 729.27 391.75 733.47C392.84 747.97 396.71 762.27 402.89 775.42C408.36 787.06 415.73 797.79 424.58 807.11C469.37 854.27 544.54 857.14 592.8 813.56C612.56 795.71 626.17 771.34 630.76 745.09C632.65 734.29 632.29 731.99 632.58 720.85C642.37 726.17 644.18 727.63 654.48 731.39C679.51 740.55 707.42 740.94 732.75 732.75C794.63 712.75 829.73 646.22 811.28 583.85C807.64 571.52 802.03 559.77 794.68 549.22C786.38 537.29 775.94 526.79 763.92 518.6C760.44 516.23 756.75 514.2 753.16 512C756.75 509.8 760.44 507.77 763.92 505.4C770.15 501.16 776.07 496.15 781.38 490.8C801.85 470.17 814.25 442.2 816 413.22C816.48 405.32 816.15 403.28 815.75 395.4C807.91 398.41 800.07 401.42 792.23 404.43Z M715.66 308.34C719.88 304.12 724.1 299.9 728.31 295.69C724.1 299.9 719.88 304.12 715.66 308.34Z M672.13 303.31C675.45 298.99 678.76 294.67 682.08 290.35C678.76 294.67 675.45 298.99 672.13 303.31Z M623.24 319.32C626.36 313.93 629.47 308.54 632.58 303.15C629.47 308.54 626.36 313.93 623.24 319.32Z M621.57 296.96C624.63 290.95 627.7 284.93 630.76 278.91C627.7 284.93 624.63 290.95 621.57 296.96Z M592.65 239.74C594.32 234.1 595.99 228.46 597.66 222.83C595.99 228.46 594.32 234.1 592.65 239.74Z M308.34 308.34C304.12 304.12 299.9 299.9 295.69 295.69C299.9 299.9 304.12 304.12 308.34 308.34Z M278.72 323.1C272.2 317.81 265.67 312.53 259.15 307.24C265.67 312.53 272.2 317.81 278.72 323.1Z M279.58 505.91C274.77 505.79 269.96 505.66 265.15 505.54C269.96 505.66 274.77 505.79 279.58 505.91Z M231.54 603.13C225.73 605.01 219.92 606.9 214.12 608.79C219.92 606.9 225.73 605.01 231.54 603.13Z M236.53 643.39C230.83 646.11 225.12 648.83 219.42 651.55C225.12 648.83 230.83 646.11 236.53 643.39Z M278.72 700.9C272.2 706.19 265.67 711.47 259.15 716.76C265.67 711.47 272.2 706.19 278.72 700.9Z M342.7 721.07C337.96 726.92 333.22 732.77 328.49 738.62C333.22 732.77 337.96 726.92 342.7 721.07Z M400.76 704.68C398.45 708.67 396.15 712.66 393.85 716.65C396.15 712.66 398.45 708.67 400.76 704.68Z M603.62 770.74C605.52 776.1 607.42 781.45 609.32 786.81C607.42 781.45 605.52 776.1 603.62 770.74Z M622.94 716.32C625.23 720.55 627.53 724.78 629.83 729.01C627.53 724.78 625.23 720.55 622.94 716.32Z M707.46 717.97C711.51 722.24 715.56 726.5 719.6 730.77C715.56 726.5 711.51 722.24 707.46 717.97Z M763.52 684.87C768.73 688.45 773.94 692.03 779.15 695.6C773.94 692.03 768.73 688.45 763.52 684.87Z M792.23 619.57C798.03 621.8 803.84 624.03 809.64 626.25C803.84 624.03 798.03 621.8 792.23 619.57Z M773.13 322.28C774.92 320.98 776.71 319.68 778.49 318.38C776.71 319.68 774.92 320.98 773.13 322.28Z M661.97 293.79C663 292.3 664.02 290.81 665.05 289.31C664.02 290.81 663 292.3 661.97 293.79Z M279.24 302.42C277.64 300.98 276.05 299.55 274.46 298.12C276.05 299.55 277.64 300.98 279.24 302.42Z M545.74 833.01C545.97 835.21 546.2 837.4 546.43 839.6C546.2 837.4 545.97 835.21 545.74 833.01Z M630.15 716.65C630.96 718.05 631.77 719.45 632.58 720.85C631.77 719.45 630.96 718.05 630.15 716.65Z M752.46 717.37C754.1 718.78 755.75 720.18 757.39 721.59C755.75 720.18 754.1 718.78 752.46 717.37Z" },
+  "square": { ref: "square", body: [144.4,144.3,879.6,879.6], eyes: [378.2,453,673.5,657.1], d: "M146.64 267.88C146.53 430.63 146.53 593.37 146.64 756.12C146.67 789.83 144.44 827.13 170.65 853.35C178.19 860.88 187.75 866.56 197.69 870.4C219.53 878.82 245.23 877.34 267.88 877.35C430.63 877.46 593.37 877.46 756.12 877.35C789.83 877.33 827.13 879.56 853.34 853.34C879.56 827.13 877.33 789.83 877.35 756.12C877.46 593.37 877.46 430.63 877.35 267.88C877.33 234.17 879.56 196.87 853.35 170.65C827.01 144.32 789.93 146.82 756.12 146.64C745.06 146.59 734 146.64 722.94 146.64C571.25 146.64 419.56 146.53 267.88 146.64C245.23 146.66 219.53 145.17 197.69 153.6C187.75 157.44 178.19 163.12 170.65 170.65C144.44 196.87 146.67 234.17 146.64 267.88Z" },
+  "clover": { ref: "clover", body: [142.3,145.3,881.8,881.7], eyes: [385.6,452.4,636,615], d: "M766.47 496.98C783.4 495.98 800.33 494.99 817.26 493.99C800.33 494.99 783.4 495.98 766.47 496.98Z M790.7 445.09C809.24 440.64 827.78 436.19 846.32 431.74C827.78 436.19 809.24 440.64 790.7 445.09Z M795.69 419.82C814.56 413.69 833.43 407.56 852.3 401.43C833.43 407.56 814.56 413.69 795.69 419.82Z M686.97 238.68C698.61 220.5 710.25 202.32 721.89 184.14C710.25 202.32 698.61 220.5 686.97 238.68Z M642.92 228.01C647.63 217.78 652.34 207.56 657.06 197.34C652.34 207.56 647.63 217.78 642.92 228.01Z M636.46 227.45C640.94 217.21 645.42 206.96 649.91 196.72C645.42 206.96 640.94 217.21 636.46 227.45Z M629.97 227.16C637.82 208.21 645.67 189.26 653.51 170.32C645.67 189.26 637.82 208.21 629.97 227.16Z M578.9 233.3C581.31 223.26 583.72 213.23 586.13 203.2C583.72 213.23 581.31 223.26 578.9 233.3Z M387.53 227.45C379.25 208.52 370.98 189.6 362.7 170.67C370.98 189.6 379.25 208.52 387.53 227.45Z M361.9 231.16C356.5 221.05 351.09 210.94 345.69 200.83C351.09 210.94 356.5 221.05 361.9 231.16Z M233.3 578.9C223.26 581.31 213.23 583.72 203.2 586.13C213.23 583.72 223.26 581.31 233.3 578.9Z M227.16 629.97C208.21 637.82 189.26 645.67 170.32 653.51C189.26 645.67 208.21 637.82 227.16 629.97Z M227.45 636.46C217.21 640.94 206.96 645.42 196.72 649.91C206.96 645.42 217.21 640.94 227.45 636.46Z M361.9 792.84C351.92 811.52 341.93 830.21 331.95 848.89C341.93 830.21 351.92 811.52 361.9 792.84Z M419.82 795.69C413.69 814.56 407.56 833.43 401.43 852.3C407.56 833.43 413.69 814.56 419.82 795.69Z M445.09 790.7C440.64 809.24 436.19 827.78 431.74 846.32C436.19 827.78 440.64 809.24 445.09 790.7Z M486.27 773.31C485.34 782.71 484.42 792.12 483.49 801.53C484.42 792.12 485.34 782.71 486.27 773.31Z M496.98 766.47C495.98 783.4 494.99 800.33 493.99 817.26C494.99 800.33 495.98 783.4 496.98 766.47Z M636.46 796.54C644.74 815.47 653.02 834.4 661.3 853.33C653.02 834.4 644.74 815.47 636.46 796.54Z M642.92 795.99C651.63 814.88 660.34 833.77 669.04 852.66C660.34 833.77 651.63 814.88 642.92 795.99Z M710.42 774.12C717.57 783.55 724.71 792.99 731.85 802.43C724.71 792.99 717.57 783.55 710.42 774.12Z M731.96 759.52C739.88 768.43 747.8 777.35 755.72 786.26C747.8 777.35 739.88 768.43 731.96 759.52Z M741.83 751.03C757.12 766.93 772.41 782.83 787.7 798.73C772.41 782.83 757.12 766.93 741.83 751.03Z M759.52 731.96C768.43 739.88 777.35 747.8 786.26 755.72C777.35 747.8 768.43 739.88 759.52 731.96Z M795.99 642.92C806.21 647.63 816.44 652.34 826.66 657.06C816.44 652.34 806.21 647.63 795.99 642.92Z M789.87 522.92C797.52 523.22 805.18 523.52 812.83 523.82C805.18 523.52 797.52 523.22 789.87 522.92Z M811.24 559.4C824.99 561.58 838.74 563.76 852.49 565.94C838.74 563.76 824.99 561.58 811.24 559.4Z M818.79 579.3C832.89 582.39 846.98 585.48 861.08 588.57C846.98 585.48 832.89 582.39 818.79 579.3Z M809.14 719.1C817.32 724.8 825.51 730.51 833.69 736.21C825.51 730.51 817.32 724.8 809.14 719.1Z M802.43 731.85C815.77 741.96 829.12 752.06 842.46 762.16C829.12 752.06 815.77 741.96 802.43 731.85Z M776.85 766.65C789.02 778.35 801.19 790.06 813.36 801.76C801.19 790.06 789.02 778.35 776.85 766.65Z M719.1 809.14C724.8 817.32 730.51 825.51 736.21 833.69C730.51 825.51 724.8 817.32 719.1 809.14Z M705.87 814.83C711.21 823.18 716.55 831.52 721.89 839.86C716.55 831.52 711.21 823.18 705.87 814.83Z M614.16 826.33C618.85 840.77 623.55 855.22 628.24 869.66C623.55 855.22 618.85 840.77 614.16 826.33Z M607.05 825.34C611.42 839.74 615.79 854.14 620.16 868.54C615.79 854.14 611.42 839.74 607.05 825.34Z M559.4 811.24C561.58 824.99 563.76 838.74 565.94 852.49C563.76 838.74 561.58 824.99 559.4 811.24Z M540.52 801.53C541.83 814.83 543.14 828.14 544.45 841.44C543.14 828.14 541.83 814.83 540.52 801.53Z M522.92 789.87C523.22 797.52 523.52 805.18 523.82 812.83C523.52 805.18 523.22 797.52 522.92 789.87Z M298.47 805.9C288.66 819.41 278.85 832.91 269.04 846.42C278.85 832.91 288.66 819.41 298.47 805.9Z M285.98 798.74C279.75 806.64 273.53 814.54 267.3 822.44C273.53 814.54 279.75 806.64 285.98 798.74Z M197.67 409.87C189.01 407.05 180.35 404.24 171.69 401.43C180.35 404.24 189.01 407.05 197.67 409.87Z M196.72 374.09C188.04 370.29 179.35 366.49 170.67 362.7C179.35 366.49 188.04 370.29 196.72 374.09Z M200.83 345.69C192.26 341.11 183.69 336.53 175.12 331.95C183.69 336.53 192.26 341.11 200.83 345.69Z M211.88 311.49C203.61 305.97 195.34 300.45 187.07 294.92C195.34 300.45 203.61 305.97 211.88 311.49Z M247.17 257.36C239.87 250.35 232.58 243.34 225.28 236.32C232.58 243.34 239.87 250.35 247.17 257.36Z M311.49 211.88C305.97 203.61 300.45 195.34 294.92 187.07C300.45 195.34 305.97 203.61 311.49 211.88Z M409.87 197.67C407.05 189.01 404.24 180.35 401.43 171.69C404.24 180.35 407.05 189.01 409.87 197.67Z M579.3 205.21C582.39 191.11 585.48 177.01 588.57 162.92C585.48 177.01 582.39 191.11 579.3 205.21Z M607.05 198.65C609.67 190.02 612.29 181.39 614.91 172.76C612.29 181.39 609.67 190.02 607.05 198.65Z M766.65 247.17C778.35 235 790.06 222.83 801.76 210.66C790.06 222.83 778.35 235 766.65 247.17Z M776.85 257.36C784.14 250.35 791.44 243.34 798.73 236.32C791.44 243.34 784.14 250.35 776.85 257.36Z M798.74 285.98C806.64 279.75 814.54 273.53 822.44 267.3C814.54 273.53 806.64 279.75 798.74 285.98Z M802.43 292.15C810.43 286.1 818.43 280.04 826.43 273.99C818.43 280.04 810.43 286.1 802.43 292.15Z M805.9 298.47C819.41 288.66 832.91 278.85 846.42 269.04C832.91 278.85 819.41 288.66 805.9 298.47Z M850.42 684.43C856.17 687.36 861.92 690.29 867.68 693.22C861.92 690.29 856.17 687.36 850.42 684.43Z M836.92 729.1C842.45 732.79 847.97 736.48 853.49 740.18C847.97 736.48 842.45 732.79 836.92 729.1Z M830.19 743.17C835.6 747.1 841.01 751.03 846.42 754.96C841.01 751.03 835.6 747.1 830.19 743.17Z M750.02 826.43C754.07 831.77 758.11 837.12 762.16 842.46C758.11 837.12 754.07 831.77 750.02 826.43Z M743.17 830.19C747.1 835.6 751.03 841.01 754.96 846.42C751.03 841.01 747.1 835.6 743.17 830.19Z M729.1 836.92C732.79 842.45 736.48 847.97 740.18 853.49C736.48 847.97 732.79 842.45 729.1 836.92Z M684.43 850.42C687.36 856.17 690.29 861.92 693.22 867.68C690.29 861.92 687.36 856.17 684.43 850.42Z M487.64 821.48C487.23 826.74 486.81 832 486.4 837.26C486.81 832 487.23 826.74 487.64 821.48Z M460.71 835.96C459.84 841.47 458.96 846.98 458.09 852.49C458.96 846.98 459.84 841.47 460.71 835.96Z M339.57 850.42C336.64 856.17 333.71 861.92 330.78 867.68C333.71 861.92 336.64 856.17 339.57 850.42Z M302.12 839.86C297.3 847.39 292.48 854.92 287.66 862.45C292.48 854.92 297.3 847.39 302.12 839.86Z M273.99 826.43C268.52 833.65 263.05 840.87 257.59 848.09C263.05 840.87 268.52 833.65 273.99 826.43Z M201.56 756.69C196.28 760.85 191 765.01 185.73 769.17C191 765.01 196.28 760.85 201.56 756.69Z M173.58 684.43C165.81 688.39 158.03 692.35 150.26 696.31C158.03 692.35 165.81 688.39 173.58 684.43Z M171.69 622.6C165.91 624.48 160.12 626.36 154.34 628.24C160.12 626.36 165.91 624.48 171.69 622.6Z M172.76 614.91C166.99 616.66 161.23 618.41 155.46 620.16C161.23 618.41 166.99 616.66 172.76 614.91Z M202.52 536.36C195.41 536.92 188.3 537.48 181.19 538.04C188.3 537.48 195.41 536.92 202.52 536.36Z M217.07 517.86C212.06 517.96 207.04 518.06 202.03 518.16C207.04 518.06 212.06 517.96 217.07 517.86Z M210.36 254.38C203.43 248.46 196.5 242.54 189.57 236.62C196.5 242.54 203.43 248.46 210.36 254.38Z M254.38 210.36C248.46 203.43 242.54 196.5 236.62 189.57C242.54 196.5 248.46 203.43 254.38 210.36Z M517.86 217.07C517.96 212.06 518.06 207.04 518.16 202.03C518.06 207.04 517.96 212.06 517.86 217.07Z M536.36 202.52C536.92 195.41 537.48 188.3 538.04 181.19C537.48 188.3 536.92 195.41 536.36 202.52Z M542.88 198.54C543.4 193.21 543.93 187.89 544.45 182.56C543.93 187.89 543.4 193.21 542.88 198.54Z M622.6 171.69C624.48 165.91 626.36 160.12 628.24 154.34C626.36 160.12 624.48 165.91 622.6 171.69Z M684.43 173.58C688.39 165.81 692.35 158.03 696.31 150.26C692.35 158.03 688.39 165.81 684.43 173.58Z M756.69 201.56C760.85 196.28 765.01 191 769.17 185.73C765.01 191 760.85 196.28 756.69 201.56Z M850.42 339.57C856.17 336.64 861.92 333.71 867.68 330.78C861.92 333.71 856.17 336.64 850.42 339.57Z M835.96 460.71C841.47 459.84 846.98 458.96 852.49 458.09C846.98 458.96 841.47 459.84 835.96 460.71Z M821.48 487.64C826.74 487.23 832 486.81 837.26 486.4C832 486.81 826.74 487.23 821.48 487.64Z M858.46 580.94C860.43 581.33 862.4 581.72 864.37 582.11C862.4 581.72 860.43 581.33 858.46 580.94Z M866.07 701.25C868.08 702.33 870.09 703.4 872.1 704.48C870.09 703.4 868.08 702.33 866.07 701.25Z M850.1 747.65C852.02 748.99 853.94 750.33 855.86 751.66C853.94 750.33 852.02 748.99 850.1 747.65Z M838.27 769.17C840.12 770.63 841.98 772.09 843.83 773.56C841.98 772.09 840.12 770.63 838.27 769.17Z M824.06 789.31C825.84 790.89 827.61 792.46 829.38 794.04C827.61 792.46 825.84 790.89 824.06 789.31Z M818.83 795.65C820.58 797.27 822.32 798.88 824.06 800.49C822.32 798.88 820.58 797.27 818.83 795.65Z M795.65 818.83C797.27 820.58 798.88 822.32 800.49 824.06C798.88 822.32 797.27 820.58 795.65 818.83Z M789.31 824.06C790.89 825.84 792.46 827.61 794.04 829.38C792.46 827.61 790.89 825.84 789.31 824.06Z M769.17 838.27C770.63 840.12 772.09 841.98 773.56 843.83C772.09 841.98 770.63 840.12 769.17 838.27Z M747.65 850.1C748.99 852.02 750.33 853.94 751.66 855.86C750.33 853.94 748.99 852.02 747.65 850.1Z M701.25 866.07C702.33 868.08 703.4 870.09 704.48 872.1C703.4 870.09 702.33 868.08 701.25 866.07Z M580.94 858.46C581.33 860.43 581.72 862.4 582.11 864.37C581.72 862.4 581.33 860.43 580.94 858.46Z M234.69 824.06C233.12 825.84 231.54 827.61 229.97 829.38C231.54 827.61 233.12 825.84 234.69 824.06Z M195.85 524.42C194.06 524.49 192.26 524.56 190.47 524.63C192.26 524.56 194.06 524.49 195.85 524.42Z M524.42 195.85C524.49 194.06 524.56 192.26 524.63 190.47C524.56 192.26 524.49 194.06 524.42 195.85Z M813.36 222.26C815.07 220.62 816.78 218.97 818.49 217.33C816.78 218.97 815.07 220.62 813.36 222.26Z M824.06 234.69C825.84 233.12 827.61 231.54 829.38 229.97C827.61 231.54 825.84 233.12 824.06 234.69Z M823.39 512C831.29 499.18 822.52 512.35 833.56 499.36C838.37 493.71 843.28 485.44 847.05 479.01C865.12 448.19 875.54 412.99 877.13 377.3C881.73 273.62 813.06 180.09 712.56 153.84C688.46 147.55 663.28 145.32 638.45 147.39C605.58 150.13 573.47 160.29 545 176.94C538.4 180.81 530.46 185.51 524.63 190.47C511.81 201.37 524.69 192.8 512 200.61C499.31 192.8 512.19 201.37 499.36 190.47C493.55 185.52 485.61 180.81 479.01 176.94C450.58 160.27 418.42 150.12 385.58 147.39C360.74 145.32 335.55 147.55 311.44 153.84C210.96 180.07 142.26 273.66 146.87 377.3C148.45 412.99 158.88 448.2 176.94 479.01C180.81 485.61 185.52 493.55 190.47 499.36C201.37 512.19 192.8 499.31 200.61 512C192.8 524.69 201.37 511.81 190.47 524.63C185.51 530.46 180.81 538.4 176.94 545C160.29 573.47 150.13 605.58 147.39 638.45C145.32 663.28 147.55 688.46 153.84 712.56C180.09 813.06 273.62 881.73 377.3 877.13C412.99 875.54 448.19 865.12 479.01 847.05C485.44 843.28 493.71 838.37 499.36 833.56C512.35 822.52 499.18 831.29 512 823.39C524.82 831.29 511.65 822.52 524.63 833.56C530.29 838.37 538.57 843.29 545 847.05C573.48 863.71 605.57 873.87 638.45 876.61C663.27 878.68 688.47 876.46 712.56 870.16C813.06 843.83 881.75 750.49 877.13 646.73C875.54 611 865.11 575.86 847.05 545C843.29 538.57 838.37 530.29 833.56 524.63C822.52 511.65 831.29 524.82 823.39 512Z" },
+  "sparkle": { ref: "sparkle", body: [160.4,162.8,853.1,858.5], eyes: [353.9,474.4,635.3,636.9], d: "M577.46 221.06C579.41 212.36 581.37 203.66 583.33 194.97C581.37 203.66 579.41 212.36 577.46 221.06Z M411.76 382.19C404.45 372.74 397.15 363.28 389.84 353.83C397.15 363.28 404.45 372.74 411.76 382.19Z M411.24 382.17C403.9 372.71 396.56 363.26 389.21 353.8C396.56 363.26 403.9 372.71 411.24 382.17Z M362.81 383.41C351.93 374.04 341.06 364.68 330.18 355.31C341.06 364.68 351.93 374.04 362.81 383.41Z M302.7 396.52C287.44 388.12 272.19 379.71 256.93 371.3C263.93 375.16 270.93 379.01 277.93 382.87C286.19 387.42 294.44 391.97 302.7 396.52Z M300.97 397.21C285.59 388.85 270.21 380.49 254.83 372.13C270.21 380.49 285.59 388.85 300.97 397.21Z M281.32 407.38C264.5 399.76 247.69 392.15 230.87 384.53C247.69 392.15 264.5 399.76 281.32 407.38Z M255.59 476.67C236.9 474.1 218.21 471.53 199.52 468.97C218.21 471.53 236.9 474.1 255.59 476.67Z M261.58 490.01C251.7 489.14 241.82 488.28 231.94 487.42C241.82 488.28 251.7 489.14 261.58 490.01Z M262.9 492.33C239.17 490.47 215.45 488.6 191.72 486.74C215.45 488.6 239.17 490.47 262.9 492.33Z M309.59 541.9C294.83 544.09 280.08 546.27 265.32 548.46C280.08 546.27 294.83 544.09 309.59 541.9Z M317.58 547.8C299.06 551.22 280.54 554.64 262.03 558.06C280.54 554.64 299.06 551.22 317.58 547.8Z M382.68 648.73C373.25 658.71 363.83 668.68 354.4 678.66C363.83 668.68 373.25 658.71 382.68 648.73Z M390.25 700.98C381.38 714.76 372.5 728.54 363.63 742.33C372.5 728.54 381.38 714.76 390.25 700.98Z M397.2 722.4C388.83 737.74 380.46 753.09 372.09 768.43C380.46 753.09 388.83 737.74 397.2 722.4Z M404.86 738.21C397.05 754.71 389.24 771.21 381.43 787.71C389.24 771.21 397.05 754.71 404.86 738.21Z M414.18 751.42C410.32 760.87 406.46 770.32 402.6 779.77C406.46 770.32 410.32 760.87 414.18 751.42Z M449.09 771.48C444.5 790.4 439.92 809.33 435.33 828.25C439.92 809.33 444.5 790.4 449.09 771.48Z M547.3 707.21C549.88 721.45 552.45 735.69 555.02 749.92C552.45 735.69 549.88 721.45 547.3 707.21Z M552.44 699.86C555.38 713.56 558.33 727.26 561.28 740.96C558.33 727.26 555.38 713.56 552.44 699.86Z M620.19 641.75C628.08 651.22 635.96 660.68 643.85 670.15C635.96 660.68 628.08 651.22 620.19 641.75Z M629.75 641.8C638.34 651.27 646.92 660.74 655.51 670.21C646.92 660.74 638.34 651.27 629.75 641.8Z M651.99 641.03C662.19 650.44 672.4 659.86 682.6 669.27C672.4 659.86 662.19 650.44 651.99 641.03Z M680.72 637.87C693.02 647.05 705.32 656.23 717.62 665.42C705.32 656.23 693.02 647.05 680.72 637.87Z M683.58 637.38C696.09 646.52 708.59 655.67 721.1 664.82C708.59 655.67 696.09 646.52 683.58 637.38Z M693.18 635.52C706.39 644.53 719.6 653.54 732.8 662.56C719.6 653.54 706.39 644.53 693.18 635.52Z M703.7 632.98C711.26 637.75 718.82 642.53 726.38 647.31C718.82 642.53 711.26 637.75 703.7 632.98Z M705.53 632.47C719.64 641.26 733.75 650.05 747.86 658.84C733.75 650.05 719.64 641.26 705.53 632.47Z M708.9 631.49C723.26 640.21 737.61 648.93 751.96 657.64C737.61 648.93 723.26 640.21 708.9 631.49Z M721.12 627.28C736.36 635.69 751.61 644.1 766.85 652.51C751.61 644.1 736.36 635.69 721.12 627.28Z M728.68 624.07C744.47 632.25 760.27 640.43 776.06 648.61C760.27 640.43 744.47 632.25 728.68 624.07Z M732.08 622.45C748.12 630.51 764.16 638.57 780.2 646.63C764.16 638.57 748.12 630.51 732.08 622.45Z M734.71 621.08C755.93 631.48 777.14 641.88 798.35 652.28C777.14 641.88 755.93 631.48 734.71 621.08Z M736.03 620.37C752.36 628.28 768.69 636.19 785.02 644.1C768.69 636.19 752.36 628.28 736.03 620.37Z M738.48 618.98C747.41 623.21 756.35 627.43 765.28 631.66C756.35 627.43 747.41 623.21 738.48 618.98Z M768.25 546.48C786.93 549 805.61 551.52 824.29 554.05C805.61 551.52 786.93 549 768.25 546.48Z M748.43 513.52C765.66 513.64 782.9 513.76 800.13 513.88C782.9 513.76 765.66 513.64 748.43 513.52Z M699.37 471.05C713.02 468.07 726.68 465.1 740.34 462.12C726.68 465.1 713.02 468.07 699.37 471.05Z M689.64 464.7C702.58 461.26 715.53 457.82 728.48 454.38C715.53 457.82 702.58 461.26 689.64 464.7Z M674.25 455.5C686.08 451.39 697.9 447.28 709.73 443.17C697.9 447.28 686.08 451.39 674.25 455.5Z M628.95 306.7C637.48 291.74 646 276.78 654.53 261.83C646 276.78 637.48 291.74 628.95 306.7Z M605.03 229.74C607.81 221.3 610.6 212.86 613.38 204.43C610.6 212.86 607.81 221.3 605.03 229.74Z M630.21 255.89C633.74 248.23 637.28 240.58 640.81 232.92C637.28 240.58 633.74 248.23 630.21 255.89Z M655.28 429.19C659.56 426.72 663.85 424.25 668.13 421.78C663.85 424.25 659.56 426.72 655.28 429.19Z M745.76 484.09C752.75 483.26 759.74 482.43 766.73 481.6C759.74 482.43 752.75 483.26 745.76 484.09Z M798.72 550.97C813.03 552.92 827.33 554.87 841.63 556.82C827.33 554.87 813.03 552.92 798.72 550.97Z M801.29 559.93C817.75 562.66 834.21 565.4 850.67 568.13C834.21 565.4 817.75 562.66 801.29 559.93Z M786.65 614.8C794.86 617.87 803.07 620.95 811.29 624.03C803.07 620.95 794.86 617.87 786.65 614.8Z M778.81 622.26C786.78 625.56 794.76 628.86 802.74 632.16C794.76 628.86 786.78 625.56 778.81 622.26Z M776.37 624.21C789.56 629.81 802.75 635.42 815.94 641.02C802.75 635.42 789.56 629.81 776.37 624.21Z M775.11 625.18C788.24 630.83 801.36 636.48 814.49 642.13C801.36 636.48 788.24 630.83 775.11 625.18Z M766.02 631.22C773.61 634.79 781.21 638.36 788.81 641.92C781.21 638.36 773.61 634.79 766.02 631.22Z M760.28 634.41C767.7 638.08 775.13 641.74 782.55 645.41C775.13 641.74 767.7 638.08 760.28 634.41Z M757.42 635.88C769.66 642.06 781.91 648.25 794.15 654.43C781.91 648.25 769.66 642.06 757.42 635.88Z M744.68 641.41C751.64 645.28 758.6 649.16 765.55 653.03C758.6 649.16 751.64 645.28 744.68 641.41Z M723.89 647.97C734.46 654.76 745.03 661.54 755.6 668.33C745.03 661.54 734.46 654.76 723.89 647.97Z M719.73 649.01C725.95 653.11 732.16 657.21 738.37 661.31C732.16 657.21 725.95 653.11 719.73 649.01Z M709.95 651.11C719.83 658.05 729.7 665 739.58 671.95C729.7 665 719.83 658.05 709.95 651.11Z M670.33 656.19C675.07 660.51 679.8 664.82 684.54 669.14C679.8 664.82 675.07 660.51 670.33 656.19Z M666.78 656.44C674.5 663.65 682.22 670.86 689.95 678.07C682.22 670.86 674.5 663.65 666.78 656.44Z M621.27 656.79C626.72 664.02 632.17 671.25 637.62 678.48C632.17 671.25 626.72 664.02 621.27 656.79Z M584.57 675.8C588.19 683.98 591.81 692.16 595.43 700.33C591.81 692.16 588.19 683.98 584.57 675.8Z M486.38 792.64C485.61 801.03 484.85 809.43 484.08 817.82C484.85 809.43 485.61 801.03 486.38 792.64Z M414.92 791.25C412.02 799.6 409.11 807.96 406.21 816.31C409.11 807.96 412.02 799.6 414.92 791.25Z M373.77 714.55C369.64 720.61 365.5 726.67 361.37 732.73C365.5 726.67 369.64 720.61 373.77 714.55Z M366.72 642.68C359.48 649.2 352.23 655.73 344.98 662.25C352.23 655.73 359.48 649.2 366.72 642.68Z M368.83 594.58C361.69 598.7 354.54 602.83 347.4 606.95C354.54 602.83 361.69 598.7 368.83 594.58Z M368.77 594.55C364.49 597.02 360.21 599.5 355.92 601.97C360.21 599.5 364.49 597.02 368.77 594.55Z M277.23 538.79C265.52 540.13 253.8 541.48 242.09 542.82C253.8 541.48 265.52 540.13 277.23 538.79Z M233.95 490.93C220.08 489.88 206.21 488.84 192.34 487.79C206.21 488.84 220.08 489.88 233.95 490.93Z M225.17 472.28C210.86 470.31 196.55 468.33 182.24 466.36C196.55 468.33 210.86 470.31 225.17 472.28Z M224.67 470.83C216.08 469.61 207.49 468.38 198.9 467.15C207.49 468.38 216.08 469.61 224.67 470.83Z M224.56 470.45C210.22 468.38 195.89 466.32 181.55 464.25C195.89 466.32 210.22 468.38 224.56 470.45Z M221.21 446.24C206.7 442.97 192.19 439.69 177.69 436.42C192.19 439.69 206.7 442.97 221.21 446.24Z M296.14 376.82C289.68 372.78 283.23 368.74 276.77 364.7C283.23 368.74 289.68 372.78 296.14 376.82Z M670.28 360.71C673.18 357.94 676.09 355.17 678.99 352.4C676.09 355.17 673.18 357.94 670.28 360.71Z M689.51 432.24C692.77 430.78 696.02 429.32 699.28 427.86C696.02 429.32 692.77 430.78 689.51 432.24Z M719.37 448.78C723.18 447.62 726.98 446.47 730.78 445.31C726.98 446.47 723.18 447.62 719.37 448.78Z M735.78 459.05C739.88 458.08 743.99 457.11 748.09 456.15C743.99 457.11 739.88 458.08 735.78 459.05Z M823.9 552.94C829.61 553.7 835.33 554.45 841.05 555.2C835.33 554.45 829.61 553.7 823.9 552.94Z M828.74 573.97C834.55 575.1 840.36 576.24 846.17 577.38C840.36 576.24 834.55 575.1 828.74 573.97Z M821.48 609.83C827.15 611.62 832.83 613.42 838.5 615.22C832.83 613.42 827.15 611.62 821.48 609.83Z M814.13 620.77C819.67 622.77 825.21 624.76 830.75 626.76C825.21 624.76 819.67 622.77 814.13 620.77Z M773.21 649.9C779.68 653.32 786.15 656.74 792.62 660.16C786.15 656.74 779.68 653.32 773.21 649.9Z M771.75 650.53C776.51 653.07 781.27 655.61 786.03 658.16C781.27 655.61 776.51 653.07 771.75 650.53Z M769.02 651.66C773.73 654.22 778.45 656.79 783.16 659.35C778.45 656.79 773.73 654.22 769.02 651.66Z M750.49 658.09C754.86 660.77 759.23 663.45 763.61 666.13C759.23 663.45 754.86 660.77 750.49 658.09Z M748.73 658.6C754.6 662.23 760.46 665.87 766.33 669.5C760.46 665.87 754.6 662.23 748.73 658.6Z M735.93 661.87C740.03 664.62 744.14 667.37 748.25 670.12C744.14 667.37 740.03 664.62 735.93 661.87Z M731.24 662.88C735.26 665.65 739.28 668.42 743.3 671.19C739.28 668.42 735.26 665.65 731.24 662.88Z M722.26 664.61C726.12 667.41 729.97 670.21 733.83 673.01C729.97 670.21 726.12 667.41 722.26 664.61Z M721.68 664.73C725.53 667.53 729.37 670.33 733.22 673.13C729.37 670.33 725.53 667.53 721.68 664.73Z M685.09 669.11C688.26 671.99 691.44 674.87 694.61 677.76C691.44 674.87 688.26 671.99 685.09 669.11Z M679.57 669.46C682.64 672.35 685.71 675.24 688.78 678.13C685.71 675.24 682.64 672.35 679.57 669.46Z M659.89 670.18C662.6 673.08 665.31 675.98 668.02 678.89C665.31 675.98 662.6 673.08 659.89 670.18Z M573.52 721.87C574.64 725.72 575.77 729.57 576.9 733.42C575.77 729.57 574.64 725.72 573.52 721.87Z M527.49 783.46C527.77 788.44 528.05 793.42 528.34 798.4C528.05 793.42 527.77 788.44 527.49 783.46Z M351.96 600.09C349.03 601.71 346.09 603.33 343.16 604.94C346.09 603.33 349.03 601.71 351.96 600.09Z M307.7 576.74C303.95 577.92 300.2 579.11 296.46 580.3C300.2 579.11 303.95 577.92 307.7 576.74Z M196.63 429.49C190.85 427.98 185.07 426.47 179.28 424.95C185.07 426.47 190.85 427.98 196.63 429.49Z M245.49 376.29C240.6 373.81 235.71 371.32 230.83 368.83C235.71 371.32 240.6 373.81 245.49 376.29Z M519.11 219.7C519.24 214.34 519.38 208.98 519.51 203.63C519.38 208.98 519.24 214.34 519.11 219.7Z M825.58 632.52C827.5 633.26 829.41 634 831.32 634.73C829.41 634 827.5 633.26 825.58 632.52Z M818.73 638.77C820.61 639.55 822.48 640.32 824.35 641.1C822.48 640.32 820.61 639.55 818.73 638.77Z M817.35 639.92C819.21 640.7 821.08 641.48 822.94 642.26C821.08 641.48 819.21 640.7 817.35 639.92Z M789.8 656.49C791.5 657.37 793.2 658.26 794.89 659.14C793.2 658.26 791.5 657.37 789.8 656.49Z M752.55 669.09C754.02 670.05 755.49 671.01 756.95 671.96C755.49 671.01 754.02 670.05 752.55 669.09Z M746.6 670.48C748.03 671.45 749.46 672.42 750.89 673.39C749.46 672.42 748.03 671.45 746.6 670.48Z M700.66 677.29C701.81 678.29 702.96 679.3 704.11 680.31C702.96 679.3 701.81 678.29 700.66 677.29Z M240.35 364.58C238.69 363.68 237.03 362.78 235.38 361.88C237.03 362.78 238.69 363.68 240.35 364.58Z M274.3 353.93C272.85 352.96 271.4 352 269.95 351.03C271.4 352 272.85 352.96 274.3 353.93Z M415.24 344.2C363.32 340.06 309.83 339.66 259.29 353.76C232.97 361.11 205.73 372.89 187.88 394.38C183.17 400.05 179.28 406.29 176.48 413.11C160.38 452.27 185.48 492.32 211.53 519.72C216.76 525.22 222.28 530.5 227.96 535.54C237.34 543.87 247.24 551.62 257.45 558.91C268.78 566.99 280.51 574.51 292.51 581.56C296.77 584.06 301.06 586.5 305.38 588.89C314.47 593.9 323.67 598.71 333 603.26C334.53 604.01 343.23 608.53 344.36 608.67C344.37 608.68 344.38 608.69 344.39 608.69C341.06 651.92 340.37 695.54 348.05 738.39C351.04 755.08 355.22 771.79 361.69 787.5C372.53 813.83 390.02 840.3 418.61 849.3C447.75 858.47 477.7 845.76 500.96 828.46C517.36 816.27 531.67 801.36 544.54 785.54C570.76 753.3 590.98 716.92 608.85 679.55C625.89 680.91 642.97 681.98 660.06 681.98C672.9 681.98 685.73 681.68 698.55 680.76C709.06 680.01 719.56 678.88 729.99 677.27C738 676.04 745.98 674.54 753.88 672.7C796.14 662.91 849.65 639.31 852.44 588.96C853.07 577.43 850.84 568.57 847.67 557.64C844.22 545.77 836.16 533.17 829.04 523.51C814.55 503.85 796.21 487.17 776.86 472.42C746.83 449.52 713.77 431.33 679.74 415.08C679.74 410.51 680.4 407.16 680.79 401.44C681.38 392.63 681.79 383.78 682 374.95C682.97 334.86 680.43 293.67 668.97 255.03C662.61 233.61 653.21 212.15 637.81 195.62C632.77 190.21 627.23 185.49 620.91 181.57C614.38 177.53 607.33 174.59 599.82 172.92C554.16 162.75 510.39 201.57 483.26 233.71C475.7 242.67 468.61 252.04 461.92 261.67C454.59 272.22 447.73 283.09 441.26 294.19C431.79 310.46 423.37 327.22 415.24 344.2Z" },
+  "tablet": { ref: "tablet", body: [147.4,274.7,876.7,749.3], eyes: [391.5,429.5,661.7,614.4], d: "M876.65 512C876.65 483.41 871.42 454.87 861.3 428.14C852.96 406.14 841.33 385.41 826.91 366.83C791.17 320.79 738.69 289.15 681.33 278.94C657.69 274.74 633.93 275.32 610.04 275.31C577.36 275.28 544.68 275.3 512 275.3C479.32 275.3 446.64 275.28 413.96 275.31C390.07 275.32 366.31 274.74 342.67 278.94C285.31 289.15 232.83 320.79 197.09 366.83C182.67 385.41 171.04 406.14 162.7 428.14C152.58 454.87 147.35 483.41 147.35 512C147.35 540.59 152.58 569.13 162.7 595.86C171.04 617.86 182.67 638.59 197.09 657.17C232.83 703.21 285.31 734.85 342.67 745.06C366.31 749.26 390.07 748.68 413.96 748.69C446.64 748.72 479.32 748.7 512 748.7C544.68 748.7 577.36 748.72 610.04 748.69C633.93 748.68 657.69 749.26 681.33 745.06C738.69 734.85 791.17 703.21 826.91 657.17C841.33 638.59 852.96 617.86 861.3 595.86C871.42 569.13 876.65 540.59 876.65 512Z" },
+  "wedge": { ref: "wedge", body: [161.1,202.5,864.4,815.8], eyes: [382.7,488.2,610.7,662.8], d: "M161.35 725C162.64 683.03 186.23 641.31 206.69 605.86C227.65 569.56 248.61 533.25 269.57 496.94C291.91 458.24 314.24 419.55 336.58 380.85C344.92 366.41 353.19 351.94 361.6 337.54C367.8 326.94 374.24 316.49 381.07 306.27C385.86 299.09 390.81 292.03 396.02 285.15C425.49 246.18 469.02 202.52 522.43 208.9C529.85 209.79 537.16 211.63 544.17 214.2C557.77 219.18 570.17 226.9 581.48 235.88C599.23 249.97 614.35 267.12 627.98 285.15C650.68 315.15 668.66 348.35 687.42 380.85C721.32 439.58 755.22 498.31 789.12 557.03C798.52 573.31 807.91 589.59 817.31 605.86C838.38 642.36 864.35 688.49 862.62 732.05C862.36 738.69 861.39 745.32 859.52 751.71C846.87 794.78 798.61 808.31 759.07 813.1C751.44 814.03 743.74 814.67 736.06 815.09C727.82 815.55 719.45 815.75 711.2 815.76C578.4 815.81 445.6 815.81 312.8 815.76C304.55 815.75 296.18 815.55 287.94 815.09C280.26 814.67 272.56 814.03 264.93 813.1C225.39 808.31 177.13 794.78 164.48 751.71C161.94 743.06 161.08 733.99 161.35 725Z" },
+  "house": { ref: "house", body: [132.4,110.1,891.6,914.3], eyes: [387.5,440.3,664.3,644.4], d: "M132.77 420.66C132.37 572.89 132.37 725.12 132.77 877.35C132.8 887 136.65 896.37 143.48 903.2C150.3 910.02 159.68 913.89 169.32 913.9C397.77 914.31 626.23 914.31 854.68 913.9C867.62 913.88 879.85 906.85 886.33 895.63C889.56 890.04 891.21 883.8 891.23 877.35C891.63 725.12 891.63 572.89 891.23 420.66C891.2 412.13 887.42 400.39 880.52 394.81C766.76 302.89 652.11 212.09 537.85 120.8C529.31 113.98 523.47 110.09 512 110.09C500.53 110.09 494.69 113.98 486.15 120.8C371.89 212.09 257.24 302.89 143.48 394.81C136.58 400.39 132.8 412.13 132.77 420.66Z" },
+}
 // 外部 CC0 可爱 UI 音效（uisfx soft 风格）：由 assets/sounds/uisfx-soft 内联为 data URL，离线可用。
     const UI_SOUND_ASSETS = {
       'press': 'data:audio/ogg;base64,T2dnUwACAAAAAAAAAAAAAAAAAAAAAAIotXIBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAAAAAAABAAAASZW+VAEuT3B1c1RhZ3MGAAAAZmZtcGVnAQAAABQAAABlbmNvZGVyPUxhdmMgbGlib3B1c09nZ1MABDczAAAAAAAAAAAAAAIAAABn5K0nDs5sdm1vaGdeW19KUXOb+MpimCau/RUDc2J3KHzb2glpZb/OeKjtJjfFjSX35u5lXEf9LTk1hswx5uQ0BSF13R3MGeBuXE2jifus/QTLtTNCwVIRFJPOEPfiRYHkvf3XTje+WCDETFyveTDmVLypl8lc9u+n/fKelajzkUGwX2qfjtz2FGKNURFqUrebHEDNe+XSw+8GlNWUW/ZywXx7euxRPRgeZBIFayvJEDGoNCcgt5hbH/28UKERhTxxZQx8xtuU0hLQsZIdnXsHbHnuDSuIc6RynhP3ccnidhv4wopm/Hq3jRrtKqEVajT3Dt00cKR769PAijttBFZcr+UXpcI/rNs49zn4LYj9Rx1rqtFUEI0olmLSIB/EP4IYOLWPm6llZ+hMR0v7U4vz7t88DUrZS2Divw8pLjQFIiIjc7Z7ZzlR8ylEzyH4xcLlHMJm+WJPGSPQ+qlxADNV1ImGuDuj0p8ts85ApX0wFywMwngdW+ebl4nQgeaNNW52tZbcTxUT4p9u54edjs75YJGCbP+HwLrStI5EaHVBX1tMfG13M0tYrLDu9y4Ob1wSAquasBys66SCXOr4fyRFBTYk+MD8qMZllFsqGy/D7Ap+kvD4KchaTNhcySlkU83mqBoYnZ1BoyjV+64SttmOrGKBbw2tMji/VWsil3NBfpozD0gHLuCHD7Df1uUC1grDq9Jfs/GDA1j9CLtdVLsLBhfqqRuEgcMSE2MSF+xCKvjCpB1g8u1g/GbvMayCqVgVOQWPpGSbSK31Ln2NfebSwh3ZZsYFIXU45A/OQTilABiba8KqlXWqBuPsntbwfJbJOHMUBLpWTE+605b6JZyswIjh2bAlBLxOEu2m2VYfWkh8XuFHqMeSDIzgkT++L/jCelRFjEeEkiXQ4hYg3DJnLIYw29WWxic68sTp0HMrPAGMh3uFoJK/0srVqIruTFC+OtDBn9fwUQZhdU0GTg0k4H3r1oqd/zTn3r0t27GJueAED5Rj/ZhGZc7WKVzpVyUVIxllRnoy+Mbn6yQszJQaCCWdZm1YcBnUuTkEMYhcbXTpG4KV0o6pvcna0H4sh09uwW4aYZSVa6kKB+vsFgkd2J4NPFAvCIBI2Dut+H0rXBrBFf/xzU6vuPGayVybnB4ah69StRz75JhaXz8OOfjFHJvFNfZRVMF6Qw/jFdh5cTYZtGos5XYlr4IgrwSFbZ1sSFU2oYtukcMP59CiTn5UM0OP6zt/Er1IDI7YGZiHpr8bXHMzXMSs+jJ/kHx42n2vsJUVPd68GNHz0jz4x3o/H6x+VnNlUCIBmxGtjovhoIgvi2FTAQ0f8LT5nO3sVvFNgSDrYuNOCHDllhVJwM45SnMrL6AkUHSs+vHv5VGE5jbzcqbaKLZDr0YvpcL2bIo0soN4T/Y2+Md4YOv27JBkBBl9h3JWZq1b7qv+8BA1ET7vwD58DzXajfoSrPVYNKV6dsx72jk46PiEDSDcBCYxBfO2BgYGM3XgFCW00f6zZbp4gHxYzo6a0eGYGvQj3jjFDJI9mjv4x4PGRb+mevxhJ2m0phqGF/IKBTdHFycy1GRTEHKDuq7JsF+fdjwIjy1p9flQgHifvgGoEyn0OJg/lzAoJXSY5H1gdG6Pwa5eM/jHhnnyw3mm2fESq6a1eJGOYpLsgxIMCWYpY7VGS017Z8Fxrzwg6bhaLrLZV8VtvaOoDmyMWE8xm0QpQPuJDZ6OQffS9spVf+vIc1DRMyKwuPh5snGbR5v38jrZl6KxY2QnXpG48mrTWnn2fXpEt+pnA6TYaDHrFfLquOJDmhzjPh9l/vqUeFlYaeBbj8v6MbYFLFvys2A6lx0LuJCLCBGpqiqUj9z7uWmujyinmXxpzWVKuQppyMztIJYBFN25XZfSIPH4f9FOlIv5E4MkA24X1QS8PObPeST6QGTdCWA1iopZzaHBHuVRRbh3bhsYOZjvsLbcSrINTVQdn1V6R1vANwqt6TLFoHhWSCuOoieaDfzJo0vSalOGThNHPthQgM+hJhQB7QbAIG4Fzps2ChAHJQ+hQgDkofRQ4CcXNAAE4uaAgAgGDSgAgAIpMKkwgAPBdIJYAKoiNjMaH9c6pw==',
@@ -2577,6 +2732,26 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'conflict.cancel': '取消',
       'conflict.save': '保存处理结果',
       'conflict.busy': '处理中…',
+      'tidyReport.title': '整理记录',
+      'tidyReport.hint': '开始整理前会自动保存一份基线；整理后的改动会列在这里，可查看差异或一键恢复到整理前。',
+      'tidyReport.badgePending': '等待整理',
+      'tidyReport.badgeChanged': '已改动 {count} 条',
+      'tidyReport.summary': '整理前基线：{time} · 新增 {added} · 修改 {changed} · 移除 {removed}',
+      'tidyReport.noChanges': '还没有检测到整理后的改动。可以继续让 AI 整理，或结束这次记录。',
+      'tidyReport.entriesMore': '还有 {count} 条未显示',
+      'tidyReport.status.added': '新增',
+      'tidyReport.status.changed': '修改',
+      'tidyReport.status.removed': '移除',
+      'tidyReport.viewDiff': '查看差异',
+      'tidyReport.hideDiff': '收起差异',
+      'tidyReport.undo': '撤销整理',
+      'tidyReport.undoConfirm': '确认撤销到整理前？',
+      'tidyReport.undoHint': '会恢复到这份整理前基线（整理后的改动都会被撤销，撤销前自动保存一份快照）。',
+      'tidyReport.undone': '已恢复到整理前版本。',
+      'tidyReport.dismiss': '结束记录',
+      'tidyReport.dismissHint': '只清掉整理记录，不删除历史快照，也不修改记忆。',
+      'tidyReport.error': '操作失败，请稍后重试。',
+      'tidyReport.loading': '读取差异…',
       'conflict.done': '冲突已处理，可在历史里回滚',
       'conflict.keepBothHint': '若两条都有效，可改成两条并标明各自适用条件；保存后会删掉冲突的另一行。',
       'tidy.projectLabel': '「{project}」',
@@ -2617,6 +2792,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'cat.other': '其他',
       'protection.title': '保护此条，禁止工具改写',
       'protection.hint': '阻止 DSH 和 MCP 记忆工具修改、追加或删除。手动编辑、导入和历史恢复仍可改变内容。',
+      'pinned.title': '置顶到每轮注入',
+      'pinned.hint': '每轮把这条的摘要放进上下文预算，优先于接手区和标题索引；受预算限制，单条约占 120 字，最多置顶 30 条。',
+      'detail.pinned': '已置顶',
       'recall.conflict': '数值可能冲突，本轮跳过。请先核对相关条目。',
       'recall.aliases': '项目召回别名',
       'recall.aliasHint': '每行写「别名 = 标准写法」，最多 32 行。保存后再试算。仅匹配本项目的问题，不改动原消息或记忆。',
@@ -3102,15 +3280,23 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.soundHint': '只为元记忆的按钮、开关和标签播放提示音。小元音效在「小元定制 → 行为与位置」中单独控制。',
       'settings.deleting': '删除中…',
       'settings.botGroupOutfit': '装扮',
-      'settings.botGroupOutfitHint': '给动态小元加上节日或主题小挂件；装扮只是外观叠加，不影响表情和功能。',
+      'settings.botGroupOutfitHint': '给动态小元挑一件节日或主题小挂件；每张角色卡会按当前轮廓、配色实时预览装扮效果。',
       'settings.botOutfitNone': '不装扮',
+      'settings.botOutfitNoneDesc': '清爽原样，只戴小脸',
       'settings.botOutfitSanta': '圣诞帽',
+      'settings.botOutfitSantaDesc': '红帽白球，节日气氛拉满',
       'settings.botOutfitStarlight': '星光闪闪',
+      'settings.botOutfitStarlightDesc': '小星星绕一圈，闪闪发光',
       'settings.botOutfitAngel': '小天使',
+      'settings.botOutfitAngelDesc': '光环配小翅膀，软软发光',
       'settings.botOutfitCat': '猫耳朵',
+      'settings.botOutfitCatDesc': '一对尖耳朵，软萌猫系',
       'settings.botOutfitCrown': '小皇冠',
+      'settings.botOutfitCrownDesc': '金色小皇冠，今天是小王',
       'settings.botOutfitDevil': '小恶魔',
+      'settings.botOutfitDevilDesc': '紫色小角，调皮一下',
       'settings.botOutfitBow': '蝴蝶结',
+      'settings.botOutfitBowDesc': '粉色蝴蝶结，甜度加一',
             'settings.autoRefresh': '回到页面时自动刷新',
       'settings.autoRefreshHint': '切回 DSH 时静默检查记忆变化，不轮询。',
       'settings.plugin': '基础设置',
@@ -3351,6 +3537,32 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botDetailModeEyes': '只要瞳孔',
       'settings.botDetailModeMouth': '只要嘴型（无瞳孔）',
       'settings.botDetailModeNone': '关闭（极简双眼）',
+      'settings.botGroupShapes': '轮廓造型',
+      'settings.botGroupShapesHint': '十二种剪影：换一种轮廓，眼睛会跟着剪影换位置，表情、装扮和互动都照常工作。',
+      'settings.botShapeRound': '圆团',
+      'settings.botShapeRoundDesc': '经典软团子，怎么揉都圆',
+      'settings.botShapeCloud': '云朵',
+      'settings.botShapeCloudDesc': '蓬蓬三瓣，软乎乎的',
+      'settings.botShapeDrop': '水滴',
+      'settings.botShapeDropDesc': '上尖下圆，灵巧一点',
+      'settings.botShapeHex': '六边形',
+      'settings.botShapeHexDesc': '带点棱角的科技感',
+      'settings.botShapeHeart': '桃心',
+      'settings.botShapeHeartDesc': '一颗会做表情的小爱心',
+      'settings.botShapeFlower': '花朵',
+      'settings.botShapeFlowerDesc': '五瓣圆圆的小花，自带元气',
+      'settings.botShapeClover': '四叶草',
+      'settings.botShapeCloverDesc': '四片圆叶，捎来一点好运气',
+      'settings.botShapeSparkle': '星光',
+      'settings.botShapeSparkleDesc': '四角星芒，一闪一闪',
+      'settings.botShapeTablet': '胶囊',
+      'settings.botShapeTabletDesc': '横过来的圆角长条，懒洋洋',
+      'settings.botShapeWedge': '三角',
+      'settings.botShapeWedgeDesc': '圆角三角，像个小饭团',
+      'settings.botShapeHouse': '小屋',
+      'settings.botShapeHouseDesc': '尖顶小房子，稳稳的安全感',
+      'settings.botShapeSquare': '方块',
+      'settings.botShapeSquareDesc': '圆角方砖，乖巧耐看',
       'settings.botGroupColors': '配色',
       'settings.botGroupFeatures': '表情与细节',
       'settings.botGroupStyleLink': '风格联动',
@@ -3362,7 +3574,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botMorphSoft': '柔和',
       'settings.botMorphLively': '活泼',
       'settings.botSectionAppearance': '外观与表情',
-      'settings.botSectionAppearanceHint': '配色、细节表情、瞳孔与整体样式',
+      'settings.botSectionAppearanceHint': '轮廓造型、配色、细节表情、瞳孔与整体样式',
       'settings.botSectionBehavior': '行为与位置',
       'settings.botSectionBehaviorHint': '待机、轻触互动、音效与显示位置',
       'settings.botSectionBubble': '聊天气泡',
@@ -3599,6 +3811,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'menu.openProject': '打开项目记忆面板',
       'menu.openProjectUnavailable': '当前会话还没有工作目录',
       'menu.recallTitle': '本轮参考 · {count}',
+      'menu.writesTitle': '本轮写入 · {count}',
+      'menu.writeAction.add': '新增',
+      'menu.writeAction.update': '更新',
+      'menu.writeAction.delete': '删除',
+      'menu.undoWrite': '撤销这次写入',
+      'menu.undoWriteConfirm': '确认撤销？',
+      'menu.undoWriteHint': '恢复到这次写入前的状态（写入前的快照已自动保存）。',
+      'menu.undoWriteDone': '已撤销最近一次写入。',
+      'menu.undoWriteFailed': '撤销失败，请稍后重试。',
       'menu.sessionRecallPause': '本会话暂停自动召回',
       'menu.sessionRecallResume': '恢复本会话自动召回',
       'menu.sessionRecallPaused': '已暂停本会话自动召回，项目设置和历史不变。',
@@ -3780,6 +4001,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'history.reason.write': '写入前',
       'history.reason.import': '导入前',
       'history.reason.restore': '回滚前',
+      'history.reason.maintenance': '整理前',
       'history.status.added': '新增',
       'history.status.removed': '删除',
       'history.status.changed': '修改',
@@ -3875,6 +4097,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.injectPart.habits': '用户习惯',
       'overview.injectPart.handoff': '接手区',
       'overview.injectPart.titles': '条目标题索引',
+      'overview.injectPart.pinned': '置顶条目',
       'overview.injectPart.truncated': '已截断 {chars} 字符',
       'overview.injectMaintenanceDue': '记忆维护：将提示（债务 {score} 分：{reasons}）',
       'overview.injectMaintenanceCooling': '记忆维护：冷却中（约 {hours} 小时后可再次提示；债务 {score} 分）',
@@ -4070,6 +4293,26 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'conflict.cancel': 'Cancel',
       'conflict.save': 'Save resolution',
       'conflict.busy': 'Resolving…',
+      'tidyReport.title': 'Tidy report',
+      'tidyReport.hint': 'A baseline is saved before tidying starts; changes since then are listed here so you can inspect the diff or undo the whole tidy in one click.',
+      'tidyReport.badgePending': 'Waiting for changes',
+      'tidyReport.badgeChanged': '{count} changed',
+      'tidyReport.summary': 'Baseline: {time} · Added {added} · Changed {changed} · Removed {removed}',
+      'tidyReport.noChanges': 'No changes detected yet. Continue tidying with the AI, or end this record.',
+      'tidyReport.entriesMore': '{count} more not shown',
+      'tidyReport.status.added': 'Added',
+      'tidyReport.status.changed': 'Changed',
+      'tidyReport.status.removed': 'Removed',
+      'tidyReport.viewDiff': 'View diff',
+      'tidyReport.hideDiff': 'Hide diff',
+      'tidyReport.undo': 'Undo tidy',
+      'tidyReport.undoConfirm': 'Undo back to baseline?',
+      'tidyReport.undoHint': 'Restores the baseline saved before tidying (all changes since then are reverted; the current version is snapshotted first).',
+      'tidyReport.undone': 'Restored the pre-tidy version.',
+      'tidyReport.dismiss': 'End record',
+      'tidyReport.dismissHint': 'Clears only this tidy record; history snapshots and memory are untouched.',
+      'tidyReport.error': 'Action failed. Please try again.',
+      'tidyReport.loading': 'Loading diff…',
       'conflict.done': 'Conflict resolved; you can roll it back in History',
       'conflict.keepBothHint': 'If both lines are valid, keep both and state when each applies; saving removes the other conflicting line.',
       'tidy.projectLabel': ' "{project}"',
@@ -4110,6 +4353,9 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'cat.other': 'Other',
       'protection.title': 'Protect from tool edits',
       'protection.hint': 'Blocks edits, appends and deletion by DSH and MCP memory tools. Manual edits, imports and history restores can still change this entry.',
+      'pinned.title': 'Pin to every-turn context',
+      'pinned.hint': 'Includes a short excerpt of this entry in each turn’s context budget, ahead of the handoff and title index; about 120 characters per entry, up to 30 pinned entries.',
+      'detail.pinned': 'Pinned',
       'recall.conflict': 'Conflicting values detected. Review the entries first.',
       'recall.aliases': 'Project aliases',
       'recall.aliasHint': 'One alias = standard term per line, up to 32. Save to preview. Applies only to local recall, leaving messages and files unchanged.',
@@ -4595,15 +4841,23 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.soundHint': 'Interface sounds apply only to memory controls. Xiaoyuan sounds are configured separately.',
       'settings.deleting': 'Deleting…',
       'settings.botGroupOutfit': 'Outfits',
-      'settings.botGroupOutfitHint': 'Add a festive or themed accessory to the face. Outfits only layer on top and do not affect expressions or features.',
+      'settings.botGroupOutfitHint': 'Pick a festive or themed accessory; each character card previews it live with the current silhouette and color.',
       'settings.botOutfitNone': 'No outfit',
+      'settings.botOutfitNoneDesc': 'Clean look, just the face',
       'settings.botOutfitSanta': 'Santa hat',
+      'settings.botOutfitSantaDesc': 'Red hat and pom-pom',
       'settings.botOutfitStarlight': 'Starlight',
+      'settings.botOutfitStarlightDesc': 'Tiny stars all around',
       'settings.botOutfitAngel': 'Little angel',
+      'settings.botOutfitAngelDesc': 'Halo and little wings',
       'settings.botOutfitCat': 'Cat ears',
+      'settings.botOutfitCatDesc': 'Pointy ears, soft and sweet',
       'settings.botOutfitCrown': 'Crown',
+      'settings.botOutfitCrownDesc': 'A little golden crown',
       'settings.botOutfitDevil': 'Little devil',
+      'settings.botOutfitDevilDesc': 'Purple horns, a bit mischievous',
       'settings.botOutfitBow': 'Bow',
+      'settings.botOutfitBowDesc': 'A pink bow for extra sweetness',
             'settings.autoRefresh': 'Refresh when returning to the page',
       'settings.autoRefreshHint': 'Silently check for changes when returning to DSH; no polling.',
       'settings.plugin': 'Basics',
@@ -4844,6 +5098,32 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botDetailModeEyes': 'Pupils only',
       'settings.botDetailModeMouth': 'Mouth only (no pupils)',
       'settings.botDetailModeNone': 'Off (minimal eyes)',
+      'settings.botGroupShapes': 'Silhouette',
+      'settings.botGroupShapesHint': 'Twelve silhouettes: the eyes follow each outline, while expressions, outfits and interactions keep working.',
+      'settings.botShapeRound': 'Round',
+      'settings.botShapeRoundDesc': 'The classic soft blob',
+      'settings.botShapeCloud': 'Cloud',
+      'settings.botShapeCloudDesc': 'Fluffy bumps, soft and light',
+      'settings.botShapeDrop': 'Drop',
+      'settings.botShapeDropDesc': 'Pointed top, round bottom',
+      'settings.botShapeHex': 'Hexagon',
+      'settings.botShapeHexDesc': 'A little angular and techy',
+      'settings.botShapeHeart': 'Heart',
+      'settings.botShapeHeartDesc': 'A little heart with feelings',
+      'settings.botShapeFlower': 'Flower',
+      'settings.botShapeFlowerDesc': 'Five round petals of energy',
+      'settings.botShapeClover': 'Clover',
+      'settings.botShapeCloverDesc': 'Four round leaves of luck',
+      'settings.botShapeSparkle': 'Sparkle',
+      'settings.botShapeSparkleDesc': 'A four-point twinkle',
+      'settings.botShapeTablet': 'Capsule',
+      'settings.botShapeTabletDesc': 'A lazy rounded pill',
+      'settings.botShapeWedge': 'Wedge',
+      'settings.botShapeWedgeDesc': 'A soft triangular rice ball',
+      'settings.botShapeHouse': 'House',
+      'settings.botShapeHouseDesc': 'A cozy house with a peaked roof',
+      'settings.botShapeSquare': 'Square',
+      'settings.botShapeSquareDesc': 'Rounded square, neat and cute',
       'settings.botGroupColors': 'Colors',
       'settings.botGroupFeatures': 'Expressions & details',
       'settings.botGroupStyleLink': 'Linked style',
@@ -4855,7 +5135,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'settings.botMorphSoft': 'Soft',
       'settings.botMorphLively': 'Lively',
       'settings.botSectionAppearance': 'Look & expressions',
-      'settings.botSectionAppearanceHint': 'Colors, detailed expressions, pupils and overall style',
+      'settings.botSectionAppearanceHint': 'Silhouette, colors, detailed expressions, pupils and overall style',
       'settings.botSectionBehavior': 'Behavior & placement',
       'settings.botSectionBehaviorHint': 'Idle behavior, interactions, sounds and placement',
       'settings.botSectionBubble': 'Chat bubble',
@@ -5092,6 +5372,15 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'menu.openProject': 'Open Project Memory panel',
       'menu.openProjectUnavailable': 'This session has no working directory yet',
       'menu.recallTitle': 'Used this turn · {count}',
+      'menu.writesTitle': 'Written this turn · {count}',
+      'menu.writeAction.add': 'Added',
+      'menu.writeAction.update': 'Updated',
+      'menu.writeAction.delete': 'Deleted',
+      'menu.undoWrite': 'Undo last write',
+      'menu.undoWriteConfirm': 'Confirm undo?',
+      'menu.undoWriteHint': 'Restores the version before this write (the pre-write snapshot is saved automatically).',
+      'menu.undoWriteDone': 'Undid the latest memory write.',
+      'menu.undoWriteFailed': 'Undo failed. Please try again.',
       'menu.sessionRecallPause': 'Pause auto-recall for this session',
       'menu.sessionRecallResume': 'Resume auto-recall for this session',
       'menu.sessionRecallPaused': 'Auto-recall paused for this session; project settings and history are unchanged.',
@@ -5273,6 +5562,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'history.reason.write': 'Before write',
       'history.reason.import': 'Before import',
       'history.reason.restore': 'Before restore',
+      'history.reason.maintenance': 'Before tidy',
       'history.status.added': 'Added',
       'history.status.removed': 'Removed',
       'history.status.changed': 'Changed',
@@ -5365,6 +5655,7 @@ const BbotFaceLib = (() => {var w={idle:{lidT:0,lidB:0,lidSkew:0,scaleSkew:0,til
       'overview.injectPart.habits': 'User habits',
       'overview.injectPart.handoff': 'Handoff',
       'overview.injectPart.titles': 'Title index',
+      'overview.injectPart.pinned': 'Pinned entries',
       'overview.injectPart.truncated': '{chars} chars cut',
       'overview.injectShowAll': 'Show all',
       'overview.injectShowLess': 'Show less',
@@ -9150,6 +9441,63 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-graph-edge.is-project.is-focused path{stroke:var(--fm-accent);opacity:.9;stroke-width:1.5}
 .fm-graph-edge.is-focused path{stroke:var(--fm-accent);filter:drop-shadow(0 0 2px color-mix(in srgb,var(--fm-accent) 35%,transparent))}
 @media (prefers-reduced-motion:reduce){.fm-help-bubble{transition:none}}
+/* 1.3.7：小元轮廓造型、装扮角色卡与轻微呼吸姿态 */
+.fm-bot-shapes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;width:100%}
+.fm-bot-shape-option{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:6px 2px 5px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 58%,transparent);color:var(--dsw-alias-label-secondary,#57606a);font:inherit;cursor:pointer;transition:border-color .16s ease,background-color .16s ease,transform .22s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
+.fm-bot-shape-option:hover{border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-1,#fff);transform:translateY(-1px)}
+.fm-bot-shape-option:active{transform:scale(.96)}
+.fm-bot-shape-option:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-bot-shape-option.on{border-color:var(--fm-accent-line);background:var(--fm-accent-soft);color:var(--fm-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--fm-accent-soft) 35%,transparent)}
+.fm-bot-shape-preview{display:grid;place-items:center;width:40px;height:40px}
+.fm-bot-shape-preview .fm-bot-face{width:34px;height:34px}
+.fm-bot-shape-name{font-size:10px;font-weight:600;line-height:1.25;white-space:nowrap}
+.fm-root[data-theme="dark"] .fm-bot-shape-option{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.04)}
+.fm-root[data-motion-buttons="off"] .fm-bot-shape-option{transition:none!important}
+@media (max-width:700px){.fm-bot-shapes{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fm-bot-outfits{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+.fm-bot-outfit-option{flex-direction:row!important;align-items:center!important;text-align:left;gap:9px!important;padding:6px 8px!important;border-radius:12px!important}
+.fm-bot-outfit-preview{width:46px!important;height:46px!important;flex:none;border-radius:12px!important;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--fm-outfit-tint,#8b96a8) 22%,var(--dsw-alias-bg-layer-1,#fff)) 0%,color-mix(in srgb,var(--fm-outfit-tint,#8b96a8) 7%,var(--dsw-alias-bg-layer-1,#fff)) 72%)!important}
+.fm-bot-outfit-preview .fm-bot-face{width:38px!important;height:38px!important}
+.fm-bot-outfit-copy{display:flex;flex-direction:column;gap:2px;min-width:0;align-items:flex-start}
+.fm-bot-outfit-name{font-size:11.5px!important;font-weight:650;line-height:1.3;white-space:nowrap;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-bot-outfit-option.on .fm-bot-outfit-name{color:var(--fm-accent)}
+.fm-bot-outfit-desc{font-size:10px;line-height:1.35;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fm-root[data-theme="dark"] .fm-bot-outfit-preview{background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--fm-outfit-tint,#8b96a8) 26%,rgba(255,255,255,.06)) 0%,rgba(255,255,255,.03) 72%)!important}
+.fm-root[data-theme="dark"] .fm-bot-outfit-name{color:var(--dsw-alias-label-primary,#e6e8ec)}
+.fm-bot-face[data-bot-anim="on"][data-bot-shape]:not([data-bot-shape="round"]) .fm-bot-pose{transform-box:fill-box;transform-origin:50% 64%;animation:fm-bot-shape-pose 6.2s ease-in-out infinite}
+@keyframes fm-bot-shape-pose{0%,100%{transform:translate(0px,0px) rotate(-1.6deg) scale(1,1)}32%{transform:translate(-.4px,-.9px) rotate(1.3deg) scale(1.018,.984)}66%{transform:translate(.4px,.5px) rotate(2deg) scale(.986,1.014)}}
+.fm-root[data-motion="reduced"] .fm-bot-pose{animation:none!important}
+.fm-tidy-report{margin-top:10px;padding:10px;border-radius:11px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l2,#e3e8ef)}
+.fm-tidy-report-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.fm-tidy-report-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.fm-tidy-report-row{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-tidy-report-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-tidy-status{flex:none;display:inline-flex;align-items:center;height:17px;padding:0 5px;border-radius:5px;font-size:10.5px;font-weight:600;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l2,#e3e8ef);color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-tidy-status.is-added{color:#1a7f5a;border-color:rgba(26,127,90,.35);background:rgba(26,127,90,.09)}
+.fm-tidy-status.is-changed{color:#9a6700;border-color:rgba(154,103,0,.35);background:rgba(154,103,0,.09)}
+.fm-tidy-status.is-removed{color:#b42318;border-color:rgba(180,35,24,.3);background:rgba(180,35,24,.08)}
+.fm-tidy-report-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.fm-tidy-diff{margin-top:8px;padding:8px;max-height:260px;overflow:auto;border-radius:9px;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l2,#e3e8ef)}
+.fm-tidy-diff-entry+.fm-tidy-diff-entry{margin-top:8px;padding-top:8px;border-top:1px dashed var(--dsw-alias-border-l2,#e3e8ef)}
+.fm-tidy-diff-title{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;margin-bottom:4px;color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-tidy-diff-line{display:flex;align-items:flex-start;gap:4px;font-size:11px;line-height:1.55;word-break:break-word}
+.fm-tidy-diff-line code{font-family:inherit;white-space:pre-wrap}
+.fm-tidy-diff-line.is-add{color:#1a7f5a}
+.fm-tidy-diff-line.is-del{color:#b42318}
+.fm-root[data-theme="dark"] .fm-tidy-diff-line.is-add{color:#56d39a}
+.fm-root[data-theme="dark"] .fm-tidy-diff-line.is-del{color:#ff8f85}
+.fm-hmenu-writes{border-top:1px dashed var(--dsw-alias-border-l2,#e3e8ef);margin-top:2px;padding-top:6px}
+.fm-hmenu-write-item{display:flex!important;align-items:center;gap:6px;grid-template-columns:none!important}
+.fm-hmenu-write-item .fm-hmenu-recall-open{flex:1;width:auto}
+.fm-hmenu-write-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600}
+.fm-hmenu-write-action{flex:none;font-size:10px;line-height:1;padding:3px 5px;border-radius:5px;border:1px solid var(--dsw-alias-border-l2,#e3e8ef);color:var(--dsw-alias-label-secondary,#57606a);white-space:nowrap}
+.fm-hmenu-write-action.is-add{color:#1a7f5a;border-color:rgba(26,127,90,.35);background:rgba(26,127,90,.08)}
+.fm-hmenu-write-action.is-update{color:#9a6700;border-color:rgba(154,103,0,.35);background:rgba(154,103,0,.08)}
+.fm-hmenu-write-action.is-delete{color:#b42318;border-color:rgba(180,35,24,.3);background:rgba(180,35,24,.07)}
+.fm-hmenu-write-undo{align-self:center}
+.fm-root[data-theme="dark"] .fm-hmenu-write-action.is-add{color:#56d39a}
+.fm-root[data-theme="dark"] .fm-hmenu-write-action.is-update{color:#e3b341}
+.fm-root[data-theme="dark"] .fm-hmenu-write-action.is-delete{color:#ff8f85}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -9329,6 +9677,20 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       }
       noteHostComposerResult('failed', currentHostComposerIssue() || 'clipboard-failed')
       return 'failed'
+    }
+
+    /** 复制/填入整理提示词前先记一份“整理前基线”，方便之后查看整理记录与一键撤销。失败不阻断提示词投放。 */
+    async function markTidyBaselineRequest(workspace) {
+      const root = typeof workspace === 'string' ? workspace.trim() : ''
+      if (root === '') return false
+      try {
+        const data = await request(`${API}/maintenance-report?workspace=${encodeURIComponent(root)}`, 12000, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'mark' }),
+        })
+        return data?.ok === true
+      } catch { return false }
     }
 
     function promptResultKey(t, mode, fallbackKey) {
@@ -12345,15 +12707,30 @@ function ConfigBackupCard(props) {
       const botPupilColorValue = botFaceNormalizePupilColor(botPrefs.pupilColor)
       const botFaceActValue = botFaceNormalizeFaceAct(botPrefs.faceAct)
       const botOutfitValue = botFaceNormalizeOutfit(botPrefs.outfit)
+      const botShapeValue = botFaceNormalizeShape(botPrefs.shape)
+      const botShapeOptions = [
+        ['round', 'settings.botShapeRound', 'settings.botShapeRoundDesc'],
+        ['cloud', 'settings.botShapeCloud', 'settings.botShapeCloudDesc'],
+        ['drop', 'settings.botShapeDrop', 'settings.botShapeDropDesc'],
+        ['hex', 'settings.botShapeHex', 'settings.botShapeHexDesc'],
+        ['heart', 'settings.botShapeHeart', 'settings.botShapeHeartDesc'],
+        ['flower', 'settings.botShapeFlower', 'settings.botShapeFlowerDesc'],
+        ['square', 'settings.botShapeSquare', 'settings.botShapeSquareDesc'],
+        ['clover', 'settings.botShapeClover', 'settings.botShapeCloverDesc'],
+        ['sparkle', 'settings.botShapeSparkle', 'settings.botShapeSparkleDesc'],
+        ['tablet', 'settings.botShapeTablet', 'settings.botShapeTabletDesc'],
+        ['wedge', 'settings.botShapeWedge', 'settings.botShapeWedgeDesc'],
+        ['house', 'settings.botShapeHouse', 'settings.botShapeHouseDesc'],
+      ]
       const botOutfitOptions = [
-        ['none', 'settings.botOutfitNone'],
-        ['santa', 'settings.botOutfitSanta'],
-        ['starlight', 'settings.botOutfitStarlight'],
-        ['angel', 'settings.botOutfitAngel'],
-        ['cat', 'settings.botOutfitCat'],
-        ['crown', 'settings.botOutfitCrown'],
-        ['devil', 'settings.botOutfitDevil'],
-        ['bow', 'settings.botOutfitBow'],
+        ['none', 'settings.botOutfitNone', 'settings.botOutfitNoneDesc', '#8b96a8'],
+        ['santa', 'settings.botOutfitSanta', 'settings.botOutfitSantaDesc', '#e0564f'],
+        ['starlight', 'settings.botOutfitStarlight', 'settings.botOutfitStarlightDesc', '#e0a52e'],
+        ['angel', 'settings.botOutfitAngel', 'settings.botOutfitAngelDesc', '#7ea6e8'],
+        ['cat', 'settings.botOutfitCat', 'settings.botOutfitCatDesc', '#d98d4b'],
+        ['crown', 'settings.botOutfitCrown', 'settings.botOutfitCrownDesc', '#d4a017'],
+        ['devil', 'settings.botOutfitDevil', 'settings.botOutfitDevilDesc', '#8a5cf6'],
+        ['bow', 'settings.botOutfitBow', 'settings.botOutfitBowDesc', '#e85d92'],
       ]
       const selectInlineOptions = (options) => options.map(([value, labelKey]) => [value, t(labelKey)])
       const bubbleOn = botPrefs.bubble !== false
@@ -12801,7 +13178,10 @@ function ConfigBackupCard(props) {
             'aria-label': `${t('settings.tidySmartTitle')} · ${smartCopied ? t('action.copied') : t('settings.tidySmartCopy')}`,
             onClick: async () => {
               const mode = await deliverPrompt(tidyPrompt(t, tidyWorkspace, [], memoryStyle))
-              if (mode !== 'failed') setTidyCopied('smart')
+              if (mode !== 'failed') {
+                setTidyCopied('smart')
+                if (await markTidyBaselineRequest(tidyWorkspace)) props.onTidyBaseline?.()
+              }
             },
           }, h(Icon, { name: smartCopied ? 'check' : 'copy', size: 12 }), smartCopied ? t('action.copied') : t('settings.tidySmartCopy')),
         ),
@@ -12826,7 +13206,10 @@ function ConfigBackupCard(props) {
                   'aria-label': `${preset.title} · ${copied ? t('action.copied') : t('action.copy')}`,
                   onClick: async () => {
                     const mode = await deliverPrompt(tidyPresetPrompt(t, preset.id, tidyWorkspace, memoryStyle))
-                    if (mode !== 'failed') setTidyCopied(preset.id)
+                    if (mode !== 'failed') {
+                      setTidyCopied(preset.id)
+                      if (await markTidyBaselineRequest(tidyWorkspace)) props.onTidyBaseline?.()
+                    }
                   },
                 }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), copied ? t('action.copied') : t('action.copy')),
               )
@@ -13329,6 +13712,36 @@ function ConfigBackupCard(props) {
                   helpTip(t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
                 ),
                 botSection([
+                botGroup('settings.botGroupShapes', 'settings.botGroupShapesHint', [
+                  h('div', { className: 'fm-bot-shapes', role: 'radiogroup', 'aria-label': t('settings.botGroupShapes') },
+                    ...botShapeOptions.map(([value, labelKey, descKey]) => {
+                      const selected = botShapeValue === value
+                      return h('button', {
+                        key: `shape-${value}`,
+                        type: 'button',
+                        role: 'radio',
+                        className: `fm-bot-shape-option${selected ? ' on' : ''}`,
+                        'aria-checked': selected ? 'true' : 'false',
+                        'aria-label': t(labelKey),
+                        title: `${t(labelKey)} · ${t(descKey)}`,
+                        onClick: () => { if (!selected) setBotPrefs({ shape: value }) },
+                      },
+                        h('span', { className: 'fm-bot-shape-preview', 'data-shape': value },
+                          h(BotFace, {
+                            state: 'idle',
+                            size: 30,
+                            variant: 'inline',
+                            follow: false,
+                            smart: false,
+                            bubble: false,
+                            appearance: { animate: false, shape: value, color: globalBotColor, ink: botInkValue, outfit: 'none', bubble: false },
+                          }),
+                        ),
+                        h('span', { className: 'fm-bot-shape-name' }, t(labelKey)),
+                      )
+                    }),
+                  ),
+                ]),
                 botGroup('settings.botGroupColors', null, [
                 botField('settings.botColor', 'settings.botColorHint',
                   h('div', { className: 'fm-bot-color-row' },
@@ -13389,7 +13802,7 @@ function ConfigBackupCard(props) {
                 ]),
                 botGroup('settings.botGroupOutfit', 'settings.botGroupOutfitHint', [
                   h('div', { className: 'fm-bot-outfits', role: 'radiogroup', 'aria-label': t('settings.botGroupOutfit') },
-                    ...botOutfitOptions.map(([value, labelKey]) => {
+                    ...botOutfitOptions.map(([value, labelKey, descKey, tint]) => {
                       const selected = botOutfitValue === value
                       return h('button', {
                         key: `outfit-${value}`,
@@ -13398,10 +13811,11 @@ function ConfigBackupCard(props) {
                         className: `fm-bot-outfit-option${selected ? ' on' : ''}`,
                         'aria-checked': selected ? 'true' : 'false',
                         'aria-label': t(labelKey),
-                        title: t(labelKey),
+                        title: `${t(labelKey)} · ${t(descKey)}`,
+                        'data-outfit': value,
                         onClick: () => { if (!selected) setBotPrefs({ outfit: botFaceNormalizeOutfit(value) }) },
                       },
-                        h('span', { className: 'fm-bot-outfit-preview', 'data-outfit': value },
+                        h('span', { className: 'fm-bot-outfit-preview', 'data-outfit': value, style: { '--fm-outfit-tint': tint } },
                           h(BotFace, {
                             state: 'idle',
                             size: 36,
@@ -13409,10 +13823,13 @@ function ConfigBackupCard(props) {
                             follow: false,
                             smart: false,
                             bubble: false,
-                            appearance: { animate: false, outfit: value, bubble: false },
+                            appearance: { animate: false, outfit: value, shape: botShapeValue, color: globalBotColor, ink: botInkValue, bubble: false },
                           }),
                         ),
-                        h('span', { className: 'fm-bot-outfit-name' }, t(labelKey)),
+                        h('span', { className: 'fm-bot-outfit-copy' },
+                          h('span', { className: 'fm-bot-outfit-name' }, t(labelKey)),
+                          h('span', { className: 'fm-bot-outfit-desc' }, t(descKey)),
+                        ),
                       )
                     }),
                   ),
@@ -14629,7 +15046,7 @@ function MemoryImportLauncher(props) {
         ? Math.floor(Number(visibleCount))
         : HISTORY_PAGE_SIZE
       useEffect(() => { setVisibleCount(HISTORY_PAGE_SIZE) }, [searchText])
-      const reasonKeyOf = (value) => `history.reason.${['write', 'import', 'restore'].includes(value) ? value : 'write'}`
+      const reasonKeyOf = (value) => `history.reason.${['write', 'import', 'restore', 'maintenance'].includes(value) ? value : 'write'}`
       const filteredList = list === null
         ? null
         : (searchText === ''
@@ -14946,7 +15363,7 @@ function MemoryImportLauncher(props) {
           h('div', { className: 'fm-card-head' },
             h('div', null,
               h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('history.detailTitle')),
-              h('p', { className: 'fm-card-sub' }, `${formatHistoryTime(snapshot.time, props.uiLocale)} · ${t(`history.reason.${['write', 'import', 'restore'].includes(snapshot.reason) ? snapshot.reason : 'write'}`)}${snapshot.detail ? ` · ${snapshot.detail}` : ''}`),
+              h('p', { className: 'fm-card-sub' }, `${formatHistoryTime(snapshot.time, props.uiLocale)} · ${t(`history.reason.${['write', 'import', 'restore', 'maintenance'].includes(snapshot.reason) ? snapshot.reason : 'write'}`)}${snapshot.detail ? ` · ${snapshot.detail}` : ''}`),
             ),
             h('div', { className: 'fm-hero-actions' },
               confirming
@@ -16117,7 +16534,7 @@ function MemoryImportLauncher(props) {
         const remaining = budget > 0 ? Math.max(0, budget - memoryUsed) : 0
         return { chars, memoryUsed, instructionChars, budget, entries, percent, meterWarn, remaining }
       })()
-      const partColors = { header: '#8b98ad', rules: '#5574f2', handoff: '#19a394', titles: '#d3932b', habits: '#7b6ad6', hygiene: '#dd5f88', habits_instruction: '#b07ad6', maintenance: '#c07a3e' }
+      const partColors = { header: '#8b98ad', rules: '#5574f2', pinned: '#2f9d78', handoff: '#19a394', titles: '#d3932b', habits: '#7b6ad6', hygiene: '#dd5f88', habits_instruction: '#b07ad6', maintenance: '#c07a3e' }
       const rawParts = data !== null && Array.isArray(data.parts)
         ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
         : []
@@ -16347,6 +16764,141 @@ function MemoryImportLauncher(props) {
         ),
         budgetPanel,
         body,
+      )
+    }
+
+    /** 整理记录：查看整理前后差异、一键恢复到整理前基线，或只结束这次记录。 */
+    function TidyReportCard(props) {
+      const t = props.t
+      const report = props.report !== null && typeof props.report === 'object' ? props.report : null
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const [busyState, setBusy] = useState('')
+      const [confirming, setConfirming] = useState(false)
+      const [noteState, setNote] = useState('')
+      const [errorState, setError] = useState('')
+      const [openDiff, setOpenDiff] = useState(false)
+      const [diffState, setDiff] = useState(null)
+      const busy = typeof busyState === 'string' ? busyState : ''
+      const note = typeof noteState === 'string' ? noteState : ''
+      const error = typeof errorState === 'string' ? errorState : ''
+      const diff = diffState !== null && typeof diffState === 'object' ? diffState : null
+      useEffect(() => { setOpenDiff(false); setDiff(null); setConfirming(false) }, [report?.id, report?.revision])
+      if (report === null || typeof report.id !== 'string' || report.id === '') return null
+      const changed = Number.isFinite(report.changed) ? report.changed : 0
+      const summary = report.summary !== null && typeof report.summary === 'object' ? report.summary : {}
+      const entries = Array.isArray(report.entries) ? report.entries : []
+      const timeText = Number(report.at) > 0 ? new Date(Number(report.at)).toLocaleString() : ''
+      const refresh = () => { if (typeof props.onChanged === 'function') props.onChanged() }
+      const loadDiff = async () => {
+        if (openDiff) { setOpenDiff(false); return }
+        setOpenDiff(true)
+        if (diff !== null || busy !== '') return
+        setBusy('diff')
+        setError('')
+        try {
+          const data = await request(`${API}/history${buildParams({ id: report.id })}`, 12000)
+          setDiff(data?.diff ?? { entries: [] })
+        } catch (failure) {
+          setError(failure?.message || t('tidyReport.error'))
+        } finally { setBusy('') }
+      }
+      const undo = async () => {
+        if (busy !== '') return
+        if (!confirming) { setConfirming(true); return }
+        setBusy('undo')
+        setError('')
+        setNote('')
+        try {
+          const result = await request(`${API}/history-restore${buildParams()}`, 20000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id: report.id, expectedRevision: report.revision }),
+          })
+          if (result?.ok === false) throw new Error(result.message || t('tidyReport.error'))
+          setConfirming(false)
+          setNote(t('tidyReport.undone'))
+          refresh()
+        } catch (failure) {
+          setError(failure?.message || t('tidyReport.error'))
+        } finally { setBusy('') }
+      }
+      const dismiss = async () => {
+        if (busy !== '') return
+        setBusy('dismiss')
+        setError('')
+        try {
+          const result = await request(`${API}/maintenance-report${buildParams()}`, 12000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'clear' }),
+          })
+          if (result?.ok === false) throw new Error(result?.message || t('tidyReport.error'))
+          refresh()
+        } catch (failure) {
+          setError(failure?.message || t('tidyReport.error'))
+        } finally { setBusy('') }
+      }
+      const diffRows = []
+      if (diff !== null) {
+        for (const entry of (Array.isArray(diff.entries) ? diff.entries : []).slice(0, 12)) {
+          const lines = (Array.isArray(entry.lines) ? entry.lines : []).filter((line) => line && line.type !== 'same').slice(0, 24)
+          if (lines.length === 0) continue
+          diffRows.push(h('div', { className: 'fm-tidy-diff-entry', key: `td-${entry.title}` },
+            h('div', { className: 'fm-tidy-diff-title' },
+              h('span', { className: `fm-tidy-status is-${entry.status}` }, t(`tidyReport.status.${entry.status}`)),
+              h('span', null, entry.title),
+            ),
+            ...lines.map((line, index) => h('div', { className: `fm-tidy-diff-line is-${line.type}`, key: `tl-${index}` },
+              h('span', { 'aria-hidden': 'true' }, line.type === 'add' ? '+' : '−'),
+              h('code', null, String(line.text || '').replace(/^[-*+]\s+/, '')),
+            )),
+          ))
+        }
+      }
+      return h('div', { className: 'fm-health-risks fm-tidy-report' },
+        h('div', { className: 'fm-tidy-report-head' },
+          h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('tidyReport.title'), fmHelpTip(t('tidyReport.hint'))),
+          h('span', { className: `fm-badge${changed > 0 ? ' is-warn' : ''}` }, changed > 0 ? t('tidyReport.badgeChanged', { count: changed }) : t('tidyReport.badgePending')),
+        ),
+        h('div', { className: 'fm-health-hint' }, t('tidyReport.summary', {
+          time: timeText || t('time.never'),
+          added: Number(summary.added) || 0,
+          changed: Number(summary.changed) || 0,
+          removed: Number(summary.removed) || 0,
+        })),
+        changed === 0
+          ? h('div', { className: 'fm-health-hint' }, t('tidyReport.noChanges'))
+          : h('div', { className: 'fm-tidy-report-list' },
+            ...entries.slice(0, 8).map((entry, index) => h('div', { className: 'fm-tidy-report-row', key: `tr-${entry.title}-${index}` },
+              h('span', { className: `fm-tidy-status is-${entry.status}` }, t(`tidyReport.status.${entry.status}`)),
+              h('span', { className: 'fm-tidy-report-name' }, entry.title),
+            )),
+            (Number(report.totalEntries) || entries.length) > 8
+              ? h('div', { className: 'fm-health-hint' }, t('tidyReport.entriesMore', { count: (Number(report.totalEntries) || entries.length) - 8 }))
+              : null,
+          ),
+        note !== '' ? h('div', { className: 'fm-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), note) : null,
+        error !== '' ? h('div', { className: 'fm-note fm-set-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error) : null,
+        openDiff
+          ? h('div', { className: 'fm-tidy-diff' },
+            busy === 'diff'
+              ? h('div', { className: 'fm-health-hint' }, t('tidyReport.loading'))
+              : (diffRows.length > 0 ? diffRows : h('div', { className: 'fm-health-hint' }, t('tidyReport.noChanges'))),
+          )
+          : null,
+        h('div', { className: 'fm-tidy-report-actions' },
+          changed > 0 ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', onClick: loadDiff },
+            t(openDiff ? 'tidyReport.hideDiff' : 'tidyReport.viewDiff')) : null,
+          changed > 0 ? h('button', {
+            type: 'button',
+            className: `fm-btn ${confirming ? 'primary' : 'ghost'}`,
+            disabled: busy !== '',
+            title: t('tidyReport.undoHint'),
+            onClick: undo,
+          }, busy === 'undo' ? t('conflict.busy') : t(confirming ? 'tidyReport.undoConfirm' : 'tidyReport.undo')) : null,
+          h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', title: t('tidyReport.dismissHint'), onClick: dismiss },
+            t('tidyReport.dismiss')),
+        ),
       )
     }
 
@@ -16935,6 +17487,9 @@ function MemoryImportLauncher(props) {
         const mode = toComposer ? await deliverPrompt(text) : ((await copyText(text)) ? 'copied' : 'failed')
         const ok = mode !== 'failed'
         showToast(ok ? promptResultKey(t, mode, messageKey) : t('toast.copyFailed'), !ok)
+        if (ok && (key === 'healthPrompt' || key === 'decayPrompt')) {
+          if (await markTidyBaselineRequest(resolvedWorkspaceRef.current)) refreshQuiet()
+        }
         if (ok && key !== '') {
           if (copyTimer.current !== null) clearTimeout(copyTimer.current)
           setCopiedKey(key)
@@ -16943,7 +17498,7 @@ function MemoryImportLauncher(props) {
             setCopiedKey('')
           }, 1800)
         }
-      }, [showToast, t])
+      }, [showToast, t, refreshQuiet])
 
       const selectTab = useCallback((id, focus = false) => {
         tabTouchedRef.current = true
@@ -17212,6 +17767,7 @@ function MemoryImportLauncher(props) {
             initializeBusy,
             buildParams: withParams,
             onHabitsChanged: () => { load(true, false) },
+            onTidyBaseline: refreshQuiet,
             onSaveSettings: saveSettings,
             onSaveProjectSettings: saveProjectSettings,
             onNotify: showToast,
@@ -17685,6 +18241,15 @@ function MemoryImportLauncher(props) {
                 revision: overview.revision,
                 buildParams: typeof withParams === 'function' ? withParams : () => '',
                 onResolved: () => { if (typeof load === 'function') load(true, false) },
+              })
+              : null,
+            overview.tidyReport !== null && typeof overview.tidyReport === 'object'
+              ? h(TidyReportCard, {
+                key: 'tidyReport',
+                t,
+                report: overview.tidyReport,
+                buildParams: typeof withParams === 'function' ? withParams : () => '',
+                onChanged: () => { if (typeof load === 'function') load(true, false) },
               })
               : null,
             actionItems.length > 0
@@ -18370,6 +18935,7 @@ function MemoryImportLauncher(props) {
       const locked = (overview?.projectSettings?.protectedTitles ?? []).some(name => name === detail.title ||
         (/^(接手|handoff)$/i.test(name) && /^(接手|handoff)$/i.test(detail.title)))
       const muted = (overview?.projectSettings?.autoRecallMutedTitles ?? []).includes(detail.title)
+      const pinned = !handoff && (overview?.projectSettings?.pinnedTitles ?? []).includes(detail.title)
       return h('div', { className: 'fm-card fm-detail fm-anim', key: `detail-${detail.title}` },
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), h('span', { className: 'fm-detail-title' }, detail.title)),
@@ -18399,6 +18965,7 @@ function MemoryImportLauncher(props) {
           detail.status === 'resolved' ? h('span', { className: 'fm-badge' }, t('detail.resolved')) : null,
           !detail.superseded && detail.status !== 'resolved' && detail.reviewDue ? h('span', { className: 'fm-badge is-warn' }, t('detail.reviewDue')) : null,
           muted ? h('span', { className: 'fm-badge' }, t('detail.autoRecallOff')) : null,
+          pinned ? h('span', { className: 'fm-badge is-warn' }, t('detail.pinned')) : null,
         ),
         h('pre', { className: 'fm-pre' }, detail.content),
         !handoff && detail.revision ? h(DetailMetaEditor, c) : null,
@@ -18410,6 +18977,15 @@ function MemoryImportLauncher(props) {
             type: 'button', role: 'switch', className: 'fm-switch',
             disabled: c.projectSettingsBusy, 'aria-label': t('protection.title'), 'aria-checked': String(locked),
             onClick: () => c.saveProjectSettings({ entryProtection: { title: detail.title, revision: detail.revision, locked: !locked } }),
+          })) : null,
+        !handoff && detail.revision ? h('div', { className: 'fm-set-row' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('pinned.title'), fmHelpTip(t('pinned.hint'))),
+          ),
+          h('button', {
+            type: 'button', role: 'switch', className: 'fm-switch',
+            disabled: c.projectSettingsBusy, 'aria-label': t('pinned.title'), 'aria-checked': String(pinned),
+            onClick: () => c.saveProjectSettings({ entryPin: { title: detail.title, revision: detail.revision, pinned: !pinned } }),
           })) : null,
       )
     }
@@ -19147,11 +19723,14 @@ function MemoryRecyclePanel(props) {
         if (botFlashTimer.current !== null && typeof botFlashTimer.current === 'object' && typeof botFlashTimer.current.unref === 'function') botFlashTimer.current.unref()
       }, [])
 
-      const handleCopy = useCallback(async (text, key = '', messageKey = 'toast.copied') => {
+      const handleCopy = useCallback(async (text, key = '', messageKey = 'toast.copied', targetWorkspace = '') => {
         const mode = await deliverPrompt(text)
         const ok = mode !== 'failed'
         showToast(ok ? promptResultKey(t, mode, messageKey) : t('toast.copyFailed'), !ok)
         if (ok && key !== '') {
+          if (key.startsWith('hub-copy-') && targetWorkspace !== '') {
+            try { await markTidyBaselineRequest(targetWorkspace) } catch { /* 基线记录失败不阻断提示词交付 */ }
+          }
           if (copyTimer.current !== null) clearTimeout(copyTimer.current)
           setCopiedKey(key)
           copyTimer.current = setTimeout(() => {
@@ -19737,7 +20316,7 @@ function MemoryRecyclePanel(props) {
                 h('button', {
                   type: 'button',
                   className: `fm-btn${done ? ' done' : ''}`,
-                  onClick: () => handleCopy(tidyPrompt(t, path, labels), key, 'toast.promptCopied'),
+                  onClick: () => handleCopy(tidyPrompt(t, path, labels), key, 'toast.promptCopied', path),
                 }, h(Icon, { name: done ? 'check' : 'copy', size: 13 }), done ? t('action.copied') : t('health.copyPrompt')),
               )
             }),
@@ -20032,6 +20611,10 @@ function MemoryRecyclePanel(props) {
       statusRef.current = status
       const [write, setWrite] = useState(null)
       const [recallTrace, setRecallTrace] = useState(null)
+      const [turnWrites, setTurnWrites] = useState([])
+      const [undoWriteId, setUndoWriteId] = useState('')
+      const [undoWriteBusy, setUndoWriteBusy] = useState(false)
+      const [writeNote, setWriteNote] = useState('')
       const [mutedTitles, setMutedTitles] = useState([])
       const mutedTitlesRef = useRef([])
       mutedTitlesRef.current = mutedTitles
@@ -20093,6 +20676,7 @@ function MemoryRecyclePanel(props) {
             const latest = await request(`${API}/recall-latest?${latestParams.toString()}`)
             if (mineRecall === recallSeq.current && latest?.ok === true) {
               setRecallTrace(latest.trace !== null && typeof latest.trace === 'object' ? latest.trace : null)
+              setTurnWrites(Array.isArray(latest.writes) ? latest.writes.filter((item) => item !== null && typeof item === 'object' && typeof item.title === 'string' && item.title !== '') : [])
             }
           } catch { /* 本轮参考暂不可用时不阻塞状态显示 */ }
         } catch {
@@ -20110,6 +20694,9 @@ function MemoryRecyclePanel(props) {
       useEffect(() => {
         recallSeq.current += 1
         setRecallTrace(null)
+        setTurnWrites([])
+        setUndoWriteId('')
+        setWriteNote('')
         setMutedTitles([])
         setMutingTitle('')
         setRecallNote('')
@@ -20628,10 +21215,39 @@ function MemoryRecyclePanel(props) {
         }
       }
 
+      const undoLatestWrite = async (entry) => {
+        const id = entry !== null && typeof entry === 'object' && typeof entry.backupId === 'string' ? entry.backupId : ''
+        if (id === '' || undoWriteBusy) return
+        if (undoWriteId !== id) { setUndoWriteId(id); setWriteNote(''); return }
+        setUndoWriteBusy(true)
+        setWriteNote('')
+        try {
+          const params = new URLSearchParams({ session: sessionId })
+          if (activeWorkspace !== '') params.set('workspace', activeWorkspace)
+          const data = await request(`${API}/history-restore?${params.toString()}`, 20000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id }),
+          })
+          if (data?.ok === false) throw new Error(data.message || tr('menu.undoWriteFailed'))
+          setTurnWrites((list) => (Array.isArray(list) ? list.slice(0, -1) : []))
+          setUndoWriteId('')
+          setWriteNote(tr('menu.undoWriteDone'))
+          await refreshStatus()
+        } catch {
+          setUndoWriteId('')
+          setWriteNote(tr('menu.undoWriteFailed'))
+        } finally {
+          setUndoWriteBusy(false)
+        }
+      }
+
       const recallItems = Array.isArray(recallTrace?.items) ? recallTrace.items : []
       const recallSkips = recallTrace?.skips && typeof recallTrace.skips === 'object' ? recallTrace.skips : {}
       const recallSkipEntries = Object.entries(recallSkips).filter(([, count]) => Number(count) > 0)
       const recallSkipDetail = recallSkipEntries.map(([key, count]) => tr(`menu.recallSkip.${key}`, { count: Number(count) })).join(' · ')
+      const writes = Array.isArray(turnWrites) ? turnWrites : []
+      const lastWriteIndex = writes.length - 1
       const menuNode = menuPhase === 'closed'
         ? null
         : h('div', {
@@ -20703,6 +21319,49 @@ function MemoryRecyclePanel(props) {
             ),
             recallSkipDetail !== '' ? h('div', { className: 'fm-hmenu-recall-skipped' }, tr('menu.recallSkipped', { detail: recallSkipDetail })) : null,
             recallNote !== '' ? h('div', { className: 'fm-hmenu-recall-note', role: 'status', 'aria-live': 'polite' }, recallNote) : null,
+          )
+          : null,
+        writes.length > 0 || writeNote !== ''
+          ? h('div', { className: 'fm-hmenu-recall fm-hmenu-writes' },
+            writes.length > 0
+              ? h('div', { className: 'fm-hmenu-recall-head' },
+                h(Icon, { name: 'copy', size: 13 }),
+                h('span', null, tr('menu.writesTitle', { count: writes.length })),
+              )
+              : null,
+            writes.length > 0
+              ? h('div', { className: 'fm-hmenu-recall-list' },
+                ...writes.map((entry, index) => {
+                  const title = String(entry?.title ?? '').trim()
+                  if (title === '') return null
+                  const action = ['add', 'update', 'delete'].includes(entry?.action) ? entry.action : 'update'
+                  const isLatest = index === lastWriteIndex
+                  const backupId = typeof entry?.backupId === 'string' ? entry.backupId : ''
+                  return h('div', { key: `write-${index}-${title}`, className: 'fm-hmenu-recall-item fm-hmenu-write-item' },
+                    action === 'delete'
+                      ? h('span', { className: 'fm-hmenu-write-title' }, title)
+                      : h('button', {
+                        type: 'button',
+                        role: 'menuitem',
+                        className: 'fm-hmenu-recall-open',
+                        title,
+                        onClick: () => openRecallEntry(title),
+                      }, h('span', { className: 'fm-hmenu-recall-title' }, title)),
+                    h('span', { className: `fm-hmenu-write-action is-${action}` }, tr(`menu.writeAction.${action}`)),
+                    isLatest && backupId !== ''
+                      ? h('button', {
+                        type: 'button',
+                        className: 'fm-hmenu-recall-mute fm-hmenu-write-undo',
+                        disabled: undoWriteBusy,
+                        title: tr('menu.undoWriteHint'),
+                        onClick: (event) => { event?.stopPropagation?.(); undoLatestWrite(entry) },
+                      }, undoWriteBusy ? tr('conflict.busy') : tr(undoWriteId === backupId ? 'menu.undoWriteConfirm' : 'menu.undoWrite'))
+                      : null,
+                  )
+                }),
+              )
+              : null,
+            writeNote !== '' ? h('div', { className: 'fm-hmenu-recall-note', role: 'status', 'aria-live': 'polite' }, writeNote) : null,
           )
           : null,
         h('button', {

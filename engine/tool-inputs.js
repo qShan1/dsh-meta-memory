@@ -21,7 +21,7 @@ export const projectTools = {
     mode: { type: 'string', enum: ['upsert', 'append', 'delete'], description: '默认替换，追加时不传类型和条件' },
     kind,
     appliesTo: { ...string, description: '需有类型，最多60字，空串清除' },
-        expectedRevision: { ...string, description: '读取所得 revision，覆盖长文必填' },
+    expectedRevision: { ...string, description: '读取所得 revision，覆盖长文必填' },
   }, ['title']),
 }
 

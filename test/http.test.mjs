@@ -65,7 +65,7 @@ test('overview：返回单文件概览、接手区与待整理提示', async () 
     assert.equal(res.json.hasProjectFiles, false)
     assert.deepEqual(res.json.review, { count: 0, issues: [], conflicts: [], conflictCount: 0 })
     assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 1000, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly', ...retrievalDefaults })
-    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
     assert.deepEqual(res.json.projectHabits, { enabled: false, exists: false, chars: 0 })
     assert.equal(res.json.rules.global.scope, 'global')
     assert.ok(res.json.rules.global.path.endsWith('AGENTS.md'))
@@ -217,7 +217,7 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：提供本地全文检索；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/bubble-line', '/bubble-models', '/conflict-resolve', '/events', '/graph', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/learning', '/memory-delete', '/memory-forget', '/memory-import', '/memory-quarantine', '/memory-recycle', '/overview', '/project-settings', '/recall-latest', '/retrieval-models', '/rules', '/search', '/section', '/section-meta', '/session-override', '/settings', '/update', '/update-install', '/workspace-hide'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/bubble-line', '/bubble-models', '/conflict-resolve', '/events', '/graph', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/learning', '/maintenance-report', '/memory-delete', '/memory-forget', '/memory-import', '/memory-quarantine', '/memory-recycle', '/overview', '/project-settings', '/recall-latest', '/retrieval-models', '/rules', '/search', '/section', '/section-meta', '/session-override', '/settings', '/update', '/update-install', '/workspace-hide'])
   assert.equal(ROUTES.includes('/search'), true)
   assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
 })
@@ -403,14 +403,14 @@ test('项目设置接口：只接受 POST，按项目保存校验后的 scene/cu
     assert.equal((await callRoute(route, { method: 'POST', body: {} })).status, 400)
 
     const before = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
-    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
 
     const ok = await callRoute(route, { method: 'POST', body: { scene: 'custom', customGuidance: '  只记 实验参数\n和结论  ' } })
     assert.equal(ok.status, 200)
     assert.equal(ok.json.ok, true)
-    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: true })
+    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: true })
     const stored = JSON.parse(readFileSync(join(s.workspace, '.projectmemory', 'settings.json'), 'utf8'))
-    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], decayEnabled: true, tidyReminderDays: 10 })
+    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10 })
 
     const personalized = await callRoute(route, { method: 'POST', body: { memoryLanguage: 'en', memoryStyle: 'caveman', extraGuidance: '  只记英文结论  ', captureMode: 'explicit' } })
     assert.equal(personalized.status, 200)

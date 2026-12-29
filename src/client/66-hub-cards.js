@@ -81,7 +81,7 @@
                 h('button', {
                   type: 'button',
                   className: `fm-btn${done ? ' done' : ''}`,
-                  onClick: () => handleCopy(tidyPrompt(t, path, labels), key, 'toast.promptCopied'),
+                  onClick: () => handleCopy(tidyPrompt(t, path, labels), key, 'toast.promptCopied', path),
                 }, h(Icon, { name: done ? 'check' : 'copy', size: 13 }), done ? t('action.copied') : t('health.copyPrompt')),
               )
             }),

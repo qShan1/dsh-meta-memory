@@ -170,6 +170,15 @@
                 onResolved: () => { if (typeof load === 'function') load(true, false) },
               })
               : null,
+            overview.tidyReport !== null && typeof overview.tidyReport === 'object'
+              ? h(TidyReportCard, {
+                key: 'tidyReport',
+                t,
+                report: overview.tidyReport,
+                buildParams: typeof withParams === 'function' ? withParams : () => '',
+                onChanged: () => { if (typeof load === 'function') load(true, false) },
+              })
+              : null,
             actionItems.length > 0
               ? h('div', { className: 'fm-health-next' },
                 h('div', { className: 'fm-health-subtitle' }, t('health.actionTitle', { count: actionItems.length })),
@@ -853,6 +862,7 @@
       const locked = (overview?.projectSettings?.protectedTitles ?? []).some(name => name === detail.title ||
         (/^(接手|handoff)$/i.test(name) && /^(接手|handoff)$/i.test(detail.title)))
       const muted = (overview?.projectSettings?.autoRecallMutedTitles ?? []).includes(detail.title)
+      const pinned = !handoff && (overview?.projectSettings?.pinnedTitles ?? []).includes(detail.title)
       return h('div', { className: 'fm-card fm-detail fm-anim', key: `detail-${detail.title}` },
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), h('span', { className: 'fm-detail-title' }, detail.title)),
@@ -882,6 +892,7 @@
           detail.status === 'resolved' ? h('span', { className: 'fm-badge' }, t('detail.resolved')) : null,
           !detail.superseded && detail.status !== 'resolved' && detail.reviewDue ? h('span', { className: 'fm-badge is-warn' }, t('detail.reviewDue')) : null,
           muted ? h('span', { className: 'fm-badge' }, t('detail.autoRecallOff')) : null,
+          pinned ? h('span', { className: 'fm-badge is-warn' }, t('detail.pinned')) : null,
         ),
         h('pre', { className: 'fm-pre' }, detail.content),
         !handoff && detail.revision ? h(DetailMetaEditor, c) : null,
@@ -893,6 +904,15 @@
             type: 'button', role: 'switch', className: 'fm-switch',
             disabled: c.projectSettingsBusy, 'aria-label': t('protection.title'), 'aria-checked': String(locked),
             onClick: () => c.saveProjectSettings({ entryProtection: { title: detail.title, revision: detail.revision, locked: !locked } }),
+          })) : null,
+        !handoff && detail.revision ? h('div', { className: 'fm-set-row' },
+          h('div', { className: 'fm-set-info' },
+            h('div', { className: 'fm-set-label' }, t('pinned.title'), fmHelpTip(t('pinned.hint'))),
+          ),
+          h('button', {
+            type: 'button', role: 'switch', className: 'fm-switch',
+            disabled: c.projectSettingsBusy, 'aria-label': t('pinned.title'), 'aria-checked': String(pinned),
+            onClick: () => c.saveProjectSettings({ entryPin: { title: detail.title, revision: detail.revision, pinned: !pinned } }),
           })) : null,
       )
     }

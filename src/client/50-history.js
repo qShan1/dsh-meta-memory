@@ -96,7 +96,7 @@
         ? Math.floor(Number(visibleCount))
         : HISTORY_PAGE_SIZE
       useEffect(() => { setVisibleCount(HISTORY_PAGE_SIZE) }, [searchText])
-      const reasonKeyOf = (value) => `history.reason.${['write', 'import', 'restore'].includes(value) ? value : 'write'}`
+      const reasonKeyOf = (value) => `history.reason.${['write', 'import', 'restore', 'maintenance'].includes(value) ? value : 'write'}`
       const filteredList = list === null
         ? null
         : (searchText === ''
@@ -413,7 +413,7 @@
           h('div', { className: 'fm-card-head' },
             h('div', null,
               h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'clock', size: 14 }), t('history.detailTitle')),
-              h('p', { className: 'fm-card-sub' }, `${formatHistoryTime(snapshot.time, props.uiLocale)} · ${t(`history.reason.${['write', 'import', 'restore'].includes(snapshot.reason) ? snapshot.reason : 'write'}`)}${snapshot.detail ? ` · ${snapshot.detail}` : ''}`),
+              h('p', { className: 'fm-card-sub' }, `${formatHistoryTime(snapshot.time, props.uiLocale)} · ${t(`history.reason.${['write', 'import', 'restore', 'maintenance'].includes(snapshot.reason) ? snapshot.reason : 'write'}`)}${snapshot.detail ? ` · ${snapshot.detail}` : ''}`),
             ),
             h('div', { className: 'fm-hero-actions' },
               confirming

@@ -105,6 +105,20 @@
       return 'failed'
     }
 
+    /** 复制/填入整理提示词前先记一份“整理前基线”，方便之后查看整理记录与一键撤销。失败不阻断提示词投放。 */
+    async function markTidyBaselineRequest(workspace) {
+      const root = typeof workspace === 'string' ? workspace.trim() : ''
+      if (root === '') return false
+      try {
+        const data = await request(`${API}/maintenance-report?workspace=${encodeURIComponent(root)}`, 12000, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'mark' }),
+        })
+        return data?.ok === true
+      } catch { return false }
+    }
+
     function promptResultKey(t, mode, fallbackKey) {
       if (mode === 'filled') return t('toast.promptFilled')
       if (mode === 'appended') return t('toast.promptAppended')

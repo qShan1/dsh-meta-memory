@@ -36,6 +36,78 @@ function boundaryLanguage(root, title, body) {
   return /[\u3400-\u9fff]/.test(`${String(title ?? '')}\n${String(body ?? '')}`) ? 'zh' : 'en'
 }
 
+function normalizeTitle(value) {
+  return String(value ?? '').normalize('NFKC')
+    .replace(/^[\s#>*_`~-]+/u, '')
+    .replace(/^[「『《"'\[]+|[」』》"'\]]+$/gu, '')
+    .replace(/[\s\u3000·•、，,。.!！?？:：;；]+/gu, '')
+    .toLowerCase()
+}
+
+function titleBigrams(value) {
+  const chars = Array.from(normalizeTitle(value))
+  const grams = new Set()
+  if (chars.length <= 1) { if (chars.length === 1) grams.add(chars[0]); return grams }
+  for (let i = 0; i < chars.length - 1; i += 1) grams.add(chars[i] + chars[i + 1])
+  return grams
+}
+
+function titleSimilarity(query, title) {
+  const a = normalizeTitle(query)
+  const b = normalizeTitle(title)
+  if (a === '' || b === '') return 0
+  if (a === b) return 1
+  if (b.includes(a)) return 0.72 + Math.min(0.2, a.length / Math.max(1, b.length) * 0.2)
+  if (a.includes(b)) return 0.62 + Math.min(0.2, b.length / Math.max(1, a.length) * 0.15)
+  const ga = titleBigrams(a)
+  const gb = titleBigrams(b)
+  if (ga.size === 0 || gb.size === 0) return 0
+  let shared = 0
+  for (const gram of ga) if (gb.has(gram)) shared += 1
+  return (2 * shared) / (ga.size + gb.size)
+}
+
+function rankedTitleMatches(memory, requested, limit = 5) {
+  const rows = (memory?.sections ?? []).filter((section) => !riskyContext(section.title))
+  return rows
+    .map((section) => ({ section, score: titleSimilarity(requested, section.title) }))
+    .filter((row) => row.score > 0.15)
+    .sort((a, b) => b.score - a.score || a.section.title.length - b.section.title.length || a.section.title.localeCompare(b.section.title))
+    .slice(0, limit)
+}
+
+function resolveTitleMatch(memory, requested) {
+  const wanted = String(requested ?? '').trim()
+  if (wanted === '') return null
+  const sections = memory?.sections ?? []
+  const exact = sections.find((section) => section.title === wanted)
+  if (exact) return { section: exact, matchedBy: 'exact' }
+  const key = normalizeTitle(wanted)
+  if (key === '') return null
+  const normalized = sections.filter((section) => normalizeTitle(section.title) === key)
+  if (normalized.length === 1) return { section: normalized[0], matchedBy: 'normalized' }
+  if (normalized.length > 1) return { section: null, ambiguous: normalized }
+  const contains = sections.filter((section) => {
+    if (riskyContext(section.title)) return false
+    const other = normalizeTitle(section.title)
+    return other !== '' && (other.includes(key) || key.includes(other)) && Math.min(other.length, key.length) >= 2
+  })
+  if (contains.length === 1) return { section: contains[0], matchedBy: 'similar' }
+  if (contains.length > 1) {
+    const shortest = [...contains].sort((a, b) => a.title.length - b.title.length)
+    if (shortest[0].title.length < shortest[1].title.length) return { section: shortest[0], matchedBy: 'similar' }
+  }
+  return null
+}
+
+function relatedTitles(root, query, limit = 3) {
+  try {
+    const memory = readMemory(root)
+    const rows = rankedTitleMatches(memory, query, Math.max(limit, 5))
+    return rows.slice(0, limit).filter((row) => row.score >= 0.25).map((row) => row.section.title)
+  } catch { return [] }
+}
+
 function queryArgs(args) {
   const query = typeof args?.query === 'string' ? args.query.trim() : ''
   if (query === '') return { error: { ok: false, message: 'query 不能为空：给出要查的关键词。', items: [] } }
@@ -48,7 +120,7 @@ function queryArgs(args) {
   catch (error) { return { error: { ok: false, message: error.message, items: [] } } }
 }
 
-function searchMessage(result, query) {
+function searchMessage(result, query, suggestions = []) {
   if (!result.exists) return `这个项目还没有 ${MEMORY_FILE}。`
   const semantic = result.explanation?.retrieval?.semantic
   const rerank = result.explanation?.retrieval?.rerank
@@ -57,13 +129,15 @@ function searchMessage(result, query) {
     : (rerank?.status === 'fallback' && rerank.error ? `\n重排不可用，已保留 RRF 排序：${rerank.error}` : '')
   if (result.items.length === 0) {
     const info = result.explanation ?? {}
-    const searched = Array.isArray(info.queryTerms) && info.queryTerms.length > 0 ? `；检索词：${info.queryTerms.slice(0, 8).join('、')}` : ''
-    if (info.reason === 'scope_empty') return '没有符合类型或适用条件的记忆，请核对条件。'
+    const hint = suggestions.length > 0 ? `可能相关：${suggestions.map((title) => `「${title}」`).join('、')}；可改用 meta_memory_read 或 meta_memory_list。` : ''
+    if (info.reason === 'scope_empty') return `没有符合类型或适用条件的记忆，请核对条件。${hint}`
     if (info.reason === 'identifiers_not_found') {
       const ids = Array.isArray(info.identifiers) ? info.identifiers.join('、') : ''
-      return `没有命中「${query}」：标识符「${ids}」没有匹配到条目（共 ${result.total} 条${searched}）。${semanticNote}`
+      return `没有命中「${query}」：标识符「${ids}」未匹配（共 ${result.total} 条）。${hint}${semanticNote}`.trim()
     }
-    return `没有命中「${query}」（共 ${result.total} 条${searched}）。${semanticNote}`
+    const searched = Array.isArray(info.queryTerms) && info.queryTerms.length > 0 && !hint
+      ? `；检索词：${info.queryTerms.slice(0, 8).join('、')}` : ''
+    return `没有命中「${query}」（共 ${result.total} 条${searched}）。${hint}${semanticNote}`.trim()
   }
   const listing = result.items.map((item, index) => {
     const reason = typeof item.reason === 'string' && item.reason !== '' ? `；命中原因：${item.reason}` : ''
@@ -85,7 +159,8 @@ export function toolSearch(root, args) {
   const parsed = queryArgs(args)
   if (parsed.error) return parsed.error
   const result = stripBadResults(root, searchMemory(root, parsed.query, parsed.top, parsed.filters))
-  return { ok: true, message: searchMessage(result, parsed.query), revision: result.revision, items: result.items, explanation: result.explanation }
+  const suggestions = result.exists && result.items.length === 0 ? relatedTitles(root, parsed.query, 3) : []
+  return { ok: true, message: searchMessage(result, parsed.query, suggestions), revision: result.revision, items: result.items, ...(suggestions.length ? { suggestions } : {}), explanation: result.explanation }
 }
 
 /** 混合检索版工具入口：无 config 时退回普通词面检索。 */
@@ -95,14 +170,18 @@ export async function toolSearchHybrid(root, args, config) {
   const result = stripBadResults(root, config && typeof config === 'object'
     ? await searchMemoryHybrid(root, parsed.query, parsed.top, config, parsed.filters)
     : searchMemory(root, parsed.query, parsed.top, parsed.filters))
-  return { ok: true, message: searchMessage(result, parsed.query), revision: result.revision, items: result.items, explanation: result.explanation }
+  const suggestions = result.exists && result.items.length === 0 ? relatedTitles(root, parsed.query, 3) : []
+  return { ok: true, message: searchMessage(result, parsed.query, suggestions), revision: result.revision, items: result.items, ...(suggestions.length ? { suggestions } : {}), explanation: result.explanation }
 }
 
 export function toolList(root) {
   const memory = readMemory(root)
   if (!memory.exists) return { ok: true, message: `这个项目还没有 ${MEMORY_FILE}。`, items: [], total: 0, revision: memory.revision }
+  let pinnedSet = new Set()
+  try { pinnedSet = new Set(readProjectSettings(root).pinnedTitles ?? []) } catch { /* 设置不可读时不标置顶 */ }
   const items = memory.sections.filter((section) => badEntryReason(section) === null).map((section) => {
     const boundary = parseBoundaryMeta(section.body)
+    const pinned = pinnedSet.has(section.title) && !isHandoffTitle(section.title)
     return {
       title: section.title,
       file: section.source ?? MEMORY_FILE,
@@ -112,6 +191,7 @@ export function toolList(root) {
       kind: boundary.kind,
       appliesTo: boundary.appliesTo,
       status: boundary.status,
+      ...(pinned ? { pinned: true } : {}),
       ...(boundary.reviewAt ? { reviewAt: boundary.reviewAt } : {}),
       ...(boundary.supersededBy ? { supersededBy: boundary.supersededBy } : {}),
     }
@@ -119,9 +199,10 @@ export function toolList(root) {
   if (items.length === 0) return { ok: true, message: `记忆文件已建立，但还没有条目（共 0 条）。`, items: [], total: 0, revision: memory.revision }
   const listing = items.map((item, index) => {
     const meta = `${item.file}，${item.lines} 行，${item.chars} 字符`
+    const mark = item.pinned === true ? '置顶 ' : ''
     return item.excerpt === ''
-      ? `${index + 1}. ${kindPrefix(item.kind, item.appliesTo)}${item.title}（${meta}）`
-      : `${index + 1}. ${kindPrefix(item.kind, item.appliesTo)}${item.title}（${meta}）\n   ${item.excerpt}`
+      ? `${index + 1}. ${mark}${kindPrefix(item.kind, item.appliesTo)}${item.title}（${meta}）`
+      : `${index + 1}. ${mark}${kindPrefix(item.kind, item.appliesTo)}${item.title}（${meta}）\n   ${item.excerpt}`
   })
   return {
     ok: true,
@@ -138,19 +219,37 @@ export function toolRead(root, args) {
   const memory = readMemory(root)
   const fallbackTitle = requested || HANDOFF_TITLE
   if (!memory.exists) return { ok: false, message: `这个项目还没有 ${MEMORY_FILE}。`, title: fallbackTitle, content: '', lines: 0, revision: memory.revision }
-  const found = wantsHandoff
-    ? (memory.sections.find((section) => isHandoffTitle(section.title)) ?? null)
-    : (memory.sections.find((section) => section.title === requested) ?? null)
+  let found = null
+  let resolvedFrom = ''
+  if (wantsHandoff) {
+    found = memory.sections.find((section) => isHandoffTitle(section.title)) ?? null
+  } else {
+    const exact = memory.sections.find((section) => section.title === requested) ?? null
+    if (exact) found = exact
+    else {
+      const resolved = resolveTitleMatch(memory, requested)
+      if (resolved?.section) {
+        found = resolved.section
+        if (resolved.matchedBy !== 'exact' && found.title !== requested) resolvedFrom = requested
+      } else if (resolved?.ambiguous?.length) {
+        found = null
+      }
+    }
+  }
   if (found === null) {
     const shown = requested || HANDOFF_TITLE
-    const titles = memory.sections.filter(section => !riskyContext(section.title)).slice(0, 5).map(section => `「${section.title}」`).join('、')
-    return { ok: false, message: `没有找到「${shown}」。标题示例：${titles || '（空）'}`, title: shown, content: '', lines: 0, revision: memory.revision }
+    const ranked = rankedTitleMatches(memory, shown, 5)
+    const titles = (ranked.length > 0 ? ranked.map((row) => row.section.title) : memory.sections.map((section) => section.title))
+      .filter((title) => !riskyContext(title)).slice(0, 5).map((title) => `「${title}」`).join('、')
+    return { ok: false, message: `没有找到「${shown}」。${ranked.length > 0 ? '相近' : '标题示例'}：${titles || '（空）'}`, title: shown, content: '', lines: 0, revision: memory.revision }
   }
   if (badEntryReason(found) !== null) {
     return { ok: false, message: `「${found.title}」存在格式或安全问题，已隔离，不向智能体提供内容；请在面板健康卡里查看处理。`, title: found.title, content: '', lines: 0, revision: memory.revision }
   }
   const title = found.title
   const boundary = parseBoundaryMeta(found.body)
+  let pinned = false
+  try { pinned = !isHandoffTitle(title) && (readProjectSettings(root).pinnedTitles ?? []).includes(title) } catch { /* 设置不可读时不标置顶 */ }
   return {
     ok: true,
     message: `${title}（${found.lines} 行，revision ${memory.revision}）`,
@@ -158,6 +257,8 @@ export function toolRead(root, args) {
     content: found.body,
     lines: found.lines,
     revision: memory.revision,
+    ...(resolvedFrom ? { resolvedFrom } : {}),
+    ...(pinned ? { pinned: true } : {}),
     kind: boundary.kind,
     appliesTo: boundary.appliesTo,
     status: boundary.status,
@@ -421,6 +522,10 @@ export async function toolUpdate(root, args, options = {}) {
     appliesTo: boundary.appliesTo,
     status: boundary.status ?? effectiveMemoryStatus(boundary),
     ...(warnings.length > 0 ? { warnings } : {}),
+    ...(result.changed !== undefined ? { changed: result.changed } : {}),
+    ...(result.created !== undefined ? { created: result.created } : {}),
+    ...(result.removed !== undefined ? { removed: result.removed } : {}),
+    ...(result.backupId ? { backupId: result.backupId } : {}),
   }
 }
 

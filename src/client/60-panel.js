@@ -349,6 +349,9 @@
         const mode = toComposer ? await deliverPrompt(text) : ((await copyText(text)) ? 'copied' : 'failed')
         const ok = mode !== 'failed'
         showToast(ok ? promptResultKey(t, mode, messageKey) : t('toast.copyFailed'), !ok)
+        if (ok && (key === 'healthPrompt' || key === 'decayPrompt')) {
+          if (await markTidyBaselineRequest(resolvedWorkspaceRef.current)) refreshQuiet()
+        }
         if (ok && key !== '') {
           if (copyTimer.current !== null) clearTimeout(copyTimer.current)
           setCopiedKey(key)
@@ -357,7 +360,7 @@
             setCopiedKey('')
           }, 1800)
         }
-      }, [showToast, t])
+      }, [showToast, t, refreshQuiet])
 
       const selectTab = useCallback((id, focus = false) => {
         tabTouchedRef.current = true
@@ -626,6 +629,7 @@
             initializeBusy,
             buildParams: withParams,
             onHabitsChanged: () => { load(true, false) },
+            onTidyBaseline: refreshQuiet,
             onSaveSettings: saveSettings,
             onSaveProjectSettings: saveProjectSettings,
             onNotify: showToast,

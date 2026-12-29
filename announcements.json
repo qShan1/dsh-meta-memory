@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.7",
+      "date": "2026-12-29",
+      "version": "1.3.7",
+      "title": {
+        "zh": "元记忆 1.3.7 已发布",
+        "en": "Meta Memory 1.3.7 released"
+      },
+      "body": {
+        "zh": "本版把小元轮廓造型改为直接复用 grok-bot.directory 的 12 套 rig 剪影，装扮升级为两列角色卡并加入轻微呼吸姿态；小元气泡语料大幅扩充到中英文多状态、多情绪、时段/周末/久别等场景，选句避开最近重复。记忆能力新增置顶条目（每轮注入优先摘要 + 预算预留）、整理记录（整理前基线、差异查看、一键撤销或结束记录）、状态菜单本轮写入回执与撤销最近写入；工具读取支持标题归一化与唯一相近匹配，搜索零命中给出相近标题候选。修复总控台复制整理提示词漏记整理前基线。",
+        "en": "This release switches XiaoYuan's silhouettes to the 12 rig shapes from grok-bot.directory, upgrades outfits to two-column character cards and adds a subtle idle pose. Bubble copy is greatly expanded across Chinese/English states, moods, meal/evening/weekend/long-break scenes, with recent-line dedupe. Memory adds pinned entries (injected before handoff with budget reserved), tidy reports (pre-tidy baseline, diff view, one-click undo or finish), and a per-turn write receipt in the status menu with undo for the latest write. Tool reads accept normalized or uniquely similar titles, and search misses suggest similar titles. Also fixes the hub queue tidy prompt missing its pre-tidy baseline."
+      }
+    },
+    {
       "id": "1.3.6",
       "date": "2026-12-29",
       "version": "1.3.6",

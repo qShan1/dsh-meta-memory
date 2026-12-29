@@ -5,7 +5,7 @@ import { isDshProfileDir, isSubagentSession, workspaceOfSession } from '../engin
 import { readProjectSettings } from '../engine/project-settings.js'
 import { getSessionOverride } from '../engine/session-overrides.js'
 import { recallForTurn } from '../engine/recall.js'
-import { noteRecallTrace } from '../engine/recall-trace.js'
+import { noteRecallTrace, noteTurnStart } from '../engine/recall-trace.js'
 import { emitMemoryEvent } from '../engine/events.js'
 
 // DSH 0.3 UserMessage. Keep source separate from the human message and freeze every level.
@@ -51,7 +51,16 @@ export function apply({ ctx, config, log, privacy }) {
   if (typeof ctx?.on !== 'function') return []
   return [ctx.on('agent/pre-step', async (payload, next) => {
     const decision = await next()
-    if (decision?.kind !== 'enter' || !config.enabled || !config.inject || payload?.signal?.aborted) return decision
+    if (decision?.kind !== 'enter' || payload?.signal?.aborted) return decision
+    try {
+      const turnSession = payload?.agent?.session
+      if (turnSession && !isSubagentSession(turnSession)) {
+        let turnRoot = ''
+        try { turnRoot = workspaceOfSession(ctx, turnSession) ?? '' } catch { turnRoot = '' }
+        noteTurnStart(turnSession.id, turnRoot, payload?.turn)
+      }
+    } catch { /* 轮次写入回执失败不影响召回 */ }
+    if (!config.enabled || !config.inject) return decision
     try {
       if (privacy?.observe(payload?.agent, payload?.turn, decision.messages ?? payload?.messages)) return decision
       const session = payload?.agent?.session

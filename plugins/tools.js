@@ -14,6 +14,7 @@ import {
 } from '../engine/settings.js'
 import { service, bindEffect, workspaceOfAgent, rememberWorkspace, isSubagentAgent } from '../engine/host.js'
 import { emitMemoryEvent } from '../engine/events.js'
+import { noteSessionWrite } from '../engine/recall-trace.js'
 
 import { safeBubble } from './bubble.js'
 import { trackInputs } from './tool-preview.js'
@@ -106,6 +107,7 @@ export function apply({ ctx, config, log, privacy }) {
             identifierMatched: { type: 'boolean' },
           }),
         },
+        suggestions: { type: 'array', items: { type: 'string' }, description: '零命中时按标题相似度给出的候选记忆标题。' },
         explanation: {
           type: 'object',
           description: '本次检索的诊断信息：检索词、标识符、候选与命中数、未命中原因。',
@@ -134,6 +136,7 @@ export function apply({ ctx, config, log, privacy }) {
             excerpt: { type: 'string' },
             kind: { type: 'string' },
             appliesTo: { type: 'string' },
+            pinned: { type: 'boolean', description: '是否已置顶到每轮注入。' },
             reviewAt: { type: 'string' },
             supersededBy: { type: 'string' },
             status: { type: 'string' },
@@ -157,6 +160,8 @@ export function apply({ ctx, config, log, privacy }) {
         revision: { type: 'string' },
         kind: { type: 'string' },
         appliesTo: { type: 'string' },
+        resolvedFrom: { type: 'string', description: '标题经归一化或相近匹配时，模型原先传入的标题。' },
+        pinned: { type: 'boolean', description: '是否已置顶到每轮注入。' },
         reviewAt: { type: 'string' },
         supersededBy: { type: 'string' },
         status: { type: 'string' },
@@ -181,13 +186,30 @@ export function apply({ ctx, config, log, privacy }) {
         status: { type: 'string' },
         code: { type: 'string' },
         currentRevision: { type: 'string' },
+        changed: { type: 'boolean' },
+        created: { type: 'boolean' },
+        removed: { type: 'boolean' },
+        backupId: { type: 'string' },
         budget: { type: 'object' },
         candidates: { type: 'array', items: { type: 'object' } },
         warnings: { type: 'array', items: { type: 'string' } },
       }, ['ok', 'message']),
       render: (_args, value) => text(value?.message),
     },
-    execute: wrap('meta_memory_update', { title: '', mode: 'upsert', lines: 0 }, async (args, root, exec) => toolUpdate(root, args, policy.writeGuard(exec?.agent, 'meta_memory_update', args))),
+    execute: wrap('meta_memory_update', { title: '', mode: 'upsert', lines: 0 }, async (args, root, exec) => {
+      const result = await toolUpdate(root, args, policy.writeGuard(exec?.agent, 'meta_memory_update', args))
+      if (result?.ok === true && result.changed !== false && typeof result.title === 'string' && result.title !== '') {
+        const action = result.removed === true || result.mode === 'delete' ? 'delete' : (result.created === true ? 'add' : 'update')
+        try {
+          noteSessionWrite(exec?.agent?.session?.id ?? '', root, {
+            title: result.title,
+            action,
+            ...(typeof result.backupId === 'string' && result.backupId !== '' ? { backupId: result.backupId } : {}),
+          })
+        } catch { /* 回执记录失败不影响写入结果 */ }
+      }
+      return result
+    }),
   }, 'dsh-meta-memory: update tool')
 
   register({

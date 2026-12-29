@@ -16,7 +16,7 @@ import {
 import { readLearning } from '../engine/learning-state.js'
 import {
   WRITE_HYGIENE_INSTRUCTION, WRITE_HYGIENE_INSTRUCTION_EN,
-  evaluateMaintenance, maintenanceCueText, markMaintenanceOffered,
+  evaluateMaintenance, maintenanceCueText, markMaintenanceOffered, markTidyBaseline,
   MAINTENANCE_DIRTY_CHARS, MAINTENANCE_DIRTY_WRITES, MAINTENANCE_DEBT_THRESHOLD,
 } from '../engine/maintenance.js'
 import { reviewMemory } from '../engine/review.js'
@@ -151,12 +151,23 @@ export function buildBlockDetailed(workspace, options = {}) {
   if (options.projectEnabled === false) return empty
   const memory = readMemory(workspace)
   const handoff = memory.sections.find(section => isHandoffTitle(section.title))
+  const pinnedTitles = new Set((Array.isArray(options.pinnedTitles) ? options.pinnedTitles : [])
+    .filter(title => typeof title === 'string' && title.trim() !== '')
+    .map(title => title.trim()))
+  const pinnedSections = memory.exists && pinnedTitles.size > 0
+    ? memory.sections.filter(section => !isHandoffTitle(section.title)
+      && pinnedTitles.has(section.title)
+      && parseBoundaryMeta(section.body).status === 'active'
+      && badEntryReason(section) === null
+      && !riskyContext(section.title))
+    : []
   const handoffBody = contextLines(filterHandoffForInjection(handoff?.body))
   const others = memory.sections.filter(section => section !== handoff
+    && !pinnedTitles.has(section.title)
     && parseBoundaryMeta(section.body).status === 'active'
     && badEntryReason(section) === null
     && !riskyContext(section.title))
-  const hasProject = memory.exists && (handoffBody !== '' || others.length > 0)
+  const hasProject = memory.exists && (handoffBody !== '' || others.length > 0 || pinnedSections.length > 0)
   const projectHabitsOn = options.autoHabits === true
   const globalHabitsOn = options.globalHabits === true
   const autoEvolve = options.autoEvolve === true && options.subagentReadOnly !== true
@@ -201,10 +212,35 @@ export function buildBlockDetailed(workspace, options = {}) {
   }
   if (canWrite && !capture) defer('maintenance', maintenanceCue)
   if (hasProject) {
-    const available = Math.max(0, budget - memoryUsed())
+    let available = Math.max(0, budget - memoryUsed())
     const handoffReady = handoffBody !== ''
     const heading = handoffReady ? `### ${handoff.title || HANDOFF_TITLE}` : ''
     const headingOverhead = handoffReady ? heading.length + 3 : 0
+    if (pinnedSections.length > 0) {
+      const reserveHandoff = handoffReady ? Math.min(140, Math.floor(budget * 0.25)) : 0
+      const pinCap = Math.min(Math.floor(budget * 0.4), Math.max(0, available - reserveHandoff - 4))
+      const pinnedHeading = options.memoryLanguage === 'en' ? '### Pinned' : '### 置顶'
+      const dot = options.memoryLanguage === 'en' ? ': ' : '：'
+      if (pinCap > pinnedHeading.length + 16) {
+        let used = pinnedHeading.length
+        const lines = []
+        let originalChars = pinnedHeading.length
+        for (const section of pinnedSections) {
+          const content = parseBoundaryMeta(section.body).content.replace(/\s+/gu, ' ').trim()
+          const excerpt = content.length > 120 ? `${content.slice(0, 119)}…` : content
+          const line = `- 「${section.title}」${dot}${excerpt}`
+          const extra = lines.length === 0 ? 1 : 0
+          if (used + extra + line.length > pinCap) break
+          lines.push(line)
+          used += extra + line.length
+          originalChars += section.title.length + content.length + 4
+        }
+        if (lines.length > 0) {
+          addMemory('pinned', `${pinnedHeading}\n${lines.join('\n')}`, originalChars)
+          available = Math.max(0, budget - memoryUsed())
+        }
+      }
+    }
     // 标题列表最多占预算的 14%，必须给接手区留出空间；短预算下优先保留接手区正文。
     const titleCap = Math.min(Math.max(24, Math.floor(budget * 0.14)), Math.max(0, available - headingOverhead - 12))
     let titleLine = titleListing(others, titleCap)
@@ -256,6 +292,7 @@ export function buildBlockDetailed(workspace, options = {}) {
   const parts = breakdownOf(rows)
   const truncated = parts.some((part) => part.budgeted !== false && part.truncated === true)
   if (options.claimMaintenance === true && maintenanceCue !== '' && text.includes(maintenanceCue)) {
+    markTidyBaseline(workspace)
     markMaintenanceOffered(workspace, {
       sessionId: typeof options.sessionId === 'string' ? options.sessionId : '',
       at: typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now(),
@@ -325,6 +362,7 @@ export function previewProjectInjection(workspace, config) {
       autoEvolve,
       memoryLimitChars,
       projectEnabled,
+      pinnedTitles: projectSettings.pinnedTitles ?? [],
       scene: projectSettings.scene,
       customGuidance: projectSettings.customGuidance,
       memoryLanguage: projectSettings.memoryLanguage,
@@ -452,7 +490,7 @@ export function apply({ ctx, config, log, privacy }) {
       const extraGuidance = projectSettings.extraGuidance
       const captureMode = projectSettings.captureMode
       const learningMode = subagent ? 'off' : learningModeAt(workspace)
-      const signature = `${config.tools}|${config.readOnlyTools}|${learningMode}|${config.maxInjectChars}|${projectHabits ? 1 : 0}|${globalHabits ? 1 : 0}|${autoEvolve ? 1 : 0}|${memoryLimitChars}|${tidyReminderDays}|${projectEnabled ? 1 : 0}|${scene}|${customGuidance}|${memoryLanguage}|${memoryStyle}|${extraGuidance}|${captureMode}|${subagentMode}`
+      const signature = `${config.tools}|${config.readOnlyTools}|${learningMode}|${config.maxInjectChars}|${projectHabits ? 1 : 0}|${globalHabits ? 1 : 0}|${autoEvolve ? 1 : 0}|${memoryLimitChars}|${tidyReminderDays}|${projectEnabled ? 1 : 0}|${(projectSettings.pinnedTitles ?? []).join('\u0001')}|${scene}|${customGuidance}|${memoryLanguage}|${memoryStyle}|${extraGuidance}|${captureMode}|${subagentMode}`
       const cached = frozen.get(key)
       if (cached !== undefined && cached.workspace === workspace && cached.signature === signature) return cached.text
       let text = ''
@@ -478,6 +516,7 @@ export function apply({ ctx, config, log, privacy }) {
           sessionId: id,
           claimMaintenance: true,
           projectEnabled,
+          pinnedTitles: projectSettings.pinnedTitles ?? [],
           scene,
           customGuidance,
           memoryLanguage,
@@ -537,6 +576,7 @@ export function registerWritingHints(ctx, config, policy) {
         if (options.autoEvolve || options.memoryLimitChars > 0) {
           const result = maintenanceForBlock(root, readMemory(root), options)
           if (result?.evaluation.due) {
+            markTidyBaseline(root)
             text.push(maintenanceCueText(result.evaluation, result.language))
             markMaintenanceOffered(root, { sessionId: session.id, at: Date.now(), score: result.evaluation.score })
           }

@@ -15,6 +15,7 @@ import { previewOf, statusOf, habitsInfo, projectHabitsInfo } from './http-share
 import { detectBadEntries, readQuarantine } from '../engine/quarantine.js'
 import { retentionPercent, halfLifeDays } from '../engine/forgetting.js'
 import { recallLedger } from '../engine/recall-trace.js'
+import { tidyReport } from '../engine/maintenance.js'
 import { splitAnnotatedConflicts } from '../engine/conflicts.js'
 
 function dateOfMs(ms) {
@@ -55,6 +56,7 @@ export function queryRoutes(ctx, config) {
           stored: quarantineItems.map((item) => ({ id: item.id, title: item.title, reason: item.reason, label: item.label, quarantinedAt: item.quarantinedAt })),
         },
         recallLedger: recallLedger(root),
+        tidyReport: tidyReport(root),
         projects: listWorkspaces(ctx).filter((item) => existsSync(item)),
         file: MEMORY_FILE,
         layout: memory.layout,
@@ -95,6 +97,7 @@ export function queryRoutes(ctx, config) {
               occurredAt: boundary.occurredAt || '',
               writtenAt: boundary.writtenAt || dateOfMs(section.updatedAt),
               autoRecallMuted: projectSettings.autoRecallMutedTitles.includes(section.title),
+              pinned: projectSettings.pinnedTitles.includes(section.title),
               title: section.title,
               file: section.source,
               lines: section.lines,

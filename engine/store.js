@@ -225,12 +225,18 @@ export async function saveMemory(root, input, options = {}) {
   }
   emitMemoryEvent({ type: 'write-start', workspace: root, title, mode })
   let outcome
+  let backupId = ''
+  const captureBackup = (id) => {
+    backupId = typeof id === 'string' ? id : ''
+    if (typeof options.onBackup === 'function') options.onBackup(id)
+  }
   try {
-    outcome = await withLock(root, () => saveUnderLock(root, title, mode, body, expectedRevision, options))
+    outcome = await withLock(root, () => saveUnderLock(root, title, mode, body, expectedRevision, { ...options, onBackup: captureBackup }))
   } catch (error) {
     if (error?.code === 'LOCK_TIMEOUT') outcome = { ok: false, message: error.message, title, mode }
     else outcome = { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}`, title, mode }
   }
+  if (outcome?.ok === true && backupId !== '' && outcome.backupId === undefined) outcome.backupId = backupId
   emitMemoryEvent({
     type: 'write-end',
     workspace: root,

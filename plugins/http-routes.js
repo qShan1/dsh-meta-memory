@@ -3,7 +3,7 @@
 
 import { handleLearning, learningFor } from './learning.js'
 import { recallForTurn } from '../engine/recall.js'
-import { getRecallTrace } from '../engine/recall-trace.js'
+import { getRecallTrace, getSessionWrites, removeSessionWrite } from '../engine/recall-trace.js'
 import { updateSectionMeta } from '../engine/section-meta.js'
 import { toolSearch, restoreRecycleEntry, purgeRecycleEntry } from '../engine/actions.js'
 import { restoreHistory, restoreHistoryEntry, readMemory } from '../engine/store.js'
@@ -18,6 +18,7 @@ import { subscribeMemoryEvents } from '../engine/events.js'
 import { configSnapshot } from '../engine/config.js'
 import { habitsRoot, readHabits, saveHabits, readProjectHabits, saveProjectHabits, USER_HABITS_LIMIT } from '../engine/habits.js'
 import { pruneHistory, clearHistory } from '../engine/history.js'
+import { markTidyBaseline, clearTidyBaseline, tidyReport } from '../engine/maintenance.js'
 import { parseSettingsPatch, updateSettings } from '../engine/settings.js'
 import { deleteProjectMemory, initializeProjectMemory, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
 import { saveAgentRules } from '../engine/rules.js'
@@ -34,7 +35,7 @@ import {
   failedSave, sameWorkspace, habitsInfo,
 } from './http-shared.js'
 
-export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/section-meta', '/graph', '/recall-latest', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/rules', '/memory-delete', '/memory-forget', '/memory-quarantine', '/session-override', '/memory-recycle', '/memory-import', '/workspace-hide', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
+export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/section-meta', '/graph', '/recall-latest', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/maintenance-report', '/rules', '/memory-delete', '/memory-forget', '/memory-quarantine', '/session-override', '/memory-recycle', '/memory-import', '/workspace-hide', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
 
 /** 每个路由的 method 约束与处理函数；handler 返回 [status, payload]，SSE 返回 null。 */
 function endpoints(ctx, config, queries) {
@@ -95,11 +96,12 @@ function endpoints(ctx, config, queries) {
         const workspace = workspaceOrFailure(ctx, query)
         if (workspace.reply) return workspace.reply
         const sessionId = typeof query.get('session') === 'string' ? query.get('session').trim() : ''
-        if (sessionId === '') return [200, { ok: true, trace: null }]
+        if (sessionId === '') return [200, { ok: true, trace: null, writes: [] }]
         if (sessionId.length > 200) return failure(400, 'INVALID_ARGUMENT', 'session 参数过长。')
         const trace = getRecallTrace(sessionId)
-        if (trace && trace.workspace !== '' && trace.workspace !== workspace.root) return [200, { ok: true, trace: null }]
-        return [200, { ok: true, trace }]
+        const writes = getSessionWrites(sessionId, workspace.root)
+        if (trace && trace.workspace !== '' && trace.workspace !== workspace.root) return [200, { ok: true, trace: null, writes: [] }]
+        return [200, { ok: true, trace, writes }]
       },
     },
     '/history': {
@@ -585,7 +587,30 @@ function endpoints(ctx, config, queries) {
           const status = outcome.code === 'HISTORY_NOT_FOUND' ? 404 : (outcome.code === 'REVISION_CONFLICT' ? 409 : 400)
           return [status, outcome]
         }
+        const sessionId = typeof query.get('session') === 'string' ? query.get('session').trim() : ''
+        if (sessionId !== '') removeSessionWrite(sessionId, workspace.root, id)
         return [200, { ...outcome, workspace: workspace.root }]
+      },
+    },
+    '/maintenance-report': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        const action = typeof payload.action === 'string' ? payload.action : 'mark'
+        if (action === 'mark') {
+          const baseline = markTidyBaseline(workspace.root)
+          if (baseline === null) return failure(400, 'NO_MEMORY', '当前项目还没有可整理的记忆。')
+          return [200, { ok: true, baseline, report: tidyReport(workspace.root) }]
+        }
+        if (action === 'clear') {
+          clearTidyBaseline(workspace.root)
+          return [200, { ok: true, report: null }]
+        }
+        return failure(400, 'INVALID_ARGUMENT', 'action 只能是 mark 或 clear。')
       },
     },
     '/settings': {

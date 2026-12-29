@@ -571,15 +571,30 @@
       const botPupilColorValue = botFaceNormalizePupilColor(botPrefs.pupilColor)
       const botFaceActValue = botFaceNormalizeFaceAct(botPrefs.faceAct)
       const botOutfitValue = botFaceNormalizeOutfit(botPrefs.outfit)
+      const botShapeValue = botFaceNormalizeShape(botPrefs.shape)
+      const botShapeOptions = [
+        ['round', 'settings.botShapeRound', 'settings.botShapeRoundDesc'],
+        ['cloud', 'settings.botShapeCloud', 'settings.botShapeCloudDesc'],
+        ['drop', 'settings.botShapeDrop', 'settings.botShapeDropDesc'],
+        ['hex', 'settings.botShapeHex', 'settings.botShapeHexDesc'],
+        ['heart', 'settings.botShapeHeart', 'settings.botShapeHeartDesc'],
+        ['flower', 'settings.botShapeFlower', 'settings.botShapeFlowerDesc'],
+        ['square', 'settings.botShapeSquare', 'settings.botShapeSquareDesc'],
+        ['clover', 'settings.botShapeClover', 'settings.botShapeCloverDesc'],
+        ['sparkle', 'settings.botShapeSparkle', 'settings.botShapeSparkleDesc'],
+        ['tablet', 'settings.botShapeTablet', 'settings.botShapeTabletDesc'],
+        ['wedge', 'settings.botShapeWedge', 'settings.botShapeWedgeDesc'],
+        ['house', 'settings.botShapeHouse', 'settings.botShapeHouseDesc'],
+      ]
       const botOutfitOptions = [
-        ['none', 'settings.botOutfitNone'],
-        ['santa', 'settings.botOutfitSanta'],
-        ['starlight', 'settings.botOutfitStarlight'],
-        ['angel', 'settings.botOutfitAngel'],
-        ['cat', 'settings.botOutfitCat'],
-        ['crown', 'settings.botOutfitCrown'],
-        ['devil', 'settings.botOutfitDevil'],
-        ['bow', 'settings.botOutfitBow'],
+        ['none', 'settings.botOutfitNone', 'settings.botOutfitNoneDesc', '#8b96a8'],
+        ['santa', 'settings.botOutfitSanta', 'settings.botOutfitSantaDesc', '#e0564f'],
+        ['starlight', 'settings.botOutfitStarlight', 'settings.botOutfitStarlightDesc', '#e0a52e'],
+        ['angel', 'settings.botOutfitAngel', 'settings.botOutfitAngelDesc', '#7ea6e8'],
+        ['cat', 'settings.botOutfitCat', 'settings.botOutfitCatDesc', '#d98d4b'],
+        ['crown', 'settings.botOutfitCrown', 'settings.botOutfitCrownDesc', '#d4a017'],
+        ['devil', 'settings.botOutfitDevil', 'settings.botOutfitDevilDesc', '#8a5cf6'],
+        ['bow', 'settings.botOutfitBow', 'settings.botOutfitBowDesc', '#e85d92'],
       ]
       const selectInlineOptions = (options) => options.map(([value, labelKey]) => [value, t(labelKey)])
       const bubbleOn = botPrefs.bubble !== false
@@ -1027,7 +1042,10 @@
             'aria-label': `${t('settings.tidySmartTitle')} · ${smartCopied ? t('action.copied') : t('settings.tidySmartCopy')}`,
             onClick: async () => {
               const mode = await deliverPrompt(tidyPrompt(t, tidyWorkspace, [], memoryStyle))
-              if (mode !== 'failed') setTidyCopied('smart')
+              if (mode !== 'failed') {
+                setTidyCopied('smart')
+                if (await markTidyBaselineRequest(tidyWorkspace)) props.onTidyBaseline?.()
+              }
             },
           }, h(Icon, { name: smartCopied ? 'check' : 'copy', size: 12 }), smartCopied ? t('action.copied') : t('settings.tidySmartCopy')),
         ),
@@ -1052,7 +1070,10 @@
                   'aria-label': `${preset.title} · ${copied ? t('action.copied') : t('action.copy')}`,
                   onClick: async () => {
                     const mode = await deliverPrompt(tidyPresetPrompt(t, preset.id, tidyWorkspace, memoryStyle))
-                    if (mode !== 'failed') setTidyCopied(preset.id)
+                    if (mode !== 'failed') {
+                      setTidyCopied(preset.id)
+                      if (await markTidyBaselineRequest(tidyWorkspace)) props.onTidyBaseline?.()
+                    }
                   },
                 }, h(Icon, { name: copied ? 'check' : 'copy', size: 12 }), copied ? t('action.copied') : t('action.copy')),
               )
@@ -1555,6 +1576,36 @@
                   helpTip(t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
                 ),
                 botSection([
+                botGroup('settings.botGroupShapes', 'settings.botGroupShapesHint', [
+                  h('div', { className: 'fm-bot-shapes', role: 'radiogroup', 'aria-label': t('settings.botGroupShapes') },
+                    ...botShapeOptions.map(([value, labelKey, descKey]) => {
+                      const selected = botShapeValue === value
+                      return h('button', {
+                        key: `shape-${value}`,
+                        type: 'button',
+                        role: 'radio',
+                        className: `fm-bot-shape-option${selected ? ' on' : ''}`,
+                        'aria-checked': selected ? 'true' : 'false',
+                        'aria-label': t(labelKey),
+                        title: `${t(labelKey)} · ${t(descKey)}`,
+                        onClick: () => { if (!selected) setBotPrefs({ shape: value }) },
+                      },
+                        h('span', { className: 'fm-bot-shape-preview', 'data-shape': value },
+                          h(BotFace, {
+                            state: 'idle',
+                            size: 30,
+                            variant: 'inline',
+                            follow: false,
+                            smart: false,
+                            bubble: false,
+                            appearance: { animate: false, shape: value, color: globalBotColor, ink: botInkValue, outfit: 'none', bubble: false },
+                          }),
+                        ),
+                        h('span', { className: 'fm-bot-shape-name' }, t(labelKey)),
+                      )
+                    }),
+                  ),
+                ]),
                 botGroup('settings.botGroupColors', null, [
                 botField('settings.botColor', 'settings.botColorHint',
                   h('div', { className: 'fm-bot-color-row' },
@@ -1615,7 +1666,7 @@
                 ]),
                 botGroup('settings.botGroupOutfit', 'settings.botGroupOutfitHint', [
                   h('div', { className: 'fm-bot-outfits', role: 'radiogroup', 'aria-label': t('settings.botGroupOutfit') },
-                    ...botOutfitOptions.map(([value, labelKey]) => {
+                    ...botOutfitOptions.map(([value, labelKey, descKey, tint]) => {
                       const selected = botOutfitValue === value
                       return h('button', {
                         key: `outfit-${value}`,
@@ -1624,10 +1675,11 @@
                         className: `fm-bot-outfit-option${selected ? ' on' : ''}`,
                         'aria-checked': selected ? 'true' : 'false',
                         'aria-label': t(labelKey),
-                        title: t(labelKey),
+                        title: `${t(labelKey)} · ${t(descKey)}`,
+                        'data-outfit': value,
                         onClick: () => { if (!selected) setBotPrefs({ outfit: botFaceNormalizeOutfit(value) }) },
                       },
-                        h('span', { className: 'fm-bot-outfit-preview', 'data-outfit': value },
+                        h('span', { className: 'fm-bot-outfit-preview', 'data-outfit': value, style: { '--fm-outfit-tint': tint } },
                           h(BotFace, {
                             state: 'idle',
                             size: 36,
@@ -1635,10 +1687,13 @@
                             follow: false,
                             smart: false,
                             bubble: false,
-                            appearance: { animate: false, outfit: value, bubble: false },
+                            appearance: { animate: false, outfit: value, shape: botShapeValue, color: globalBotColor, ink: botInkValue, bubble: false },
                           }),
                         ),
-                        h('span', { className: 'fm-bot-outfit-name' }, t(labelKey)),
+                        h('span', { className: 'fm-bot-outfit-copy' },
+                          h('span', { className: 'fm-bot-outfit-name' }, t(labelKey)),
+                          h('span', { className: 'fm-bot-outfit-desc' }, t(descKey)),
+                        ),
                       )
                     }),
                   ),

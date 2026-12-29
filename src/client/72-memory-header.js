@@ -33,6 +33,10 @@
       statusRef.current = status
       const [write, setWrite] = useState(null)
       const [recallTrace, setRecallTrace] = useState(null)
+      const [turnWrites, setTurnWrites] = useState([])
+      const [undoWriteId, setUndoWriteId] = useState('')
+      const [undoWriteBusy, setUndoWriteBusy] = useState(false)
+      const [writeNote, setWriteNote] = useState('')
       const [mutedTitles, setMutedTitles] = useState([])
       const mutedTitlesRef = useRef([])
       mutedTitlesRef.current = mutedTitles
@@ -94,6 +98,7 @@
             const latest = await request(`${API}/recall-latest?${latestParams.toString()}`)
             if (mineRecall === recallSeq.current && latest?.ok === true) {
               setRecallTrace(latest.trace !== null && typeof latest.trace === 'object' ? latest.trace : null)
+              setTurnWrites(Array.isArray(latest.writes) ? latest.writes.filter((item) => item !== null && typeof item === 'object' && typeof item.title === 'string' && item.title !== '') : [])
             }
           } catch { /* 本轮参考暂不可用时不阻塞状态显示 */ }
         } catch {
@@ -111,6 +116,9 @@
       useEffect(() => {
         recallSeq.current += 1
         setRecallTrace(null)
+        setTurnWrites([])
+        setUndoWriteId('')
+        setWriteNote('')
         setMutedTitles([])
         setMutingTitle('')
         setRecallNote('')
@@ -629,10 +637,39 @@
         }
       }
 
+      const undoLatestWrite = async (entry) => {
+        const id = entry !== null && typeof entry === 'object' && typeof entry.backupId === 'string' ? entry.backupId : ''
+        if (id === '' || undoWriteBusy) return
+        if (undoWriteId !== id) { setUndoWriteId(id); setWriteNote(''); return }
+        setUndoWriteBusy(true)
+        setWriteNote('')
+        try {
+          const params = new URLSearchParams({ session: sessionId })
+          if (activeWorkspace !== '') params.set('workspace', activeWorkspace)
+          const data = await request(`${API}/history-restore?${params.toString()}`, 20000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id }),
+          })
+          if (data?.ok === false) throw new Error(data.message || tr('menu.undoWriteFailed'))
+          setTurnWrites((list) => (Array.isArray(list) ? list.slice(0, -1) : []))
+          setUndoWriteId('')
+          setWriteNote(tr('menu.undoWriteDone'))
+          await refreshStatus()
+        } catch {
+          setUndoWriteId('')
+          setWriteNote(tr('menu.undoWriteFailed'))
+        } finally {
+          setUndoWriteBusy(false)
+        }
+      }
+
       const recallItems = Array.isArray(recallTrace?.items) ? recallTrace.items : []
       const recallSkips = recallTrace?.skips && typeof recallTrace.skips === 'object' ? recallTrace.skips : {}
       const recallSkipEntries = Object.entries(recallSkips).filter(([, count]) => Number(count) > 0)
       const recallSkipDetail = recallSkipEntries.map(([key, count]) => tr(`menu.recallSkip.${key}`, { count: Number(count) })).join(' · ')
+      const writes = Array.isArray(turnWrites) ? turnWrites : []
+      const lastWriteIndex = writes.length - 1
       const menuNode = menuPhase === 'closed'
         ? null
         : h('div', {
@@ -704,6 +741,49 @@
             ),
             recallSkipDetail !== '' ? h('div', { className: 'fm-hmenu-recall-skipped' }, tr('menu.recallSkipped', { detail: recallSkipDetail })) : null,
             recallNote !== '' ? h('div', { className: 'fm-hmenu-recall-note', role: 'status', 'aria-live': 'polite' }, recallNote) : null,
+          )
+          : null,
+        writes.length > 0 || writeNote !== ''
+          ? h('div', { className: 'fm-hmenu-recall fm-hmenu-writes' },
+            writes.length > 0
+              ? h('div', { className: 'fm-hmenu-recall-head' },
+                h(Icon, { name: 'copy', size: 13 }),
+                h('span', null, tr('menu.writesTitle', { count: writes.length })),
+              )
+              : null,
+            writes.length > 0
+              ? h('div', { className: 'fm-hmenu-recall-list' },
+                ...writes.map((entry, index) => {
+                  const title = String(entry?.title ?? '').trim()
+                  if (title === '') return null
+                  const action = ['add', 'update', 'delete'].includes(entry?.action) ? entry.action : 'update'
+                  const isLatest = index === lastWriteIndex
+                  const backupId = typeof entry?.backupId === 'string' ? entry.backupId : ''
+                  return h('div', { key: `write-${index}-${title}`, className: 'fm-hmenu-recall-item fm-hmenu-write-item' },
+                    action === 'delete'
+                      ? h('span', { className: 'fm-hmenu-write-title' }, title)
+                      : h('button', {
+                        type: 'button',
+                        role: 'menuitem',
+                        className: 'fm-hmenu-recall-open',
+                        title,
+                        onClick: () => openRecallEntry(title),
+                      }, h('span', { className: 'fm-hmenu-recall-title' }, title)),
+                    h('span', { className: `fm-hmenu-write-action is-${action}` }, tr(`menu.writeAction.${action}`)),
+                    isLatest && backupId !== ''
+                      ? h('button', {
+                        type: 'button',
+                        className: 'fm-hmenu-recall-mute fm-hmenu-write-undo',
+                        disabled: undoWriteBusy,
+                        title: tr('menu.undoWriteHint'),
+                        onClick: (event) => { event?.stopPropagation?.(); undoLatestWrite(entry) },
+                      }, undoWriteBusy ? tr('conflict.busy') : tr(undoWriteId === backupId ? 'menu.undoWriteConfirm' : 'menu.undoWrite'))
+                      : null,
+                  )
+                }),
+              )
+              : null,
+            writeNote !== '' ? h('div', { className: 'fm-hmenu-recall-note', role: 'status', 'aria-live': 'polite' }, writeNote) : null,
           )
           : null,
         h('button', {

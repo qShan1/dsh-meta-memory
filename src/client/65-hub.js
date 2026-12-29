@@ -57,11 +57,14 @@
         if (botFlashTimer.current !== null && typeof botFlashTimer.current === 'object' && typeof botFlashTimer.current.unref === 'function') botFlashTimer.current.unref()
       }, [])
 
-      const handleCopy = useCallback(async (text, key = '', messageKey = 'toast.copied') => {
+      const handleCopy = useCallback(async (text, key = '', messageKey = 'toast.copied', targetWorkspace = '') => {
         const mode = await deliverPrompt(text)
         const ok = mode !== 'failed'
         showToast(ok ? promptResultKey(t, mode, messageKey) : t('toast.copyFailed'), !ok)
         if (ok && key !== '') {
+          if (key.startsWith('hub-copy-') && targetWorkspace !== '') {
+            try { await markTidyBaselineRequest(targetWorkspace) } catch { /* 基线记录失败不阻断提示词交付 */ }
+          }
           if (copyTimer.current !== null) clearTimeout(copyTimer.current)
           setCopiedKey(key)
           copyTimer.current = setTimeout(() => {

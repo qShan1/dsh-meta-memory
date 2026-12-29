@@ -5,6 +5,8 @@ import { copyFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SHARD_DIR } from './format.js'
 import { atomicWrite } from './fsutil.js'
+import { readMemory } from './snapshot.js'
+import { recordHistory, readHistorySnapshot, diffMemorySections } from './history.js'
 
 export const MAINTENANCE_FILE = 'maintenance.json'
 export const MAINTENANCE_VERSION = 1
@@ -47,6 +49,9 @@ export function defaultMaintenanceState() {
     lastOfferedSession: '',
     debtScore: 0,
     lastDebtScore: 0,
+    tidyBaselineId: '',
+    tidyBaselineAt: 0,
+    tidyBaselineRevision: '',
   }
 }
 
@@ -71,6 +76,9 @@ function parseMaintenanceState(text) {
       lastOfferedSession: cleanSession(raw.lastOfferedSession),
       debtScore: nonNegativeInt(raw.debtScore ?? raw.lastDebtScore),
       lastDebtScore: nonNegativeInt(raw.lastDebtScore ?? raw.debtScore),
+      tidyBaselineId: typeof raw.tidyBaselineId === 'string' ? raw.tidyBaselineId.trim().slice(0, 120) : '',
+      tidyBaselineAt: nonNegativeInt(raw.tidyBaselineAt),
+      tidyBaselineRevision: typeof raw.tidyBaselineRevision === 'string' ? raw.tidyBaselineRevision.trim().slice(0, 80) : '',
     }
   } catch {
     return null
@@ -273,4 +281,68 @@ export function maintenanceCueText(evaluation, language = 'zh') {
     return `Memory maintenance (now): ${why}. Only when asked to tidy, preserve distinct conclusions and valid constraints.`
   }
   return `记忆维护（本次）：${why}。仅应要求合并重复，区分相似但不同的结论。保留有效约束、决策与下一步。`
+}
+
+/** 在开始整理前记录当前版本作基线；未变化时复用同一基线。不修改记忆正文。 */
+export function markTidyBaseline(root, { now = Date.now() } = {}) {
+  if (typeof root !== 'string' || root.trim() === '') return null
+  try {
+    const memory = readMemory(root)
+    if (!memory.exists || memory.unreadable || !Array.isArray(memory.sections) || memory.sections.length === 0) return null
+    const state = readMaintenanceState(root)
+    if (state.tidyBaselineId !== '' && state.tidyBaselineRevision === memory.revision) {
+      const existing = readHistorySnapshot(root, state.tidyBaselineId)
+      if (existing !== null) {
+        return { id: state.tidyBaselineId, at: state.tidyBaselineAt, revision: state.tidyBaselineRevision, reused: true }
+      }
+    }
+    const saved = recordHistory(root, memory, { reason: 'maintenance', detail: '整理前基线', requireBackup: true })
+    if (!saved || typeof saved.id !== 'string' || saved.id === '') return null
+    const at = Number.isFinite(now) && now > 0 ? Math.round(now) : Date.now()
+    const next = {
+      ...state,
+      tidyBaselineId: saved.id,
+      tidyBaselineAt: at,
+      tidyBaselineRevision: memory.revision,
+    }
+    writeMaintenanceState(root, next)
+    return { id: saved.id, at, revision: memory.revision, reused: false }
+  } catch {
+    return null
+  }
+}
+
+/** 结束当前整理记录（只清元数据里的基线，不删除历史快照，也不改记忆）。 */
+export function clearTidyBaseline(root) {
+  if (typeof root !== 'string' || root.trim() === '') return false
+  const state = readMaintenanceState(root)
+  if (state.tidyBaselineId === '' && state.tidyBaselineAt === 0 && state.tidyBaselineRevision === '') return true
+  return writeMaintenanceState(root, { ...state, tidyBaselineId: '', tidyBaselineAt: 0, tidyBaselineRevision: '' })
+}
+
+/** 整理记录：对比最近一次整理前基线与当前记忆，返回差异摘要（只读）。 */
+export function tidyReport(root) {
+  if (typeof root !== 'string' || root.trim() === '') return null
+  try {
+    const state = readMaintenanceState(root)
+    if (state.tidyBaselineId === '') return null
+    const baseline = readHistorySnapshot(root, state.tidyBaselineId)
+    if (baseline === null) return null
+    const memory = readMemory(root)
+    const diff = diffMemorySections(memory.sections, baseline.sections)
+    const changed = diff.summary.added + diff.summary.changed + diff.summary.removed
+    return {
+      id: state.tidyBaselineId,
+      at: state.tidyBaselineAt,
+      baselineRevision: state.tidyBaselineRevision || baseline.revision || '',
+      revision: memory.revision,
+      changed,
+      noChanges: changed === 0,
+      summary: diff.summary,
+      entries: diff.entries.map((entry) => ({ title: entry.title, status: entry.status })).slice(0, 30),
+      totalEntries: diff.entries.length,
+    }
+  } catch {
+    return null
+  }
 }

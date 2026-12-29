@@ -296,7 +296,7 @@
         const remaining = budget > 0 ? Math.max(0, budget - memoryUsed) : 0
         return { chars, memoryUsed, instructionChars, budget, entries, percent, meterWarn, remaining }
       })()
-      const partColors = { header: '#8b98ad', rules: '#5574f2', handoff: '#19a394', titles: '#d3932b', habits: '#7b6ad6', hygiene: '#dd5f88', habits_instruction: '#b07ad6', maintenance: '#c07a3e' }
+      const partColors = { header: '#8b98ad', rules: '#5574f2', pinned: '#2f9d78', handoff: '#19a394', titles: '#d3932b', habits: '#7b6ad6', hygiene: '#dd5f88', habits_instruction: '#b07ad6', maintenance: '#c07a3e' }
       const rawParts = data !== null && Array.isArray(data.parts)
         ? data.parts.filter((part) => part !== null && typeof part === 'object' && typeof part.id === 'string' && part.id !== 'spacer' && Number.isFinite(part.chars) && part.chars > 0)
         : []
@@ -526,6 +526,141 @@
         ),
         budgetPanel,
         body,
+      )
+    }
+
+    /** 整理记录：查看整理前后差异、一键恢复到整理前基线，或只结束这次记录。 */
+    function TidyReportCard(props) {
+      const t = props.t
+      const report = props.report !== null && typeof props.report === 'object' ? props.report : null
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const [busyState, setBusy] = useState('')
+      const [confirming, setConfirming] = useState(false)
+      const [noteState, setNote] = useState('')
+      const [errorState, setError] = useState('')
+      const [openDiff, setOpenDiff] = useState(false)
+      const [diffState, setDiff] = useState(null)
+      const busy = typeof busyState === 'string' ? busyState : ''
+      const note = typeof noteState === 'string' ? noteState : ''
+      const error = typeof errorState === 'string' ? errorState : ''
+      const diff = diffState !== null && typeof diffState === 'object' ? diffState : null
+      useEffect(() => { setOpenDiff(false); setDiff(null); setConfirming(false) }, [report?.id, report?.revision])
+      if (report === null || typeof report.id !== 'string' || report.id === '') return null
+      const changed = Number.isFinite(report.changed) ? report.changed : 0
+      const summary = report.summary !== null && typeof report.summary === 'object' ? report.summary : {}
+      const entries = Array.isArray(report.entries) ? report.entries : []
+      const timeText = Number(report.at) > 0 ? new Date(Number(report.at)).toLocaleString() : ''
+      const refresh = () => { if (typeof props.onChanged === 'function') props.onChanged() }
+      const loadDiff = async () => {
+        if (openDiff) { setOpenDiff(false); return }
+        setOpenDiff(true)
+        if (diff !== null || busy !== '') return
+        setBusy('diff')
+        setError('')
+        try {
+          const data = await request(`${API}/history${buildParams({ id: report.id })}`, 12000)
+          setDiff(data?.diff ?? { entries: [] })
+        } catch (failure) {
+          setError(failure?.message || t('tidyReport.error'))
+        } finally { setBusy('') }
+      }
+      const undo = async () => {
+        if (busy !== '') return
+        if (!confirming) { setConfirming(true); return }
+        setBusy('undo')
+        setError('')
+        setNote('')
+        try {
+          const result = await request(`${API}/history-restore${buildParams()}`, 20000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id: report.id, expectedRevision: report.revision }),
+          })
+          if (result?.ok === false) throw new Error(result.message || t('tidyReport.error'))
+          setConfirming(false)
+          setNote(t('tidyReport.undone'))
+          refresh()
+        } catch (failure) {
+          setError(failure?.message || t('tidyReport.error'))
+        } finally { setBusy('') }
+      }
+      const dismiss = async () => {
+        if (busy !== '') return
+        setBusy('dismiss')
+        setError('')
+        try {
+          const result = await request(`${API}/maintenance-report${buildParams()}`, 12000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'clear' }),
+          })
+          if (result?.ok === false) throw new Error(result?.message || t('tidyReport.error'))
+          refresh()
+        } catch (failure) {
+          setError(failure?.message || t('tidyReport.error'))
+        } finally { setBusy('') }
+      }
+      const diffRows = []
+      if (diff !== null) {
+        for (const entry of (Array.isArray(diff.entries) ? diff.entries : []).slice(0, 12)) {
+          const lines = (Array.isArray(entry.lines) ? entry.lines : []).filter((line) => line && line.type !== 'same').slice(0, 24)
+          if (lines.length === 0) continue
+          diffRows.push(h('div', { className: 'fm-tidy-diff-entry', key: `td-${entry.title}` },
+            h('div', { className: 'fm-tidy-diff-title' },
+              h('span', { className: `fm-tidy-status is-${entry.status}` }, t(`tidyReport.status.${entry.status}`)),
+              h('span', null, entry.title),
+            ),
+            ...lines.map((line, index) => h('div', { className: `fm-tidy-diff-line is-${line.type}`, key: `tl-${index}` },
+              h('span', { 'aria-hidden': 'true' }, line.type === 'add' ? '+' : '−'),
+              h('code', null, String(line.text || '').replace(/^[-*+]\s+/, '')),
+            )),
+          ))
+        }
+      }
+      return h('div', { className: 'fm-health-risks fm-tidy-report' },
+        h('div', { className: 'fm-tidy-report-head' },
+          h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('tidyReport.title'), fmHelpTip(t('tidyReport.hint'))),
+          h('span', { className: `fm-badge${changed > 0 ? ' is-warn' : ''}` }, changed > 0 ? t('tidyReport.badgeChanged', { count: changed }) : t('tidyReport.badgePending')),
+        ),
+        h('div', { className: 'fm-health-hint' }, t('tidyReport.summary', {
+          time: timeText || t('time.never'),
+          added: Number(summary.added) || 0,
+          changed: Number(summary.changed) || 0,
+          removed: Number(summary.removed) || 0,
+        })),
+        changed === 0
+          ? h('div', { className: 'fm-health-hint' }, t('tidyReport.noChanges'))
+          : h('div', { className: 'fm-tidy-report-list' },
+            ...entries.slice(0, 8).map((entry, index) => h('div', { className: 'fm-tidy-report-row', key: `tr-${entry.title}-${index}` },
+              h('span', { className: `fm-tidy-status is-${entry.status}` }, t(`tidyReport.status.${entry.status}`)),
+              h('span', { className: 'fm-tidy-report-name' }, entry.title),
+            )),
+            (Number(report.totalEntries) || entries.length) > 8
+              ? h('div', { className: 'fm-health-hint' }, t('tidyReport.entriesMore', { count: (Number(report.totalEntries) || entries.length) - 8 }))
+              : null,
+          ),
+        note !== '' ? h('div', { className: 'fm-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), note) : null,
+        error !== '' ? h('div', { className: 'fm-note fm-set-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error) : null,
+        openDiff
+          ? h('div', { className: 'fm-tidy-diff' },
+            busy === 'diff'
+              ? h('div', { className: 'fm-health-hint' }, t('tidyReport.loading'))
+              : (diffRows.length > 0 ? diffRows : h('div', { className: 'fm-health-hint' }, t('tidyReport.noChanges'))),
+          )
+          : null,
+        h('div', { className: 'fm-tidy-report-actions' },
+          changed > 0 ? h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', onClick: loadDiff },
+            t(openDiff ? 'tidyReport.hideDiff' : 'tidyReport.viewDiff')) : null,
+          changed > 0 ? h('button', {
+            type: 'button',
+            className: `fm-btn ${confirming ? 'primary' : 'ghost'}`,
+            disabled: busy !== '',
+            title: t('tidyReport.undoHint'),
+            onClick: undo,
+          }, busy === 'undo' ? t('conflict.busy') : t(confirming ? 'tidyReport.undoConfirm' : 'tidyReport.undo')) : null,
+          h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy !== '', title: t('tidyReport.dismissHint'), onClick: dismiss },
+            t('tidyReport.dismiss')),
+        ),
       )
     }
 

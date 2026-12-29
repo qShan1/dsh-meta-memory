@@ -23,6 +23,7 @@ export const HISTORY_RETENTION_OPTIONS = Object.freeze([0, 3, 7, 30])
 export const TIDY_REMINDER_OPTIONS = Object.freeze([0, 7, 10, 14, 30])
 export const DEFAULT_TIDY_REMINDER_DAYS = 10
 export const AUTO_RECALL_MUTED_LIMIT = 200
+export const PINNED_TITLES_LIMIT = 30
 export const INITIAL_HANDOFF_BODY = '- 目标　（待补充：当前项目要完成的目标）\n- 下一步　（待填写：从哪里开始）'
 export const INITIAL_HANDOFF_BODY_EN = '- Goal　(TBD: what this project should accomplish)\n- Next　(TBD: where to start)'
 
@@ -50,6 +51,7 @@ export function defaultProjectSettings() {
     recallAliases: '',
     autoRecallMutedTitles: [],
     protectedTitles: [],
+    pinnedTitles: [],
     decayEnabled: true,
     tidyReminderDays: DEFAULT_TIDY_REMINDER_DAYS,
     exists: false,
@@ -76,6 +78,9 @@ export function readProjectSettings(root) {
     if (raw.autoRecallMutedTitles !== undefined && (!Array.isArray(raw.autoRecallMutedTitles)
       || raw.autoRecallMutedTitles.length > AUTO_RECALL_MUTED_LIMIT
       || raw.autoRecallMutedTitles.some((value) => typeof value !== 'string' || !value.trim() || value.trim().length > 200))) return fallback
+    if (raw.pinnedTitles !== undefined && (!Array.isArray(raw.pinnedTitles)
+      || raw.pinnedTitles.length > PINNED_TITLES_LIMIT
+      || raw.pinnedTitles.some((value) => typeof value !== 'string' || !value.trim() || value.trim().length > 200))) return fallback
     return {
       version: PROJECT_SETTINGS_VERSION,
       enabled: raw.enabled !== false,
@@ -95,6 +100,7 @@ export function readProjectSettings(root) {
       recallAliases: parseRecallAliases(raw.recallAliases).error ? '' : (raw.recallAliases ?? ''),
       autoRecallMutedTitles: [...new Set((raw.autoRecallMutedTitles ?? []).map((name) => name.trim()))],
       protectedTitles: [...new Set((raw.protectedTitles ?? []).map((name) => name.trim()))],
+      pinnedTitles: [...new Set((raw.pinnedTitles ?? []).map((name) => name.trim()))],
       decayEnabled: raw.decayEnabled !== false,
       tidyReminderDays: TIDY_REMINDER_OPTIONS.includes(raw.tidyReminderDays) ? raw.tidyReminderDays : DEFAULT_TIDY_REMINDER_DAYS,
       exists: true,
@@ -160,6 +166,10 @@ export function parseProjectSettingsPatch(input) {
       if (!value || typeof value.title !== 'string' || !value.title.trim() || typeof value.locked !== 'boolean'
         || typeof value.revision !== 'string' || !value.revision.trim()) return { error: '保护条目需要标题、开关与当前版本。' }
       patch.entryProtection = { title: value.title.trim(), locked: value.locked, revision: value.revision }
+    } else if (key === 'entryPin') {
+      if (!value || typeof value.title !== 'string' || !value.title.trim() || typeof value.pinned !== 'boolean'
+        || typeof value.revision !== 'string' || !value.revision.trim()) return { error: '置顶条目需要标题、开关与当前版本。' }
+      patch.entryPin = { title: value.title.trim(), pinned: value.pinned, revision: value.revision }
     } else if (key === 'recallAliases') {
       const parsed = parseRecallAliases(value)
       if (parsed.error || typeof value !== 'string') return { error: parsed.error || '别名必须是字符串。' }
@@ -224,6 +234,25 @@ export async function updateProjectSettings(root, input) {
         if (protection.locked) protectedTitles.add(protection.title)
         else protectedTitles.delete(protection.title)
       }
+      const pinnedTitles = new Set(current.pinnedTitles)
+      const pin = parsed.patch.entryPin
+      if (pin) {
+        const memory = readMemory(root)
+        if (memory.revision !== pin.revision || !memory.sections.some(s => s.title === pin.title)) {
+          return { ok: false, code: 'REVISION_CONFLICT', message: '记忆已变化，请刷新后重试。' }
+        }
+        if (isHandoffTitle(pin.title)) {
+          if (pin.pinned) return { ok: false, code: 'INVALID_ARGUMENT', message: '接手区每轮都会注入，不需要置顶。' }
+          for (const name of [...pinnedTitles]) if (isHandoffTitle(name)) pinnedTitles.delete(name)
+        } else if (pin.pinned) {
+          if (!pinnedTitles.has(pin.title) && pinnedTitles.size >= PINNED_TITLES_LIMIT) {
+            return { ok: false, code: 'LIMIT', message: `最多置顶 ${PINNED_TITLES_LIMIT} 条，请先取消一些置顶。` }
+          }
+          pinnedTitles.add(pin.title)
+        } else {
+          pinnedTitles.delete(pin.title)
+        }
+      }
       const next = {
         version: PROJECT_SETTINGS_VERSION,
         enabled: parsed.patch.enabled !== undefined ? parsed.patch.enabled : current.enabled,
@@ -238,6 +267,7 @@ export async function updateProjectSettings(root, input) {
         memoryLimitChars: parsed.patch.memoryLimitChars !== undefined ? parsed.patch.memoryLimitChars : current.memoryLimitChars,
         historyRetentionDays: parsed.patch.historyRetentionDays !== undefined ? parsed.patch.historyRetentionDays : current.historyRetentionDays,
         protectedTitles: [...protectedTitles],
+        pinnedTitles: [...pinnedTitles],
         autoRecallMutedTitles: parsed.patch.autoRecallMutedTitles !== undefined ? parsed.patch.autoRecallMutedTitles : current.autoRecallMutedTitles,
         recallAliases: parsed.patch.recallAliases ?? current.recallAliases,
         autoRecall: parsed.patch.autoRecall ?? current.autoRecall,

@@ -12,7 +12,9 @@ const STATS_FILE = '.recall-stats.json'
 const STATS_TITLE_LIMIT = 300
 const STATS_DAY_LIMIT = 180
 const traces = new Map()
+const turnLogs = new Map()
 const ledger = []
+const MAX_TURN_WRITES = 20
 const workspaceKey = (value) => {
   let text = String(value ?? '').trim().replace(/\/+/g, '/')
   if (process.platform === 'win32') text = text.replace(/\\/g, '/').toLowerCase()
@@ -126,10 +128,105 @@ function bumpStats(workspace, row) {
   writeStats(workspace, stats)
 }
 
+function cleanWrite(entry) {
+  if (!entry || typeof entry !== 'object' || typeof entry.title !== 'string' || entry.title.trim() === '') return null
+  const action = ['add', 'update', 'delete'].includes(entry.action) ? entry.action : 'update'
+  return {
+    title: entry.title.trim(),
+    action,
+    at: Number.isFinite(entry.at) ? entry.at : Date.now(),
+    ...(typeof entry.backupId === 'string' && entry.backupId !== '' ? { backupId: entry.backupId } : {}),
+  }
+}
+
+function turnLogOf(sessionId, workspace) {
+  const id = typeof sessionId === 'string' ? sessionId : ''
+  if (id === '') return null
+  let entry = turnLogs.get(id)
+  if (!entry) {
+    entry = { workspace: typeof workspace === 'string' ? workspace : '', turn: undefined, writes: [] }
+    turnLogs.set(id, entry)
+  } else if (typeof workspace === 'string' && workspace !== '' && entry.workspace !== '' && workspaceKey(entry.workspace) !== workspaceKey(workspace)) {
+    entry.workspace = workspace
+    entry.turn = undefined
+    entry.writes = []
+  } else if (entry.workspace === '' && typeof workspace === 'string') {
+    entry.workspace = workspace
+  }
+  if (turnLogs.get(id) !== entry) turnLogs.set(id, entry)
+  // 重新插入，维持最近使用的会话在末尾
+  turnLogs.delete(id)
+  turnLogs.set(id, entry)
+  while (turnLogs.size > MAX_SESSIONS) {
+    const oldest = turnLogs.keys().next().value
+    if (oldest === undefined) break
+    turnLogs.delete(oldest)
+  }
+  return entry
+}
+
+/** 新一轮开始时清空上一轮的写入回执；同一轮内的多个 step 保留。 */
+export function noteTurnStart(sessionId, workspace, turn) {
+  const entry = turnLogOf(sessionId, workspace)
+  if (!entry) return null
+  if (turn !== undefined && turn !== null && String(turn) !== '') {
+    const key = String(turn)
+    if (entry.turn !== key) {
+      entry.turn = key
+      entry.writes = []
+    }
+  }
+  return { turn: entry.turn ?? '', writes: entry.writes.map((item) => ({ ...item })) }
+}
+
+/** 记录本轮通过工具完成的一次写入/更新/删除（只存会话内存，不落盘）。 */
+export function noteSessionWrite(sessionId, workspace, entry) {
+  const clean = cleanWrite(entry)
+  const log = turnLogOf(sessionId, workspace)
+  if (!clean || !log) return null
+  if (typeof workspace === 'string' && workspace !== '') log.workspace = workspace
+  log.writes.push({ ...clean })
+  while (log.writes.length > MAX_TURN_WRITES) log.writes.shift()
+  return { ...clean }
+}
+
+/** 读取某会话本轮写入回执（旧到新）。 */
+export function getSessionWrites(sessionId, workspace = '') {
+  const id = typeof sessionId === 'string' ? sessionId : ''
+  const log = id !== '' ? turnLogs.get(id) : null
+  if (!log) return []
+  if (typeof workspace === 'string' && workspace !== '' && log.workspace !== '' && workspaceKey(log.workspace) !== workspaceKey(workspace)) return []
+  return log.writes.map((item) => ({ ...item }))
+}
+
+/** 撤销某次写入后，只移除对应的那条回执（默认最近一条），保留本轮更早的写入记录。 */
+export function removeSessionWrite(sessionId, workspace = '', backupId = '') {
+  const id = typeof sessionId === 'string' ? sessionId : ''
+  const log = id !== '' ? turnLogs.get(id) : null
+  if (!log || log.writes.length === 0) return null
+  if (typeof workspace === 'string' && workspace !== '' && log.workspace !== '' && workspaceKey(log.workspace) !== workspaceKey(workspace)) return null
+  const wanted = typeof backupId === 'string' ? backupId : ''
+  let index = wanted !== '' ? log.writes.map((item) => item.backupId).lastIndexOf(wanted) : -1
+  if (index < 0) {
+    if (wanted !== '') return null
+    index = log.writes.length - 1
+  }
+  const [removed] = log.writes.splice(index, 1)
+  return removed ? { ...removed } : null
+}
+
+/** 清空某会话当前轮次的写入回执（例如会话结束或兜底清理）。 */
+export function clearSessionWrites(sessionId) {
+  const id = typeof sessionId === 'string' ? sessionId : ''
+  const log = id !== '' ? turnLogs.get(id) : null
+  if (log) log.writes = []
+}
+
 /** 记录本轮自动召回结果；返回可序列化副本。 */
 export function noteRecallTrace(sessionId, workspace, result) {
   const id = typeof sessionId === 'string' ? sessionId : ''
   if (id === '') return null
+  turnLogOf(id, workspace)
   const items = Array.isArray(result?.items) ? result.items.map(cleanItem).filter(Boolean).slice(0, 5) : []
   const trace = {
     workspace: typeof workspace === 'string' ? workspace : '',
@@ -239,5 +336,6 @@ export function getRecallTrace(sessionId) {
 /** 测试用：清空全部轨迹。 */
 export function clearRecallTraces() {
   traces.clear()
+  turnLogs.clear()
   ledger.length = 0
 }
