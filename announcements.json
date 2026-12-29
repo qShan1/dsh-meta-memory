@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.8",
+      "date": "2026-12-29",
+      "version": "1.3.8",
+      "title": {
+        "zh": "元记忆 1.3.8 已发布",
+        "en": "Meta Memory 1.3.8 released"
+      },
+      "body": {
+        "zh": "本版修复普通任务里记忆写工具被只读门槛拦住的问题：主会话在普通工作轮（项目已有记忆文件、未开启显式模式/学习接管/只读工具）会直接获得 meta_memory_update，不再需要先说出“记住/更新记忆”；消息里带中文引号、列表或代码块也不会整轮变只读。项目有记忆文件时 search / read / list 三个只读工具始终开放，普通工作轮也能列目录核验写入结果；寒暄、拒存、讨论、翻译和“只回答”类请求仍保持只读。",
+        "en": "This release fixes memory write tools being blocked during ordinary work: the main session now gets meta_memory_update on normal task turns (when the project already has a memory file and neither explicit mode, learning takeover nor read-only tools are enabled), without requiring a prior \"remember/update memory\" phrase. Messages containing Chinese quotes, lists or code blocks no longer turn the whole turn read-only. When a memory file exists, search / read / list are always available so normal turns can also list the catalog to verify writes; greetings, opt-outs, discussions, translations and answer-only requests stay read-only."
+      }
+    },
+    {
       "id": "1.3.7",
       "date": "2026-12-29",
       "version": "1.3.7",

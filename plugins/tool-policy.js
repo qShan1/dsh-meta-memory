@@ -31,7 +31,9 @@ const proof = (body, scope) => digest([normalized(body), normalized(scope)])
 // A single note can retire its writer on success. Bulk edits and maintenance
 // may need more than one call. Keep those available for the rest of the turn.
 const multipleNotes = /(?:[;、\n]|[。!！]\s*\S|\.\s+\S|分别|另外|同时|以及|还有|和|另一个|两件事|两条|几条|多条|以下|还要|记住.{1,150}记住|\b(?:also|both|and|separately|following)\b)/iu
-const discussion = /^(?:如何|为什么|是否|怎么|什么是|能不能解释|请解释|介绍一下|解释一下|假如|假设|例如|举例|如果|翻译|请翻译|帮我翻译|分析一下|举个例子|how (?:do|can|to)|why|what is|translate|explain|suppose|if\b)|(?:示例|例子|引用|日志|原文|聊天记录|他[说写]|她[说写]|同事说|以下内容|转述|example|quoted text)\s*[:：]|[“「『]|^\s*(?:["'#>]|[-*] )|\x60\x60\x60/iu
+const discussion = /^(?:如何|为什么|是否|怎么|什么是|能不能解释|请解释|介绍一下|解释一下|假如|假设|例如|举例|如果|翻译|请翻译|帮我翻译|分析一下|举个例子|how (?:do|can|to)|why|what is|translate|explain|suppose|if\b)|(?:示例|例子|引用|日志|原文|聊天记录|他[说写]|她[说写]|同事说|以下内容|转述|example|quoted text)\s*[:：]/iu
+const aboutPlugin = /(?:记忆插件|记忆模块|记忆系统|记忆工具|memory (?:plugin|tools?|feature|module|component))/iu
+const replyOnly = /^(?:请|麻烦|帮我)?\s*(?:只|仅)(?:回答|回复|解释|翻译|分析|说明|介绍|讲讲|聊聊|看看)/u
 
 // Retain only flags between steps of the same turn. Tool results, channel
 // messages, assistant text and recall context can never grant write intent.
@@ -50,14 +52,14 @@ export function requestFlags(messages, settings) {
   const operation = memoryOperation(text)
   if (operation && !veto) return { ...operation, requested: true, manual: true }
   if (!veto && !shortLived(text) && quotedRequest(text)) return { requested: true, manual: true, single: !multipleNotes.test(text), id: identity() }
-  if (discussion.test(text) || discussingMemory(text) || indirectRequest(text)) return idle
+  if (discussion.test(text) || discussingMemory(text) || indirectRequest(text)) return { readOnly: true }
   const panel = !veto && panelCommand(text)
   const settingsRequest = panel === 'settings'
   const petRequest = panel === 'pet'
   if (settingsRequest || petRequest) return { id: identity(), settings: settingsRequest, pet: petRequest, changeSettings: settingsRequest && changeSetting.test(text) && !/打开.{0,12}(?:设置|配置|页面|界面|面板)/u.test(text),
     viewHabits: settingsRequest && /(?:查看|看一下|读取|列出|显示|查询).{0,10}(?:跨项目|全局)习惯|\b(?:show|list|read|view)\b.{0,16}\bglobal habits\b/iu.test(text) }
   const command = memoryCommand(text)
-  if (!command && taskContent(text)) return { list: catalog.test(text) }
+  if (!command && taskContent(text)) return { list: catalog.test(text), normalWork: !veto && !shortLived(text) && !aboutPlugin.test(text) && !replyOnly.test(text) && !catalog.test(text) }
   const record = text.split(/[\n。；;]+/u).some(s => explicitRecord.test(s.trim()))
   const requested = !veto && (record || command) && !/[?？]/u.test(text)
     && (!shortLived(text) || (command && destructive.test(text)))
@@ -67,6 +69,7 @@ export function requestFlags(messages, settings) {
   // Keep only short digests until the next turn, never the user text.
   const evidence = candidates.map(c => proof(c.content, c.appliesTo))
   return { list: catalog.test(text), requested, stable, evidence, global: crossProject.test(text), manual: requested && manual.test(text),
+    normalWork: !veto && !stable && !shortLived(text) && !aboutPlugin.test(text) && !replyOnly.test(text) && !catalog.test(text), veto,
     id: requested || stable ? identity() : null,
     single: requested && record && !manual.test(text) && !multipleNotes.test(text),
     remove: requested && destructive.test(text) && !/(?:不要|禁止|别|勿).{0,6}(?:删除|删掉|移除|清空)|(?:never|don['’]t|do not)\s+(?:delete|remove|clear)/iu.test(text),
@@ -89,9 +92,11 @@ export function selection(root, config, settings, flags, subagent = false) {
     if (!subagent && write && flags.settings && config.settingsTool) result.push('settings')
     if (!subagent && write && flags.pet && config.xiaoyuanTool) result.push('xiaoyuan')
   } else {
-    if (existsSync(join(root, MEMORY_FILE))) result.push('search', 'read')
-    if (flags?.list) result.push('list')
-    if (write && (flags?.requested || flags?.stable && settings.captureMode !== 'explicit')) {
+    if (existsSync(join(root, MEMORY_FILE))) result.push('search', 'read', 'list')
+    const normalWork = write && !subagent && flags?.normalWork === true && !flags?.veto && !flags?.readOnly
+      && settings.captureMode !== 'explicit' && existsSync(join(root, MEMORY_FILE))
+    const mayWrite = flags?.requested || flags?.stable && settings.captureMode !== 'explicit' || normalWork
+    if (write && mayWrite) {
       const state = readLearning(root)
       const managed = state.mode !== 'off' && !state.broken
       if (!managed || flags.manual) {
@@ -191,7 +196,7 @@ export function createToolPolicy(ctx, config, log, privacy) {
     if (name === 'meta_memory_update' || name === 'meta_memory_habit') {
       const flags = entry.flags
       if (args?.mode !== 'delete' && [args?.title, args?.body, args?.appliesTo].some(s => typeof s === 'string' && riskyContext(s))) return false
-      if (flags?.stable && !flags.requested && !flags.evidence.includes(proof(args?.body, args?.appliesTo))) return false
+      if (flags?.stable && !flags.requested && !flags.normalWork && !flags.evidence.includes(proof(args?.body, args?.appliesTo))) return false
       if (name === 'meta_memory_habit' && args?.scope === 'global' && !flags.global && project(root)?.autoHabits) return false
     }
     return entry.key === workspaceKey(root) && entry.allowed.includes(name)
@@ -243,8 +248,9 @@ export function createToolPolicy(ctx, config, log, privacy) {
   function promptAccess(agent, root) {
     const entry = entries.get(agent)
     if (!entry || !Number.isSafeInteger(entry.turn) || entry.key !== workspaceKey(root) || blocked.has(agent)) return ''
-    if (entry.allowed.includes('meta_memory_habit')) return 'habit'
-    if (entry.allowed.includes('meta_memory_update')) return 'write'
+    const explicitWrite = entry.flags?.requested || entry.flags?.stable
+    if (entry.allowed.includes('meta_memory_habit') && explicitWrite) return 'habit'
+    if (entry.allowed.includes('meta_memory_update') && explicitWrite) return 'write'
     return !entry.continuation && entry.flags?.requested && !entry.flags.manual && !isSubagentAgent(agent) ? 'managed' : ''
   }
   function writeGuard(agent, name, args) {

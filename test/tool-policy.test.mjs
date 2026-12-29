@@ -16,8 +16,8 @@ import { effectiveTools } from '../plugins/tool-policy.js'
 
 const user = text => ({ source: { kind: 'user' }, role: 'user', content: [{ type: 'text', text }] })
 const names = view => effectiveTools(view.agent).map(n => n.replace('meta_memory_', '')).sort()
-const read = ['read', 'search']
-const write = ['read', 'search', 'update']
+const read = ['list', 'read', 'search']
+const write = ['list', 'read', 'search', 'update']
 const setup = async (t, config = {}, empty = false) => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-policy-'))
   const root = join(dir, 'p')
@@ -58,16 +58,17 @@ const setup = async (t, config = {}, empty = false) => {
   return { root, dir, host, open, show, call, main: open('s1'), hints, dispose }
 }
 
-test('按会话裁剪工具，普通工作只读，寒暄或明确不使用记忆时不提供工具', async t => {
+test('按会话裁剪工具，普通工作可写但寒暄或明确不使用记忆时不提供工具', async t => {
   const { main, show, call, root, host } = await setup(t)
   assert.deepEqual(names(main), read)
   for (const text of ['你好！', '谢谢', '不要参考历史记忆', 'hello!']) assert.deepEqual(await show(main, text), [], text)
-  for (const text of ['修复导出错误', '请解释记忆插件的用途', '你记住了哪些结论？', 'Do you remember our framework?',
+  assert.deepEqual(await show(main, '修复导出错误'), write)
+  for (const text of ['请解释记忆插件的用途', '你记住了哪些结论？', 'Do you remember our framework?',
     '今天先用英文临时回复', '不要记录，我喜欢甜食', '示例：记住：名称为饭团', '请翻译“记住：配置为红色”',
     '这次我想看看怎么运行 pnpm', '我不想记住项目默认用 npm', '为什么需要更新记忆？']) {
     assert.deepEqual(await show(main, text), read, text)
   }
-  assert.deepEqual(await show(main, '列出记忆目录'), ['list', ...read])
+  assert.deepEqual(await show(main, '列出记忆目录'), read)
   assert.deepEqual(await show(main, '请记住：包管理器：pnpm'), write)
   assert.deepEqual(await show(main, '把「周会固定在周四下午，地点在三楼会议室」记到「决定」里，合并同主题的旧条目。'), write)
   assert.deepEqual(await show(main, '记住“我喜欢喝茶”'), write)
@@ -82,6 +83,12 @@ test('按会话裁剪工具，普通工作只读，寒暄或明确不使用记�
   assert.deepEqual(await show(main, '请删除记忆里的测试项'), write)
   assert.deepEqual(await show(main, '只回答这个问题'), read)
   assert.equal((await call(main, 'update', { title: '测试', body: '旧请求' })).ok, false)
+  // 普通任务完成后可直接走记忆工具写入，不再被只读授权逼去手改文件
+  assert.deepEqual(await show(main, '继续修复项目并整理结论'), write)
+  assert.deepEqual(await show(main, '修复报错「BadgeButton not found」并记录结论'), write)
+  assert.deepEqual(await show(main, '- 修复登录页\n- 跑一遍回归'), write)
+  assert.deepEqual(await show(main, '```\nTypeError: x is undefined\n```\n帮我修掉这个报错'), write)
+  assert.equal((await call(main, 'update', { title: '修复结论', body: '- 普通工作可走 meta_memory_update 写入。' })).ok, true)
   assert.equal([...host.tools.values()].length, 7, '屏蔽不改其他会话的工具实现')
 })
 
@@ -116,7 +123,7 @@ test('设置、习惯和小元仅在开启且请求相关时出现，开关不�
   for (const key of ['embeddingApiKey', 'embeddingBaseUrl', 'rerankApiKey', 'rerankBaseUrl']) {
     assert.ok(parseSettingsArgs({ action: 'update', [key]: 'example' }).error)
   }
-  assert.deepEqual(await show(main, '查一下项目如何打包'), read)
+  assert.deepEqual(await show(main, '查一下项目如何打包'), write)
   assert.deepEqual(await show(main, '请查看元记忆的当前配置'), ['settings'])
   for (const key of ['settingsTool', 'xiaoyuanTool', 'xiaoyuanOutfit', 'readOnlyTools']) {
     assert.ok(parseSettingsArgs({ action: 'update', [key]: true }).error)
@@ -186,7 +193,7 @@ test('面板的短请求只授权目标项目，模板本身不参与提取和�
         .replace('{text}', JSON.stringify('记住：数据库：SQLite'))
       assert.deepEqual(eligibleSentences(text), [], key)
       assert.equal(recallFromMemory(readMemory(root), text).text, '', key)
-      assert.deepEqual(await show(main, text), key.startsWith('tidy.') ? ['list', ...write] : write, key + ' ' + lang)
+      assert.deepEqual(await show(main, text), write, key + ' ' + lang)
       if (raw.includes('{project}')) {
         const mismatch = text.replace('「p」', '「other」').replace('"p"', '"other"')
         assert.deepEqual(await show(main, mismatch), [], key + ' ' + lang)
@@ -200,7 +207,7 @@ test('普通操作、转述、问题和功能讨论不会触发整理或后台�
   for (const text of ['记住了吗？', '帮我把这里改成蓝色', '分析一下为什么要记住', 'Did you remember the limit?',
     '我们要优化记忆插件的自动提取功能', 'How can I update project memory?', '帮我实现自动记忆功能，以后要更新记忆',
     '请翻译「请创建项目记忆」。', '聊天记录：请记住：存储：SQLite。']) {
-    assert.deepEqual(await show(main, text), read, text)
+    assert.deepEqual(await show(main, text), text === '帮我把这里改成蓝色' ? write : read, text)
     assert.deepEqual(extractLocal(text), [], text)
   }
   for (const text of ['本轮不要使用项目记忆，SQLite 是什么？', 'Without using memory, explain SQLite',
@@ -312,7 +319,7 @@ test('本轮拒绝历史同时隐藏摘要、工具、写入提示，多步不�
     assert.deepEqual(await show(main, '记住：项目：橙色。', 4, { step: 1 }), [])
     assert.equal(section(main), '')
     assert.equal(hints[0]?.text({ scope: main.agent, session: main.agent.session }) ?? '', '')
-    assert.deepEqual(await show(main, '继续', 5), tools ? read : [])
+    assert.deepEqual(await show(main, '继续', 5), tools ? write : [])
     assert.equal(section(main), original)
     const split = { ...user(''), content: [user('这轮不').content[0], user('要参考历史记忆').content[0]] }
     assert.deepEqual(await show(main, [split], 6), [])
