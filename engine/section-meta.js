@@ -12,7 +12,15 @@ function languageFor(root, text) {
   return /[\u3400-\u9fff]/.test(text) ? 'zh' : 'en'
 }
 
-function sectionView(title, body) {
+function dateOfTimestamp(ms) {
+  const n = Number(ms)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  const d = new Date(n)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function sectionView(title, body, updatedAt = 0) {
   const boundary = parseBoundaryMeta(body)
   const status = effectiveMemoryStatus(boundary)
   return {
@@ -24,6 +32,8 @@ function sectionView(title, body) {
     supersededBy: boundary.supersededBy,
     superseded: status === 'superseded',
     status,
+    occurredAt: boundary.occurredAt || '',
+    writtenAt: boundary.writtenAt || dateOfTimestamp(updatedAt),
   }
 }
 
@@ -39,6 +49,12 @@ export async function updateSectionMeta(root, input) {
   if (data.reviewAt !== undefined && typeof data.reviewAt !== 'string') {
     return { ok: false, code: 'INVALID_ARGUMENT', message: 'reviewAt 必须是 YYYY-MM-DD 字符串或空字符串。' }
   }
+  if (data.occurredAt !== undefined && typeof data.occurredAt !== 'string') {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: 'occurredAt（发生时间）必须是 YYYY-MM-DD 字符串或空字符串。' }
+  }
+  if (data.writtenAt !== undefined && typeof data.writtenAt !== 'string') {
+    return { ok: false, code: 'INVALID_ARGUMENT', message: 'writtenAt（写入时间）必须是 YYYY-MM-DD 字符串或空字符串。' }
+  }
   if (data.supersededBy !== undefined && typeof data.supersededBy !== 'string') {
     return { ok: false, code: 'INVALID_ARGUMENT', message: 'supersededBy 必须是条目标题字符串或空字符串。' }
   }
@@ -50,7 +66,7 @@ export async function updateSectionMeta(root, input) {
       return { ok: false, code: 'INVALID_ARGUMENT', message: 'status 只能是 active / resolved / superseded。' }
     }
   }
-  if (data.reviewAt === undefined && data.supersededBy === undefined && data.status === undefined) {
+  if (data.reviewAt === undefined && data.supersededBy === undefined && data.status === undefined && data.occurredAt === undefined && data.writtenAt === undefined) {
     return { ok: false, code: 'INVALID_ARGUMENT', message: '没有要保存的条目信息。' }
   }
 
@@ -76,11 +92,13 @@ export async function updateSectionMeta(root, input) {
     reviewAt: data.reviewAt,
     supersededBy: data.supersededBy,
     status: data.status,
+    occurredAt: data.occurredAt,
+    writtenAt: data.writtenAt,
     language: languageFor(root, section.body),
   })
   if (!applied.ok) return { ok: false, code: 'INVALID_ARGUMENT', message: applied.message }
   if (applied.body === section.body) {
-    return { ok: true, changed: false, revision: memory.revision, section: sectionView(title, section.body) }
+    return { ok: true, changed: false, revision: memory.revision, section: sectionView(title, section.body, section.updatedAt) }
   }
 
   const expectedRevision = typeof data.expectedRevision === 'string' ? data.expectedRevision.trim() : ''
@@ -104,6 +122,6 @@ export async function updateSectionMeta(root, input) {
     ok: true,
     changed: saved.changed === true,
     revision: saved.revision ?? fresh.revision,
-    section: sectionView(title, latest?.body ?? applied.body),
+    section: sectionView(title, latest?.body ?? applied.body, latest?.updatedAt ?? section.updatedAt),
   }
 }

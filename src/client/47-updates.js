@@ -18,7 +18,10 @@
 
     /** 仅比较数字主版本，用于识别本地源码版本高于 npm 最新发布版本的情况。 */
     function versionAhead(current, latest) {
-      const parse = (value) => String(value ?? '').trim().replace(/^v/i, '').split('-')[0].split('.').map(Number)
+      const parse = (value) => {
+        const core = String(value ?? '').trim().replace(/^v/i, '').split('-')[0]
+        return core === '' ? [] : core.split('.').map(Number)
+      }
       const a = parse(current)
       const b = parse(latest)
       if (a.length === 0 || b.length === 0 || a.some((part) => !Number.isFinite(part)) || b.some((part) => !Number.isFinite(part))) return false

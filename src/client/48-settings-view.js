@@ -227,6 +227,8 @@
         return () => clearTimeout(timer)
       }, [tidyCopied])
       const flashTimerRef = useRef(null)
+      const flashTargetRef = useRef(null)
+      const suppressSpyUntilRef = useRef(0)
       const settingsRef = useRef(null)
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
@@ -271,6 +273,7 @@
         let raf = 0
         const syncActive = () => {
           raf = 0
+          if (Date.now() < suppressSpyUntilRef.current) return
           const links = Array.from(settings.querySelectorAll('.fm-set-nav-link[data-target]'))
           const ids = links.map((link) => link.getAttribute('data-target')).filter(Boolean)
           if (ids.length === 0) return
@@ -333,6 +336,8 @@
           clearTimeout(flashTimerRef.current)
           flashTimerRef.current = null
         }
+        if (flashTargetRef.current?.classList) flashTargetRef.current.classList.remove('fm-set-flash')
+        flashTargetRef.current = null
         if (stageTimerRef.current !== null) {
           clearTimeout(stageTimerRef.current)
           stageTimerRef.current = null
@@ -677,6 +682,7 @@
         ['teal', 'settings.accentTeal'],
         ['rose', 'settings.accentRose'],
       ]
+      const accentCustomHex = normalizeAccentCustom(prefs.accentCustom) || '#4f6bed'
       const motionDetail = prefs.motion === 'full'
       const motionRows = [
         ['motionCards', 'settings.motionCards'],
@@ -1234,6 +1240,19 @@
                   className: `fm-swatch${prefs.accent === value ? ' on' : ''}`,
                   onClick: () => update({ accent: value }),
                 }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
+                h('label', {
+                  className: `fm-swatch fm-swatch-custom${prefs.accent === 'custom' ? ' on' : ''}`,
+                  title: t('settings.accentCustom'),
+                },
+                  h('input', {
+                    type: 'color',
+                    value: accentCustomHex,
+                    'aria-label': t('settings.accentCustom'),
+                    onChange: (event) => update({ accent: 'custom', accentCustom: normalizeAccentCustom(event?.target?.value) || accentCustomHex }),
+                  }),
+                  h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true', style: { background: accentCustomHex } }),
+                  t('settings.accentCustom'),
+                ),
               ),
             ),
             row('autoRefresh', t('settings.autoRefresh'), t('settings.autoRefreshHint'),
@@ -1275,43 +1294,58 @@
         ),
       )
       const lastStatusModeRef = useRef('text')
-      if (globalStatusDisplay !== 'status' && globalStatusDisplay !== 'none') {
+      const statusMinimal = globalStatusDisplay === 'minimal' || globalStatusDisplay === 'none'
+      if (globalStatusDisplay !== 'status' && !statusMinimal) {
         lastStatusModeRef.current = globalStatusDisplay === 'both' || globalStatusDisplay === 'kaomoji' ? globalStatusDisplay : 'text'
       }
       const statusLinked = globalStatusDisplay === 'status'
-      const statusTextOn = !statusLinked && (globalStatusDisplay === 'text' || globalStatusDisplay === 'both')
-      const statusFaceOn = !statusLinked && (globalStatusDisplay === 'kaomoji' || globalStatusDisplay === 'both')
-      const statusDisplayKey = globalStatusDisplay === 'kaomoji'
-        ? 'settings.statusDisplayKaomoji'
-        : (globalStatusDisplay === 'status'
-          ? 'settings.statusDisplayStatus'
-          : (globalStatusDisplay === 'both'
-            ? 'settings.statusDisplayBoth'
-            : (globalStatusDisplay === 'none' ? 'settings.statusDisplayNone' : 'settings.statusDisplayText')))
-      const statusDescKey = globalStatusDisplay === 'kaomoji'
-        ? 'settings.statusDisplayDescKaomoji'
-        : (globalStatusDisplay === 'status'
-          ? 'settings.statusDisplayDescStatus'
-          : (globalStatusDisplay === 'both'
-            ? 'settings.statusDisplayDescBoth'
-            : (globalStatusDisplay === 'none' ? 'settings.statusDisplayDescNone' : 'settings.statusDisplayDescText')))
-      const statusFromToggles = (textOn, faceOn) => (textOn && faceOn ? 'both' : (textOn ? 'text' : (faceOn ? 'kaomoji' : 'none')))
+      const statusTextOn = !statusLinked && !statusMinimal && (globalStatusDisplay === 'text' || globalStatusDisplay === 'both')
+      const statusFaceOn = !statusLinked && !statusMinimal && (globalStatusDisplay === 'kaomoji' || globalStatusDisplay === 'both')
+      const statusDisplayKey = statusMinimal
+        ? 'settings.statusDisplayMinimal'
+        : (globalStatusDisplay === 'kaomoji'
+          ? 'settings.statusDisplayKaomoji'
+          : (globalStatusDisplay === 'status'
+            ? 'settings.statusDisplayStatus'
+            : (globalStatusDisplay === 'both'
+              ? 'settings.statusDisplayBoth'
+              : 'settings.statusDisplayText')))
+      const statusDescKey = statusMinimal
+        ? 'settings.statusDisplayDescMinimal'
+        : (globalStatusDisplay === 'kaomoji'
+          ? 'settings.statusDisplayDescKaomoji'
+          : (globalStatusDisplay === 'status'
+            ? 'settings.statusDisplayDescStatus'
+            : (globalStatusDisplay === 'both'
+              ? 'settings.statusDisplayDescBoth'
+              : 'settings.statusDisplayDescText')))
+      const statusFromToggles = (textOn, faceOn) => (textOn && faceOn ? 'both' : (textOn ? 'text' : (faceOn ? 'kaomoji' : 'text')))
       const toggleStatusSwitch = (key) => {
         if (key === 'linked') {
           changeGlobalStatusDisplay(statusLinked ? (lastStatusModeRef.current || 'text') : 'status')
           return
         }
-        if (statusLinked) return
-        if (key === 'text') changeGlobalStatusDisplay(statusFromToggles(!statusTextOn, statusFaceOn))
-        else changeGlobalStatusDisplay(statusFromToggles(statusTextOn, !statusFaceOn))
+        if (key === 'minimal') {
+          changeGlobalStatusDisplay(statusMinimal ? (lastStatusModeRef.current || 'text') : 'minimal')
+          return
+        }
+        if (statusLinked || statusMinimal) return
+        if (key === 'text') {
+          if (statusTextOn && !statusFaceOn) return
+          changeGlobalStatusDisplay(statusFromToggles(!statusTextOn, statusFaceOn))
+        } else {
+          if (statusFaceOn && !statusTextOn) return
+          changeGlobalStatusDisplay(statusFromToggles(statusTextOn, !statusFaceOn))
+        }
       }
       const statusSwitchItems = [
-        ['text', 'settings.statusDisplayText', 'settings.statusSwitchTextHint', statusTextOn, statusLinked],
-        ['face', 'settings.statusDisplayKaomoji', 'settings.statusSwitchFaceHint', statusFaceOn, statusLinked],
+        ['text', 'settings.statusDisplayText', 'settings.statusSwitchTextHint', statusTextOn, statusLinked || statusMinimal],
+        ['face', 'settings.statusDisplayKaomoji', 'settings.statusSwitchFaceHint', statusFaceOn, statusLinked || statusMinimal],
         ['linked', 'settings.statusDisplayStatus', 'settings.statusSwitchLinkedHint', statusLinked, false],
+        ['minimal', 'settings.statusDisplayMinimal', 'settings.statusSwitchMinimalHint', statusMinimal, false],
       ]
       // 状态联动默认只显示文字，与右上角按钮一致；小脸是演示循环里偶尔跳出、再跳走。
-      const statusPreviewCopies = ['text', 'kaomoji', 'both', 'status', 'none'].map((mode) => ({
+      const statusPreviewCopies = ['text', 'kaomoji', 'both', 'status', 'minimal'].map((mode) => ({
         mode,
         text: t(mode === 'kaomoji'
           ? 'settings.statusDisplayDescKaomoji'
@@ -1319,7 +1353,7 @@
             ? 'settings.statusDisplayDescStatus'
             : (mode === 'both'
               ? 'settings.statusDisplayDescBoth'
-              : (mode === 'none' ? 'settings.statusDisplayDescNone' : 'settings.statusDisplayDescText')))),
+              : (mode === 'minimal' ? 'settings.statusDisplayDescMinimal' : 'settings.statusDisplayDescText')))),
       }))
       const statusDotLegendItems = [
         ['ready', 'settings.statusLegendReady'],
@@ -1364,7 +1398,7 @@
                 onClick: () => toggleStatusSwitch(id),
               }, h('span', { className: 'fm-status-option-dot', 'aria-hidden': 'true' }), t(labelKey))),
             ),
-            h('div', { className: 'fm-status-width-row' },
+            !statusMinimal ? h('div', { className: 'fm-status-width-row' },
               h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
               h('input', {
                 id: 'fm-status-width',
@@ -1378,8 +1412,8 @@
                 onChange: (event) => updateGlobalUi({ statusButtonWidth: normalizeStatusButtonWidth(event.target.value) }),
               }),
               h('span', { className: 'fm-status-width-val' }, `${statusButtonWidthValue}px`),
-            ),
-            h('div', { className: 'fm-status-showcase', 'data-mode': globalStatusDisplay },
+            ) : null,
+            h('div', { className: 'fm-status-showcase', 'data-mode': statusMinimal ? 'minimal' : globalStatusDisplay },
               h('span', {
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
                 'data-liquid-fill': 'false',
@@ -1430,7 +1464,7 @@
                           ]
                           : null))),
                 ),
-                h(Icon, { name: 'down', size: 11 }),
+                statusMinimal ? null : h(Icon, { name: 'down', size: 11 }),
               ),
               h('div', { className: 'fm-status-preview-copy' },
                 h('div', { className: 'fm-status-preview-title' }, t('settings.statusPreview'), helpTip(statusPreviewCopies.find((item) => item.mode === globalStatusDisplay)?.text || '')),
@@ -1772,8 +1806,18 @@
                 ),
                 ]),
                 botGroup('settings.botGroupBubbleDisplay', null, [
-                  botToggleRow('settings.botBubbleAuto', 'settings.botBubbleAutoHint', bubbleAutoOn, () => setBotPrefs({ bubbleAuto: !bubbleAutoOn }), !bubbleOn),
-                  botToggleRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
+                  botField('settings.botBubbleAuto', 'settings.botBubbleAutoHint',
+                  h('button', {
+                    type: 'button',
+                    role: 'switch',
+                    className: `fm-lit-toggle${bubbleAutoOn ? ' is-on' : ''}`,
+                    'aria-checked': bubbleAutoOn ? 'true' : 'false',
+                    'aria-label': t('settings.botBubbleAuto'),
+                    disabled: !bubbleOn || undefined,
+                    onClick: () => { if (bubbleOn) setBotPrefs({ bubbleAuto: !bubbleAutoOn }) },
+                  }, h('span', { className: 'fm-lit-dot', 'aria-hidden': 'true' }), t(bubbleAutoOn ? 'settings.on' : 'settings.off')),
+                ),
+                botToggleRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
                   botField('settings.botBubblePos', 'settings.botBubblePosHint',
                     h('div', { className: 'fm-bot-select-box' },
                       h(SelectMenu, {
@@ -1799,15 +1843,16 @@
                     ),
                   ),
                   botField('settings.botBubbleTempo', 'settings.botBubbleTempoHint',
-                    h('div', { className: 'fm-bot-select-box' },
-                      h(SelectMenu, {
-                        id: 'bot-bubble-tempo',
-                        label: t('settings.botBubbleTempo'),
-                        value: bubbleTempoValue,
-                        options: selectInlineOptions(botBubbleTempoOptions),
-                        disabled: !bubbleOn,
-                        onChange: (next) => setBotPrefs({ bubbleTempo: botFaceNormalizeBubbleTempo(next) }),
-                      }),
+                    h('div', { className: 'fm-lit-options', role: 'radiogroup', 'aria-label': t('settings.botBubbleTempo') },
+                      ...botBubbleTempoOptions.map(([value, labelKey]) => h('button', {
+                        key: `tempo-${value}`,
+                        type: 'button',
+                        role: 'radio',
+                        className: `fm-lit-btn${bubbleTempoValue === value ? ' is-on' : ''}`,
+                        'aria-checked': bubbleTempoValue === value ? 'true' : 'false',
+                        disabled: !bubbleOn || undefined,
+                        onClick: () => { if (bubbleOn && bubbleTempoValue !== value) setBotPrefs({ bubbleTempo: botFaceNormalizeBubbleTempo(value) }) },
+                      }, t(labelKey))),
                     ),
                     true,
                   ),
@@ -2300,16 +2345,10 @@
           onNotify: typeof props.onNotify === 'function' ? props.onNotify : null,
         })
         : null
-      const memoryImportCard = globalMode
-        ? null
-        : h(MemoryImportWizard, {
-          t,
-          buildParams: props.buildParams,
-          onImported: typeof props.onHabitsChanged === 'function' ? props.onHabitsChanged : undefined,
-        })
       const scrollToSettingsSection = (id, event) => {
         event?.preventDefault?.()
         setActiveSection(id)
+        suppressSpyUntilRef.current = Date.now() + 760
         const root = event?.currentTarget?.closest?.('.fm-root')
         const target = root && typeof root.querySelector === 'function' ? root.querySelector(`#${id}`) : null
         if (!target || typeof target.scrollIntoView !== 'function') return
@@ -2318,14 +2357,22 @@
           reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
         } catch { /* 无法读取媒体查询时使用平滑滚动 */ }
         target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+        if (flashTimerRef.current !== null) {
+          clearTimeout(flashTimerRef.current)
+          flashTimerRef.current = null
+        }
+        if (flashTargetRef.current && flashTargetRef.current !== target && flashTargetRef.current.classList) {
+          flashTargetRef.current.classList.remove('fm-set-flash')
+        }
         if (target.classList && typeof target.classList.add === 'function') {
           target.classList.remove('fm-set-flash')
           void target.offsetWidth
           target.classList.add('fm-set-flash')
-          if (flashTimerRef.current !== null) clearTimeout(flashTimerRef.current)
+          flashTargetRef.current = target
           flashTimerRef.current = setTimeout(() => {
             flashTimerRef.current = null
             target.classList.remove('fm-set-flash')
+            if (flashTargetRef.current === target) flashTargetRef.current = null
           }, 1250)
         }
       }
@@ -2403,7 +2450,7 @@
               cards: projectSettingsCards,
               measureKey: `${props.workspace ?? ''}:${projectSettingsCards.length}`,
             }),
-            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, memoryImportCard, pluginCard, retrievalCard),
+            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, pluginCard, retrievalCard),
           ],
         settingsActions,
         starCard,

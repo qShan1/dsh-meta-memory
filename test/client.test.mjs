@@ -1557,9 +1557,13 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.ok(nodes.some((n) => n.props?.className?.includes('fm-bot-toggle-ai')), '小元行为页提供「允许 AI 调用小元」开关')
   assert.ok(source.includes("payload.type === 'xiaoyuan'") && source.includes('aiAction: aiFace || undefined'), '右上角小元接收 AI 调用事件并传给小脸')
   assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-mood').length, 10, '气泡性格提供 10 种互不重复的预设')
-  for (const id of ['bot-more-colors', 'bot-ink', 'bot-pupil', 'bot-pupil-color', 'bot-bubble-pos', 'bot-bubble-size', 'bot-bubble-tempo']) {
+  for (const id of ['bot-more-colors', 'bot-ink', 'bot-pupil', 'bot-pupil-color', 'bot-bubble-pos', 'bot-bubble-size']) {
     assert.ok(nodes.some((n) => n.props?.['aria-controls'] === `fm-select-${id}`), `小脸定制提供 ${id} 下拉选择`)
   }
+  const litTempoButtons = nodes.filter((n) => n.props?.className?.includes('fm-lit-btn'))
+  assert.equal(litTempoButtons.length, 3, '冒泡频率改为三个自发光按钮而不是下拉框')
+  assert.ok(nodes.some((n) => String(n.props?.className ?? '').includes('fm-lit-toggle')), '自动冒泡改为小胶囊点亮按钮')
+  assert.ok(!source.includes("id: 'bot-bubble-tempo'"), '冒泡频率不再使用下拉框')
   assert.equal(nodes.some((n) => n.props?.['aria-controls'] === 'fm-select-bot-ink' && n.props?.disabled === true), false, '五官颜色下拉不因默认关闭细节表情而被禁用')
   assert.ok(!source.includes("id: 'bot-detail-mode'") && !source.includes("id: 'bot-morph'") && !source.includes("id: 'bot-face-act'") && !source.includes("id: 'bot-bubble-style'"), '细节预览、表情形变、活跃度与风格联动不再使用下拉框')
   const outfitOptions = nodes.filter((n) => n.props?.className?.includes('fm-bot-outfit-option'))
@@ -1580,7 +1584,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.equal(botPanels[1].props.hidden, true, '行为与位置分页默认隐藏')
   assert.equal(botPanels[2].props.hidden, true, '聊天气泡分页默认隐藏')
   assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-group'), '小脸定制内部按子分组收束字段')
-  assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botBubbleAuto'), '气泡区提供自动冒泡开关')
+  assert.ok(nodes.some((n) => n.props?.className?.includes('fm-lit-toggle') && n.props?.['aria-label'] === 'settings.botBubbleAuto'), '气泡区提供自动冒泡小按钮')
   assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botBubbleDodge'), '气泡区提供躲避鼠标开关')
   assert.ok(source.includes('BOT_FACE_BUBBLE_STYLES') && source.includes('BOT_FACE_BUBBLE_POSITIONS') && source.includes('BOT_FACE_BUBBLE_SIZES') && source.includes('BOT_FACE_BUBBLE_TEMPOS'), '气泡样式/位置/大小/频率可配置')
   assert.ok(source.includes('BOT_FACE_ACTS') && source.includes('BOT_FACE_ACT_SCALE'), '小脸表情活跃度可配置')
@@ -1595,7 +1599,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.ok(!source.includes("reaction: 'wink'") && !source.includes("'blink', 'wink'"), '双击与待机反应不再触发单眼 wink')
   assert.ok(source.includes("const helpTip = fmHelpTip") && source.includes('function fmHelpTip(text)') && source.includes("className: 'fm-help-tip'") && source.includes("className: 'fm-help-bubble'") && source.includes('.fm-help-tip:hover .fm-help-bubble'), '设置项说明改为名字后的圆圈问号与悬停气泡')
   assert.ok(!source.includes("h('div', { className: 'fm-bot-field-hint' }") && !source.includes("h('div', { className: 'fm-bot-toggle-hint' }") && !source.includes("h('p', { className: 'fm-bot-tab-hint' }") && !source.includes("h('div', { className: 'fm-status-copy-stack' }"), '小元定制与状态预览不再直接铺开描述段落')
-  assert.ok(source.includes("t('overview.healthTitle'), fmHelpTip(t('overview.healthSub'))") && source.includes("l('quality'), fmHelpTip(l('qualityHint'))") && source.includes("l('title'), fmHelpTip(l('hint'))") && source.includes("t('protection.title'), fmHelpTip(t('protection.hint'))") && source.includes("fmHelpTip(t('hint.readonly'))"), '其他界面的静态说明统一改为名字后的圆圈问号与悬停气泡')
+  assert.ok(source.includes("t('overview.healthTitle'), fmHelpTip(t('overview.healthSub'))") && source.includes("l('quality'), fmHelpTip(l('qualityHint'))") && source.includes("l('title'), fmHelpTip(l('hint'))") && source.includes("t('protection.title'), fmHelpTip(t('protection.hint'))") && source.includes("fm-foot-note") && !source.includes("fmHelpTip(t('hint.readonly'))"), '其他界面的静态说明统一改为名字后的圆圈问号与悬停气泡，页脚只读提示不再占问号')
   assert.ok(source.includes("id === 'bow'") && source.includes('BOT_FACE_OUTFITS = [\'none\', \'santa\', \'starlight\', \'angel\', \'cat\', \'crown\', \'devil\', \'bow\']'), '装扮扩展到猫耳朵、小皇冠、小恶魔与蝴蝶结')
   assert.ok(source.includes('.bwface .fm-pupil-deco .fm-pupil-glint{fill:#fff}') && source.includes('.fm-bot-face[data-bubble-style="terminal"] .bwface .fm-pupil-deco .fm-pupil-main{fill:#0e1a14!important;stroke:none!important}'), '瞳孔高光与终端样式覆盖规则存在')
   assert.ok(!source.includes('botFaceTextureDataUri') && !source.includes('botFaceApplyTexture(') && !source.includes('botTextureUpload') && !source.includes('botFaceNormalizeTextureImage'), '不再提供整脸纹理图片上传，自定义入口改为瞳孔形状')
@@ -3177,7 +3181,10 @@ test('同类修复：外观方案切换后全局状态开关同步，提示走�
 
 test('同类修复：关系图点击节点进入详情、中心缩放、双击重置与窄栏适配', () => {
   assert.ok(source.includes("openEntry: (title) => { openSection(title) }") && source.includes('embedded: true'), '关系图节点点击后在右侧直接打开详情，不再跳回目录')
-  assert.ok(source.includes("const openEntry = typeof c.openEntry === 'function' ? c.openEntry : openSection") && source.includes("if (typeof openEntry === 'function') openEntry(node.title)"), '独立关系图使用返回目录的入口')
+  assert.ok(source.includes("const openEntry = typeof c.openEntry === 'function' ? c.openEntry : openSection") && source.includes("if (!isProject && typeof openEntry === 'function') openEntry(node.title)"), '关系图点击记忆节点进入详情，PROJECT 根节点不跳转')
+  assert.ok(source.includes('function withProjectGraph(graph)') && source.includes("type: 'project'"), '关系图补充居中的 PROJECT 根节点并连接记忆节点')
+  assert.ok(source.includes('graphEdgePath(a, b, graphNodeRadius(sourceNode)') && source.includes('graphNodeRadius(targetNode)'), '关系图连线按节点半径裁剪到圆边，箭头落在节点外沿')
+  assert.ok(source.includes('if (!event.ctrlKey && !event.metaKey) return'), '关系图嵌入页面时普通滚轮用于页面滚动，Ctrl+滚轮才缩放')
   assert.ok(source.includes("target?.classList?.contains?.('fm-graph-backdrop')"), '双击画布背景可以重置视图')
   assert.ok(source.includes('const anchorX = Number.isFinite(clientX)') && source.includes('rect.left + rect.width / 2'), '按钮缩放以画布中心为锚点')
   assert.ok(source.includes('.fm-graph-card.is-standalone .fm-graph-canvas-wrap{min-height:0}'), '独立关系图画布不再强制 420px 留白')

@@ -2,6 +2,7 @@
 // 格式标识 meta-memory/v2，便于导出、备份、跨智能体迁移；MCP/其他工具可直接读取 sections。
 
 import { readMemory, saveMemory, replaceAllMemory, validateEntry, MEMORY_FILE } from './store.js'
+import { redactSecrets } from './format.js'
 
 export const FORMAT_ID = 'meta-memory/v2'
 
@@ -12,7 +13,8 @@ export function exportMemory(root) {
     file: MEMORY_FILE,
     revision: memory.revision,
     exportedAt: new Date().toISOString(),
-    sections: memory.sections.map((section) => ({ title: section.title, body: section.body })),
+    redacted: true,
+    sections: memory.sections.map((section) => ({ title: redactSecrets(section.title), body: redactSecrets(section.body) })),
   }
 }
 

@@ -13,6 +13,8 @@
         appliesTo: typeof source.appliesTo === 'string' ? source.appliesTo : '',
         reviewAt: typeof source.reviewAt === 'string' ? source.reviewAt : '',
         reviewDue: source.reviewDue === true,
+        occurredAt: typeof source.occurredAt === 'string' ? source.occurredAt : '',
+        writtenAt: typeof source.writtenAt === 'string' ? source.writtenAt : '',
         supersededBy: typeof source.supersededBy === 'string' ? source.supersededBy : '',
         superseded: source.superseded === true,
         status: typeof source.status === 'string' && source.status !== '' ? source.status : (source.superseded === true ? 'superseded' : 'active'),
@@ -99,6 +101,19 @@
         if (copyTimer.current !== null) clearTimeout(copyTimer.current)
         if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
       }, [])
+
+      // 关系图里点开条目时：宽屏右侧详情直接可见，窄屏详情在画布下方，自动轻轻滚到可见位置，而不是切回目录列表。
+      useEffect(() => {
+        if (detail === null || treeView !== 'graph') return
+        if (typeof window === 'undefined') return
+        const root = rootRef.current
+        const side = root && typeof root.querySelector === 'function' ? root.querySelector('.fm-side') : null
+        if (!side || typeof side.getBoundingClientRect !== 'function') return
+        const rect = side.getBoundingClientRect()
+        if (rect.top > window.innerHeight - 96 && typeof side.scrollIntoView === 'function') {
+          try { side.scrollIntoView({ behavior: yuanReducedMotion() ? 'auto' : 'smooth', block: 'nearest' }) } catch { /* 忽略 */ }
+        }
+      }, [detail, treeView])
 
       // 滚动责任按真实宿主结构决定：有会话滚动容器则交给宿主，否则（总览/设置进入项目）由根节点自己滚动。
       useEffect(() => {
@@ -718,6 +733,7 @@
         'data-glow': globalUi.glow === false ? 'off' : 'on',
         'data-bot-watermark': globalUi.bot?.inWatermark === false ? 'off' : 'on',
         'data-bot-empty': globalUi.bot?.inEmpty === false ? 'off' : 'on',
+        style: accentStyleFor(prefs) || undefined,
       },
       h('div', { className: 'fm-wrap' },
         h('div', { className: 'fm-hero' },

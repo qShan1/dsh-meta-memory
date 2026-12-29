@@ -12,9 +12,10 @@ import { readLearning } from '../engine/learning-state.js'
 import { learningAction } from '../engine/learning.js'
 import { updateProjectSettings } from '../engine/project-settings.js'
 import { parseSettingsArgs } from '../engine/settings.js'
+import { effectiveTools } from '../plugins/tool-policy.js'
 
 const user = text => ({ source: { kind: 'user' }, role: 'user', content: [{ type: 'text', text }] })
-const names = view => view.visible().map(n => n.replace('meta_memory_', '')).sort()
+const names = view => effectiveTools(view.agent).map(n => n.replace('meta_memory_', '')).sort()
 const read = ['read', 'search']
 const write = ['read', 'search', 'update']
 const setup = async (t, config = {}, empty = false) => {
@@ -74,7 +75,10 @@ test('按会话裁剪工具，普通工作只读，寒暄或明确不使用记�
   const denied = await call(main, 'update', { title: '接手', mode: 'delete' })
   assert.equal(denied.ok, false)
   assert.equal(readMemory(root).sections.length, 1)
+  // 可见工具清单在会话内固定，不再随每轮请求调用 tools.restrict 重排
+  assert.equal(main.restrictCalls.length, 1, '仅在创建会话时安装一次静态屏蔽')
   assert.equal(main.masks.size, 1)
+  assert.equal(main.visible().length, 5, '默认关闭的设置/小元工具静态屏蔽，其余常驻可见')
   assert.deepEqual(await show(main, '请删除记忆里的测试项'), write)
   assert.deepEqual(await show(main, '只回答这个问题'), read)
   assert.equal((await call(main, 'update', { title: '测试', body: '旧请求' })).ok, false)
@@ -402,4 +406,31 @@ test('设置授权仅对应当前请求，避免重复弹窗、拒绝后重问�
   assert.equal((await current).ok, true)
   assert.deepEqual(await show(main, [], 3, { step: 1 }), [])
   assert.equal(asks, 3)
+})
+
+test('可见工具清单在整个会话保持稳定，不随轮次、步骤或写入成功重新 restrict', async t => {
+  const { main, open, show, call } = await setup(t, { settingsTool: true, xiaoyuanTool: true })
+  const frozen = main.visible()
+  assert.deepEqual(frozen.map(n => n.replace('meta_memory_', '')).sort(), ['habit', 'list', 'read', 'search', 'settings', 'update', 'xiaoyuan'])
+  assert.equal(main.restrictCalls.length, 0, '全部能力开启时无需安装屏蔽')
+  for (const [turn, text] of [[1, '你好！'], [2, '谢谢'], [3, '修复导出错误'], [4, '请记住：运行时：Node.js'], [5, '早上好'], [6, '列出记忆目录']]) {
+    await show(main, text, turn)
+    assert.deepEqual(main.visible(), frozen, text)
+  }
+  await show(main, '请记住：运行时：Node.js', 7)
+  assert.equal((await call(main, 'update', { title: '运行时', body: 'Node.js' })).ok, true)
+  await show(main, [], 7, { step: 1 })
+  assert.deepEqual(main.visible(), frozen, '写入后收回权限也不改可见工具')
+  assert.equal(main.restrictCalls.length, 0)
+
+  const child = open('child', 'subagent')
+  const childSeen = child.visible().map(n => n.replace('meta_memory_', '')).sort()
+  assert.deepEqual(childSeen, ['list', 'read', 'search'])
+  assert.equal(child.restrictCalls.length, 1)
+  for (const [turn, text] of [[1, '请记住：内容：值'], [2, '你好'], [3, '列出记忆目录']]) {
+    await show(child, text, turn)
+    assert.deepEqual(child.visible().map(n => n.replace('meta_memory_', '')).sort(), childSeen)
+  }
+  assert.equal(child.restrictCalls.length, 1, '子智能体静态只读屏蔽只安装一次')
+  assert.equal((await call(child, 'update', { title: '内容', body: '值' })).ok, false)
 })

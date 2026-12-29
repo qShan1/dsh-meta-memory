@@ -1,8 +1,16 @@
-// 最近一次按问题自动召回的内存轨迹：仅用于当前会话的状态菜单展示，不落盘、不进模型上下文。
-// 服务重启或会话结束后自然清空；保留最近 60 个会话即可。
+// 最近一次按问题自动召回的内存轨迹：用于当前会话的状态菜单展示，不落盘、不进模型上下文。
+// 召回活动统计（按条召回次数、近 7/30 天趋势）单独持久化到各项目的 .projectmemory/.recall-stats.json，
+// 重启后不丢；该文件是派生统计，删除后会自动重新累积，不影响 Markdown 事实源。
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { SHARD_DIR } from './format.js'
 
 const MAX_SESSIONS = 60
 const MAX_LEDGER = 200
+const STATS_FILE = '.recall-stats.json'
+const STATS_TITLE_LIMIT = 300
+const STATS_DAY_LIMIT = 180
 const traces = new Map()
 const ledger = []
 const workspaceKey = (value) => {
@@ -22,6 +30,100 @@ function cleanItem(item) {
     ...(typeof item.reason === 'string' && item.reason !== '' ? { reason: item.reason.slice(0, 200) } : {}),
     matched: Array.isArray(item.matched) ? item.matched.filter((term) => typeof term === 'string').slice(0, 6) : [],
   }
+}
+
+function localDay(ts) {
+  const d = new Date(ts)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function statsPath(workspace) {
+  return join(String(workspace), SHARD_DIR, STATS_FILE)
+}
+
+function emptyStats() {
+  return { version: 1, total: 0, hit: 0, usedSum: 0, usedAvg: 0, titles: {}, days: {} }
+}
+
+function hasWorkspace(workspace) {
+  return typeof workspace === 'string' && workspace !== '' && existsSync(workspace)
+}
+
+function readStats(workspace) {
+  if (!hasWorkspace(workspace)) return emptyStats()
+  try {
+    const data = JSON.parse(readFileSync(statsPath(workspace), 'utf8'))
+    if (data === null || typeof data !== 'object') return emptyStats()
+    const titles = {}
+    if (data.titles && typeof data.titles === 'object') {
+      for (const [title, value] of Object.entries(data.titles)) {
+        if (typeof title === 'string' && title !== '' && value && typeof value === 'object' && Number.isFinite(value.count) && value.count > 0) {
+          titles[title] = { count: value.count, lastAt: Number.isFinite(value.lastAt) ? value.lastAt : 0 }
+        }
+      }
+    }
+    const days = {}
+    if (data.days && typeof data.days === 'object') {
+      for (const [day, value] of Object.entries(data.days)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(day) && value && typeof value === 'object') {
+          days[day] = {
+            total: Number.isFinite(value.total) && value.total > 0 ? value.total : 0,
+            hit: Number.isFinite(value.hit) && value.hit > 0 ? value.hit : 0,
+          }
+        }
+      }
+    }
+    const total = Number.isFinite(data.total) && data.total > 0 ? data.total : 0
+    const hit = Number.isFinite(data.hit) && data.hit > 0 ? data.hit : 0
+    const usedSum = Number.isFinite(data.usedSum) && data.usedSum > 0 ? data.usedSum : 0
+    return { version: 1, total, hit, usedSum, usedAvg: hit > 0 ? Math.round(usedSum / hit) : 0, titles, days }
+  } catch {
+    return emptyStats()
+  }
+}
+
+function writeStats(workspace, stats) {
+  try {
+    mkdirSync(join(String(workspace), SHARD_DIR), { recursive: true })
+    const entries = Object.entries(stats.titles).sort((a, b) => b[1].count - a[1].count).slice(0, STATS_TITLE_LIMIT)
+    const days = Object.entries(stats.days).sort((a, b) => a[0].localeCompare(b[0])).slice(-STATS_DAY_LIMIT)
+    const data = {
+      version: 1,
+      total: stats.total,
+      hit: stats.hit,
+      usedSum: stats.usedSum,
+      titles: Object.fromEntries(entries),
+      days: Object.fromEntries(days),
+    }
+    writeFileSync(statsPath(workspace), JSON.stringify(data, null, 2) + '\n', 'utf8')
+  } catch { /* 统计落盘失败不影响召回本身 */ }
+}
+
+function bumpStats(workspace, row) {
+  if (!hasWorkspace(workspace)) return
+  const stats = readStats(workspace)
+  stats.total += 1
+  const day = localDay(row.at)
+  if (day !== '') {
+    const bucket = stats.days[day] ?? { total: 0, hit: 0 }
+    bucket.total += 1
+    stats.days[day] = bucket
+  }
+  const isHit = row.reason === 'matched' && row.items.length > 0
+  if (isHit) {
+    stats.hit += 1
+    stats.usedSum += Number.isFinite(row.used) ? row.used : 0
+    if (day !== '' && stats.days[day]) stats.days[day].hit += 1
+    for (const title of row.items) {
+      const entry = stats.titles[title] ?? { count: 0, lastAt: 0 }
+      entry.count += 1
+      entry.lastAt = Math.max(entry.lastAt, row.at)
+      stats.titles[title] = entry
+    }
+  }
+  stats.usedAvg = stats.hit > 0 ? Math.round(stats.usedSum / stats.hit) : 0
+  writeStats(workspace, stats)
 }
 
 /** 记录本轮自动召回结果；返回可序列化副本。 */
@@ -49,40 +151,76 @@ export function noteRecallTrace(sessionId, workspace, result) {
     traces.delete(oldest)
   }
   if (typeof workspace === 'string' && workspace !== '') {
-    ledger.push({
+    const row = {
       workspace,
       at: trace.at,
       reason: trace.reason,
       used: trace.used,
       items: items.map((item) => item.title),
       skips: { ...trace.skips },
-    })
+    }
+    ledger.push(row)
     while (ledger.length > MAX_LEDGER) ledger.shift()
+    bumpStats(workspace, row)
   }
   return getRecallTrace(id)
 }
 
-/** 集中召回账本（进程内，最多 200 条）：返回某工作区最近记录与命中统计。 */
+function windowStats(stats, days) {
+  const now = Date.now()
+  const today = new Date(now)
+  let total = 0
+  let hit = 0
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const bucket = stats.days[key]
+    if (bucket) {
+      total += bucket.total
+      hit += bucket.hit
+    }
+  }
+  return { total, hit, empty: Math.max(0, total - hit) }
+}
+
+/** 召回忆总：最近记录（进程内）+ 持久化的按条次数与近 7/30 天趋势。 */
 export function recallLedger(workspace, limit = 30) {
   const key = workspaceKey(workspace)
-  const rows = [];
+  const rows = []
   for (let i = ledger.length - 1; i >= 0 && rows.length < limit; i -= 1) {
     const item = ledger[i]
     if (key !== '' && workspaceKey(item.workspace) !== key) continue
     rows.push({ at: item.at, reason: item.reason, used: item.used, items: [...item.items], skips: { ...item.skips } })
   }
-  if (rows.length === 0) return { total: 0, hit: 0, empty: 0, usedAvg: 0, topTitles: [], entries: [] }
-  let hit = 0, used = 0
-  const counts = new Map()
-  for (const row of rows) {
-    if (row.reason === 'matched' && row.items.length > 0) {
-      hit += 1
-      used += row.used
-      for (const title of row.items) counts.set(title, (counts.get(title) ?? 0) + 1)
-    }
+  const stats = key !== '' ? readStats(workspace) : emptyStats()
+  const persisted = key !== '' && stats.total > 0
+  const rowHit = rows.filter((row) => row.reason === 'matched' && row.items.length > 0)
+  const total = persisted ? stats.total : rows.length
+  const hit = persisted ? stats.hit : rowHit.length
+  const usedAvg = persisted
+    ? stats.usedAvg
+    : (rowHit.length > 0 ? Math.round(rowHit.reduce((sum, row) => sum + (Number.isFinite(row.used) ? row.used : 0), 0) / rowHit.length) : 0)
+  let topTitles = []
+  if (persisted) {
+    topTitles = Object.entries(stats.titles)
+      .map(([title, value]) => ({ title, count: value.count, lastAt: value.lastAt }))
+      .sort((a, b) => b.count - a.count || b.lastAt - a.lastAt)
+      .slice(0, 8)
+  } else {
+    const counts = new Map()
+    for (const row of rowHit) for (const title of row.items) counts.set(title, (counts.get(title) ?? 0) + 1)
+    topTitles = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([title, count]) => ({ title, count, lastAt: 0 }))
   }
-  const topTitles = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([title, count]) => ({ title, count }))
-  return { total: rows.length, hit, empty: rows.length - hit, usedAvg: hit > 0 ? Math.round(used / hit) : 0, topTitles, entries: rows }
+  return {
+    total,
+    hit,
+    empty: Math.max(0, total - hit),
+    usedAvg,
+    topTitles,
+    trend: persisted ? { d7: windowStats(stats, 7), d30: windowStats(stats, 30) } : { d7: { total: 0, hit: 0, empty: 0 }, d30: { total: 0, hit: 0, empty: 0 } },
+    persisted,
+    entries: rows,
+  }
 }
 
 /** 读取某会话最近一次自动召回轨迹。 */

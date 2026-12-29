@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.6",
+      "date": "2026-12-29",
+      "version": "1.3.6",
+      "title": {
+        "zh": "元记忆 1.3.6 已发布",
+        "en": "Meta Memory 1.3.6 released"
+      },
+      "body": {
+        "zh": "本版补齐状态极简模式与一批界面修复：元记忆 / 动态小元 / 状态联动至少保留一项，新增只显示圆点的极简方块，两者同开时文字排在小元下方；修复配色色块发白、气泡样式改为预览卡片、冒泡频率改为三档按钮、外观方案与装扮排版、自选强调色、历史热力图悬停提示、关系图 PROJECT 中心节点与连线、下拉框被遮挡等问题。记忆能力新增条目发生/写入双日期与详情编辑、搜索同分新内容优先、导出自动脱敏、召回统计落盘并显示近 7/30 天趋势、冲突“都保留”可撤销注记；同时固定会话内可见工具清单，不再因寒暄/正事交替或写入收回权限让 DSH 每轮重贴 8.7 万字符的工具说明。",
+        "en": "This release completes the minimal status mode and UI fixes: at least one of Meta Memory text, animated face and status-linked mode stays enabled, a dot-only minimal square is added, and the label sits below the face when both are on. It fixes white color swatches, bubble styles as preview cards, three-button bubble frequency, appearance/outfit layout, custom accent color, history heatmap tooltips, the graph PROJECT hub and edges, and dropdowns covered by help tips or toolbars. Memory adds occurred/written dates with detail editing, newer-first search ties, redacted memory export, persisted recall stats with 7/30-day trends, and a reversible keep-both conflict note. It also keeps the visible tool list fixed per session so DSH no longer re-sends the 87k-character tool prompt section when greetings alternate with real requests or write access shrinks after a save."
+      }
+    },
+    {
       "id": "1.3.5",
       "date": "2026-12-29",
       "version": "1.3.5",

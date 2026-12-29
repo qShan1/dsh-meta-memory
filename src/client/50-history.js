@@ -522,17 +522,39 @@
             const from = start - i * 86400000
             const to = from + 86400000
             const date = new Date(from)
-            const count = source.filter((entry) => Number(entry?.time) >= from && Number(entry?.time) < to).length
-            days.push({ key: `${date.getMonth() + 1}/${date.getDate()}`, count })
+            const dayEntries = source.filter((entry) => Number(entry?.time) >= from && Number(entry?.time) < to)
+            const titles = []
+            for (const entry of dayEntries) {
+              for (const title of Array.isArray(entry?.sectionTitles) ? entry.sectionTitles : []) {
+                const text = String(title ?? '').trim()
+                if (text !== '' && !titles.includes(text)) titles.push(text)
+                if (titles.length >= 3) break
+              }
+              if (titles.length >= 3) break
+            }
+            days.push({
+              key: `${date.getMonth() + 1}/${date.getDate()}`,
+              label: `${date.getMonth() + 1}月${date.getDate()}日`,
+              count: dayEntries.length,
+              titles,
+            })
           }
           const max = Math.max(1, ...days.map((day) => day.count))
           return h('div', { className: 'fm-hist-density is-heatmap', role: 'group', 'aria-label': t('history.densityLabel') },
             ...days.map((day) => h('span', {
               key: day.key,
               className: `fm-hist-density-cell${day.count > 0 ? ' has-data' : ''}`,
-              title: `${day.key} · ${day.count}`,
-              style: { '--fm-heat': day.count > 0 ? String(0.25 + 0.75 * day.count / max) : '0' },
-            })),
+              'data-count': day.count,
+              tabIndex: 0,
+              'aria-label': `${day.label} · ${day.count}`,
+              style: { '--fm-heat': day.count > 0 ? String(0.28 + 0.72 * day.count / max) : '0' },
+            },
+            h('span', { className: 'fm-heat-tip', role: 'tooltip' },
+              h('strong', null, `${day.label} · ${day.count} 条`),
+              day.titles.length > 0
+                ? day.titles.map((title) => h('span', { key: title, className: 'fm-heat-tip-title' }, title))
+                : h('span', { className: 'fm-heat-tip-empty' }, t('history.heatEmpty')),
+            ))),
           )
         })()
         : null

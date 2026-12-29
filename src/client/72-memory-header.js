@@ -432,7 +432,7 @@
       const linkSide = activeLinkFace?.side === -1 ? 'left' : 'right'
       const aiActive = aiFace !== null
       const alwaysFace = statusDisplay === 'kaomoji' || statusDisplay === 'both'
-      const noneMode = statusDisplay === 'none'
+      const noneMode = statusDisplay === 'none' || statusDisplay === 'minimal'
       const aiOnly = aiActive && !alwaysFace && !linkActive && !noneMode
       const hasBotFace = alwaysFace || (!noneMode && (linkActive || aiActive))
       let botState = 'idle'
@@ -918,13 +918,13 @@
                   className: 'fm-hbtn-face-slot',
                   'data-on': hasBotFace ? 'true' : 'false',
                 }, buttonFace)
-                : (statusDisplay === 'none'
+                : (noneMode
                   ? null
                   : (buttonFace !== null
                     ? buttonFace
                     : h('span', { key: buttonLabelKey, className: 'fm-hbtn-label-in' }, buttonLabel))))),
         ),
-        h('span', { className: 'fm-hbtn-chevron', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
+        noneMode ? null : h('span', { className: 'fm-hbtn-chevron', 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
         ),
         Portal !== null && popup !== null ? h(Portal, null, popup) : popup,
         menuNode !== null ? (Portal !== null ? h(Portal, null, menuNode) : menuNode) : null,

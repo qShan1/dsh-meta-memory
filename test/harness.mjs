@@ -98,14 +98,16 @@ export function fakeHost({ cwd = '', defaultDirectory = '', workspaces = [] } = 
 
   function scopedAgent(session) {
     const masks = new Set()
+    const restrictCalls = []
     const scoped = { ...services.tools, restrict: ({ deny }) => {
+      restrictCalls.push([...deny])
       const mask = new Set(deny)
       masks.add(mask)
       return () => masks.delete(mask)
     } }
     const agent = { session, ctx: { get: key => key === 'tools' ? scoped : services[key] } }
     const visible = () => [...tools.keys()].filter(k => ![...masks].some(mask => mask.has(k)))
-    return { agent, visible, masks }
+    return { agent, visible, masks, restrictCalls }
   }
   return { ctx, tools, scopedAgent, guards, sections, routes, logs, services, settingsUpdates, listeners, preExecute }
 }

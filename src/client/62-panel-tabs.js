@@ -41,6 +41,7 @@
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
       if (overview === null) return null
       const conflicts = Array.isArray(overview.review?.conflicts) ? overview.review.conflicts : []
+      const conflictNotes = Array.isArray(overview.conflictNotes) ? overview.conflictNotes : []
       const quarantineBad = Array.isArray(overview.quarantine?.items) ? overview.quarantine.items : []
       const quarantineStored = Array.isArray(overview.quarantine?.stored) ? overview.quarantine.stored : []
       const ledger = overview.recallLedger !== null && typeof overview.recallLedger === 'object' ? overview.recallLedger : null
@@ -150,16 +151,20 @@
               ? h('div', { className: 'fm-health-risks fm-recall-ledger' },
                 h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('ledger.title')),
                 h('div', { className: 'fm-health-hint' }, t('ledger.summary', { total: ledgerTotal, hit: Number(ledger.hit) || 0, avg: Number(ledger.usedAvg) || 0 })),
+                ledger.trend && ledger.persisted === true
+                  ? h('div', { className: 'fm-health-hint' }, t('ledger.trend', { d7: Number(ledger.trend?.d7?.total) || 0, d30: Number(ledger.trend?.d30?.total) || 0 }))
+                  : null,
                 ledgerTop.length > 0 ? h('div', { className: 'fm-quarantine-row' },
                   ...ledgerTop.map((item, index) => h('span', { key: `ledger-${item.title}-${index}`, className: 'fm-badge' }, `${item.title} ×${item.count}`)),
                 ) : null,
               )
               : null,
-            conflicts.length > 0
+            conflicts.length > 0 || conflictNotes.length > 0
               ? h(ConflictPanel, {
                 key: 'conflicts',
                 t,
                 conflicts,
+                conflictNotes,
                 revision: overview.revision,
                 buildParams: typeof withParams === 'function' ? withParams : () => '',
                 onResolved: () => { if (typeof load === 'function') load(true, false) },
@@ -426,7 +431,7 @@
     }
 
     function panelOutlineTab(c) {
-      const { tree, sections, groups, t, activeCat, dirQuery, setDirQuery, setCatFilter, filteredGroups, detail, openSection, overview, workspace, copiedKey, handleCopy, collapsedMap, setCollapsed, hasDirFilter, matchedCount } = c
+      const { tree, sections, groups, t, activeCat, dirQuery, setDirQuery, setCatFilter, filteredGroups, detail, openSection, overview, workspace, copiedKey, handleCopy, collapsedMap, setCollapsed, hasDirFilter, matchedCount, withParams, refreshQuiet } = c
       const emptyState = panelEmptyState
       const missingGuide = () => panelMissingGuide(c)
       const treePath = overview?.workspace || workspace || ''
@@ -608,6 +613,11 @@
         h('div', { className: 'fm-card-head' },
           h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('tab.tree')),
           h('div', { className: 'fm-outline-head-side' },
+            h(MemoryImportLauncher, {
+              t,
+              buildParams: typeof withParams === 'function' ? withParams : () => '',
+              onImported: typeof refreshQuiet === 'function' ? refreshQuiet : undefined,
+            }),
             !searching && sections.length > 1
               ? h('button', {
                 type: 'button',
@@ -660,27 +670,33 @@
         }
       }
       const savedReviewAt = typeof detail.reviewAt === 'string' ? detail.reviewAt : ''
+      const savedOccurredAt = typeof detail.occurredAt === 'string' ? detail.occurredAt : ''
+      const writtenAt = typeof detail.writtenAt === 'string' ? detail.writtenAt : ''
       const savedSupersededBy = typeof detail.supersededBy === 'string' ? detail.supersededBy : ''
       const savedStatus = detail.status === 'resolved' || detail.status === 'superseded'
         ? detail.status
         : (savedSupersededBy !== '' ? 'superseded' : 'active')
       const [reviewAt, setReviewAt] = useState(savedReviewAt)
+      const [occurredAt, setOccurredAt] = useState(savedOccurredAt)
       const [supersededBy, setSupersededBy] = useState(savedSupersededBy)
       const [status, setStatus] = useState(savedStatus)
       useEffect(() => {
         setReviewAt(savedReviewAt)
+        setOccurredAt(savedOccurredAt)
         setSupersededBy(savedSupersededBy)
         setStatus(savedStatus)
-      }, [detail.title, detail.revision, savedReviewAt, savedSupersededBy, savedStatus])
+      }, [detail.title, detail.revision, savedReviewAt, savedOccurredAt, savedSupersededBy, savedStatus])
       const mutedTitles = Array.isArray(overview?.projectSettings?.autoRecallMutedTitles) ? overview.projectSettings.autoRecallMutedTitles : []
       const muted = mutedTitles.includes(detail.title)
-      const dirty = reviewAt !== savedReviewAt || supersededBy !== savedSupersededBy || status !== savedStatus
+      const dirty = reviewAt !== savedReviewAt || occurredAt !== savedOccurredAt || supersededBy !== savedSupersededBy || status !== savedStatus
       const choices = (Array.isArray(sections) ? sections : [])
         .filter((item) => item && item.title !== detail.title && !/^(接手|handoff)$/i.test(item.title))
       const related = Array.isArray(detail.related) ? detail.related : []
       const tags = []
       if (detail.appliesTo) tags.push(h('span', { key: 'tag-applies', className: 'fm-badge' }, detail.appliesTo))
       if (detail.reviewAt) tags.push(h('span', { key: 'tag-review', className: `fm-badge${detail.reviewDue ? ' is-warn' : ''}` }, `${t('detail.reviewAt')} ${detail.reviewAt}`))
+      if (detail.occurredAt) tags.push(h('span', { key: 'tag-occurred', className: 'fm-badge' }, `${t('detail.occurredAt')} ${detail.occurredAt}`))
+      if (writtenAt) tags.push(h('span', { key: 'tag-written', className: 'fm-badge', title: t('detail.writtenHint') }, `${t('detail.writtenAt')} ${writtenAt}`))
       if (savedStatus === 'resolved') tags.push(h('span', { key: 'tag-resolved', className: 'fm-badge' }, t('detail.resolved')))
       if (savedStatus === 'superseded') tags.push(h('span', { key: 'tag-superseded', className: 'fm-badge is-warn', title: detail.supersededBy || '' }, t('detail.superseded')))
       if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded-by', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')}：${detail.supersededBy}`))
@@ -709,6 +725,25 @@
               h('option', { value: 'superseded' }, t('detail.statusSuperseded')),
             ),
             fmHelpTip(t('detail.statusHint')),
+          ),
+          h('label', { className: 'fm-detail-field' },
+            h('span', { className: 'fm-set-label' }, t('detail.occurredAt'), fmHelpTip(t('detail.occurredHint'))),
+            h('div', { className: 'fm-detail-date-row' },
+              h('input', {
+                type: 'date',
+                className: 'fm-input',
+                value: occurredAt,
+                disabled: metaBusy,
+                'aria-label': t('detail.occurredAt'),
+                onChange: (event) => setOccurredAt(event.target.value),
+              }),
+              occurredAt !== '' ? h('button', {
+                type: 'button',
+                className: 'fm-btn ghost',
+                disabled: metaBusy,
+                onClick: () => setOccurredAt(''),
+              }, t('detail.clear')) : null,
+            ),
           ),
           h('label', { className: 'fm-detail-field' },
             h('span', { className: 'fm-set-label' }, t('detail.reviewAt'), fmHelpTip(t('detail.reviewAtHint'))),
@@ -756,7 +791,7 @@
             type: 'button',
             className: 'fm-btn',
             disabled: metaBusy || !dirty,
-            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, supersededBy, status }) },
+            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, occurredAt, supersededBy, status }) },
           }, metaBusy ? t('detail.saving') : t('detail.saveMeta')),
           forgetConfirm
             ? h('button', { type: 'button', className: 'fm-btn danger', disabled: forgetBusy, onClick: forgetEntry }, forgetBusy ? t('detail.forgetting') : t('detail.forgetConfirm'))

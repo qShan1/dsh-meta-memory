@@ -15,6 +15,15 @@ import { previewOf, statusOf, habitsInfo, projectHabitsInfo } from './http-share
 import { detectBadEntries, readQuarantine } from '../engine/quarantine.js'
 import { retentionPercent, halfLifeDays } from '../engine/forgetting.js'
 import { recallLedger } from '../engine/recall-trace.js'
+import { splitAnnotatedConflicts } from '../engine/conflicts.js'
+
+function dateOfMs(ms) {
+  const n = Number(ms)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  const d = new Date(n)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 /** 只读 GET 查询处理表：path → ({ root, query }) => [status, payload] */
 export function queryRoutes(ctx, config) {
@@ -22,6 +31,15 @@ export function queryRoutes(ctx, config) {
     '/overview': ({ root }) => {
       const memory = readMemory(root)
       const review = reviewMemory(memory)
+      const split = splitAnnotatedConflicts(root, review.conflicts)
+      const keptBothCount = split.annotated.length
+      const reviewView = keptBothCount > 0
+        ? {
+          ...review,
+          conflicts: split.pending,
+          issues: split.pending.length === 0 ? review.issues.filter((issue) => issue?.code !== 'conflicting_values') : review.issues,
+        }
+        : review
       const handoffSection = memory.sections.find((section) => isHandoffTitle(section.title))
       const handoff = handoffSection?.body ?? ''
       const projectSettings = readProjectSettings(root)
@@ -45,11 +63,15 @@ export function queryRoutes(ctx, config) {
         handoffTitle: handoffSection?.title ?? null,
         hasProjectFiles: hasProjectFiles(root),
         review: {
-          count: review.issues.length,
-          issues: review.issues.map((issue) => ({ code: issue.code, label: issue.label, message: issue.message })),
-          conflicts: Array.isArray(review.conflicts) ? review.conflicts.slice(0, 30) : [],
-          conflictCount: Array.isArray(review.conflicts) ? review.conflicts.length : 0,
+          count: reviewView.issues.length,
+          issues: reviewView.issues.map((issue) => ({ code: issue.code, label: issue.label, message: issue.message })),
+          conflicts: Array.isArray(reviewView.conflicts) ? reviewView.conflicts.slice(0, 30) : [],
+          conflictCount: Array.isArray(reviewView.conflicts) ? reviewView.conflicts.length : 0,
         },
+        conflictNotes: split.annotated.map((note) => ({
+          sig: note.sig, titles: [note.aTitle, note.bTitle], aTitle: note.aTitle, bTitle: note.bTitle,
+          aLine: note.aLine, bLine: note.bLine, at: note.at,
+        })),
         tree: {
           exists: memory.exists,
           unreadable: memory.unreadable,
@@ -70,6 +92,8 @@ export function queryRoutes(ctx, config) {
               status: boundary.status,
               superseded: boundary.status === 'superseded',
               resolved: boundary.status === 'resolved',
+              occurredAt: boundary.occurredAt || '',
+              writtenAt: boundary.writtenAt || dateOfMs(section.updatedAt),
               autoRecallMuted: projectSettings.autoRecallMutedTitles.includes(section.title),
               title: section.title,
               file: section.source,
@@ -117,6 +141,8 @@ export function queryRoutes(ctx, config) {
         supersededBy: handoff ? '' : boundary.supersededBy,
         superseded: handoff ? false : boundary.status === 'superseded',
         status: handoff ? 'active' : boundary.status,
+        occurredAt: handoff ? '' : (boundary.occurredAt || ''),
+        writtenAt: handoff ? '' : (boundary.writtenAt || dateOfMs(found.updatedAt)),
         related: handoff ? [] : relatedEntries(memory, found.title, 3),
       }]
     },

@@ -16,6 +16,10 @@ const names = ['search', 'list', 'read', 'update', 'habit', 'settings', 'xiaoyua
 export const TOOL_NAMES = Object.freeze(names.map(name => 'meta_memory_' + name))
 const quiet = Object.freeze({ quiet: true })
 const idle = Object.freeze({})
+// Read-only view of the tools a request may actually call. Visibility in the
+// harness stays stable; authorization still follows the current request.
+const grants = new WeakMap()
+export function effectiveTools(agent) { return [...(grants.get(agent) ?? [])] }
 const catalog = /(?:哪些记忆|记了什么|都记得什么|记住了什么|记忆(?:列表|目录|清单|条目|有哪些|概览|都有什么)|(?:列出|显示|查看|整理|清理|合并|压缩|浏览|盘点|所有|全部).{0,8}记忆|\b(?:list|show|review|all|organize|summarize)\b.{0,20}\b(?:memories|memory entries|memory catalog)\b)/iu
 const preference = /(?:我的习惯|我的偏好|用户习惯|用户偏好|跨项目|所有项目|全局习惯|称呼我|叫我|我喜欢|我偏好|我习惯|以后.{0,18}(?:用|回答|回复)|\b(?:my preferences?|i prefer|my habits?|call me|always (?:use|reply))\b)/iu
 const manual = /(?:整理|清理|清空|删除|删掉|合并|压缩|新建|创建|恢复|撤销|移除|忘掉|沉淀|接手区|交接区|PROJECT_MEMORY\.md|手动|调用.{0,6}工具|直接写|直接保存|\b(?:delete|remove|forget|merge|clear|clean|handoff|manually)\b)/iu
@@ -99,6 +103,27 @@ export function selection(root, config, settings, flags, subagent = false) {
   return result.map(k => 'meta_memory_' + k)
 }
 
+// Tools that this agent can never use for its whole lifetime (subagent role,
+// disabled features, read-only mode). Kept stable so the host's tool schema
+// section is not rewritten between steps or turns.
+function staticDeny(config, agent) {
+  const subagent = isSubagentAgent(agent)
+  const mode = normalizeSubagentMode(config.subagentMode)
+  if (!config.enabled || !config.tools || (subagent && mode === 'off')) return [...TOOL_NAMES]
+  const deny = new Set()
+  if (subagent) {
+    deny.add('meta_memory_settings').add('meta_memory_xiaoyuan')
+    if (mode === 'readonly') deny.add('meta_memory_update').add('meta_memory_habit')
+  } else {
+    if (!config.settingsTool) deny.add('meta_memory_settings')
+    if (!config.xiaoyuanTool) deny.add('meta_memory_xiaoyuan')
+  }
+  if (config.readOnlyTools) {
+    deny.add('meta_memory_update').add('meta_memory_habit').add('meta_memory_settings').add('meta_memory_xiaoyuan')
+  }
+  return TOOL_NAMES.filter(name => deny.has(name))
+}
+
 export function createToolPolicy(ctx, config, log, privacy) {
   const entries = new Map()
   const blocked = new Set()
@@ -106,6 +131,7 @@ export function createToolPolicy(ctx, config, log, privacy) {
     const entry = entries.get(agent)
     entries.delete(agent)
     blocked.delete(agent)
+    grants.delete(agent)
     try { entry?.dispose?.() } catch { /* Agent may already have been disposed. */ }
   }
   function refresh(agent, turn, messages) {
@@ -128,20 +154,25 @@ export function createToolPolicy(ctx, config, log, privacy) {
         allowed = selection(root, config, settings, flags, isSubagentAgent(agent))
       }
     } catch { allowed = [] }
-    const deny = TOOL_NAMES.filter(name => !allowed.includes(name))
+    const deny = staticDeny(config, agent)
     const signature = deny.join('|')
     const next = { turn, key: workspaceKey(root), flags, continuation, allowed, signature, dispose: old?.dispose }
     try {
-      // Install before lifting the previous mask. There is no permissive gap.
+      // Only install or lift a mask when the agent's static capability set
+      // changes (config/subagent role). Per-turn permission lives in `allowed`
+      // and never touches tools.restrict(), because the host re-sends the
+      // whole tool-schema prompt section whenever the visible set changes.
       if (signature !== old?.signature) {
         next.dispose = deny.length ? tools.restrict({ deny }) : null
         old?.dispose?.()
       }
       entries.set(agent, next)
       blocked.delete(agent)
+      grants.set(agent, allowed)
     } catch {
       if (!blocked.has(agent)) log.warn('当前会话无法筛选记忆工具，已阻止调用。')
       blocked.add(agent)
+      grants.set(agent, [])
     }
   }
   function authorize(agent, name, args) {

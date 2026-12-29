@@ -155,11 +155,14 @@ function MemoryImportWizard(props) {
     ),
   )
 
-  return h('div', { className: 'fm-card fm-anim fm-import-card', id: 'fm-set-import', key: 'memoryImport' },
+  return h('div', { className: `fm-card fm-anim fm-import-card${props.modal ? ' is-modal' : ''}`, id: props.modal ? undefined : 'fm-set-import', key: 'memoryImport' },
     h('div', { className: 'fm-card-head' },
       h('div', null,
         h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'inbox', size: 14 }), t('import.title'), fmHelpTip(t('import.subtitle'))),
       ),
+      typeof props.onClose === 'function'
+        ? h('button', { type: 'button', className: 'fm-btn ghost fm-import-close', onClick: props.onClose }, h(Icon, { name: 'close', size: 12 }), t('import.close'))
+        : null,
     ),
     h('div', { className: 'fm-import-input-wrap' },
       h('textarea', {
@@ -195,5 +198,36 @@ function MemoryImportWizard(props) {
     candidates !== null ? renderCandidates() : null,
     note !== '' ? h('div', { className: 'fm-note fm-hist-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), note) : null,
     error !== '' ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, error)) : null,
+  )
+}
+
+/** 目录顶部的「导入记忆」入口：点开后以弹窗展示旧记忆导入向导。 */
+function MemoryImportLauncher(props) {
+  const t = props.t
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return undefined
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+    const onKeyDown = (event) => { if (event?.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open])
+  return h('span', { className: 'fm-import-launcher' },
+    h('button', {
+      type: 'button',
+      className: 'fm-btn ghost fm-import-open',
+      onClick: () => setOpen(true),
+    }, h(Icon, { name: 'inbox', size: 12 }), t('import.open')),
+    open
+      ? h('div', {
+        className: 'fm-import-modal',
+        role: 'presentation',
+        onMouseDown: (event) => { if (event?.target === event?.currentTarget) setOpen(false) },
+      },
+        h('div', { className: 'fm-import-modal-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('import.title') },
+          h(MemoryImportWizard, { ...props, modal: true, onClose: () => setOpen(false) }),
+        ),
+      )
+      : null,
   )
 }

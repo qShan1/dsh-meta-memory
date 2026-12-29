@@ -413,6 +413,7 @@
         'data-status-display': globalStatusDisplay,
         'data-bot-watermark': globalUi.bot?.inWatermark === false ? 'off' : 'on',
         'data-bot-empty': globalUi.bot?.inEmpty === false ? 'off' : 'on',
+        style: accentStyleFor(prefs) || undefined,
       },
       h('div', { className: 'fm-wrap' },
         h('div', { className: 'fm-hero' },

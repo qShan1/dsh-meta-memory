@@ -108,6 +108,9 @@
       const conflicts = Array.isArray(props.conflicts)
         ? props.conflicts.filter((item) => item !== null && typeof item === 'object' && typeof item.aLine === 'string' && typeof item.bLine === 'string')
         : []
+      const conflictNotes = Array.isArray(props.conflictNotes)
+        ? props.conflictNotes.filter((item) => item !== null && typeof item === 'object' && typeof item.aLine === 'string' && typeof item.bLine === 'string')
+        : []
       const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
       const onResolved = typeof props.onResolved === 'function' ? props.onResolved : () => {}
       const revision = typeof props.revision === 'string' ? props.revision : ''
@@ -121,7 +124,7 @@
       const busyKey = typeof busyState === 'string' ? busyState : ''
       const note = typeof noteState === 'string' ? noteState : ''
       const error = typeof errorState === 'string' ? errorState : ''
-      if (conflicts.length === 0) return null
+      if (conflicts.length === 0 && conflictNotes.length === 0) return null
       const keyOf = (item, index) => `${item.sameEntry === true ? 'same' : 'cross'}|${(Array.isArray(item.titles) ? item.titles : []).join('|')}|${item.aLine}|${item.bLine}|${index}`
       const resolve = async (item, index, action, replacement = '') => {
         const key = keyOf(item, index)
@@ -191,6 +194,7 @@
             h('div', { className: 'fm-conflict-actions' },
               h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepA') }, t('conflict.keepA')),
               h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepB') }, t('conflict.keepB')),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepBoth') }, t('conflict.keepBoth')),
               h('button', {
                 type: 'button',
                 className: 'fm-btn ghost',
@@ -223,6 +227,24 @@
               : null,
           )
         })),
+        conflictNotes.length > 0
+          ? h('div', { className: 'fm-conflict-notes' },
+            h('div', { className: 'fm-conflicts-head' },
+              h('div', { className: 'fm-conflicts-title' }, h(Icon, { name: 'check', size: 13 }), t('conflict.keptBothTitle')),
+              h('span', { className: 'fm-conflicts-count' }, t('conflict.count', { count: conflictNotes.length })),
+            ),
+            ...conflictNotes.map((note, index) => h('div', { className: 'fm-conflict-item is-kept', key: note.sig || `note-${index}` },
+              h('div', { className: 'fm-conflict-meta' },
+                h('span', { className: 'fm-conflict-titles' }, (Array.isArray(note.titles) ? note.titles : [note.aTitle, note.bTitle]).join(' ↔ ')),
+              ),
+              h('div', { className: 'fm-conflict-line' }, h('span', { className: 'fm-conflict-badge' }, 'A'), h('code', null, note.aLine)),
+              h('div', { className: 'fm-conflict-line' }, h('span', { className: 'fm-conflict-badge' }, 'B'), h('code', null, note.bLine)),
+              h('div', { className: 'fm-conflict-actions' },
+                h('button', { type: 'button', className: 'fm-btn ghost', disabled: busyKey === `note|${note.sig || index}`, onClick: () => resolve(note, 1000 + index, 'unmark') }, t('conflict.undoKeepBoth')),
+              ),
+            )),
+          )
+          : null,
       )
     }
 

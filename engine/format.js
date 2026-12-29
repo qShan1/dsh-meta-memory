@@ -59,6 +59,19 @@ export function scanSecrets(text) {
   return hits
 }
 
+/** 出口脱敏：把密钥/令牌/口令等敏感值替换为占位符，保留其余可读内容。 */
+export function redactSecrets(text) {
+  let out = String(text ?? '')
+  out = out.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '<私钥已脱敏>')
+  out = out.replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[bap]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{12,})\b/gi, '<密钥已脱敏>')
+  out = out.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '<令牌已脱敏>')
+  out = out.replace(/\b(Authorization\s*:\s*Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi, '$1<令牌已脱敏>')
+  out = out.replace(/\b(https?:\/\/[^\s/@:]+:)[^\s/@]+(@)/gi, '$1<已脱敏>$2')
+  out = out.replace(/((?:password|passwd|pwd|secret|token|api[_-]?key)\s*[:=]\s*['"]?)[^\s'"\r\n，。；;]{4,}/gi, '$1<已脱敏>')
+  out = out.replace(/((?:密码|口令|密钥|令牌)\s*[:：=]\s*)[^\s\r\n，。；;]{3,}/g, '$1<已脱敏>')
+  return out
+}
+
 /** 把 Markdown 切成 `## 标题` 条目；条目外的一级标题与空行忽略。 */
 export function parseSections(text) {
   const out = []

@@ -3,8 +3,21 @@
 
     const GRAPH_W = 820
     const GRAPH_H = 480
-    // 单色克制：所有节点统一用雾蓝，不再按分类堆多种颜色；已替代节点在样式里转灰。
-    const GRAPH_NODE_COLOR = 'var(--fm-g-node, #4f6df5)'
+    // 单色克制：节点跟随全局强调色，不再按分类堆多种颜色；已替代节点在样式里转灰。
+    const GRAPH_NODE_COLOR = 'var(--fm-g-node, var(--fm-accent, #4f6bed))'
+    const GRAPH_PROJECT_ID = '__project__'
+
+    function graphNodeRadius(node) {
+      return 12 + Math.min(8, Number(node?.degree) || 0 * 2)
+    }
+
+    function withProjectGraph(graph) {
+      const list = Array.isArray(graph?.nodes) ? graph.nodes : []
+      if (list.length === 0) return graph
+      const project = { id: GRAPH_PROJECT_ID, title: 'PROJECT', kind: 'project', status: 'active', degree: 0, isProject: true }
+      const projectEdges = list.map((node) => ({ id: `project:${node.id}`, source: GRAPH_PROJECT_ID, target: node.id, type: 'project' }))
+      return { ...graph, nodes: [project, ...list], edges: [...projectEdges, ...(Array.isArray(graph?.edges) ? graph.edges : [])] }
+    }
     const GRAPH_KIND_KEYS = Object.freeze({
       fact: 'graph.kind.fact',
       decision: 'graph.kind.decision',
@@ -25,8 +38,10 @@
       const edges = Array.isArray(graph?.edges) ? graph.edges : []
       const pos = new Map()
       nodes.forEach((node, index) => {
-        const angle = index * 2.399963229728653
-        const radius = nodes.length === 1 ? 0 : 56 + 24 * Math.sqrt(index)
+        const isProject = node.kind === 'project' || node.isProject === true
+        const ringIndex = isProject ? 0 : Math.max(0, index - (nodes.some((n) => n.kind === 'project' || n.isProject) ? 1 : 0))
+        const angle = ringIndex * 2.399963229728653
+        const radius = isProject ? 0 : (nodes.length <= 2 ? 0 : 104 + 22 * Math.sqrt(ringIndex))
         pos.set(node.id, {
           x: GRAPH_W / 2 + Math.cos(angle) * radius,
           y: GRAPH_H / 2 + Math.sin(angle) * radius,
@@ -34,12 +49,14 @@
           vy: 0,
         })
       })
-      const ideal = nodes.length > 14 ? 96 : 146
+      const ideal = nodes.length > 14 ? 92 : 132
       const iterations = nodes.length > 40 ? 140 : 200
       for (let step = 0; step < iterations; step += 1) {
         for (let i = 0; i < nodes.length; i += 1) {
+          if (nodes[i].kind === 'project' || nodes[i].isProject) continue
           const a = pos.get(nodes[i].id)
           for (let j = i + 1; j < nodes.length; j += 1) {
+            if (nodes[j].kind === 'project' || nodes[j].isProject) continue
             const b = pos.get(nodes[j].id)
             let dx = b.x - a.x
             let dy = b.y - a.y
@@ -59,14 +76,21 @@
           const dx = b.x - a.x
           const dy = b.y - a.y
           const dist = Math.max(1, Math.hypot(dx, dy))
-          const pull = (dist - ideal) * (edge.type === 'superseded' ? 0.02 : 0.012)
+          const pull = (dist - (edge.type === 'project' ? 118 : ideal)) * (edge.type === 'superseded' ? 0.02 : (edge.type === 'project' ? 0.014 : 0.012))
           const fx = (dx / dist) * pull
           const fy = (dy / dist) * pull
-          a.vx += fx; a.vy += fy
-          b.vx -= fx; b.vy -= fy
+          if (!(a.isProject || nodes.find((n) => n.id === edge.source)?.kind === 'project')) { a.vx += fx; a.vy += fy }
+          if (!(b.isProject || nodes.find((n) => n.id === edge.target)?.kind === 'project')) { b.vx -= fx; b.vy -= fy }
         }
         for (const node of nodes) {
           const p = pos.get(node.id)
+          if (node.kind === 'project' || node.isProject) {
+            p.x = GRAPH_W / 2
+            p.y = GRAPH_H / 2
+            p.vx = 0
+            p.vy = 0
+            continue
+          }
           p.vx += (GRAPH_W / 2 - p.x) * 0.004
           p.vy += (GRAPH_H / 2 - p.y) * 0.005
           p.vx *= 0.6; p.vy *= 0.6
@@ -77,17 +101,22 @@
       return pos
     }
 
-    function graphEdgePath(a, b) {
+    function graphEdgePath(a, b, ra = 0, rb = 0) {
       const dx = b.x - a.x
       const dy = b.y - a.y
       const dist = Math.max(1, Math.hypot(dx, dy))
-      const bend = Math.min(30, dist * 0.12)
-      const mx = (a.x + b.x) / 2 - (dy / dist) * bend
-      const my = (a.y + b.y) / 2 + (dx / dist) * bend
+      const ux = dx / dist
+      const uy = dy / dist
+      const sa = { x: a.x + ux * ra, y: a.y + uy * ra }
+      const sb = { x: b.x - ux * rb, y: b.y - uy * rb }
+      const visibleDist = Math.max(1, Math.hypot(sb.x - sa.x, sb.y - sa.y))
+      const bend = Math.min(30, visibleDist * 0.12)
+      const mx = (sa.x + sb.x) / 2 - uy * bend
+      const my = (sa.y + sb.y) / 2 + ux * bend
       return {
-        d: `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
-        lx: (a.x + 2 * mx + b.x) / 4,
-        ly: (a.y + 2 * my + b.y) / 4,
+        d: `M ${sa.x.toFixed(1)} ${sa.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${sb.x.toFixed(1)} ${sb.y.toFixed(1)}`,
+        lx: (sa.x + 2 * mx + sb.x) / 4,
+        ly: (sa.y + 2 * my + sb.y) / 4,
       }
     }
 
@@ -120,7 +149,7 @@
           if (id !== seqRef.current) return
           const next = data && Array.isArray(data.nodes) ? data : { nodes: [], edges: [], stats: {} }
           setGraph(next)
-          setPositions(graphLayout(next))
+          setPositions(graphLayout(withProjectGraph(next)))
           setQuery('')
           setSelected('')
           setHovered('')
@@ -146,7 +175,7 @@
       }
 
       const resetView = () => {
-        if (graph) setPositions(graphLayout(graph))
+        if (graph) setPositions(graphLayout(withProjectGraph(graph)))
         setView({ x: 0, y: 0, k: 1 })
         setSelected('')
         setHovered('')
@@ -154,18 +183,22 @@
 
       const nodes = Array.isArray(graph?.nodes) ? graph.nodes : []
       const edges = Array.isArray(graph?.edges) ? graph.edges : []
+      const displayGraph = withProjectGraph(graph)
+      const displayNodes = Array.isArray(displayGraph?.nodes) ? displayGraph.nodes : nodes
+      const displayEdges = Array.isArray(displayGraph?.edges) ? displayGraph.edges : edges
+      const projectLabel = projectName(workspaceKey) || 'PROJECT'
       const stats = graph?.stats && typeof graph.stats === 'object' ? graph.stats : {}
       const normalizedQuery = query.trim().toLowerCase()
       const matched = new Set(
         normalizedQuery === ''
-          ? nodes.map((node) => node.id)
-          : nodes.filter((node) => `${node.title} ${node.kind} ${node.status}`.toLowerCase().includes(normalizedQuery)).map((node) => node.id),
+          ? displayNodes.map((node) => node.id)
+          : displayNodes.filter((node) => `${node.title} ${node.kind} ${node.status}`.toLowerCase().includes(normalizedQuery)).map((node) => node.id),
       )
       const focusId = hovered || selected
       const neighbors = new Set()
       if (focusId !== '') {
         neighbors.add(focusId)
-        for (const edge of edges) {
+        for (const edge of displayEdges) {
           if (edge.source === focusId) neighbors.add(edge.target)
           if (edge.target === focusId) neighbors.add(edge.source)
         }
@@ -248,12 +281,13 @@
         })
       }, [])
 
-      // React 的 onWheel 在根节点是 passive，preventDefault 无效会导致页面跟着滚；这里用原生非 passive 监听。
+      // 嵌入目录/页面时滚轮优先滚动整页；按住 Ctrl（或 ⌘）才缩放关系图。
       useEffect(() => {
         if (!open || graph === null) return undefined
         const el = (svgRef.current && svgRef.current.parentElement) || svgRef.current
         if (!el || typeof el.addEventListener !== 'function') return undefined
         const handler = (event) => {
+          if (!event.ctrlKey && !event.metaKey) return
           event.preventDefault()
           const delta = Number(event.deltaY) || 0
           if (delta === 0) return
@@ -280,39 +314,44 @@
                 const edgeElements = []
         const nodeElements = []
         if (positions) {
-          for (const edge of edges) {
+          for (const edge of displayEdges) {
+            const sourceNode = displayNodes.find((node) => node.id === edge.source)
+            const targetNode = displayNodes.find((node) => node.id === edge.target)
             const a = positions.get(edge.source)
             const b = positions.get(edge.target)
             if (!a || !b) continue
-            const path = graphEdgePath(a, b)
+            const isProjectEdge = edge.type === 'project'
+            const path = graphEdgePath(a, b, graphNodeRadius(sourceNode), graphNodeRadius(targetNode) + (isProjectEdge ? 0 : 2))
             const dimBySearch = normalizedQuery !== '' && !(matched.has(edge.source) && matched.has(edge.target))
             const dimByFocus = focusId !== '' && edge.source !== focusId && edge.target !== focusId
             const focused = focusId !== '' && (edge.source === focusId || edge.target === focusId)
             edgeElements.push(h('g', {
               key: edge.id,
-              className: `fm-graph-edge${edge.type === 'superseded' ? ' is-superseded' : (edge.type === 'reference' ? ' is-reference' : ' is-related')}${focused ? ' is-focused' : ''}${dimBySearch || dimByFocus ? ' is-dim' : ''}`,
+              className: `fm-graph-edge${edge.type === 'superseded' ? ' is-superseded' : (edge.type === 'reference' ? ' is-reference' : (isProjectEdge ? ' is-project' : ' is-related'))}${focused ? ' is-focused' : ''}${dimBySearch || dimByFocus ? ' is-dim' : ''}`,
             },
-            h('path', { d: path.d, 'marker-end': edge.type === 'superseded' || edge.type === 'reference' ? 'url(#fm-graph-arrow)' : undefined }),
-            h('text', { x: path.lx, y: path.ly, className: 'fm-graph-edge-label', textAnchor: 'middle' },
+            h('path', { d: path.d, 'marker-end': !isProjectEdge && (edge.type === 'superseded' || edge.type === 'reference') ? 'url(#fm-graph-arrow)' : undefined }),
+            isProjectEdge ? null : h('text', { x: path.lx, y: path.ly, className: 'fm-graph-edge-label', textAnchor: 'middle' },
               edge.type === 'superseded' ? t('graph.edge.superseded') : (edge.type === 'reference' ? t('graph.edge.reference') : t('graph.edge.related'))),
             ))
           }
-          for (const node of nodes) {
+          for (const node of displayNodes) {
             const pos = positions.get(node.id)
             if (!pos) continue
-            const radius = 12 + Math.min(8, node.degree * 2)
+            const isProject = node.kind === 'project' || node.isProject === true
+            const radius = isProject ? 20 : graphNodeRadius(node)
             const dimBySearch = normalizedQuery !== '' && !matched.has(node.id)
             const dimByFocus = focusId !== '' && !neighbors.has(node.id)
             const isFocus = focusId === node.id
-            const kindLabel = node.kind && GRAPH_KIND_KEYS[node.kind] ? t(GRAPH_KIND_KEYS[node.kind]) : t('graph.kind.none')
+            const kindLabel = isProject ? 'PROJECT' : (node.kind && GRAPH_KIND_KEYS[node.kind] ? t(GRAPH_KIND_KEYS[node.kind]) : t('graph.kind.none'))
+            const projectTitle = isProject ? projectLabel : ''
             nodeElements.push(h('g', {
               key: node.id,
               style: { '--fm-graph-i': Math.min(14, nodeElements.length) },
-              className: `fm-graph-node${isFocus ? ' is-focused' : ''}${dimBySearch || dimByFocus ? ' is-dim' : ''}${node.status === 'superseded' ? ' is-superseded' : ''}${node.reviewDue ? ' is-review-due' : ''}`,
+              className: `fm-graph-node${isProject ? ' is-project' : ''}${isFocus ? ' is-focused' : ''}${dimBySearch || dimByFocus ? ' is-dim' : ''}${node.status === 'superseded' ? ' is-superseded' : ''}${node.reviewDue ? ' is-review-due' : ''}`,
               transform: `translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`,
               tabIndex: 0,
               role: 'button',
-              'aria-label': `${node.title} · ${kindLabel}`,
+              'aria-label': isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}`,
               onMouseEnter: () => setHovered(node.id),
               onMouseLeave: () => setHovered((current) => current === node.id ? '' : current),
               onFocus: () => setHovered(node.id),
@@ -322,24 +361,26 @@
                 event.stopPropagation()
                 if (movedRef.current) { movedRef.current = false; return }
                 setSelected(node.id)
-                if (typeof openEntry === 'function') openEntry(node.title)
+                if (!isProject && typeof openEntry === 'function') openEntry(node.title)
               },
               onKeyDown: (event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
                   setSelected(node.id)
-                  if (typeof openEntry === 'function') openEntry(node.title)
+                  if (!isProject && typeof openEntry === 'function') openEntry(node.title)
                 }
               },
             },
             h('circle', {
               r: radius,
               fill: GRAPH_NODE_COLOR,
-              stroke: node.status === 'superseded' ? 'var(--dsw-alias-border-l2, rgba(128,128,128,.5))' : 'var(--dsw-alias-bg-base, #fff)',
+              stroke: node.status === 'superseded' ? 'var(--dsw-alias-border-l2, rgba(128,128,128,.5))' : (isProject ? 'var(--dsw-alias-bg-base, #fff)' : 'var(--dsw-alias-bg-base, #fff)'),
+              strokeWidth: isProject ? 3 : undefined,
               strokeDasharray: node.status === 'superseded' ? '3 3' : undefined,
             }),
-            h('text', { className: 'fm-graph-node-label', y: radius + 15, textAnchor: 'middle' }, graphTruncate(node.title)),
-            h('title', null, `${node.title} · ${kindLabel}${node.status === 'resolved' ? ' · 已解决' : (node.status === 'superseded' ? ' · 已替代' : '')}`),
+            isProject ? h('text', { className: 'fm-graph-node-mark', y: 4, textAnchor: 'middle', 'aria-hidden': 'true' }, 'P') : null,
+            h('text', { className: 'fm-graph-node-label', y: radius + 15, textAnchor: 'middle' }, graphTruncate(isProject ? 'PROJECT' : node.title)),
+            h('title', null, isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}${node.status === 'resolved' ? ' · 已解决' : (node.status === 'superseded' ? ' · 已替代' : '')}`),
             ))
           }
         }

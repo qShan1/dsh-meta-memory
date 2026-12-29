@@ -118,6 +118,8 @@ function buildIndex(memory) {
       reviewAt: boundary.reviewAt,
       supersededBy: boundary.supersededBy,
       status: boundary.status,
+      writtenAt: boundary.writtenAt || '',
+      occurredAt: boundary.occurredAt || '',
       cleanBody: boundary.content,
       normTitle: normalizeSearch(section.title),
       normBody: normalizeSearch(boundary.content),
@@ -244,7 +246,16 @@ function searchSnapshot(memory, query, top, filters, remember = true) {
     }
     if (score > 0) matches.push({ doc, score, phrase })
   }
-  matches.sort((a, b) => b.score - a.score || a.doc.section.title.localeCompare(b.doc.section.title))
+  // 同分时新内容优先：优先用写入日期，其次用文件更新时间，再按标题稳定排序。
+  const recencyOf = (doc) => {
+    if (typeof doc.writtenAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(doc.writtenAt)) {
+      const [y, m, d] = doc.writtenAt.split('-').map(Number)
+      const time = new Date(y, m - 1, d).getTime()
+      if (Number.isFinite(time)) return time
+    }
+    return Number(doc.section?.updatedAt) || 0
+  }
+  matches.sort((a, b) => b.score - a.score || recencyOf(b.doc) - recencyOf(a.doc) || a.doc.section.title.localeCompare(b.doc.section.title))
 
   const idf = new Map(terms.map((term) => [term, idfOf(index.bm25.stats, term)]))
   const anchors = [...new Set([normalized, ...terms.slice().sort((a, b) => (idf.get(b) ?? 0) - (idf.get(a) ?? 0))])]

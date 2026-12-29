@@ -151,19 +151,35 @@
       return HEALTH_CODES.has(code) ? t(`health.code.${code}`) : (fallback || code || '')
     }
 
+    function normalizeAccentCustom(value) {
+      return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : ''
+    }
+
+    function accentStyleFor(prefs) {
+      if (!prefs || prefs.accent !== 'custom') return null
+      const hex = normalizeAccentCustom(prefs.accentCustom)
+      if (hex === '') return null
+      return {
+        '--fm-accent': hex,
+        '--fm-accent-soft': `color-mix(in srgb, ${hex} 12%, transparent)`,
+        '--fm-accent-line': `color-mix(in srgb, ${hex} 42%, var(--dsw-alias-border-l2, rgba(0,0,0,.14)))`,
+      }
+    }
+
     function normalizePrefs(raw) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
       const defaultTab = ['overview', 'tree'].includes(value.defaultTab) ? value.defaultTab : UI_DEFAULTS.defaultTab
       const density = value.density === 'compact' ? 'compact' : 'comfortable'
       const motion = value.motion === 'reduced' ? 'reduced' : 'full'
-      const accent = ['theme', 'violet', 'amber', 'teal', 'rose', 'mist'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
+      const accent = ['theme', 'violet', 'amber', 'teal', 'rose', 'mist', 'custom'].includes(value.accent) ? value.accent : UI_DEFAULTS.accent
+      const accentCustom = normalizeAccentCustom(value.accentCustom)
       const autoRefresh = value.autoRefresh !== false
       const motionCards = value.motionCards !== false
       const motionTabs = value.motionTabs !== false
       const motionButtons = value.motionButtons !== false
       const motionLoading = value.motionLoading !== false
       const motionToast = value.motionToast !== false
-      return { defaultTab, density, motion, accent, autoRefresh, motionCards, motionTabs, motionButtons, motionLoading, motionToast }
+      return { defaultTab, density, motion, accent, accentCustom, autoRefresh, motionCards, motionTabs, motionButtons, motionLoading, motionToast }
     }
 
     /** 项目路径的存储键归一化：统一斜杠、去尾斜杠、Windows 盘符路径转小写。 */
