@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.9",
+      "date": "2026-12-29",
+      "version": "1.3.9",
+      "title": {
+        "zh": "元记忆 1.3.9 已发布",
+        "en": "Meta Memory 1.3.9 released"
+      },
+      "body": {
+        "zh": "本版修复普通任务首轮写入被拒存规则误伤的问题：消息里出现“能不能/要不要/用不用/需不需要”等问句时，不再把其中的“不能/不要”误判为拒绝记录而收回 meta_memory_update；否定判断也不再跨逗号、分号误伤后面的正常记录要求。",
+        "en": "This release fixes ordinary tasks being misclassified as memory opt-outs: A-not-A questions like \"can we / should we\" no longer cause the negative word inside them to be treated as a refusal that revokes meta_memory_update, and negation scopes no longer cross commas or semicolons to hit later memory requests."
+      }
+    },
+    {
       "id": "1.3.8",
       "date": "2026-12-29",
       "version": "1.3.8",

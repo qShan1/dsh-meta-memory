@@ -88,6 +88,7 @@ test('按会话裁剪工具，普通工作可写但寒暄或明确不使用记�
   assert.deepEqual(await show(main, '修复报错「BadgeButton not found」并记录结论'), write)
   assert.deepEqual(await show(main, '- 修复登录页\n- 跑一遍回归'), write)
   assert.deepEqual(await show(main, '```\nTypeError: x is undefined\n```\n帮我修掉这个报错'), write)
+  assert.deepEqual(await show(main, '检查项目里的脚本能不能正常跑通，顺便把发现记到项目记忆里，自己判断要不要写，不要问我。'), write)
   assert.equal((await call(main, 'update', { title: '修复结论', body: '- 普通工作可走 meta_memory_update 写入。' })).ok, true)
   assert.equal([...host.tools.values()].length, 7, '屏蔽不改其他会话的工具实现')
 })

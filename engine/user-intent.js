@@ -6,7 +6,7 @@ const legacy = /^(?:请对当前项目.{0,64}的元记忆执行|请(?:为|在)�
 const noContext = /(?:不要|别|不用|禁用|忽略|不使用|不参考|不读取|无需|不需要|不查|不带入|不调用).{0,10}(?:历史|记忆)|(?:单独|只|仅)(?:基于|根据)(?:本轮|这条消息|本条消息)|\b(?:without(?: using| consulting| referring to)?|ignore|skip|(?:do not|don['’]t|never) (?:use|consult|read|retrieve|reference))\s+(?:(?:the|project|any|past|my|your|saved|previous) ){0,3}(?:memory|memories|history)\b/iu
 // A request for privacy takes precedence over every statement in the turn.
 // Deletion is checked separately so that an explicit "forget" can still work.
-const refusal = /(?:不要|别|禁止|不准|不许|不想|不必|无需|不用|不需(?:要)?|勿|请勿|不要再|不能|切勿|拒绝)[^。！!？?\n]{0,22}(?:记住|记一下|记录|记下|存下|存起来|存入|存储|存档|保存|收录|记忆|写入|提取|学习)|(?:别记|不要记|不用记|不用存|不要存|别存|勿存|勿记|不留记录|不(?:进|加入|做|计入)(?:长期)?记忆)|\b(?:do not|don't|never|no need to|not to|should not|cannot|must not|shouldn't|please avoid)\s+(?:\w+\s+){0,4}(?:save|record|remember|store|retain|keep|learn|memorize|log)\w*\b/iu
+const refusal = /(?<![能要需用可])(?:不要|别|禁止|不准|不许|不想|不必|无需|不用|不需(?:要)?|勿|请勿|不要再|不能|切勿|拒绝)[^。！!？?\n，,；;]{0,22}(?:记住|记一下|记录|记下|存下|存起来|存入|存储|存档|保存|收录|记忆|写入|提取|学习)|(?:别记|不要记|不用记|不用存|不要存|别存|勿存|勿记|不留记录|不(?:进|加入|做|计入)(?:长期)?记忆)|\b(?:do not|don't|never|no need to|not to|should not|cannot|must not|shouldn't|please avoid)\s+(?:\w+\s+){0,4}(?:save|record|remember|store|retain|keep|learn|memorize|log)\w*\b/iu
 const optOut = /(?:别|不要|不用|无需|禁止|不必|不想|不许|不能|先不|勿).{0,16}(?:修改|更新|记东西)|\b(?:do not|don['’]t|never|no need to)\s+(?:\w+\s+){0,4}(?:write|update|change|use memory)\b/iu
 // Adjacent text blocks can split the user's privacy request. Join Chinese
 // characters without inserting an artificial word break, and English with a space.
