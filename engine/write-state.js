@@ -41,7 +41,10 @@ export function readWriteState(root) {
       if (parsed !== null) return { ...parsed, corrupt: false }
       sawFile = true
     } catch (error) {
-      if (error?.code !== 'ENOENT' || existsSync(candidate)) sawFile = true
+      // ENOTDIR：.projectmemory 被同名文件占用时，状态文件等同于不存在，按旧项目无状态处理。
+      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+        if (existsSync(candidate)) sawFile = true
+      } else sawFile = true
     }
   }
   return { version: WRITE_STATE_VERSION, revision: '', updatedAt: 0, corrupt: sawFile }

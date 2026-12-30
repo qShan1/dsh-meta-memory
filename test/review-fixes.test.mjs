@@ -142,3 +142,11 @@ test('全量替换：写前 journal 清理后无残留', async t => {
   const memory = readMemory(root)
   assert.deepEqual(memory.sections.map((section) => section.title), ['乙'])
 })
+
+test('护栏：.projectmemory 被同名文件占用时按无状态处理，不误判为状态损坏', t => {
+  const root = workspace(t)
+  writeFileSync(join(root, SHARD_DIR), '挡住目录', 'utf8')
+  const state = readWriteState(root)
+  assert.equal(state.corrupt, false)
+  assert.equal(state.revision, '')
+})
