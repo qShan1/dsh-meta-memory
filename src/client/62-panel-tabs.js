@@ -458,7 +458,7 @@
             type: 'button', className: 'fm-chip' + (fullText ? ' on' : ''),
             'aria-pressed': fullText, onClick: () => setFullText((value) => !value),
           }, t('dir.full')),
-          scopes.length ? h(SelectMenu, {
+          scopes.length ? h(SelectMenu, { t,
             id: 'dir-scope', value: scope, label: t('dir.scope'), onChange: setScopeFilter,
             options: [['', t('dir.scope')], ...scopes.map((value) => [value, value])],
           }) : null,
@@ -708,7 +708,7 @@
       if (writtenAt) tags.push(h('span', { key: 'tag-written', className: 'fm-badge', title: t('detail.writtenHint') }, `${t('detail.writtenAt')} ${writtenAt}`))
       if (savedStatus === 'resolved') tags.push(h('span', { key: 'tag-resolved', className: 'fm-badge' }, t('detail.resolved')))
       if (savedStatus === 'superseded') tags.push(h('span', { key: 'tag-superseded', className: 'fm-badge is-warn', title: detail.supersededBy || '' }, t('detail.superseded')))
-      if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded-by', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')}：${detail.supersededBy}`))
+      if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded-by', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')} · ${detail.supersededBy}`))
       return h('div', { className: 'fm-detail-meta' },
         h('div', { className: 'fm-detail-meta-head' },
           h(Icon, { name: 'settings', size: 13 }),

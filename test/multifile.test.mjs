@@ -314,7 +314,7 @@ test('跨文件：重复标题被待整理提示发现，索引可显式重建',
 test('并发：多个进程同时写不同主题，全部保留且锁串行生效', async () => {
   const s = sandbox()
   try {
-    const storeUrl = pathToFileURL(resolve('engine/store.js')).href
+    const storeUrl = new URL('../engine/store.js', import.meta.url).href
     const script = `
       const mod = await import(${JSON.stringify(storeUrl)})
       const r = await mod.saveMemory(process.env.MM_ROOT, { title: process.env.MM_TITLE, body: '- 记录 ' + process.env.MM_TITLE })

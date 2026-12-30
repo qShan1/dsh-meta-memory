@@ -15,6 +15,10 @@ import { readMaintenanceState, recordMaintenanceWrite, settleMaintenanceDebt } f
 import { isForgotten } from './forget.js'
 import { badEntryReason } from './quarantine.js'
 import { readRecycle, removeRecycleItem } from './recycle.js'
+import { recheckEntryWrite } from './entry-guard.js'
+
+// 与默认注入预算（1000 字符）对齐：超过这个长度接手区必定被截断，工具写入直接拒绝。
+const HANDOFF_HARD_LIMIT_CHARS = 1000
 
 function previewOf(body) {
   const flat = parseBoundaryMeta(body).content.replace(/\s+/g, ' ').trim()
@@ -437,6 +441,21 @@ export async function toolUpdate(root, args, options = {}) {
       if (settings.protectedTitles.some((s) => s === name || (isHandoffTitle(s) && isHandoffTitle(name)))) {
         return { ok: false, code: 'ENTRY_PROTECTED', message: '此条目已保护。如需修改，请用户先在目录详情解除保护。' }
       }
+      // 接手区超过默认注入预算（1000 字符）后必然被截断，工具写入时拒绝这种无意义超长正文；
+      // 400 字仍是健康提醒阈值，不再作为一刀切硬上限。
+      if (mode !== 'delete' && isHandoffTitle(name) && typeof body === 'string') {
+        const finalBody = mode === 'append' && old !== undefined ? `${old.body.trim()}\n${body.trim()}`.trim() : body
+        const handoffChars = parseBoundaryMeta(finalBody).content.trim().length
+        const budget = Number(options?.maxInjectChars)
+        const handoffLimit = Number.isFinite(budget) && budget > 0 ? Math.min(HANDOFF_HARD_LIMIT_CHARS, Math.max(200, Math.round(budget))) : HANDOFF_HARD_LIMIT_CHARS
+        if (handoffChars > handoffLimit) {
+          return {
+            ok: false,
+            code: 'HANDOFF_TOO_LONG',
+            message: `接手区有 ${handoffChars} 字符，超过注入硬上限 ${handoffLimit} 字符，未写入。请只保留当前目标、有效约束、权威验收命令和下一步，压缩后重试。`,
+          }
+        }
+      }
       if (mode !== 'delete' && typeof body === 'string' && isForgotten(root, name, body)) {
         return { ok: false, code: 'FORGOTTEN', message: '这条内容已被用户要求遗忘，不会自动重新记住；请不要原样写回，先向用户确认是否需要新的替代结论。' }
       }
@@ -540,6 +559,8 @@ export async function restoreRecycleEntry(root, input = {}) {
   if (memory.sections.some((section) => section.title === item.title)) {
     return { ok: false, code: 'TITLE_EXISTS', message: `当前已有「${item.title}」，请先改名或删除现有条目再恢复。` }
   }
+  const blockedRestore = recheckEntryWrite(root, item.title, item.body)
+  if (blockedRestore) return blockedRestore
   const result = await saveMemory(root, {
     title: item.title,
     body: item.body,

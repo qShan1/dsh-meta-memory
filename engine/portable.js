@@ -52,10 +52,31 @@ export async function importMemory(root, data, options = {}) {
     if (seen.has(section.title)) return { ok: false, message: `导入内容里有重复标题「${section.title}」。`, imported: 0 }
     seen.add(section.title)
   }
+  const beforeByTitle = new Map()
+  for (const section of readMemory(root).sections) {
+    if (!beforeByTitle.has(section.title)) beforeByTitle.set(section.title, [])
+    beforeByTitle.get(section.title).push(section)
+  }
+  const applied = []
   let imported = 0
   for (const section of parsed.sections) {
     const result = await saveMemory(root, { title: section.title, body: section.body })
-    if (!result.ok) return { ok: false, message: `导入「${section.title || '未命名'}」失败：${result.message}`, imported }
+    if (!result.ok) {
+      // 合并导入中途失败：把本次已写入的条目按相反顺序恢复原状，避免半份导入。
+      let rolledBack = 0
+      let rollbackFailed = 0
+      for (const item of [...applied].reverse()) {
+        const originals = beforeByTitle.get(item.title) ?? []
+        const undo = originals.length === 0
+          ? await saveMemory(root, { title: item.title, mode: 'delete' })
+          : await saveMemory(root, { title: item.title, body: originals[0].body })
+        if (undo.ok) rolledBack += 1
+        else rollbackFailed += 1
+      }
+      const suffix = rollbackFailed > 0 ? `；其中 ${rollbackFailed} 条未能自动回滚，请检查记忆` : ''
+      return { ok: false, message: `导入「${section.title || '未命名'}」失败：${result.message}；已回滚 ${rolledBack} 条${suffix}`, imported: 0, rolledBack, rollbackFailed }
+    }
+    applied.push({ title: section.title, originals: beforeByTitle.get(section.title) ?? [] })
     imported += 1
   }
   return { ok: true, message: `已合并导入 ${imported} 条记忆。`, imported }

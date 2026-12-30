@@ -2,9 +2,11 @@
 // 快照与派生数据不落盘，可随时清空重建；Markdown 始终是唯一事实源。
 
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { MEMORY_FILE, SHARD_DIR, isHandoffTitle, sha1, parseSections, parseShard, shardNameOf, makeSection } from './format.js'
+import { isLockHeld, withLockSync } from './fsutil.js'
+import { journalPathOf, recoverJournal } from './journal.js'
 
 // rootEntryPath → { rootMeta, dirMeta, memory, fileStats, hadDir, rootText, shards }。
 const memoryCache = new Map()
@@ -187,8 +189,23 @@ function currentSnapshot(rootPath, dirPath) {
   return cached.memory
 }
 
+/** 读取路径遇到残留 journal 时尝试恢复（未持锁时加锁重试；失败不影响本次读取）。 */
+function recoverPendingJournal(root) {
+  if (isLockHeld(root)) return false
+  try {
+    return withLockSync(root, () => {
+      const result = recoverJournal(root)
+      if (result.recovered) invalidateMemory(root)
+      return result.recovered
+    })
+  } catch {
+    return false
+  }
+}
+
 /** 读项目记忆（多文件聚合；不存在返回 exists:false；进程内快照按入口+目录元数据失效）。 */
 export function readMemory(root) {
+  if (existsSync(journalPathOf(root))) recoverPendingJournal(root)
   const rootPath = join(root, MEMORY_FILE)
   const dirPath = join(root, SHARD_DIR)
   const memory = currentSnapshot(rootPath, dirPath)

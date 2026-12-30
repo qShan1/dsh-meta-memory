@@ -1,5 +1,91 @@
     // 总控台卡片：通过 c 读取 HubPanel 当前数据与回调。
 
+    /** 项目操作菜单：非模态对话框，支持 Esc 关闭、Tab 焦点循环，关闭后把焦点还给触发按钮。 */
+    function HubProjectMenu({ t, open, label, confirming, busy, onClose, onConfirm, onHide, onDelete }) {
+      const ref = useRef(null)
+      const closeRef = useRef(onClose)
+      closeRef.current = onClose
+      useEffect(() => {
+        if (!open) return undefined
+        const previous = typeof document !== 'undefined' ? document.activeElement : null
+        const focusables = () => {
+          const root = ref.current
+          if (!root || typeof root.querySelectorAll !== 'function') return []
+          return Array.from(root.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+        }
+        const first = focusables()[0]
+        if (first && typeof first.focus === 'function') first.focus()
+        const onKey = (event) => {
+          if (event?.key === 'Escape') {
+            event.preventDefault?.()
+            event.stopPropagation?.()
+            closeRef.current?.()
+            return
+          }
+          if (event?.key !== 'Tab') return
+          const list = focusables()
+          if (list.length === 0) { event.preventDefault?.(); return }
+          const firstEl = list[0]
+          const lastEl = list[list.length - 1]
+          const active = typeof document !== 'undefined' ? document.activeElement : null
+          if (event.shiftKey && active === firstEl) { event.preventDefault?.(); lastEl.focus?.() }
+          else if (!event.shiftKey && active === lastEl) { event.preventDefault?.(); firstEl.focus?.() }
+        }
+        if (typeof document !== 'undefined') document.addEventListener('keydown', onKey, true)
+        return () => {
+          if (typeof document !== 'undefined') document.removeEventListener('keydown', onKey, true)
+          if (previous && typeof previous.focus === 'function') { try { previous.focus() } catch { /* 忽略 */ } }
+        }
+      }, [open, confirming])
+      if (!open) return null
+      return h('div', {
+        className: 'fm-project-menu',
+        role: 'dialog',
+        'aria-modal': 'false',
+        'aria-label': label,
+        ref,
+        onClick: (event) => { event?.stopPropagation?.() },
+      },
+        confirming
+          ? h('div', { className: 'fm-project-menu-confirm' },
+            h('div', { className: 'fm-project-menu-warn' }, t('hub.deleteConfirmTitle')),
+            h('p', { className: 'fm-project-menu-desc' }, t('hub.deleteConfirmDesc')),
+            h('div', { className: 'fm-project-menu-actions' },
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost',
+                disabled: busy,
+                onClick: () => onConfirm(false),
+              }, t('action.cancel')),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn fm-project-menu-danger',
+                disabled: busy,
+                onClick: () => { onDelete?.() },
+              }, busy ? t('settings.deleting') : t('hub.deleteConfirmAction')),
+            ),
+          )
+          : h('div', { className: 'fm-project-menu-list' },
+            h('button', {
+              type: 'button',
+              className: 'fm-project-menu-item',
+              onClick: () => { onHide?.() },
+            }, h(Icon, { name: 'eyeOff', size: 13 }), h('span', null,
+              h('span', { className: 'fm-project-menu-title' }, t('hub.menuHide')),
+              h('span', { className: 'fm-project-menu-sub' }, t('hub.menuHideDesc')),
+            )),
+            h('button', {
+              type: 'button',
+              className: 'fm-project-menu-item is-danger',
+              onClick: () => { onConfirm(true) },
+            }, h(Icon, { name: 'trash', size: 13 }), h('span', null,
+              h('span', { className: 'fm-project-menu-title' }, t('hub.menuDelete')),
+              h('span', { className: 'fm-project-menu-sub' }, t('hub.menuDeleteDesc')),
+            )),
+          ),
+      )
+    }
+
     function hubAttentionQueue(c) {
       const { queueProjects, hubView, prefsView, updateViewPrefs, t, copiedKey, handleCopy, setOpenIntent, setSelected, issueCodesOf } = c
       if (queueProjects.length === 0 || hubView !== 'projects') return null
@@ -163,14 +249,14 @@
               }, h(Icon, { name: 'close', size: 12 }))
               : null,
           ),
-          h(SelectMenu, {
+          h(SelectMenu, { t,
             id: 'filter',
             label: t('hub.filterLabel'),
             value: prefsView.filter,
             options: stateOptions,
             onChange: (next) => updateViewPrefs({ filter: String(next ?? 'all') }),
           }),
-          h(SelectMenu, {
+          h(SelectMenu, { t,
             id: 'sort',
             label: t('hub.sortLabel'),
             value: prefsView.sort,
@@ -279,52 +365,17 @@
                   setProjectMenu(menuOpen ? null : { path, confirm: false })
                 },
               }, h(Icon, { name: menuOpen ? 'close' : 'more', size: 12 })),
-              menuOpen
-                ? h('div', {
-                  className: 'fm-project-menu',
-                  role: 'dialog',
-                  'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
-                  onClick: (event) => { event?.stopPropagation?.() },
-                },
-                  confirming
-                    ? h('div', { className: 'fm-project-menu-confirm' },
-                      h('div', { className: 'fm-project-menu-warn' }, t('hub.deleteConfirmTitle')),
-                      h('p', { className: 'fm-project-menu-desc' }, t('hub.deleteConfirmDesc')),
-                      h('div', { className: 'fm-project-menu-actions' },
-                        h('button', {
-                          type: 'button',
-                          className: 'fm-btn ghost',
-                          disabled: projectBusy,
-                          onClick: () => setProjectMenu({ path, confirm: false }),
-                        }, t('action.cancel')),
-                        h('button', {
-                          type: 'button',
-                          className: 'fm-btn fm-project-menu-danger',
-                          disabled: projectBusy,
-                          onClick: () => { void deleteWorkspace(path) },
-                        }, projectBusy ? t('settings.deleting') : t('hub.deleteConfirmAction')),
-                      ),
-                    )
-                    : h('div', { className: 'fm-project-menu-list' },
-                      h('button', {
-                        type: 'button',
-                        className: 'fm-project-menu-item',
-                        onClick: () => { setProjectMenu(null); void hideWorkspace(path) },
-                      }, h(Icon, { name: 'eyeOff', size: 13 }), h('span', null,
-                        h('span', { className: 'fm-project-menu-title' }, t('hub.menuHide')),
-                        h('span', { className: 'fm-project-menu-sub' }, t('hub.menuHideDesc')),
-                      )),
-                      h('button', {
-                        type: 'button',
-                        className: 'fm-project-menu-item is-danger',
-                        onClick: () => setProjectMenu({ path, confirm: true }),
-                      }, h(Icon, { name: 'trash', size: 13 }), h('span', null,
-                        h('span', { className: 'fm-project-menu-title' }, t('hub.menuDelete')),
-                        h('span', { className: 'fm-project-menu-sub' }, t('hub.menuDeleteDesc')),
-                      )),
-                    ),
-                )
-                : null,
+              h(HubProjectMenu, {
+                open: menuOpen,
+                t,
+                label: `${t('hub.removeProject')} ${projectName(path) || path}`,
+                confirming,
+                busy: projectBusy,
+                onClose: () => setProjectMenu(null),
+                onConfirm: (next) => setProjectMenu(next ? { path, confirm: true } : { path, confirm: false }),
+                onHide: () => { setProjectMenu(null); void hideWorkspace(path) },
+                onDelete: () => { void deleteWorkspace(path) },
+              }),
               )
             })(),
           )

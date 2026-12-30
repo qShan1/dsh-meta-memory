@@ -123,9 +123,26 @@ test('记忆边界：共享类型元信息不算重复内容，写入重复/汇�
     assert.equal(appended.appliesTo, '当前项目', 'append 的返回保留原条目的 appliesTo')
     assert.equal(toolRead(workspace, { title: '决策一' }).kind, 'decision', '追加正文不丢失原条目的类型元信息')
 
-    const longHandoff = await toolUpdate(workspace, { title: '接手', body: `- ${'很长接手区说明'.repeat(80)}` })
-    assert.equal(longHandoff.ok, true)
-    assert.ok(longHandoff.warnings.some((line) => line.includes('接手区') && line.includes('截断')), '接手区过长时写入提醒会被截断')
+    // 400–1000 字之间只提醒不阻断，给复杂项目留空间；超过注入硬上限 1000 才拒绝。
+    const mediumHandoffBody = `- ${'接手说明'.repeat(120)}`.slice(0, 600)
+    const mediumHandoff = await toolUpdate(workspace, { title: '接手', body: mediumHandoffBody })
+    assert.equal(mediumHandoff.ok, true, '中等长度接手区允许写入')
+    assert.ok(mediumHandoff.warnings.some((line) => line.includes('接手区') && line.includes('截断')), '超过建议值时仍返回偏长提醒')
+    const longHandoff = await toolUpdate(workspace, { title: '接手', body: `- ${'很长接手区说明'.repeat(200)}` })
+    assert.equal(longHandoff.ok, false, '接手区超过注入硬上限时工具拒绝写入')
+    assert.equal(longHandoff.code, 'HANDOFF_TOO_LONG')
+    assert.ok(longHandoff.message.includes('超过注入硬上限') && longHandoff.message.includes('压缩后重试'), '拒绝信息明确给出上限与压缩要求')
+    const compactHandoff = await toolUpdate(workspace, { title: '接手', body: '- 目标：短接手区。\n- 下一步：跑测试。' })
+    assert.equal(compactHandoff.ok, true, '压缩到上限内的接手区可正常写入')
+    const appendA = await toolUpdate(workspace, { title: '接手', mode: 'append', body: `- ${'追加说明'.repeat(140)}` })
+    assert.equal(appendA.ok, true)
+    const appendB = await toolUpdate(workspace, { title: '接手', mode: 'append', body: `- ${'继续追加'.repeat(120)}` })
+    assert.equal(appendB.ok, false, 'append 合并后超过硬上限也应被拒绝')
+    assert.equal(appendB.code, 'HANDOFF_TOO_LONG')
+    const tightBudget = await toolUpdate(workspace, { title: '接手', body: mediumHandoffBody }, { maxInjectChars: 300 })
+    assert.equal(tightBudget.ok, false, '注入预算低于默认上限时按预算收紧接手区硬上限')
+    assert.equal(tightBudget.code, 'HANDOFF_TOO_LONG')
+    assert.ok(tightBudget.message.includes('300'), '拒绝信息给出当前预算上限')
 
     const internalDup = await toolUpdate(workspace, {
       title: '重复内部', body: '- 周会固定在周四下午三点整。\n- 周会固定在周四下午三点整。', kind: 'decision',

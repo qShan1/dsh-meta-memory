@@ -2,7 +2,8 @@
 // 不自动猜测哪条更新；写入走 replaceAllMemory 原子替换并记录历史，可在历史标签页回滚。
 // 「都保留」只写一条外部注记（.projectmemory/.conflict-notes.json），不改记忆正文；撤销只清除注记。
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { atomicWrite, withLockSync } from './fsutil.js'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { isBoundaryMetaLine, parseBoundaryMeta } from './boundaries.js'
@@ -45,11 +46,24 @@ export function readConflictNotes(root) {
   }
 }
 
+/** 锁内读改写「都保留」注记，避免两个窗口同时确认冲突时互相覆盖。 */
+function updateConflictNotes(root, mutate) {
+  try {
+    return withLockSync(root, () => {
+      const next = mutate(readConflictNotes(root))
+      if (next === null) return false
+      return writeConflictNotes(root, next)
+    })
+  } catch {
+    return false
+  }
+}
+
 function writeConflictNotes(root, notes) {
   try {
     mkdirSync(join(root, SHARD_DIR), { recursive: true })
     const trimmed = notes.slice(-NOTES_LIMIT)
-    writeFileSync(notesPathOf(root), JSON.stringify({ version: 1, notes: trimmed }, null, 2) + '\n', 'utf8')
+    atomicWrite(notesPathOf(root), JSON.stringify({ version: 1, notes: trimmed }, null, 2) + '\n')
     return true
   } catch {
     return false
@@ -151,8 +165,7 @@ export async function resolveConflict(root, input) {
   }
   const noteSig = conflictSignature({ aTitle, bTitle, aLine, bLine })
   if (action === 'unmark') {
-    const notes = readConflictNotes(root).filter((note) => note.sig !== noteSig)
-    writeConflictNotes(root, notes)
+    updateConflictNotes(root, (notes) => notes.filter((note) => note.sig !== noteSig))
     return { ok: true, changed: false, revision: memory.revision, message: '已撤销这条共存注记；记忆正文没有改动。' }
   }
   const byTitle = new Map(memory.sections.map((section) => [section.title, section]))
@@ -165,11 +178,11 @@ export async function resolveConflict(root, input) {
     return { ok: false, code: 'NOT_FOUND', message: `「${bTitle}」里没有找到要处理的冲突行，可能已被修改；请刷新后重试。` }
   }
   if (action === 'keepBoth') {
-    const notes = readConflictNotes(root)
-    if (!notes.some((note) => note.sig === noteSig)) {
-      notes.push({ sig: noteSig, aTitle, bTitle, aLine, bLine, at: Date.now() })
-    }
-    if (!writeConflictNotes(root, notes)) {
+    const saved = updateConflictNotes(root, (notes) => {
+      if (notes.some((note) => note.sig === noteSig)) return notes
+      return [...notes, { sig: noteSig, aTitle, bTitle, aLine, bLine, at: Date.now() }]
+    })
+    if (!saved) {
       return { ok: false, code: 'WRITE_FAILED', message: '共存注记保存失败，请检查目录是否可写。' }
     }
     return { ok: true, changed: false, revision: memory.revision, message: '已保留两条并记录为已确认共存；撤销只清除这条注记，记忆正文不会改动。' }
@@ -207,6 +220,6 @@ export async function resolveConflict(root, input) {
     detail: `${action}: ${aTitle} / ${bTitle}`,
   })
   if (!outcome.ok) return outcome
-  writeConflictNotes(root, readConflictNotes(root).filter((note) => note.sig !== noteSig))
+  updateConflictNotes(root, (notes) => notes.filter((note) => note.sig !== noteSig))
   return { ...outcome, message: '已处理这组冲突；如需撤销，可在历史里回滚。' }
 }

@@ -14,6 +14,7 @@ import { extractLocal, unsafeText, digest } from '../engine/extract.js'
 
 const names = ['search', 'list', 'read', 'update', 'habit', 'settings', 'xiaoyuan']
 export const TOOL_NAMES = Object.freeze(names.map(name => 'meta_memory_' + name))
+const READ_ONLY_TOOLS = new Set(['meta_memory_search', 'meta_memory_list', 'meta_memory_read'])
 const quiet = Object.freeze({ quiet: true })
 const idle = Object.freeze({})
 // Read-only view of the tools a request may actually call. Visibility in the
@@ -25,6 +26,7 @@ const preference = /(?:我的习惯|我的偏好|用户习惯|用户偏好|跨�
 const manual = /(?:整理|清理|清空|删除|删掉|合并|压缩|新建|创建|恢复|撤销|移除|忘掉|沉淀|接手区|交接区|PROJECT_MEMORY\.md|手动|调用.{0,6}工具|直接写|直接保存|\b(?:delete|remove|forget|merge|clear|clean|handoff|manually)\b)/iu
 const destructive = /^(?:(?:请|麻烦|帮我|请帮我|请你|现在|直接|手动|彻底)\s*){0,3}(?:忘掉|清空|删除|删掉|移除|抹去|把.{1,32}(?:删除|删掉|清空|移除)|(?:please\s+)?(?:delete|remove|forget|clear|erase)\b)/iu
 const changeSetting = /(?:开启|打开|关闭|调整|修改|启用|禁用|切换|调高|调低|改一下|换一下|设为|改为|调到|设置为|调成|\b(?:change|configure|disable|enable|set)\b)/iu
+const negativeDelete = /(?:不要|禁止|不许|不准|不能|别|勿)[^。！？!?.\n]{0,10}(?:删|移除|清空|抹去)|(?:never|don['’]t|do not)\s+(?:delete|remove|clear|erase)/iu
 const crossProject = /(?:跨项目|所有项目|全局习惯|全局偏好|任何项目|\b(?:globally|global habits|all projects|across projects)\b)/iu
 const normalized = value => String(value ?? '').normalize('NFKC').trim().replace(/^[-*+]\s+/u, '').replace(/[。.]$/u, '').replace(/\s+/gu, ' ')
 const proof = (body, scope) => digest([normalized(body), normalized(scope)])
@@ -50,7 +52,7 @@ export function requestFlags(messages, settings) {
   const identity = () => digest([text, human.map(m => m.id ?? '')])
   const veto = declinesCapture(text)
   const operation = memoryOperation(text)
-  if (operation && !veto) return { ...operation, requested: true, manual: true }
+  if (operation && !veto) return { ...operation, requested: true, manual: true, ...(operation.list && !negativeDelete.test(text) ? { remove: true } : {}) }
   if (!veto && !shortLived(text) && quotedRequest(text)) return { requested: true, manual: true, single: !multipleNotes.test(text), id: identity() }
   if (discussion.test(text) || discussingMemory(text) || indirectRequest(text)) return { readOnly: true }
   const panel = !veto && panelCommand(text)
@@ -68,11 +70,15 @@ export function requestFlags(messages, settings) {
   const stable = candidates.length > 0
   // Keep only short digests until the next turn, never the user text.
   const evidence = candidates.map(c => proof(c.content, c.appliesTo))
+  // 整理/清理/压缩/合并/去重属于同一类维护授权：维护提示词本身允许合并与删除旧条目，
+  // 不能只认“删除/清空”开头，否则 AI 整理时 delete 会被政策拒绝。
+  const tidy = !!operation?.list || (!!command && /(?:整理|清理|压缩|合并|去重|精简|收敛|维护|\b(?:tidy|clean(?:up)?|compact|merge|dedup(?:licate)?|maintenance)\b)/iu.test(text))
+  const remove = requested && (destructive.test(text) || tidy) && !negativeDelete.test(text)
   return { list: catalog.test(text), requested, stable, evidence, global: crossProject.test(text), manual: requested && manual.test(text),
     normalWork: !veto && !stable && !shortLived(text) && !aboutPlugin.test(text) && !replyOnly.test(text) && !catalog.test(text), veto,
     id: requested || stable ? identity() : null,
     single: requested && record && !manual.test(text) && !multipleNotes.test(text),
-    remove: requested && destructive.test(text) && !/(?:不要|禁止|别|勿).{0,6}(?:删除|删掉|移除|清空)|(?:never|don['’]t|do not)\s+(?:delete|remove|clear)/iu.test(text),
+    remove,
     habit: !veto && (requested || stable) && preference.test(text) }
 }
 
@@ -189,7 +195,11 @@ export function createToolPolicy(ctx, config, log, privacy) {
       || (config.readOnlyTools && !['meta_memory_search', 'meta_memory_list', 'meta_memory_read'].includes(name))) return false
     if (name === 'meta_memory_settings' && args?.includeHabits === true && (!config.autoHabits || entry && !entry.flags.viewHabits)) return false
     if (!entry) {
-      if (typeof service(agent?.ctx, 'tools')?.restrict === 'function') return false
+      const tools = service(agent?.ctx, 'tools')
+      if (typeof tools?.restrict === 'function') return false
+      // 旧宿主无法按轮次筛选工具：只放行只读工具，写工具、设置与小元默认拒绝。
+      if (tools !== undefined) return READ_ONLY_TOOLS.has(name)
+      // 调用方没有 agent.ctx（旧测试桩）时维持原判据：有工作区或项目设置才放行。
       return !root || name === 'meta_memory_settings' || !!project(root)
     }
     if (name === 'meta_memory_settings' && args?.action === 'update' && !entry.flags.changeSettings) return false

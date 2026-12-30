@@ -1,7 +1,7 @@
 // 会话级设置覆盖：只记录该会话临时关闭自动召回等少量开关，不改项目设置，也不删除历史。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { atomicWrite } from './fsutil.js'
+import { atomicWrite, withLockSync } from './fsutil.js'
 import { SHARD_DIR } from './format.js'
 
 export const SESSION_OVERRIDES_FILE = 'session-overrides.json'
@@ -38,14 +38,16 @@ export function getSessionOverride(root, sessionId) {
 export function setSessionOverride(root, sessionId, patch, now = Date.now()) {
   const id = typeof sessionId === 'string' ? sessionId.trim() : ''
   if (id === '') return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少会话 ID。' }
-  const current = readSessionOverrides(root)
-  const previous = current[id] ?? {}
-  const next = {
-    autoRecall: typeof patch?.autoRecall === 'boolean' ? patch.autoRecall : (typeof previous.autoRecall === 'boolean' ? previous.autoRecall : true),
-    updatedAt: now,
-  }
-  current[id] = next
-  const entries = Object.entries(current).slice(-SESSION_OVERRIDES_LIMIT)
-  atomicWrite(sessionOverridesPath(root), `${JSON.stringify(Object.fromEntries(entries), null, 2)}\n`)
-  return { ok: true, sessionId: id, override: next }
+  return withLockSync(root, () => {
+    const current = readSessionOverrides(root)
+    const previous = current[id] ?? {}
+    const next = {
+      autoRecall: typeof patch?.autoRecall === 'boolean' ? patch.autoRecall : (typeof previous.autoRecall === 'boolean' ? previous.autoRecall : true),
+      updatedAt: now,
+    }
+    current[id] = next
+    const entries = Object.entries(current).slice(-SESSION_OVERRIDES_LIMIT)
+    atomicWrite(sessionOverridesPath(root), `${JSON.stringify(Object.fromEntries(entries), null, 2)}\n`)
+    return { ok: true, sessionId: id, override: next }
+  })
 }

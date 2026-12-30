@@ -91,7 +91,7 @@
         } catch (failure) {
           const message = failure?.code === 'SETTINGS_UNAVAILABLE'
             ? t('error.settingsUnavailable')
-            : (failure?.message || t('error.network'))
+            : (errorTextFor(t, failure))
           showToast(message, true)
           return false
         } finally {
@@ -141,7 +141,7 @@
           showToast(t('hub.removeDone'))
           load(true, false)
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
         }
       }, [load, showToast, t])
 
@@ -154,7 +154,7 @@
           showToast(t('hub.deleteDone'))
           load(true, false)
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
         } finally {
           setProjectBusy(false)
         }
@@ -186,7 +186,7 @@
           showToast(t('hub.restored'))
           load(true, false)
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
         }
       }, [load, showToast, t])
 
@@ -559,7 +559,7 @@
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
         toast !== null && toast !== undefined
-          ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
+          ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: toast.bad ? 'alert' : 'status', 'aria-live': toast.bad ? 'assertive' : 'polite', 'aria-atomic': 'true' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
           : null,
       ),

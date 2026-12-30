@@ -120,7 +120,17 @@ function ConfigBackupCard(props) {
         showFailure(t('config.empty'))
         return
       }
-      setPreview({ fileName: file.name || 'settings.json', patch, count: Object.keys(patch).length })
+      setPreview({
+        fileName: file.name || 'settings.json',
+        patch,
+        count: Object.keys(patch).length,
+        keys: Object.keys(patch).map((key) => ({
+          key,
+          current: status[key],
+          next: patch[key],
+          changed: JSON.stringify(status[key]) !== JSON.stringify(patch[key]),
+        })),
+      })
     } catch {
       showFailure(t('config.invalid'))
     }
@@ -170,7 +180,19 @@ function ConfigBackupCard(props) {
     preview
       ? h('div', { className: 'fm-config-preview', role: 'status' },
         h('div', { className: 'fm-config-preview-text' }, t('config.preview', { name: preview.fileName, count: preview.count })),
-        h('div', { className: 'fm-config-preview-keys' }, Object.keys(preview.patch).join(' · ')),
+        h('div', { className: 'fm-config-preview-keys' },
+          ...(Array.isArray(preview.keys) ? preview.keys : []).map((item) => {
+            const fmt = (value) => {
+              if (value === undefined) return '—'
+              const text = typeof value === 'string' ? value : JSON.stringify(value)
+              return text.length > 60 ? `${text.slice(0, 57)}…` : text
+            }
+            const line = item.changed
+              ? t('config.previewItemChanged', { key: item.key, from: fmt(item.current), to: fmt(item.next) })
+              : t('config.previewItemSame', { key: item.key, value: fmt(item.next) })
+            return h('div', { key: item.key, className: `fm-config-preview-item${item.changed ? ' is-changed' : ''}` }, line)
+          }),
+        ),
         h('div', { className: 'fm-config-preview-actions' },
           h('button', { type: 'button', className: 'fm-btn ghost', disabled: working, onClick: () => setPreview(null) }, t('action.cancel')),
           h('button', { type: 'button', className: 'fm-btn', disabled: working || busy, onClick: applyImport }, working ? t('config.importing') : t('config.confirm')),

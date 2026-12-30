@@ -2,7 +2,7 @@ import { Worker } from 'node:worker_threads'
 import { isAbsolute, resolve } from 'node:path'
 import { digest } from '../engine/extract.js'
 import { activeSettings, capturePolicy, learningAction } from '../engine/learning.js'
-import { readLearning } from '../engine/learning-state.js'
+import { noteLearningFailure, readLearning } from '../engine/learning-state.js'
 import { isDshProfileDir, isSubagentSession, workspaceOfSession } from '../engine/host.js'
 import { emitMemoryEvent } from '../engine/events.js'
 import { previewTools } from './tool-preview.js'
@@ -80,7 +80,10 @@ function controllerFor(ctx, config, log) {
     }
     if (closed || !config.enabled || Atomics.load(q.flag, 0)) return
     const outcome = await inWorker(q.root, { turns }, { budget: config.maxInjectChars }, q.flag)
-    if (!outcome.ok && !['DISABLED', 'SKIPPED'].includes(outcome.code)) log.warn('本轮记忆学习未完成，请在学习面板检查。')
+    if (!outcome.ok && !['DISABLED', 'SKIPPED'].includes(outcome.code)) {
+      log.warn('本轮记忆学习未完成，请在学习面板检查。')
+      if (typeof q.root === 'string' && q.root !== '') await noteLearningFailure(q.root, outcome.code)
+    }
     if (outcome.ok && !closed) {
       emitMemoryEvent({ type: 'learning-end', workspace: q.root, revision: outcome.revision, changed: outcome.written > 0 })
     }
@@ -181,6 +184,9 @@ export async function handleLearning(ctx, config, root, input) {
     const result = input.action === 'configure' || input.action === 'reset'
       ? await learningAction(root, input, options)
       : await inWorker(root, { input }, options)
+    if (!result.ok && !['configure', 'preview', 'get'].includes(input.action) && !['DISABLED', 'BROKEN', 'CANCELLED', 'CANCELED'].includes(result.code)) {
+      await noteLearningFailure(root, result.code)
+    }
     if (result.ok && input.action === 'preview') result.tools = previewTools(root, config, input.text)
     if (result.ok && (input.action === 'configure' || input.action === 'reset')) controller?.cancel(root)
     if (result.changed) emitMemoryEvent({ type: 'learning-end', workspace: root, revision: result.revision, changed: true })

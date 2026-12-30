@@ -197,7 +197,7 @@ export function apply({ ctx, config, log, privacy }) {
       render: (_args, value) => text(value?.message),
     },
     execute: wrap('meta_memory_update', { title: '', mode: 'upsert', lines: 0 }, async (args, root, exec) => {
-      const result = await toolUpdate(root, args, policy.writeGuard(exec?.agent, 'meta_memory_update', args))
+      const result = await toolUpdate(root, args, { ...policy.writeGuard(exec?.agent, 'meta_memory_update', args), maxInjectChars: config.maxInjectChars })
       if (result?.ok === true && result.changed !== false && typeof result.title === 'string' && result.title !== '') {
         const action = result.removed === true || result.mode === 'delete' ? 'delete' : (result.created === true ? 'add' : 'update')
         try {

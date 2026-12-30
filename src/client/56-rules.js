@@ -50,7 +50,7 @@
           setNote({ text: t('settings.rulesSaved'), bad: false })
           if (onSaved) await onSaved()
         } catch (failure) {
-          setNote({ text: failure?.message || t('error.network'), bad: true })
+          setNote({ text: errorTextFor(t, failure), bad: true })
         } finally {
           setBusy(false)
         }

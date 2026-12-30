@@ -140,18 +140,48 @@
       }, [action, props.revision, scene, settings.enabled, settings.captureMode, settings.customGuidance])
       useEffect(() => {
         if (typeof EventSource === 'undefined') return undefined
-        let source
-        try { source = new EventSource(API + '/events' + buildParams()) } catch { return undefined }
-        source.onmessage = e => {
-          let msg
-          try { msg = JSON.parse(e.data) } catch { return }
-          if (!msg || !(msg.type === 'learning-end' || msg.type === 'write-end' && msg.ok)) return
-          if (workspace && msg.workspace && normalizedWorkspacePath(msg.workspace) !== normalizedWorkspacePath(workspace)) return
-          if (msg.changed || msg.type === 'write-end') onChange()
-          if (!active.current) void action('get')
+        let source = null
+        let timer = null
+        let retry = 0
+        let disposed = false
+        const connect = () => {
+          if (disposed) return
+          try { source = new EventSource(API + '/events' + buildParams()) } catch { schedule(); return }
+          source.onopen = () => { retry = 0 }
+          source.onmessage = e => {
+            let msg
+            try { msg = JSON.parse(e.data) } catch { return }
+            if (!msg || !(msg.type === 'learning-end' || msg.type === 'write-end' && msg.ok)) return
+            if (workspace && msg.workspace && normalizedWorkspacePath(msg.workspace) !== normalizedWorkspacePath(workspace)) return
+            if (msg.changed || msg.type === 'write-end') onChange()
+            if (!active.current) void action('get')
+          }
+          source.onerror = () => {
+            try { source?.close?.() } catch { /* 忽略 */ }
+            source = null
+            schedule()
+          }
         }
-        source.onerror = () => source.close()
-        return () => source.close()
+        const schedule = () => {
+          if (disposed || timer !== null) return
+          const delay = Math.min(15000, 1000 * (2 ** Math.min(retry, 3)))
+          retry += 1
+          timer = setTimeout(() => { timer = null; connect() }, delay)
+        }
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible' && source === null) {
+            if (timer !== null) { clearTimeout(timer); timer = null }
+            connect()
+          }
+        }
+        if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', onVisible)
+        connect()
+        return () => {
+          disposed = true
+          if (timer !== null) clearTimeout(timer)
+          if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', onVisible)
+          try { source?.close?.() } catch { /* 忽略 */ }
+        }
       }, [action, onChange, workspace, buildParams])
 
       const blocked = !!(data?.disabled || data?.broken || data?.unreadable)
@@ -248,6 +278,8 @@
         data.stats.lastError && data.pending.length > 0 && h('p', { className: 'fm-learn-caution' }, l('errors.auto')),
         filtered.length === 0 && h('div', { className: 'fm-learn-empty' },
           h(Icon, { name: 'inbox', size: 18 }), h('span', null, l('nonePending')), h('span', { className: 'fm-sub' }, l('empty'))),
+        filtered.length > limit && h('p', { className: 'fm-sub fm-learn-list-count', role: 'status' },
+          l('listCount', { shown: limit, total: filtered.length })),
         ...filtered.slice(0, limit).map(item => h(LearningDraft, {
           key: item.id + ':' + data.revision, item, data, t, busy: locked, act: action,
         })),
@@ -258,13 +290,17 @@
         h('div', { className: 'fm-learn-inline' },
           !blocked && data.stats.rejected > 0 && button('forget', () => action('forgetIgnored'), 'ghost'),
           !reset && button('reset', () => setReset(true), 'ghost fm-learn-danger')),
-        reset && h('div', null, h('p', { className: 'fm-learn-caution' }, l('resetHint')),
+        reset && !data.broken && h('div', null, h('p', { className: 'fm-learn-caution' }, l('resetHint')),
           h('div', { className: 'fm-learn-inline' }, button('cancel', () => setReset(false)),
             button('confirmReset', () => action('reset'), 'fm-learn-danger'))))
       return h('div', { className: 'fm-main fm-anim fm-learning', id: 'fm-panel-learning', role: 'tabpanel',
         'aria-labelledby': 'fm-tab-learning', 'aria-busy': busy },
-        blocked && h('div', { role: 'alert', className: 'fm-card fm-learn-caution' },
-          l(data.broken ? 'broken' : data.disabled ? 'disabled' : 'unreadable')),
+        blocked && h('div', { role: 'alert', className: 'fm-card fm-learn-caution fm-learn-blocked' },
+          h('span', { className: 'fm-grow' }, l(data.broken ? 'broken' : data.disabled ? 'disabled' : 'unreadable')),
+          data.broken && !reset && button('reset', () => setReset(true), 'fm-learn-danger'),
+          data.broken && reset && h('span', { className: 'fm-learn-inline' },
+            button('cancel', () => setReset(false)),
+            button('confirmReset', () => action('reset'), 'fm-learn-danger'))),
         !data.broken && settingsPanel,
         !blocked && (handlingEnabled || data.pending.length > 0 || data.managed.activity.length > 0) && (data.handling === 'smart' && (handlingEnabled || !data.pending.length || data.managed.activity.length > 0)
           ? h(LearningDecisions, { data, t, uiLocale, busy: locked, act: action, onHistory: props.onHistory }) : queue),

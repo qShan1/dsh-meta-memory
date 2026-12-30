@@ -6,8 +6,8 @@
 
 import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
-import { atomicWrite } from './fsutil.js'
+import { dirname, join } from 'node:path'
+import { atomicWrite, withLockSync } from './fsutil.js'
 
 export const RULES_FILE = 'AGENTS.md'
 export const RULES_MAX_CHARS = 40000
@@ -66,7 +66,8 @@ export function saveAgentRules(workspace, scope, content, options = {}) {
     return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少项目目录，无法保存项目级规则。' }
   }
   try {
-    atomicWrite(path, text)
+    // 同一目录的 AGENTS.md 保存串行化，避免两个窗口整文件覆盖时交错。
+    withLockSync(dirname(path), () => atomicWrite(path, text))
     return { ok: true, rules: readAgentRules(workspace, options) }
   } catch (error) {
     return { ok: false, code: 'WRITE_FAILED', message: `规则文件没能保存：${error instanceof Error ? error.message : String(error)}` }

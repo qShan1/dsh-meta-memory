@@ -8,8 +8,8 @@ import {
 } from './format.js'
 import { invalidateMemory } from './snapshot.js'
 import { atomicWrite, withLock } from './fsutil.js'
+import { clearJournal, recoverJournal, writeJournal } from './journal.js'
 
-const JOURNAL = '.journal.json'
 const H2 = /^##\s+(.+?)\s*$/
 
 function buildMigratedRoot(rootText, sections) {
@@ -39,6 +39,8 @@ export function cleanTempArtifacts(root) {
 
 /** 锁内迁移：把入口文件里的非「接手」条目搬到 .projectmemory/，失败回滚并保留原文件。 */
 export function migrateUnderLock(root) {
+  const recovered = recoverJournal(root)
+  if (recovered.recovered) invalidateMemory(root)
   cleanTempArtifacts(root)
   const rootPath = join(root, MEMORY_FILE)
   let raw
@@ -83,11 +85,11 @@ export function migrateUnderLock(root) {
   }
 
   const newRoot = buildMigratedRoot(raw, sections)
-  const journalPath = join(dirPath, JOURNAL)
-  const journal = { op: 'migrate', legacyRevision: sha1(raw), files: plan.map((item) => item.name) }
+  const createdNames = plan.filter((item) => !item.exists).map((item) => item.name)
+  const journal = { op: 'migrate', legacyRevision: sha1(raw), files: plan.map((item) => item.name), created: createdNames }
   const created = []
   try {
-    atomicWrite(journalPath, JSON.stringify(journal))
+    writeJournal(root, journal)
   } catch (error) {
     return { ok: false, migrated: false, moved: 0, message: `迁移失败：${error.message}，原记忆未改动。` }
   }
@@ -101,10 +103,10 @@ export function migrateUnderLock(root) {
     atomicWrite(rootPath, newRoot)
   } catch (error) {
     for (const path of created) { try { unlinkSync(path) } catch { /* 忽略 */ } }
-    try { unlinkSync(journalPath) } catch { /* 忽略 */ }
+    try { clearJournal(root) } catch { /* 忽略 */ }
     return { ok: false, migrated: false, moved: 0, message: `迁移失败：${error.message}，原记忆未改动。` }
   }
-  try { unlinkSync(journalPath) } catch { /* 忽略 */ }
+  try { clearJournal(root) } catch { /* 忽略 */ }
   invalidateMemory(root)
   return { ok: true, migrated: true, moved: moved.length, files: plan.map((item) => item.name), message: `已迁移 ${moved.length} 条主题到 ${SHARD_DIR}/，入口文件只保留接手区。` }
 }

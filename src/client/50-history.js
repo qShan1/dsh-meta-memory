@@ -42,9 +42,7 @@
           start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
           const end = new Date(start)
           end.setDate(start.getDate() + 6)
-          return locale === 'en'
-            ? `${start.toLocaleDateString(lang, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(lang, { month: 'short', day: 'numeric' })}`
-            : `${start.getMonth() + 1}月${start.getDate()}日 – ${end.getMonth() + 1}月${end.getDate()}日`
+          return `${start.toLocaleDateString(lang, { month: 'numeric', day: 'numeric' })} – ${end.toLocaleDateString(lang, { month: 'numeric', day: 'numeric' })}`
         }
         return date.toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
       } catch {
@@ -517,6 +515,14 @@
           const now = new Date()
           const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
           const source = Array.isArray(list) ? list : []
+          const localeLang = props.uiLocale === 'en' ? 'en-US' : 'zh-CN'
+          const dayLabelOf = (date) => {
+            try {
+              return new Intl.DateTimeFormat(localeLang, { month: 'numeric', day: 'numeric' }).format(date)
+            } catch {
+              return `${date.getMonth() + 1}/${date.getDate()}`
+            }
+          }
           const days = []
           for (let i = 34; i >= 0; i -= 1) {
             const from = start - i * 86400000
@@ -534,7 +540,7 @@
             }
             days.push({
               key: `${date.getMonth() + 1}/${date.getDate()}`,
-              label: `${date.getMonth() + 1}月${date.getDate()}日`,
+              label: dayLabelOf(date),
               count: dayEntries.length,
               titles,
             })
@@ -550,7 +556,7 @@
               style: { '--fm-heat': day.count > 0 ? String(0.28 + 0.72 * day.count / max) : '0' },
             },
             h('span', { className: 'fm-heat-tip', role: 'tooltip' },
-              h('strong', null, `${day.label} · ${day.count} 条`),
+              h('strong', null, t('history.heatDay', { date: day.label, count: day.count })),
               day.titles.length > 0
                 ? day.titles.map((title) => h('span', { key: title, className: 'fm-heat-tip-title' }, title))
                 : h('span', { className: 'fm-heat-tip-empty' }, t('history.heatEmpty')),
@@ -591,7 +597,7 @@
           h('div', { className: 'fm-hist-toolbar' },
             h('div', { className: 'fm-hist-retention' },
               h('span', { className: 'fm-hist-retention-label' }, t('history.retention')),
-              h(SelectMenu, {
+              h(SelectMenu, { t,
                 id: 'history-retention',
                 label: t('history.retention'),
                 value: retention,

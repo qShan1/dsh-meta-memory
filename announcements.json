@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.3.10",
+      "date": "2026-12-30",
+      "version": "1.3.10",
+      "title": {
+        "zh": "元记忆 1.3.10 已发布",
+        "en": "Meta Memory 1.3.10 released"
+      },
+      "body": {
+        "zh": "本版集中修复数据安全与稳定性：记忆迁移与全量替换写入前记录崩溃日志，中途中断会自动回滚半成品，不再留下重复条目；合并导入中途失败会撤销已写入内容；写入护栏状态损坏时先拦截再允许按最新版本号恢复；多个小状态文件加锁避免多窗口互相覆盖。另收紧 SSE 连接数、旧宿主工具权限、语义接口地址协议与配置枚举校验，并补齐学习记录损坏一键重置、英文界面残留中文、下拉菜单与项目操作菜单的键盘与读屏支持。",
+        "en": "This release focuses on data safety and stability: migrations and full replacements now write a crash journal first, so an interrupted write rolls back cleanly instead of leaving duplicate entries; failed merge imports roll back what was already written; a damaged write-guard state now blocks silent overwrites until the latest revision is supplied; and shared small state files are locked against concurrent overwrites. It also tightens SSE connection limits, tool policy on older hosts, semantic endpoint protocols and config enum validation, and improves learning-state reset, leftover Chinese text in the English UI, plus keyboard and screen-reader support for menus."
+      }
+    },
+    {
       "id": "1.3.9",
       "date": "2026-12-29",
       "version": "1.3.9",

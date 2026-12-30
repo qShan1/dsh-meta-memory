@@ -42,6 +42,13 @@ function alive(pid) {
   try { process.kill(pid, 0); return true } catch (error) { return error?.code === 'EPERM' }
 }
 
+const heldLocks = new Set()
+
+/** 当前进程是否已经持有该项目根目录的锁（用于读取路径避免重入死锁）。 */
+export function isLockHeld(root) {
+  return heldLocks.has(lockPathOf(root))
+}
+
 /** 同一项目目录的不同写法（相对路径、尾斜杠、Windows 大小写）共用一把锁。 */
 export function lockPathOf(root) {
   const full = resolve(String(root ?? ''))
@@ -107,9 +114,61 @@ export async function withLock(root, fn) {
     }
   }
   try {
+    heldLocks.add(lock)
     return await fn()
   } finally {
     if (acquired) {
+      heldLocks.delete(lock)
+      try {
+        if (readFileSync(lock, 'utf8') === token) unlinkSync(lock)
+      } catch { /* 已释放 */ }
+    }
+  }
+}
+
+const SLEEP_CELL = new Int32Array(new SharedArrayBuffer(4))
+
+/** 同步版跨进程锁：供同步的小状态 JSON 读改写使用，短暂自旋等待，超时抛 LOCK_TIMEOUT。 */
+export function withLockSync(root, fn) {
+  const lock = lockPathOf(root)
+  const token = `${process.pid}:${Date.now()}:${randomBytes(6).toString('hex')}`
+  const deadline = Date.now() + 1000
+  let acquired = false
+  for (;;) {
+    try {
+      const fd = openSync(lock, 'wx')
+      try { writeFileSync(fd, token) } finally { closeSync(fd) }
+      acquired = true
+      break
+    } catch (error) {
+      if (error?.code !== 'EEXIST' && !(process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(error?.code))) throw error
+      try {
+        if (error?.code === 'EEXIST') {
+          const pid = lockPid(readFileSync(lock, 'utf8'))
+          if (pid !== null) {
+            if (!alive(pid)) { unlinkSync(lock); continue }
+          } else if (staleUnwrittenLock(lock)) {
+            unlinkSync(lock)
+            continue
+          }
+        }
+      } catch (inner) {
+        if (inner?.code === 'ENOENT') continue
+      }
+      if (Date.now() > deadline) {
+        const busy = new Error('另一个窗口正在写入记忆，请稍后重试。')
+        busy.code = 'LOCK_TIMEOUT'
+        throw busy
+      }
+      Atomics.wait(SLEEP_CELL, 0, 0, 8)
+    }
+  }
+  try {
+    heldLocks.add(lock)
+    return fn()
+  } finally {
+    if (acquired) {
+      heldLocks.delete(lock)
       try {
         if (readFileSync(lock, 'utf8') === token) unlinkSync(lock)
       } catch { /* 已释放 */ }

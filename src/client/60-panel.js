@@ -187,7 +187,7 @@
           setOverview((prev) => prev === null ? prev : { ...prev, status: before ?? prev.status })
           const message = failure?.code === 'SETTINGS_UNAVAILABLE'
             ? t('error.settingsUnavailable')
-            : (failure?.message || t('error.network'))
+            : (errorTextFor(t, failure))
           showToast(message, true)
           return false
         } finally {
@@ -215,7 +215,7 @@
           return true
         } catch (failure) {
           setOverview((prev) => prev === null ? prev : { ...prev, projectSettings: before ?? prev.projectSettings })
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
           return false
         } finally {
           setProjectSettingsBusy(false)
@@ -279,7 +279,7 @@
           await load(true, false)
           return true
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
           return false
         } finally {
           setInitializeBusy(false)
@@ -301,7 +301,7 @@
           await load(true, false)
           return true
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
           return false
         } finally {
           deleteBusyRef.current = false
@@ -456,7 +456,7 @@
           await load(true, false, true)
           return true
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
           return false
         } finally {
           setMetaBusy(false)
@@ -836,7 +836,7 @@
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
         toast !== null && toast !== undefined
-          ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
+          ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: toast.bad ? 'alert' : 'status', 'aria-live': toast.bad ? 'assertive' : 'polite', 'aria-atomic': 'true' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
           : null,
       ),

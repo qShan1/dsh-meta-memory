@@ -758,6 +758,8 @@ test('全局设置公告栏：渲染本地公告与当前版本，检测更新�
   assert.equal(releaseLink.props.href, 'https://github.com/qShan1/dsh-meta-memory/releases/tag/v9.9.9', '发布页链接指向 GitHub Release 而不是 npm')
   assert.ok(installButton, '发现新版本时提供安装更新按钮')
   await installButton.props.onClick()
+  assert.equal(fetchCalls.length, 1, '首次点击只进入二次确认，不立即安装')
+  await installButton.props.onClick()
   assert.equal(fetchCalls.length, 2)
   assert.equal(fetchCalls[1].url, '/dsh-meta-memory/api/update-install', '安装按钮优先调用宿主原地更新接口')
   assert.equal(fetchCalls[1].init.method, 'POST')
@@ -872,6 +874,7 @@ test('更新优先走 DSH 插件市场公共 API：探测能力、提交更新�
   const installButton = findButton(build(null), 'settings.updateInstall')
   assert.ok(installButton, '找到安装更新按钮')
   await installButton.props.onClick()
+  await installButton.props.onClick()
   assert.deepEqual(postBody, { packageName: 'dsh-meta-memory' }, '首次更新不带 force，避免跳过市场发布冷却检查')
   assert.equal(pollCount, 1, '提交后轮询操作结果')
   assert.deepEqual(calls.map((entry) => entry.url), ['/dsh-meta-memory/api/update-install', '/dsh-market/api/v1/capabilities', '/dsh-market/api/v1/updates', '/dsh-market/api/v1/operations?operationId=boot-update-1'])
@@ -879,6 +882,7 @@ test('更新优先走 DSH 插件市场公共 API：探测能力、提交更新�
 
   const forceButton = findButton(build({ phase: 'failed', code: 'RELEASE_TOO_FRESH', canForce: true, version: '1.2.13' }), 'settings.updateInstallForce')
   assert.ok(forceButton, '冷却期拦截后显示强制更新按钮')
+  await forceButton.props.onClick()
   await forceButton.props.onClick()
   assert.deepEqual(postBody, { packageName: 'dsh-meta-memory', force: true }, '用户明确点击强制更新后才放行本次发布冷却期')
   const marketFailed = build({ phase: 'failed', code: 'AGENTS_RUNNING', message: 'agent running', version: '1.2.13' })
@@ -1583,7 +1587,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.equal(botPanels[0].props.hidden, false, '默认显示外观与表情分页')
   assert.equal(botPanels[1].props.hidden, true, '行为与位置分页默认隐藏')
   assert.equal(botPanels[2].props.hidden, true, '聊天气泡分页默认隐藏')
-  assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-group'), '小脸定制内部按子分组收束字段')
+  assert.ok(nodes.some((n) => n.props?.className?.includes('fm-bot-fold-group')), '小脸定制内部按可折叠子分组收束字段')
   assert.ok(nodes.some((n) => n.props?.className?.includes('fm-lit-toggle') && n.props?.['aria-label'] === 'settings.botBubbleAuto'), '气泡区提供自动冒泡小按钮')
   assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botBubbleDodge'), '气泡区提供躲避鼠标开关')
   assert.ok(source.includes('BOT_FACE_BUBBLE_STYLES') && source.includes('BOT_FACE_BUBBLE_POSITIONS') && source.includes('BOT_FACE_BUBBLE_SIZES') && source.includes('BOT_FACE_BUBBLE_TEMPOS'), '气泡样式/位置/大小/频率可配置')
@@ -2019,7 +2023,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.ok(!source.includes('.fm-bot-bubble:hover{border-color:var(--fm-accent);box-shadow') && !source.includes('--fm-bubble-style') && !source.includes('box-shadow:0 10px 24px -14px rgba(0,0,0,.42),0 2px 6px -4px rgba(0,0,0,.14)'), '气泡样式不再使用阴影')
   assert.ok(source.includes('BOT_FACE_BUBBLE_STYLE_COPY') && source.includes('botFaceStyleLine') && source.includes('botFaceStyleTextureDataUri') && source.includes("'data-bubble-style': bubbleStyle"), '整体样式同时驱动风格语料、气泡与小脸质感')
   assert.ok(source.includes("style: typeof style === 'string' && style !== '' ? style : 'classic'") && source.includes('botFaceBubbleFetchAi(config.model, config.mood, \'poke\', config.lang, config.style)'), '模型生成气泡短句时透传当前整体样式')
-  assert.ok(source.indexOf("botGroup('settings.botGroupStyleLink'") > source.indexOf("botGroup('settings.botGroupBehavior'") && source.indexOf("botGroup('settings.botGroupStyleLink'") < source.indexOf("botGroup('settings.botGroupBubbleDisplay'") && source.indexOf("botGroup('settings.botGroupStyleLink'") > source.indexOf("settings.botGroupFeatures") && source.includes('botBubbleStyleOptions.map'), '整体样式按钮位于聊天气泡分页且位于气泡显示组之前，不随聊天气泡关闭而禁用')
+  assert.ok(source.indexOf("titleKey: 'settings.botGroupStyleLink'") > source.indexOf("titleKey: 'settings.botGroupBehavior'") && source.indexOf("titleKey: 'settings.botGroupStyleLink'") < source.indexOf("titleKey: 'settings.botGroupBubbleDisplay'") && source.indexOf("titleKey: 'settings.botGroupStyleLink'") > source.indexOf("settings.botGroupFeatures") && source.includes('botBubbleStyleOptions.map'), '整体样式按钮位于聊天气泡分页且位于气泡显示组之前，不随聊天气泡关闭而禁用')
   assert.ok(source.includes('--fm-bubble-dodge-x') && source.includes('--fm-bubble-dodge-y') && source.includes('bubbleDodgeEnabled') && source.includes("'data-bubble-dodge'"), '气泡躲避鼠标可关闭并叠加在原有四向定位上')
   assert.ok(source.includes('BOT_FACE_PUPILS') && source.includes('BOT_FACE_PUPIL_SHAPES') && source.includes('botFaceApplyPupils') && source.includes('.bwface .fm-pupil-deco .fm-pupil-main{fill:var(--face-pupil') && source.includes('MutationObserver'), '瞳孔形状沿用脸部对比色（星星眼/爱心眼另有渐变高光），并通过监听内置瞳孔平移实现跟随目光')
   assert.ok(source.includes("'settings.botPupil': '瞳孔形状'") && source.includes("'settings.botPupilStar': '星星眼'") && source.includes("'settings.botPupilHeart': '爱心眼'"), '设置页提供瞳孔形状（含星星眼、爱心眼）')
@@ -2292,7 +2296,7 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-panel').length, 0, '全局设置不再使用顶层面板')
   const globalNav = find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-nav')
   assert.equal(globalNav.length, 1, '全局设置保留单页锚点导航')
-  assert.deepEqual(globalNav[0].children.map((link) => link.props['data-target']), ['fm-set-bot', 'fm-set-appearance', 'fm-set-presets', 'fm-set-language', 'fm-set-plugin', 'fm-set-config', 'fm-set-retrieval', 'fm-set-habits', 'fm-set-tidy'])
+  assert.deepEqual(globalNav[0].children.map((link) => link.props['data-target']), ['fm-set-bot', 'fm-set-appearance', 'fm-set-language', 'fm-set-plugin', 'fm-set-config', 'fm-set-retrieval', 'fm-set-habits', 'fm-set-tidy'])
   assert.equal(globalNav[0].children[0].props['data-active'], 'true', '默认高亮小元定制分区')
   assert.ok(globalNav[0].children.every((link) => typeof link.props.onClick === 'function'), '分区导航可点击滚动定位')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-appearance').length, 1, '外观与动效独立成卡片')
@@ -2566,7 +2570,7 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
   assert.ok(source.includes("scope: 'project'") && source.includes("scope: 'global'"), '前端按 scope 区分项目与全局习惯管理器')
   const projectNav = find(tree, (node) => node.props?.className === 'fm-set-nav')
   assert.equal(projectNav.length, 1, '项目设置保留单页锚点导航')
-  assert.deepEqual(projectNav[0].children.map((link) => link.props['data-target']), ['fm-set-project', 'fm-set-project-habits', 'fm-set-language', 'fm-set-appearance', 'fm-set-tidy', 'fm-set-plugin', 'fm-set-retrieval'])
+  assert.deepEqual(projectNav[0].children.map((link) => link.props['data-target']), ['fm-set-project', 'fm-set-project-habits', 'fm-set-language', 'fm-set-project-appearance', 'fm-set-tidy', 'fm-set-plugin', 'fm-set-retrieval'])
   assert.equal(find(tree, (node) => node.props?.className === 'fm-set-tab').length, 0, '项目设置不再使用顶级标签页')
   assert.equal(find(tree, (node) => node.props?.id === 'fm-set-project').length, 1, '项目记忆卡片位于单页主栏')
   assert.equal(find(tree, (node) => node.props?.id === 'fm-set-project-habits').length, 1, '项目级用户习惯卡片位于单页主栏')
@@ -2970,7 +2974,11 @@ test('冲突面板、健康风险与注入预算去向', async () => {
   const keepA = mounted.hooks.find(mounted.tree, (node) => node.type === 'button' && mounted.hooks.text(node).includes('conflict.keepA'))
   assert.equal(keepA.length, 1, '冲突项提供保留 A 按钮')
   await keepA[0].props.onClick()
-  assert.ok(calls.some((call) => call.url.includes('/conflict-resolve')), '点击保留 A 调用冲突处理接口')
+  assert.equal(calls.some((call) => call.url.includes('/conflict-resolve')), false, '首次点击保留 A 只进入确认态')
+  const confirmKeep = mounted.hooks.find(mounted.render(), (node) => node.type === 'button' && mounted.hooks.text(node).includes('conflict.confirmDrop'))
+  assert.equal(confirmKeep.length, 1, '首次点击后按钮切换为确认丢弃提示')
+  await confirmKeep[0].props.onClick()
+  assert.ok(calls.some((call) => call.url.includes('/conflict-resolve')), '再次点击保留 A 调用冲突处理接口')
   assert.ok(calls.some((call) => call.url.includes('/overview')), '冲突处理后刷新概览')
   assert.ok(treeJson.includes('fm-inject-legend-item is-cut') && treeJson.includes('fm-inject-legend-dot') && treeJson.includes('overview.injectPart.rules'), '注入预览展示预算分段图例与截断标记')
 })
@@ -3147,7 +3155,7 @@ test('P0 批：回收站、旧记忆导入、配置备份与外观方案已接�
   }
 })
 
-test('同类修复：外观方案切换后全局状态开关同步，提示走浮层不挤动页面', () => {
+test('设置页外观方案板块已移除，小元定制卡片可折叠收起', () => {
   const store = new Map()
   const localStorage = {
     getItem(key) { return store.has(key) ? store.get(key) : null },
@@ -3167,16 +3175,16 @@ test('同类修复：外观方案切换后全局状态开关同步，提示走�
     return out
   }
   const presetCard = find(mounted.tree, (node) => node.props?.className === 'fm-card fm-anim fm-preset-card')[0]
-  assert.ok(presetCard, '全局设置挂载外观方案卡片')
-  const applyButtons = find(presetCard, (node) => node.props?.className === 'fm-preset-apply')
-  assert.ok(applyButtons.length >= 3, '内置三档外观方案可点击')
-  applyButtons[2].props.onClick()
-  assert.equal(JSON.parse(store.get('dsh-meta-memory:ui-global')).statusDisplay, 'status', '应用第三档方案后状态按钮保存为联动模式')
+  assert.equal(presetCard, undefined, '全局设置不再挂载外观方案卡片')
+  const botCard = find(mounted.tree, (node) => node.props?.id === 'fm-set-bot')[0]
+  assert.ok(botCard, '小元定制卡片存在')
+  const collapse = find(botCard, (node) => node.props?.className === 'fm-btn ghost fm-bot-collapse')[0]
+  assert.ok(collapse, '小元定制卡片提供折叠按钮')
+  assert.equal(collapse.props['aria-expanded'], 'true')
+  collapse.props.onClick()
   const next = mounted.render()
-  const linked = find(next, (node) => node.props?.role === 'switch' && node.props?.['data-status-switch'] === 'linked')[0]
-  assert.equal(linked?.props?.['aria-checked'], 'true', '外观方案改动后三开关立即同步为联动')
-  const toast = find(next, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-toast'))
-  assert.ok(toast.length > 0 && JSON.stringify(toast[0]).includes('preset.applied'), '方案应用提示使用全局浮层，不在卡片里撑高页面')
+  const collapsed = find(next, (node) => node.props?.id === 'fm-set-bot')[0]
+  assert.equal(collapsed?.props?.['data-collapsed'], 'true', '点击后可收起小元定制内容')
 })
 
 test('同类修复：关系图点击节点进入详情、中心缩放、双击重置与窄栏适配', () => {

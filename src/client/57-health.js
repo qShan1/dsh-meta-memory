@@ -119,6 +119,7 @@
       const [busyState, setBusy] = useState('')
       const [noteState, setNote] = useState('')
       const [errorState, setError] = useState('')
+      const [confirmDrop, setConfirmDrop] = useState('')
       const editingKey = typeof editingState === 'string' ? editingState : ''
       const draft = typeof draftState === 'string' ? draftState : ''
       const busyKey = typeof busyState === 'string' ? busyState : ''
@@ -157,7 +158,7 @@
           setDraft('')
           onResolved()
         } catch (failure) {
-          setError(failure?.message || t('error.network'))
+          setError(errorTextFor(t, failure))
         } finally {
           setBusy('')
         }
@@ -192,8 +193,16 @@
               h('code', null, item.bLine),
             ),
             h('div', { className: 'fm-conflict-actions' },
-              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepA') }, t('conflict.keepA')),
-              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepB') }, t('conflict.keepB')),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => {
+                if (confirmDrop !== `${index}:keepA`) { setConfirmDrop(`${index}:keepA`); return }
+                setConfirmDrop('')
+                return resolve(item, index, 'keepA')
+              } }, confirmDrop === `${index}:keepA` ? t('conflict.confirmDrop') : t('conflict.keepA')),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => {
+                if (confirmDrop !== `${index}:keepB`) { setConfirmDrop(`${index}:keepB`); return }
+                setConfirmDrop('')
+                return resolve(item, index, 'keepB')
+              } }, confirmDrop === `${index}:keepB` ? t('conflict.confirmDrop') : t('conflict.keepB')),
               h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepBoth') }, t('conflict.keepBoth')),
               h('button', {
                 type: 'button',
@@ -278,7 +287,7 @@
           const next = await request(`${API}/injection-preview${buildParams()}`)
           if (mine === seq.current) setData(next)
         } catch (failure) {
-          if (mine === seq.current) setError(failure?.message || t('error.network'))
+          if (mine === seq.current) setError(errorTextFor(t, failure))
         } finally {
           if (mine === seq.current) setLoading(false)
         }
@@ -561,7 +570,7 @@
           const data = await request(`${API}/history${buildParams({ id: report.id })}`, 12000)
           setDiff(data?.diff ?? { entries: [] })
         } catch (failure) {
-          setError(failure?.message || t('tidyReport.error'))
+          setError(errorTextFor(t, failure))
         } finally { setBusy('') }
       }
       const undo = async () => {
@@ -581,7 +590,7 @@
           setNote(t('tidyReport.undone'))
           refresh()
         } catch (failure) {
-          setError(failure?.message || t('tidyReport.error'))
+          setError(errorTextFor(t, failure))
         } finally { setBusy('') }
       }
       const dismiss = async () => {
@@ -597,7 +606,7 @@
           if (result?.ok === false) throw new Error(result?.message || t('tidyReport.error'))
           refresh()
         } catch (failure) {
-          setError(failure?.message || t('tidyReport.error'))
+          setError(errorTextFor(t, failure))
         } finally { setBusy('') }
       }
       const diffRows = []

@@ -4,7 +4,7 @@
 import { copyFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SHARD_DIR } from './format.js'
-import { atomicWrite } from './fsutil.js'
+import { atomicWrite, withLockSync } from './fsutil.js'
 import { readMemory } from './snapshot.js'
 import { recordHistory, readHistorySnapshot, diffMemorySections } from './history.js'
 
@@ -114,24 +114,36 @@ function writeMaintenanceState(root, state) {
   }
 }
 
+/** 锁内读改写维护状态：多窗口同时写入时不会互相覆盖；锁失败时退回当前状态，不阻断主流程。 */
+function updateMaintenanceState(root, mutate) {
+  if (typeof root !== 'string' || root.trim() === '') return defaultMaintenanceState()
+  try {
+    return withLockSync(root, () => {
+      const current = readMaintenanceState(root)
+      const next = mutate(current)
+      if (next === current) return current
+      writeMaintenanceState(root, next)
+      return next
+    })
+  } catch {
+    return readMaintenanceState(root)
+  }
+}
+
 /** 记忆写入成功后累计“新增脏”，只有攒够新增脏或债务严重时才会在后续会话提示全局维护。 */
 export function recordMaintenanceWrite(root, { chars = 0, at = Date.now() } = {}) {
   if (typeof root !== 'string' || root.trim() === '') return defaultMaintenanceState()
-  const state = readMaintenanceState(root)
   const safeChars = Number.isFinite(chars) ? Math.max(0, Math.round(chars)) : 0
-  const next = {
+  return updateMaintenanceState(root, (state) => ({
     ...state,
     dirtyWrites: state.dirtyWrites + 1,
     dirtyChars: state.dirtyChars + Math.max(1, safeChars),
     lastWriteAt: Number.isFinite(at) && at > 0 ? Math.round(at) : Date.now(),
-  }
-  writeMaintenanceState(root, next)
-  return next
+  }))
 }
 
 export function markMaintenanceOffered(root, { sessionId = '', at = Date.now(), score = 0 } = {}) {
-  const state = readMaintenanceState(root)
-  const next = {
+  return updateMaintenanceState(root, (state) => ({
     ...state,
     dirtyWrites: 0,
     dirtyChars: 0,
@@ -139,9 +151,7 @@ export function markMaintenanceOffered(root, { sessionId = '', at = Date.now(), 
     lastOfferedSession: cleanSession(sessionId),
     debtScore: nonNegativeInt(score),
     lastDebtScore: nonNegativeInt(score),
-  }
-  writeMaintenanceState(root, next)
-  return next
+  }))
 }
 
 /**
@@ -152,27 +162,28 @@ export function settleMaintenanceDebt(root, { memory, issues = [], settings = {}
   if (typeof root !== 'string' || root.trim() === '') return defaultMaintenanceState()
   const state = readMaintenanceState(root)
   const debt = computeMaintenanceDebt({ memory, issues, settings, state, now, language })
-  const previousDebt = Math.max(state.debtScore, state.lastDebtScore)
-  const next = {
-    ...state,
-    debtScore: debt.score,
-    lastDebtScore: debt.score,
-  }
-  if (previousDebt > 0 && debt.score === 0) {
-    next.dirtyWrites = 0
-    next.dirtyChars = 0
-  }
-  if (
-    next.debtScore === state.debtScore
-    && next.lastDebtScore === state.lastDebtScore
-    && next.dirtyWrites === state.dirtyWrites
-    && next.dirtyChars === state.dirtyChars
-    && next.lastWriteAt === state.lastWriteAt
-    && next.lastOfferedAt === state.lastOfferedAt
-    && next.lastOfferedSession === state.lastOfferedSession
-  ) return state
-  writeMaintenanceState(root, next)
-  return next
+  return updateMaintenanceState(root, (current) => {
+    const previousDebt = Math.max(current.debtScore, current.lastDebtScore)
+    const next = {
+      ...current,
+      debtScore: debt.score,
+      lastDebtScore: debt.score,
+    }
+    if (previousDebt > 0 && debt.score === 0) {
+      next.dirtyWrites = 0
+      next.dirtyChars = 0
+    }
+    if (
+      next.debtScore === current.debtScore
+      && next.lastDebtScore === current.lastDebtScore
+      && next.dirtyWrites === current.dirtyWrites
+      && next.dirtyChars === current.dirtyChars
+      && next.lastWriteAt === current.lastWriteAt
+      && next.lastOfferedAt === current.lastOfferedAt
+      && next.lastOfferedSession === current.lastOfferedSession
+    ) return current
+    return next
+  })
 }
 
 function issueCodes(issues) {
@@ -287,26 +298,28 @@ export function maintenanceCueText(evaluation, language = 'zh') {
 export function markTidyBaseline(root, { now = Date.now() } = {}) {
   if (typeof root !== 'string' || root.trim() === '') return null
   try {
-    const memory = readMemory(root)
-    if (!memory.exists || memory.unreadable || !Array.isArray(memory.sections) || memory.sections.length === 0) return null
-    const state = readMaintenanceState(root)
-    if (state.tidyBaselineId !== '' && state.tidyBaselineRevision === memory.revision) {
-      const existing = readHistorySnapshot(root, state.tidyBaselineId)
-      if (existing !== null) {
-        return { id: state.tidyBaselineId, at: state.tidyBaselineAt, revision: state.tidyBaselineRevision, reused: true }
+    return withLockSync(root, () => {
+      const memory = readMemory(root)
+      if (!memory.exists || memory.unreadable || !Array.isArray(memory.sections) || memory.sections.length === 0) return null
+      const state = readMaintenanceState(root)
+      if (state.tidyBaselineId !== '' && state.tidyBaselineRevision === memory.revision) {
+        const existing = readHistorySnapshot(root, state.tidyBaselineId)
+        if (existing !== null) {
+          return { id: state.tidyBaselineId, at: state.tidyBaselineAt, revision: state.tidyBaselineRevision, reused: true }
+        }
       }
-    }
-    const saved = recordHistory(root, memory, { reason: 'maintenance', detail: '整理前基线', requireBackup: true })
-    if (!saved || typeof saved.id !== 'string' || saved.id === '') return null
-    const at = Number.isFinite(now) && now > 0 ? Math.round(now) : Date.now()
-    const next = {
-      ...state,
-      tidyBaselineId: saved.id,
-      tidyBaselineAt: at,
-      tidyBaselineRevision: memory.revision,
-    }
-    writeMaintenanceState(root, next)
-    return { id: saved.id, at, revision: memory.revision, reused: false }
+      const saved = recordHistory(root, memory, { reason: 'maintenance', detail: '整理前基线', requireBackup: true })
+      if (!saved || typeof saved.id !== 'string' || saved.id === '') return null
+      const at = Number.isFinite(now) && now > 0 ? Math.round(now) : Date.now()
+      const next = {
+        ...state,
+        tidyBaselineId: saved.id,
+        tidyBaselineAt: at,
+        tidyBaselineRevision: memory.revision,
+      }
+      writeMaintenanceState(root, next)
+      return { id: saved.id, at, revision: memory.revision, reused: false }
+    })
   } catch {
     return null
   }
@@ -315,9 +328,15 @@ export function markTidyBaseline(root, { now = Date.now() } = {}) {
 /** 结束当前整理记录（只清元数据里的基线，不删除历史快照，也不改记忆）。 */
 export function clearTidyBaseline(root) {
   if (typeof root !== 'string' || root.trim() === '') return false
-  const state = readMaintenanceState(root)
-  if (state.tidyBaselineId === '' && state.tidyBaselineAt === 0 && state.tidyBaselineRevision === '') return true
-  return writeMaintenanceState(root, { ...state, tidyBaselineId: '', tidyBaselineAt: 0, tidyBaselineRevision: '' })
+  try {
+    return withLockSync(root, () => {
+      const state = readMaintenanceState(root)
+      if (state.tidyBaselineId === '' && state.tidyBaselineAt === 0 && state.tidyBaselineRevision === '') return true
+      return writeMaintenanceState(root, { ...state, tidyBaselineId: '', tidyBaselineAt: 0, tidyBaselineRevision: '' })
+    })
+  } catch {
+    return false
+  }
 }
 
 /** 整理记录：对比最近一次整理前基线与当前记忆，返回差异摘要（只读）。 */

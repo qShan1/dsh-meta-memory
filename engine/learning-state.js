@@ -50,6 +50,18 @@ export function readLearning(root) {
   return readState(learningPath(root))
 }
 
+/** 学习 worker 失败时把错误码写进统计，面板可展示；状态已损坏或落盘失败时静默失败。 */
+export async function noteLearningFailure(root, code = 'LOCAL_ERROR') {
+  try {
+    return await transactLearning(root, (state) => {
+      state.stats.lastError = String(code || 'LOCAL_ERROR').slice(0, 32)
+      return { save: true, preserveToken: true, value: true }
+    })
+  } catch {
+    return false
+  }
+}
+
 export async function transactLearning(root, fn) {
   const path = learningPath(root)
   return withLock(path, async () => {

@@ -181,6 +181,62 @@
     }
 
     /** 设置页：全局与项目各自以单页分区展示，仅小元定制内部使用标签栏。 */
+    /** 折叠状态本地持久化：同一界面重进时保留上次展开/收起选择。 */
+    function useStoredOpen(key, initial = false) {
+      const storageKey = `dsh-meta-memory:fm.fold.${key}`
+      const [open, setOpen] = useState(() => {
+        try {
+          if (typeof window === 'undefined' || !window.localStorage) return initial
+          const raw = window.localStorage.getItem(storageKey)
+          return raw === '1' ? true : raw === '0' ? false : initial
+        } catch (_) { return initial }
+      })
+      useEffect(() => {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(storageKey, open ? '1' : '0')
+        } catch (_) {}
+      }, [storageKey, open])
+      return [open, setOpen]
+    }
+
+    /** 小元定制的可复用折叠分组：标题 + 当前值摘要 + 展开/收起按钮。 */
+    function BotFoldGroup({ id, titleKey, hintKey, summary, defaultOpen = false, scope = '', t, helpTip, Icon, children }) {
+      const [open, setOpen] = useStoredOpen(`bot:${scope ? `${scope}:` : ''}${id}`, defaultOpen)
+      const bodyRef = useRef(null)
+      const quickEdit = () => {
+        setOpen(true)
+        setTimeout(() => {
+          const body = bodyRef.current
+          if (!body || typeof body.querySelector !== 'function') return
+          const target = body.querySelector('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])')
+          if (target && typeof target.focus === 'function') target.focus()
+        }, 30)
+      }
+      return h('div', { className: 'fm-bot-group fm-bot-fold-group', 'data-collapsed': open ? 'false' : 'true' },
+        h('div', { className: 'fm-bot-group-head' },
+          h('span', { className: 'fm-bot-group-title' },
+            t(titleKey),
+            summary ? h('button', {
+              type: 'button',
+              className: 'fm-bot-fold-summary',
+              title: t('settings.botFoldQuickEdit'),
+              'aria-label': `${t(titleKey)} · ${summary} · ${t('settings.botFoldQuickEdit')}`,
+              onClick: quickEdit,
+            }, summary) : null,
+            hintKey ? helpTip(t(hintKey)) : null,
+          ),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost fm-bot-fold-toggle',
+            'aria-expanded': open ? 'true' : 'false',
+            'aria-controls': id,
+            onClick: () => setOpen(value => !value),
+          }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand')),
+        ),
+        h('div', { className: 'fm-bot-group-body fm-bot-fold-body', id, ref: bodyRef, hidden: !open }, children),
+      )
+    }
+
     function SettingsView(props) {
       const t = props.t
       const globalMode = props.globalMode === true
@@ -232,6 +288,12 @@
       const settingsRef = useRef(null)
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
+      const [botStudioOpen, setBotStudioOpen] = useState(true)
+      const foldScope = typeof props.workspace === 'string' && props.workspace.trim() !== '' ? props.workspace.trim() : (globalMode ? 'global' : 'default')
+      const [projectSettingsOpen, setProjectSettingsOpen] = useStoredOpen(`${foldScope}:project:settings`)
+      const [projectHabitsOpen, setProjectHabitsOpen] = useStoredOpen(`${foldScope}:project:habits`)
+      const [appearanceOpen, setAppearanceOpen] = useStoredOpen(`${foldScope}:project:appearance`)
+      const [tidyOpen, setTidyOpen] = useStoredOpen(`${foldScope}:tidy:prompt`)
       // 全局/项目设置保持 1.2.26 的单页分区布局，只在「小元定制」内部使用标签栏。
       const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [botTab, setBotTab] = useState('appearance')
@@ -597,6 +659,17 @@
         ['bow', 'settings.botOutfitBow', 'settings.botOutfitBowDesc', '#e85d92'],
       ]
       const selectInlineOptions = (options) => options.map(([value, labelKey]) => [value, t(labelKey)])
+      const optionLabel = (options, value) => {
+        const hit = options.find(([itemValue]) => itemValue === value)
+        return hit ? t(hit[1]) : ''
+      }
+      const botShapeSummary = optionLabel(botShapeOptions, botShapeValue)
+      const botColorSummary = `${isCustomHex ? `${t('settings.botColorCustom')} ${globalBotColor}` : (optionLabel(botColorOptions, botPrefs.color) || optionLabel(visibleBotColorOptions, botPrefs.color) || t('settings.botColorCustom'))} · ${optionLabel(botInkOptions, botInkValue)}`
+      const botOutfitSummary = optionLabel(botOutfitOptions, botOutfitValue)
+      const botDetailSummary = optionLabel(botDetailModeOptions, botDetailModeValue)
+      const botBehaviorSummary = `${botBehaviorOptions.filter(([key]) => botPrefs[key] !== false).length}/${botBehaviorOptions.length}`
+      const botPlacementSummary = `${botPlacementOptions.filter(([key]) => botPrefs[key] !== false).length}/${botPlacementOptions.length}`
+      const botAiSummary = `${botAiOn ? t('settings.on') : t('settings.off')}${botAiOn ? ` · ${t('settings.botAiOutfit')} ${botAiOutfitOn ? t('settings.on') : t('settings.off')}` : ''}`
       const bubbleOn = botPrefs.bubble !== false
       const bubbleAutoOn = botPrefs.bubbleAuto !== false
       const bubbleDodgeOn = botPrefs.bubbleDodge !== false
@@ -606,6 +679,9 @@
       const bubbleSizeValue = botFaceNormalizeBubbleSize(botPrefs.bubbleSize)
       const bubbleTempoValue = botFaceNormalizeBubbleTempo(botPrefs.bubbleTempo)
       const bubbleModelValue = botFaceNormalizeBubbleModel(botPrefs.bubbleModel)
+      const bubbleStyleSummary = optionLabel(botBubbleStyleOptions, bubbleStyleValue)
+      const bubbleDisplaySummary = `${optionLabel(botBubblePosOptions, bubblePosValue)} · ${optionLabel(botBubbleSizeOptions, bubbleSizeValue)} · ${optionLabel(botBubbleTempoOptions, bubbleTempoValue)}`
+      const bubbleMoodSummary = optionLabel(botMoodOptions, bubbleMoodValue)
       const bubbleModelProviders = Array.isArray(bubbleModels.providers) ? bubbleModels.providers : []
       const bubbleModelListed = bubbleModelValue === 'follow' || bubbleModelValue === 'preset' || bubbleModelProviders.some((provider) => Array.isArray(provider?.models) && provider.models.some((model) => `${provider.id}|${model.id}` === bubbleModelValue))
       const bubbleModelCurrent = bubbleModels.current && bubbleModels.current.provider && bubbleModels.current.model
@@ -627,6 +703,7 @@
         ])),
         ...(!bubbleModelListed ? [[bubbleModelValue, bubbleModelValue]] : []),
       ]
+      const bubbleModelSummary = (bubbleModelOptions.find(([value]) => value === bubbleModelValue) || ['', ''])[1] || ''
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
           h('span', { className: 'fm-bot-field-label' }, t(labelKey), hintKey ? helpTip(t(hintKey)) : null),
@@ -640,6 +717,13 @@
       },
       ...(Array.isArray(children) ? children : [children]),
       )
+      const cardFoldToggle = (id, open, setOpen) => h('button', {
+        type: 'button',
+        className: 'fm-btn ghost fm-card-fold-toggle',
+        'aria-expanded': open ? 'true' : 'false',
+        'aria-controls': id,
+        onClick: () => setOpen(value => !value),
+      }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand'))
       const botGroup = (titleKey, hintKey, children) => h('div', { className: 'fm-bot-group' },
         h('div', { className: 'fm-bot-group-head' },
           h('span', { className: 'fm-bot-group-title' }, t(titleKey), hintKey ? helpTip(t(hintKey)) : null),
@@ -1001,16 +1085,18 @@
       ]
       const tidyEnabled = globalMode ? status.autoEvolve === true : projectAutoEvolve
       const tidySwitchDisabled = globalMode ? false : (!hasWorkspace || projectBusy)
-      const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
+      const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy', 'data-collapsed': tidyOpen ? 'false' : 'true' },
         h('div', { className: 'fm-card-head' },
-          h('div', null,
+          h('div', { className: 'fm-grow' },
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt'), helpTip(t('settings.tidyPromptHint'))),
           ),
           h('span', {
             className: 'fm-badge fm-tidy-badge',
             'data-on': tidyEnabled ? 'true' : 'false',
           }, tidyEnabled ? t('settings.tidyStateOn') : t('settings.tidyStateOff')),
+          cardFoldToggle('fm-set-tidy-body', tidyOpen, setTidyOpen),
         ),
+        h('div', { className: 'fm-card-fold-body', id: 'fm-set-tidy-body', hidden: !tidyOpen },
         toggleRow('tidyAutoEvolve',
           globalMode ? t('settings.tidySwitchGlobal') : t('settings.tidySwitchProject'),
           globalMode ? t('settings.tidySwitchHintGlobal') : t('settings.tidySwitchHintProject'),
@@ -1080,14 +1166,17 @@
             }),
           ),
         ),
+        ),
       )
       const projectSettingsCard = hasWorkspace
-        ? h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
+        ? h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project', 'data-collapsed': projectSettingsOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head' },
-              h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings'), helpTip(t('settings.projectSettingsHint'))),
+              h('div', { className: 'fm-grow' },
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings'), helpTip(t('settings.projectSettingsHint')), h('span', { className: 'fm-card-fold-summary' }, t(projectSettings.enabled === false ? 'settings.off' : 'settings.on'))),
               ),
+              cardFoldToggle('fm-set-project-body', projectSettingsOpen, setProjectSettingsOpen),
             ),
+            h('div', { className: 'fm-card-fold-body', id: 'fm-set-project-body', hidden: !projectSettingsOpen },
             enabledRow,
             initializeRow,
             sceneRow,
@@ -1129,6 +1218,7 @@
               : null,
             h('div', { className: 'fm-set-group', key: 'danger' }, t('settings.dangerZone')),
             h(DeleteMemoryRow, { key: 'deleteMemory', t, onDelete: deleteProjectMemory }),
+            ),
           )
         : h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
             h('div', { className: 'fm-card-head' },
@@ -1139,13 +1229,15 @@
             h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsNoProject')),
           )
       const projectHabitsCard = hasWorkspace
-        ? h('div', { className: 'fm-card fm-anim fm-project-habits', key: 'projectHabits', id: 'fm-set-project-habits' },
+        ? h('div', { className: 'fm-card fm-anim fm-project-habits', key: 'projectHabits', id: 'fm-set-project-habits', 'data-collapsed': projectHabitsOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head' },
-              h('div', null,
+              h('div', { className: 'fm-grow' },
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.projectHabits'), helpTip(`${t('settings.projectHabitsHint')} ${t('settings.projectEvolveMovedHint')}`)),
               ),
               h('span', { className: 'fm-badge' }, projectHabitState),
+              cardFoldToggle('fm-set-project-habits-body', projectHabitsOpen, setProjectHabitsOpen),
             ),
+            h('div', { className: 'fm-card-fold-body', id: 'fm-set-project-habits-body', hidden: !projectHabitsOpen },
             toggleRow('projectAutoHabits', t('settings.projectAutoHabits'), t('settings.projectAutoHabitsHint'),
               projectAutoHabits,
               (value) => saveProjectSettings({ autoHabits: value }),
@@ -1197,16 +1289,19 @@
               buildParams: props.buildParams,
               onChanged: props.onHabitsChanged,
             }),
+            ),
           )
         : null
       const appearanceCard = hasWorkspace
-        ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
+        ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-project-appearance', key: 'appearance', 'data-collapsed': appearanceOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head' },
-              h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle'))),
+              h('div', { className: 'fm-grow' },
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle')), h('span', { className: 'fm-card-fold-summary' }, `${t(prefs.theme === 'light' ? 'settings.themeLight' : prefs.theme === 'dark' ? 'settings.themeDark' : 'settings.themeAuto')} · ${t(prefs.density === 'compact' ? 'settings.densityCompact' : 'settings.densityComfortable')}`)),
                 h('div', { className: 'fm-prefs-scope', title: props.workspace }, t('settings.prefsScope'), h('span', { className: 'fm-prefs-path' }, props.workspace)),
               ),
+              cardFoldToggle('fm-set-project-appearance-body', appearanceOpen, setAppearanceOpen),
             ),
+            h('div', { className: 'fm-card-fold-body', id: 'fm-set-project-appearance-body', hidden: !appearanceOpen },
             themeRow(),
             glowRow(),
             row('defaultTab', t('settings.defaultTab'), t('settings.defaultTabHint'),
@@ -1231,6 +1326,14 @@
                 onChange: (value) => update({ density: value }),
               }),
             ),
+            h(BotFoldGroup, {
+              scope: foldScope,
+              id: 'fm-set-project-appearance-motion',
+              titleKey: 'settings.motion',
+              hintKey: 'settings.motionHint',
+              summary: t(prefs.motion === 'reduced' ? 'settings.motionReduced' : 'settings.motionFull'),
+              t, helpTip, Icon,
+            },
             row('motion', t('settings.motion'), t('settings.motionHint'),
               h(SettingSegmented, {
                 label: t('settings.motion'),
@@ -1276,6 +1379,7 @@
                 ),
               ),
             ),
+            ),
             row('autoRefresh', t('settings.autoRefresh'), t('settings.autoRefreshHint'),
               h('button', {
                 type: 'button',
@@ -1286,8 +1390,9 @@
                 onClick: () => update({ autoRefresh: !prefs.autoRefresh }),
               }),
             ),
+            ),
           )
-        : h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
+        : h('div', { className: 'fm-card fm-anim', id: 'fm-set-project-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle'))),
@@ -1500,23 +1605,32 @@
           )
         : null
       const botStudioCard = props.globalMode === true
-        ? h('div', { className: 'fm-card fm-anim fm-bot-studio-card', id: 'fm-set-bot', key: 'botStudio' },
+        ? h('div', { className: 'fm-card fm-anim fm-bot-studio-card', id: 'fm-set-bot', key: 'botStudio', 'data-collapsed': botStudioOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio'), helpTip(t('settings.botStudioHint'))),
               ),
-              h('button', {
-                type: 'button',
-                className: 'fm-btn ghost fm-bot-reset',
-                disabled: busy,
-                onClick: async () => {
-                  if (status.xiaoyuanTool && !await saveSettings({ xiaoyuanTool: false, xiaoyuanOutfit: false })) return
-                  closeYuanAudio()
-                  updateGlobalUi({ bot: botFaceDefaultPrefs() })
-                },
-              }, h(Icon, { name: 'refresh', size: 12 }), t('settings.botReset')),
+              h('div', { className: 'fm-bot-card-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'fm-btn ghost fm-bot-collapse',
+                  'aria-expanded': botStudioOpen ? 'true' : 'false',
+                  'aria-controls': 'fm-bot-studio-body',
+                  onClick: () => setBotStudioOpen(open => !open),
+                }, h(Icon, { name: 'chevron', size: 12 }), t(botStudioOpen ? 'settings.botCollapse' : 'settings.botExpand')),
+                h('button', {
+                  type: 'button',
+                  className: 'fm-btn ghost fm-bot-reset',
+                  disabled: busy,
+                  onClick: async () => {
+                    if (status.xiaoyuanTool && !await saveSettings({ xiaoyuanTool: false, xiaoyuanOutfit: false })) return
+                    closeYuanAudio()
+                    updateGlobalUi({ bot: botFaceDefaultPrefs() })
+                  },
+                }, h(Icon, { name: 'refresh', size: 12 }), t('settings.botReset')),
+              ),
             ),
-            h('div', { className: 'fm-bot-studio' },
+            h('div', { className: 'fm-bot-studio', id: 'fm-bot-studio-body' },
               h('div', { className: 'fm-bot-stage' },
                 h('button', {
                   type: 'button',
@@ -1576,7 +1690,7 @@
                   helpTip(t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
                 ),
                 botSection([
-                botGroup('settings.botGroupShapes', 'settings.botGroupShapesHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-shapes', titleKey: 'settings.botGroupShapes', hintKey: 'settings.botGroupShapesHint', summary: botShapeSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-shapes', role: 'radiogroup', 'aria-label': t('settings.botGroupShapes') },
                     ...botShapeOptions.map(([value, labelKey, descKey]) => {
                       const selected = botShapeValue === value
@@ -1606,7 +1720,7 @@
                     }),
                   ),
                 ]),
-                botGroup('settings.botGroupColors', null, [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-colors', titleKey: 'settings.botGroupColors', summary: botColorSummary, t, helpTip, Icon }, [
                 botField('settings.botColor', 'settings.botColorHint',
                   h('div', { className: 'fm-bot-color-row' },
                     h('div', { className: 'fm-bot-colors', role: 'radiogroup', 'aria-label': t('settings.botColor') },
@@ -1640,7 +1754,7 @@
                       ),
                     ),
                     h('div', { className: 'fm-bot-more-colors' },
-                      h(SelectMenu, {
+                      h(SelectMenu, { t,
                         id: 'bot-more-colors',
                         label: t('settings.botColorMore'),
                         value: moreColorSelectValue,
@@ -1654,7 +1768,7 @@
                 ),
                 botField('settings.botInk', 'settings.botInkHint',
                   h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
+                    h(SelectMenu, { t,
                       id: 'bot-ink',
                       label: t('settings.botInk'),
                       value: botInkValue,
@@ -1664,7 +1778,7 @@
                   ),
                 ),
                 ]),
-                botGroup('settings.botGroupOutfit', 'settings.botGroupOutfitHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-outfit-body', titleKey: 'settings.botGroupOutfit', hintKey: 'settings.botGroupOutfitHint', summary: botOutfitSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-outfits', role: 'radiogroup', 'aria-label': t('settings.botGroupOutfit') },
                     ...botOutfitOptions.map(([value, labelKey, descKey, tint]) => {
                       const selected = botOutfitValue === value
@@ -1698,7 +1812,7 @@
                     }),
                   ),
                 ]),
-                botGroup('settings.botGroupFeatures', null, [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-features', titleKey: 'settings.botGroupFeatures', summary: botDetailSummary, t, helpTip, Icon }, [
                 botField('settings.botDetailMode', 'settings.botDetailModeHint',
                   h('div', { className: 'fm-bot-detail-modes', role: 'radiogroup', 'aria-label': t('settings.botDetailMode') },
                     ...botDetailModeOptions.map(([value, labelKey]) => {
@@ -1753,7 +1867,7 @@
                 ),
                 botField('settings.botPupil', 'settings.botPupilHint',
                   h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
+                    h(SelectMenu, { t,
                       id: 'bot-pupil',
                       label: t('settings.botPupil'),
                       value: botPupilValue,
@@ -1765,7 +1879,7 @@
                 ),
                 botField('settings.botPupilColor', 'settings.botPupilColorHint',
                   h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
+                    h(SelectMenu, { t,
                       id: 'bot-pupil-color',
                       label: t('settings.botPupilColor'),
                       value: botPupilColorValue,
@@ -1778,7 +1892,7 @@
                 ]),
                 ], { hidden: currentBotTab !== 'appearance', id: 'fm-bot-panel-appearance', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-appearance' }),
                 botSection([
-                botGroup('settings.botGroupBehavior', 'settings.botBehaviorHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-behavior', titleKey: 'settings.botGroupBehavior', hintKey: 'settings.botBehaviorHint', summary: botBehaviorSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-behavior-grid' },
                     ...botBehaviorOptions.map(([key, labelKey, hintKey]) => {
                       const checked = botPrefs[key] !== false
@@ -1805,7 +1919,7 @@
                   ),
                 ]),
                 h(YuanSoundControls, { prefs: botPrefs, t, save: setBotPrefs }),
-                botGroup('settings.botPlacements', 'settings.botPlacementsHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-placements', titleKey: 'settings.botPlacements', hintKey: 'settings.botPlacementsHint', summary: botPlacementSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-placement-grid' },
                     ...botPlacementOptions.map(([key, labelKey]) => {
                       const checked = botPrefs[key] !== false
@@ -1824,14 +1938,14 @@
                     }),
                   ),
                 ]),
-                botGroup('settings.botGroupAiCall', 'settings.botGroupAiCallHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-ai', titleKey: 'settings.botGroupAiCall', hintKey: 'settings.botGroupAiCallHint', summary: botAiSummary, t, helpTip, Icon }, [
                   botToggleRow('settings.botAiCall', 'settings.botAiCallHint', botAiOn, () => allowBotAi(!botAiOn), busy || (!botAiOn && (!status.tools || status.readOnlyTools)), 'fm-bot-toggle-ai'),
                   botToggleRow('settings.botAiOutfit', 'settings.botAiOutfitHint', botAiOutfitOn, () => allowBotAi(true, !botAiOutfitOn), busy || !botAiOn || !status.tools || status.readOnlyTools),
                 ]),
                 ], { hidden: currentBotTab !== 'behavior', id: 'fm-bot-panel-behavior', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-behavior' }),
                 botSection([
                 botToggleRow('settings.botBubble', 'settings.botBubbleHint', bubbleOn, () => setBotPrefs({ bubble: !bubbleOn }), false, 'fm-bot-toggle-master'),
-                botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-bubble-style', titleKey: 'settings.botGroupStyleLink', hintKey: 'settings.botBubbleStyleHint', summary: bubbleStyleSummary, t, helpTip, Icon }, [
                 botField('settings.botBubbleStyle', null,
                   h('div', { className: 'fm-bubble-style-grid', role: 'radiogroup', 'aria-label': t('settings.botBubbleStyle') },
                     ...botBubbleStyleOptions.map(([value, labelKey]) => {
@@ -1860,7 +1974,7 @@
                   true,
                 ),
                 ]),
-                botGroup('settings.botGroupBubbleDisplay', null, [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-bubble-display', titleKey: 'settings.botGroupBubbleDisplay', summary: bubbleDisplaySummary, t, helpTip, Icon }, [
                   botField('settings.botBubbleAuto', 'settings.botBubbleAutoHint',
                   h('button', {
                     type: 'button',
@@ -1875,7 +1989,7 @@
                 botToggleRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
                   botField('settings.botBubblePos', 'settings.botBubblePosHint',
                     h('div', { className: 'fm-bot-select-box' },
-                      h(SelectMenu, {
+                      h(SelectMenu, { t,
                         id: 'bot-bubble-pos',
                         label: t('settings.botBubblePos'),
                         value: bubblePosValue,
@@ -1887,7 +2001,7 @@
                   ),
                   botField('settings.botBubbleSize', 'settings.botBubbleSizeHint',
                     h('div', { className: 'fm-bot-select-box' },
-                      h(SelectMenu, {
+                      h(SelectMenu, { t,
                         id: 'bot-bubble-size',
                         label: t('settings.botBubbleSize'),
                         value: bubbleSizeValue,
@@ -1912,7 +2026,7 @@
                     true,
                   ),
                 ]),
-                botGroup('settings.botBubbleMood', 'settings.botBubbleMoodHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-mood', titleKey: 'settings.botBubbleMood', hintKey: 'settings.botBubbleMoodHint', summary: bubbleMoodSummary, t, helpTip, Icon }, [
                   h('div', {
                     className: 'fm-bot-mood-grid',
                     role: 'radiogroup',
@@ -1934,9 +2048,9 @@
                   )),
                   ),
                 ]),
-                botGroup('settings.botBubbleModel', 'settings.botBubbleModelHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-model', titleKey: 'settings.botBubbleModel', hintKey: 'settings.botBubbleModelHint', summary: bubbleModelSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-model-box' },
-                    h(SelectMenu, {
+                    h(SelectMenu, { t,
                       id: 'bot-bubble-model',
                       label: t('settings.botBubbleModel'),
                       value: bubbleModelValue,
@@ -2199,7 +2313,7 @@
             ? h('div', { className: 'fm-retrieval-picked' },
                 h('span', { className: 'fm-retrieval-picked-label' }, `${t('settings.retrievalPickModel')} · ${models.length}`),
                 h('div', { className: 'fm-retrieval-select' },
-                  h(SelectMenu, {
+                  h(SelectMenu, { t,
                     id: `retrieval-${target}-model-picker`,
                     label: t('settings.retrievalPickModel'),
                     value: current,
@@ -2392,14 +2506,6 @@
       const configBackupCard = globalMode
         ? h(ConfigBackupCard, { t, status, saveSettings, busy, notify: typeof props.onNotify === 'function' ? props.onNotify : null })
         : null
-      const appearancePresetsCard = globalMode
-        ? h(AppearancePresetsCard, {
-          t,
-          globalUi: props.globalUi,
-          onGlobalUiChange: typeof props.onGlobalUiChange === 'function' ? props.onGlobalUiChange : null,
-          onNotify: typeof props.onNotify === 'function' ? props.onNotify : null,
-        })
-        : null
       const scrollToSettingsSection = (id, event) => {
         event?.preventDefault?.()
         setActiveSection(id)
@@ -2448,7 +2554,6 @@
         ? renderSettingsNav([
           ['fm-set-bot', 'face', 'settings.botStudio'],
           ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
-          ['fm-set-presets', 'star', 'preset.nav'],
           ['fm-set-language', 'globe', 'settings.language'],
           ['fm-set-plugin', 'shield', 'settings.plugin'],
           ['fm-set-config', 'file', 'config.nav'],
@@ -2464,7 +2569,7 @@
             ['fm-set-project', 'book', 'settings.projectSettings'],
             ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
             ['fm-set-language', 'globe', 'settings.language'],
-            ['fm-set-appearance', 'sliders', 'settings.appearance'],
+            ['fm-set-project-appearance', 'sliders', 'settings.appearance'],
             ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
             ['fm-set-retrieval', 'flow', 'settings.retrieval'],
@@ -2495,8 +2600,8 @@
             botStudioCard,
             h(BalancedSettingsMasonry, {
               key: 'globalMasonry',
-              cards: [globalAppearanceCard, appearancePresetsCard, languageCard, pluginCard, configBackupCard, retrievalCard, globalHabitsCard, tidyCopyCard].filter(Boolean),
-              measureKey: `global:${globalUi.theme}:${uiLocale}`,
+              cards: [globalAppearanceCard, languageCard, pluginCard, configBackupCard, retrievalCard, globalHabitsCard, tidyCopyCard].filter(Boolean),
+              measureKey: `global:${uiLocale}`,
             }),
           ]
           : [
@@ -2580,3 +2685,4 @@
         ) : null,
       )
     }
+

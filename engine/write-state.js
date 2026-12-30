@@ -16,23 +16,35 @@ export function writeStatePath(root) {
 
 function parseState(path) {
   const raw = JSON.parse(readFileSync(path, 'utf8'))
-  if (raw === null || typeof raw !== 'object') return null
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const revision = typeof raw.revision === 'string' ? raw.revision.trim() : ''
+  if (revision === '' || revision.length > 128) return null
   return {
     version: WRITE_STATE_VERSION,
-    revision: typeof raw.revision === 'string' ? raw.revision : '',
+    revision,
     updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : 0,
   }
 }
 
+/**
+ * 读取写入护栏状态，区分三种情况：
+ * - 正常：revision 非空（主文件损坏时回退 .bak）
+ * - 旧项目无状态：主文件与 .bak 都不存在，revision 为空、corrupt:false（放行首写）
+ * - 状态损坏：文件存在但无法解析或没有有效 revision，corrupt:true（护栏必须拦截）
+ */
 export function readWriteState(root) {
   const path = writeStatePath(root)
+  let sawFile = false
   for (const candidate of [path, `${path}.bak`]) {
     try {
       const parsed = parseState(candidate)
-      if (parsed !== null) return parsed
-    } catch { /* 主文件损坏或缺失时回退到 .bak */ }
+      if (parsed !== null) return { ...parsed, corrupt: false }
+      sawFile = true
+    } catch (error) {
+      if (error?.code !== 'ENOENT' || existsSync(candidate)) sawFile = true
+    }
   }
-  return { version: WRITE_STATE_VERSION, revision: '', updatedAt: 0 }
+  return { version: WRITE_STATE_VERSION, revision: '', updatedAt: 0, corrupt: sawFile }
 }
 
 /** 记录本次插件写入后的 revision；失败不影响主写入结果。 */
@@ -54,6 +66,15 @@ export function recordKnownRevision(root, revision, now = Date.now()) {
  */
 export function externalModificationGuard(root, currentRevision) {
   const state = readWriteState(root)
+  if (state.corrupt) {
+    return {
+      ok: false,
+      code: 'REVISION_CONFLICT',
+      stateCorrupt: true,
+      message: '写入护栏状态文件损坏，无法确认记忆是否被外部修改；已停止自动覆盖。请重新读取并核对内容，然后携带最新 expectedRevision 再写。',
+      currentRevision,
+    }
+  }
   if (!state.revision) return null
   if (state.revision === currentRevision) return null
   return {

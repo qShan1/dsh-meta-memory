@@ -383,10 +383,23 @@ export async function installLatestUpdate(options = {}) {
       profileWritten = true
     } catch (error) {
       let rollbackNote = ''
+      let failedDir = ''
       try {
-        if (profileWritten) writeFileSync(target.profileFile, originalProfileText, 'utf8')
-        if (newMoved && existsSync(target.installDir)) rmSync(target.installDir, { recursive: true, force: true })
+        if (profileWritten) {
+          const rollbackProfile = `${target.profileFile}.rollback-${process.pid}`
+          writeFileSync(rollbackProfile, originalProfileText, 'utf8')
+          renameSync(rollbackProfile, target.profileFile)
+        }
+        if (newMoved && existsSync(target.installDir)) {
+          failedDir = join(target.profileDir, `.dsh-meta-memory-failed-${process.pid}-${Date.now()}`)
+          try {
+            renameSync(target.installDir, failedDir)
+          } catch {
+            rmSync(target.installDir, { recursive: true, force: true })
+          }
+        }
         if (oldMoved && existsSync(backupDir)) renameSync(backupDir, target.installDir)
+        if (failedDir !== '') try { rmSync(failedDir, { recursive: true, force: true }) } catch { /* 保留失败目录供排查 */ }
       } catch (rollbackError) {
         rollbackNote = `；回滚也遇到问题：${rollbackError instanceof Error ? rollbackError.message : String(rollbackError)}，旧版备份在 ${backupDir}`
       }

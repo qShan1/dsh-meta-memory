@@ -2,7 +2,8 @@
 // 召回活动统计（按条召回次数、近 7/30 天趋势）单独持久化到各项目的 .projectmemory/.recall-stats.json，
 // 重启后不丢；该文件是派生统计，删除后会自动重新累积，不影响 Markdown 事实源。
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { atomicWrite, withLockSync } from './fsutil.js'
 import { join } from 'node:path'
 import { SHARD_DIR } from './format.js'
 
@@ -98,34 +99,42 @@ function writeStats(workspace, stats) {
       titles: Object.fromEntries(entries),
       days: Object.fromEntries(days),
     }
-    writeFileSync(statsPath(workspace), JSON.stringify(data, null, 2) + '\n', 'utf8')
+    atomicWrite(statsPath(workspace), JSON.stringify(data, null, 2) + '\n')
   } catch { /* 统计落盘失败不影响召回本身 */ }
 }
 
 function bumpStats(workspace, row) {
   if (!hasWorkspace(workspace)) return
-  const stats = readStats(workspace)
-  stats.total += 1
-  const day = localDay(row.at)
-  if (day !== '') {
-    const bucket = stats.days[day] ?? { total: 0, hit: 0 }
-    bucket.total += 1
-    stats.days[day] = bucket
-  }
-  const isHit = row.reason === 'matched' && row.items.length > 0
-  if (isHit) {
-    stats.hit += 1
-    stats.usedSum += Number.isFinite(row.used) ? row.used : 0
-    if (day !== '' && stats.days[day]) stats.days[day].hit += 1
-    for (const title of row.items) {
-      const entry = stats.titles[title] ?? { count: 0, lastAt: 0 }
-      entry.count += 1
-      entry.lastAt = Math.max(entry.lastAt, row.at)
-      stats.titles[title] = entry
-    }
-  }
-  stats.usedAvg = stats.hit > 0 ? Math.round(stats.usedSum / stats.hit) : 0
-  writeStats(workspace, stats)
+  try {
+    // 多窗口同时召回时串行读写派生统计；锁超时或落盘失败都不影响召回本身。
+    withLockSync(workspace, () => {
+      const stats = readStats(workspace)
+      const stamp = Number.isFinite(row?.at) ? row.at : Date.now()
+      stats.total += 1
+      const day = localDay(stamp)
+      if (day !== '') {
+        const bucket = stats.days[day] ?? { total: 0, hit: 0 }
+        bucket.total += 1
+        stats.days[day] = bucket
+      }
+      const itemTitles = Array.isArray(row?.items) ? row.items : []
+      const isHit = row?.reason === 'matched' && itemTitles.length > 0
+      if (isHit) {
+        stats.hit += 1
+        stats.usedSum += Number.isFinite(row.used) ? row.used : 0
+        if (day !== '' && stats.days[day]) stats.days[day].hit += 1
+        for (const title of itemTitles) {
+          if (typeof title !== 'string' || title === '') continue
+          const entry = stats.titles[title] ?? { count: 0, lastAt: 0 }
+          entry.count += 1
+          entry.lastAt = Math.max(entry.lastAt, stamp)
+          stats.titles[title] = entry
+        }
+      }
+      stats.usedAvg = stats.hit > 0 ? Math.round(stats.usedSum / stats.hit) : 0
+      writeStats(workspace, stats)
+    })
+  } catch { /* 统计落盘或锁超时不影响召回本身 */ }
 }
 
 function cleanWrite(entry) {

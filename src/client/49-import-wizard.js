@@ -205,18 +205,52 @@ function MemoryImportWizard(props) {
 function MemoryImportLauncher(props) {
   const t = props.t
   const [open, setOpen] = useState(false)
+  const cardRef = useRef(null)
+  const openerRef = useRef(null)
   useEffect(() => {
     if (!open) return undefined
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
-    const onKeyDown = (event) => { if (event?.key === 'Escape') setOpen(false) }
+    const doc = typeof document !== 'undefined' ? document : null
+    const previous = doc && doc.activeElement ? doc.activeElement : null
+    if (!openerRef.current && previous && typeof previous.focus === 'function') openerRef.current = previous
+    if (doc && cardRef.current) {
+      const first = cardRef.current.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+      const target = first || cardRef.current
+      if (typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }) } catch { try { target.focus() } catch { /* 忽略 */ } }
+      }
+    }
+    const onKeyDown = (event) => {
+      if (event?.key === 'Escape') { setOpen(false); return }
+      if (event?.key !== 'Tab' || !cardRef.current || typeof cardRef.current.querySelectorAll !== 'function') return
+      const items = Array.from(cardRef.current.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+        .filter((node) => node && node.offsetParent !== null || node === doc?.activeElement)
+      if (items.length === 0) { if (typeof event.preventDefault === 'function') event.preventDefault(); return }
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && (doc?.activeElement === first || !cardRef.current.contains(doc?.activeElement))) {
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        if (typeof last.focus === 'function') last.focus()
+      } else if (!event.shiftKey && doc?.activeElement === last) {
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        if (typeof first.focus === 'function') first.focus()
+      }
+    }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      const opener = openerRef.current
+      if (opener && typeof opener.focus === 'function' && (!doc || doc.contains(opener))) {
+        try { opener.focus({ preventScroll: true }) } catch { try { opener.focus() } catch { /* 忽略 */ } }
+      }
+      openerRef.current = null
+    }
   }, [open])
   return h('span', { className: 'fm-import-launcher' },
     h('button', {
       type: 'button',
       className: 'fm-btn ghost fm-import-open',
-      onClick: () => setOpen(true),
+      onClick: (event) => { openerRef.current = event?.currentTarget ?? openerRef.current; setOpen(true) },
     }, h(Icon, { name: 'inbox', size: 12 }), t('import.open')),
     open
       ? h('div', {
@@ -224,7 +258,7 @@ function MemoryImportLauncher(props) {
         role: 'presentation',
         onMouseDown: (event) => { if (event?.target === event?.currentTarget) setOpen(false) },
       },
-        h('div', { className: 'fm-import-modal-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('import.title') },
+        h('div', { ref: cardRef, tabIndex: -1, className: 'fm-import-modal-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('import.title') },
           h(MemoryImportWizard, { ...props, modal: true, onClose: () => setOpen(false) }),
         ),
       )

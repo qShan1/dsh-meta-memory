@@ -10,6 +10,7 @@ import { restoreHistory, restoreHistoryEntry, readMemory } from '../engine/store
 import { readRecycle, recycleItemView, RECYCLE_LIMIT } from '../engine/recycle.js'
 import { scanLegacyMemory } from '../engine/import-scan.js'
 import { importMemory } from '../engine/portable.js'
+import { recheckEntryWrite } from '../engine/entry-guard.js'
 import { forgetMemory, readForgotten } from '../engine/forget.js'
 import { getSessionOverride, setSessionOverride } from '../engine/session-overrides.js'
 import { detectBadEntries, quarantineEntry, readQuarantine, restoreQuarantined } from '../engine/quarantine.js'
@@ -38,6 +39,9 @@ import {
 export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/section-meta', '/graph', '/recall-latest', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/maintenance-report', '/rules', '/memory-delete', '/memory-forget', '/memory-quarantine', '/session-override', '/memory-recycle', '/memory-import', '/workspace-hide', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
 
 /** 每个路由的 method 约束与处理函数；handler 返回 [status, payload]，SSE 返回 null。 */
+const MAX_EVENT_STREAMS = 32
+let activeEventStreams = 0
+
 function endpoints(ctx, config, queries) {
   return {
     '/overview': {
@@ -141,36 +145,48 @@ function endpoints(ctx, config, queries) {
         if (typeof res.write !== 'function') {
           return failure(500, 'STREAM_UNSUPPORTED', '当前环境不支持事件流。')
         }
-        res.writeHead(200, {
-          'content-type': 'text/event-stream; charset=utf-8',
-          'cache-control': 'no-cache, no-transform',
-          connection: 'keep-alive',
-          'x-accel-buffering': 'no',
-        })
-        try { res.write(': connected\n\n') } catch { /* 客户端已断开 */ }
-        const unsubscribe = subscribeMemoryEvents((event) => {
-          try { res.write(`data: ${JSON.stringify(event)}\n\n`) } catch { /* 客户端已断开 */ }
-        })
-        const ping = setInterval(() => {
-          try { res.write(': ping\n\n') } catch { /* 客户端已断开 */ }
-        }, 25000)
-        if (typeof ping.unref === 'function') ping.unref()
-        let cleaned = false
+        if (activeEventStreams >= MAX_EVENT_STREAMS) {
+          return failure(503, 'TOO_MANY_STREAMS', '事件流连接数已达上限，请关闭多余的面板窗口后重试。')
+        }
+        activeEventStreams += 1
+        let cleaningUp = false
         const cleanup = () => {
-          if (cleaned) return
-          cleaned = true
+          if (cleaningUp) return
+          cleaningUp = true
+          activeEventStreams = Math.max(0, activeEventStreams - 1)
           clearInterval(ping)
           unsubscribe()
         }
-        if (typeof req.on === 'function') {
-          req.on('close', cleanup)
-          req.on('error', cleanup)
+        let unsubscribe = () => {}
+        let ping = null
+        try {
+          res.writeHead(200, {
+            'content-type': 'text/event-stream; charset=utf-8',
+            'cache-control': 'no-cache, no-transform',
+            connection: 'keep-alive',
+            'x-accel-buffering': 'no',
+          })
+          try { res.write(': connected\n\n') } catch { /* 客户端已断开 */ }
+          unsubscribe = subscribeMemoryEvents((event) => {
+            try { res.write(`data: ${JSON.stringify(event)}\n\n`) } catch { /* 客户端已断开 */ }
+          })
+          ping = setInterval(() => {
+            try { res.write(': ping\n\n') } catch { /* 客户端已断开 */ }
+          }, 25000)
+          if (typeof ping.unref === 'function') ping.unref()
+          if (typeof req.on === 'function') {
+            req.on('close', cleanup)
+            req.on('error', cleanup)
+          }
+          if (typeof res.on === 'function') {
+            res.on('close', cleanup)
+            res.on('error', cleanup)
+          }
+          return null
+        } catch (error) {
+          cleanup()
+          throw error
         }
-        if (typeof res.on === 'function') {
-          res.on('close', cleanup)
-          res.on('error', cleanup)
-        }
-        return null
       },
     },
     '/announcements': {
@@ -562,6 +578,8 @@ function endpoints(ctx, config, queries) {
           const title = typeof item.title === 'string' ? item.title.trim() : ''
           const bodyText = typeof item.body === 'string' ? item.body : ''
           if (title === '' || bodyText.trim() === '') return failure(400, 'INVALID_ARGUMENT', '导入条目的 title 或 body 为空。')
+          const blockedImport = recheckEntryWrite(workspace.root, title, bodyText)
+          if (blockedImport) return failure(400, blockedImport.code ?? 'ENTRY_BLOCKED', blockedImport.message)
           clean.push({ title, body: bodyText })
         }
         const outcome = await importMemory(workspace.root, { format: 'meta-memory/v2', sections: clean }, { replace: false })

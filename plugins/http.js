@@ -20,6 +20,37 @@ function fail(res, status, code, message, extraHeaders = {}) {
   return send(res, status, { ok: false, code, message }, extraHeaders)
 }
 
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+function hostOf(value) {
+  try { return new URL(String(value)).host.toLowerCase() } catch { return '' }
+}
+
+function isLoopbackHost(host) {
+  const name = String(host ?? '').toLowerCase().replace(/^\[|\](?::\d+)?$/g, '').replace(/:\d+$/, '')
+  return name === 'localhost' || name === '127.0.0.1' || name === '::1'
+}
+
+function requestAllowed(req, config) {
+  const headers = req?.headers ?? {}
+  const host = String(headers.host ?? '').trim().toLowerCase()
+  if (host !== '' && !isLoopbackHost(host) && config?.allowRemoteHttp !== true) return 'REMOTE_ORIGIN'
+  const fetchSite = String(headers['sec-fetch-site'] ?? '').toLowerCase()
+  if (fetchSite === 'cross-site') return 'CROSS_SITE'
+  const origin = typeof headers.origin === 'string' ? headers.origin : ''
+  if (origin !== '' && origin !== 'null') {
+    if (host === '' || hostOf(origin) !== host) return 'ORIGIN_MISMATCH'
+  }
+  if (origin === 'null') return 'ORIGIN_MISMATCH'
+  const referer = typeof headers.referer === 'string' ? headers.referer : ''
+  if (origin === '' && referer !== '' && host !== '' && hostOf(referer) !== host) return 'ORIGIN_MISMATCH'
+  if (UNSAFE_METHODS.has(String(req?.method ?? '').toUpperCase()) && origin === '' && referer === '' && fetchSite === '') {
+    // 浏览器跨站表单一定带 Origin/Referer/Sec-Fetch-Site；三者全缺只可能是非浏览器本地客户端。
+    return ''
+  }
+  return ''
+}
+
 export function apply({ ctx, config, log }) {
   const server = service(ctx, 'webServer')
   if (server === undefined || typeof server.register !== 'function') {
@@ -46,6 +77,11 @@ export function apply({ ctx, config, log }) {
         }
         if (!route.methods.includes(req.method)) {
           fail(res, 405, 'METHOD_NOT_ALLOWED', `这个接口只接受 ${route.methods.join(' 或 ')}。`, { allow: route.methods.join(', ') })
+          return
+        }
+        const originBlock = requestAllowed(req, config)
+        if (originBlock !== '') {
+          fail(res, 403, originBlock, originBlock === 'REMOTE_ORIGIN' ? '面板接口只允许本机回环访问。' : '拒绝跨站请求。')
           return
         }
         const url = new URL(req.url ?? '/', 'http://dsh-meta-memory.invalid')

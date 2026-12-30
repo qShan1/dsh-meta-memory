@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { atomicWrite } from './fsutil.js'
+import { atomicWrite, withLockSync } from './fsutil.js'
 import { sha1 } from './format.js'
 
 export const RECYCLE_FILE = '.projectmemory/recycle.json'
@@ -87,10 +87,12 @@ export function recycleItemView(item) {
 
 /** 按 id 移除回收站条目；返回被移除的原始条目（没有则 null）。 */
 export function removeRecycleItem(root, id) {
-  const current = readRecycle(root).items
-  const index = current.findIndex((item) => item.id === id)
-  if (index < 0) return null
-  const [removed] = current.splice(index, 1)
-  writeRecycle(root, current)
-  return removed
+  return withLockSync(root, () => {
+    const current = readRecycle(root).items
+    const index = current.findIndex((item) => item.id === id)
+    if (index < 0) return null
+    const [removed] = current.splice(index, 1)
+    writeRecycle(root, current)
+    return removed
+  })
 }

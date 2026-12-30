@@ -3,7 +3,7 @@
 // 不是记忆事实源，不参与检索与记忆快照；文件不存在时返回默认设置，读取不创建文件。
 // 只允许白名单字段，写入走与记忆相同的项目锁和原子替换。
 
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { MEMORY_FILE, SHARD_DIR, isHandoffTitle, handoffTitleForLanguage, readMemory, redactLocalPaths, saveMemory } from './store.js'
 import { transactLearning } from './learning-state.js'
@@ -317,6 +317,17 @@ export async function deleteProjectMemory(root) {
       let removed = 0
       const memoryPath = join(dir, MEMORY_FILE)
       const shardPath = join(dir, SHARD_DIR)
+      for (const target of [memoryPath, shardPath]) {
+        try {
+          if (lstatSync(target).isSymbolicLink()) {
+            const error = new Error('记忆路径是符号链接，已拒绝跟随删除。')
+            error.code = 'SYMLINK_REFUSED'
+            throw error
+          }
+        } catch (error) {
+          if (error?.code !== 'ENOENT') throw error
+        }
+      }
       if (existsSync(memoryPath)) {
         rmSync(memoryPath, { force: true })
         removed += 1

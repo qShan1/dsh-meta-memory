@@ -46,7 +46,7 @@ test('MCP：initialize / tools/list / 只读工具 / 写入工具', async () => 
   const workspace = join(sandbox, 'ws')
   mkdirSync(workspace, { recursive: true })
   writeFileSync(join(workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 目标 MCP 桥接\n\n## 决定\n- 保持 Markdown 单一事实源\n', 'utf8')
-  const { child, request, notify } = startMcp(workspace)
+  const { child, request, notify } = startMcp(workspace, ['--allow-write'])
   try {
     const init = await request('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
     assert.equal(init.result.serverInfo.name, 'meta-memory')

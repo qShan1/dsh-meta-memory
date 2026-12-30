@@ -442,3 +442,31 @@ test('可见工具清单在整个会话保持稳定，不随轮次、步骤或�
   assert.equal(child.restrictCalls.length, 1, '子智能体静态只读屏蔽只安装一次')
   assert.equal((await call(child, 'update', { title: '内容', body: '值' })).ok, false)
 })
+
+test('整理/维护请求允许删除旧条目，不再要求用户说“删除”开头', async t => {
+  const { main, show, call } = await setup(t)
+  await show(main, '请记住：数据库：SQLite', 1)
+  const added = await call(main, 'update', { title: '数据库', body: 'SQLite' })
+  assert.equal(added.ok, true)
+  for (const text of ['请整理项目记忆，合并重复并清理旧条目', '帮我清理一下项目记忆里的冗余', '请维护项目记忆，压缩过长内容']) {
+    await show(main, text, 2)
+    const made = await call(main, 'update', { title: '数据库', body: 'SQLite' })
+    assert.equal(made.ok, true, text)
+    await show(main, text, 3)
+    const removed = await call(main, 'update', { title: '数据库', mode: 'delete' })
+    assert.equal(removed.ok, true, text + ' 应允许 delete')
+  }
+  await show(main, '帮我清理一下项目记忆，但不要删除任何条目', 4)
+  await show(main, '帮我清理一下项目记忆', 5)
+  await call(main, 'update', { title: '保留项', body: '保留' })
+  await show(main, '帮我清理一下项目记忆，但不要删除任何条目', 6)
+  const kept = await call(main, 'update', { title: '保留项', mode: 'delete' })
+  assert.equal(kept.ok, false, '明确不要删除时仍拒绝 delete')
+  await show(main, '请整理项目记忆，但不要删除任何条目', 7)
+  const deniedTidy = await call(main, 'update', { title: '保留项', mode: 'delete' })
+  assert.equal(deniedTidy.ok, false, '请整理项目记忆 + 不要删除 不得走早返回放行 delete')
+  await show(main, '请整理项目记忆，别删旧条目', 8)
+  assert.equal((await call(main, 'update', { title: '保留项', mode: 'delete' })).ok, false, '单字“别删”同样是否定')
+})
+
+

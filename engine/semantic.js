@@ -53,8 +53,18 @@ function textOf(value, max = 500) {
 }
 
 function baseUrlOf(value, fallback = '') {
-  const raw = textOf(value) || fallback
-  return raw.replace(/\/+$/, '')
+  const raw = (textOf(value) || fallback).replace(/\/+$/, '')
+  if (raw === '') return ''
+  try {
+    const parsed = new URL(raw)
+    // 只允许 http/https，且不接受 URL 里内嵌的用户名密码；不合法时退回默认地址。
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username !== '' || parsed.password !== '') {
+      return fallback.replace(/\/+$/, '')
+    }
+    return raw
+  } catch {
+    return fallback.replace(/\/+$/, '')
+  }
 }
 
 function intOf(value, fallback, min, max) {
@@ -115,7 +125,8 @@ async function requestJson(url, options, timeoutMs = REQUEST_TIMEOUT_MS) {
     if (!response.ok) {
       let detail = ''
       try { detail = (await response.text()).slice(0, 160) } catch { /* 忽略响应体读取失败 */ }
-      throw new Error(`HTTP ${response.status}${detail !== '' ? `：${detail.replace(/\s+/g, ' ').trim()}` : ''}`)
+      detail = detail.replace(/\s+/g, ' ').replace(/(\b(?:token|api[_-]?key|secret|password|authorization)\b\s*[:=]\s*)[^\s,;]+/gi, '$1…').replace(/(?:[A-Za-z]:\\|\/)[^\s"'`]+/g, '…').trim()
+      throw new Error(`HTTP ${response.status}${detail !== '' ? `：${detail}` : ''}`)
     }
     return await response.json()
   } catch (error) {

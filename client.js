@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.3.9'
+    const PLUGIN_VERSION = '1.3.10'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -2515,7 +2515,7 @@ const BOT_FACE_RIGS = {
     }
 
 // === 界面音效：外部 CC0 可爱 UI 音效（uisfx soft 风格），内联 OGG 离线播放 ===
-    // 受全局偏好 sound 控制，默认开启；只在用户手势后播放，不轮询、不占用后台音频上下文。
+    // 受全局偏好 sound 控制，默认关闭，由用户在设置里开启；只在用户手势后播放，不轮询、不占用后台音频上下文。
     const UI_SOUND_KIND_TO_ASSET = {
       tap: 'press',
       toggle: 'toggle-on',
@@ -2589,8 +2589,13 @@ const BOT_FACE_RIGS = {
       'graph.hint': '拖拽节点或空白处平移 · Ctrl+滚轮缩放 · 双击空白复位',
       'graph.legend': '类型图例',
       'graph.edge.superseded': '已替代',
+      'graph.status.resolved': '已解决',
+      'graph.status.superseded': '已替代',
       'graph.edge.reference': '引用',
       'graph.edge.related': '相关',
+      'graph.edge.project': '属于项目',
+      'graph.status.reviewDue': '待复查',
+      'graph.a11yTitle': '关系图文字版',
       'graph.kind.fact': '事实',
       'graph.kind.decision': '决策',
       'graph.kind.preference': '偏好',
@@ -2724,6 +2729,7 @@ const BOT_FACE_RIGS = {
       'conflict.sameEntry': '同一条目内',
       'conflict.crossEntry': '跨条目',
       'conflict.keepA': '保留 A',
+      'conflict.confirmDrop': '再点确认丢弃另一方',
     'conflict.keptBothTitle': '已确认共存（可撤销注记）',
     'conflict.undoKeepBoth': '撤销注记',
       'conflict.keepB': '保留 B',
@@ -2767,6 +2773,7 @@ const BOT_FACE_RIGS = {
       'health.code.conflicting_values': '数值可能冲突',
       'health.code.no_handoff': '缺少接手区',
       'health.code.handoff_too_long': '接手区偏长',
+      'health.code.handoff_mixed': '接手区混入偏好或事实',
       'health.code.report_like': '混入汇报式内容',
       'health.code.long_sections': '有条目偏大',
       'health.code.long_memory': '整体偏长',
@@ -2870,6 +2877,7 @@ const BOT_FACE_RIGS = {
       'learn.cancel': '取消',
       'learn.reject': '忽略',
       'learn.more': '再显示 {n} 条',
+      'learn.listCount': '显示 {shown} / {total} 条',
       'learn.impact': '预检影响',
       'learn.clearImpact': '当前通过的测试未发现退化。',
       'learn.approved': '已写入项目记忆。',
@@ -3192,6 +3200,7 @@ const BOT_FACE_RIGS = {
       'settings.updateInstalledRefresh': '已更新 v{version}，刷新页面后生效。',
       'settings.updateInstalledLive': '已更新 v{version}，已热生效。',
       'settings.updateInstallForce': '强制更新',
+      'settings.updateInstallConfirm': '确认安装更新',
       'settings.updateRefreshNow': '立即刷新',
       'settings.updateProgressLabel': '更新进度',
       'settings.updateCopyCommand': '复制命令',
@@ -3281,6 +3290,11 @@ const BOT_FACE_RIGS = {
       'settings.deleting': '删除中…',
       'settings.botGroupOutfit': '装扮',
       'settings.botGroupOutfitHint': '给动态小元挑一件节日或主题小挂件；每张角色卡会按当前轮廓、配色实时预览装扮效果。',
+      'settings.botCollapse': '收起',
+      'settings.botExpand': '展开',
+      'settings.botOutfitCollapse': '收起装扮',
+      'settings.botOutfitExpand': '展开装扮',
+      'settings.botFoldQuickEdit': '点此展开并定位到可编辑项',
       'settings.botOutfitNone': '不装扮',
       'settings.botOutfitNoneDesc': '清爽原样，只戴小脸',
       'settings.botOutfitSanta': '圣诞帽',
@@ -3476,15 +3490,12 @@ const BOT_FACE_RIGS = {
       'settings.botShape': '造型',
       'settings.botShapeHint': '一个扁平身形加两只眼睛，换轮廓不换脾气。',
       'settings.botShapeClassic': '经典',
-      'settings.botShapeRound': '圆润',
       'settings.botShapeWide': '宽脸',
       'settings.botShapeOutline': '线稿',
       'settings.botShapePill': '胶囊',
       'settings.botShapeSquircle': '方圆',
       'settings.botShapeTall': '瘦长',
       'settings.botShapeHexagon': '六边',
-      'settings.botShapeDrop': '水滴',
-      'settings.botShapeCloud': '云朵',
       'settings.botEyes': '眼型',
       'settings.botEyesHint': '眼神仍会随状态变化，眼型只决定它的底子。',
       'settings.botEyesCapsule': '胶囊',
@@ -3795,6 +3806,7 @@ const BOT_FACE_RIGS = {
       'onboard.goSettings': '去项目设置',
       'onboard.dismiss': '暂不',
       'error.load': '加载失败：{message}',
+      'error.unknown': '未知错误',
       'error.auth': '登录状态已失效（{status}）：重新打开 DSH 或刷新页面。',
       'error.route': '接口未加载（404）：确认插件已启用并完全重启 DSH。',
       'error.disabled': '元记忆插件已停用：在 DSH 插件设置里开启后重试。',
@@ -3894,6 +3906,9 @@ const BOT_FACE_RIGS = {
       'history.retentionSaved': '历史保留期限已更新。',
       'history.clear': '清空历史',
       'history.viewLabel': '时间轴分组',
+      'select.search': '搜索…',
+      'select.empty': '没有匹配项',
+      'history.heatDay': '{date} · {count} 条',
       'history.densityLabel': '近 7 天变化密度',
       'history.heatEmpty': '当天没有记录',
       'history.view.flat': '列表',
@@ -3922,11 +3937,11 @@ const BOT_FACE_RIGS = {
       'preset.subtitle': '一键切换主题、光晕、音效、状态按钮和小脸；自定义方案保存在本机浏览器。',
       'preset.count': '已存 {count}/{limit} 套',
       'preset.builtin.calm': '简约',
-      'preset.builtin.calmSub': 'Calm',
+      'preset.builtin.calmSub': '简约',
       'preset.builtin.standard': '默认',
-      'preset.builtin.standardSub': 'Standard',
+      'preset.builtin.standardSub': '默认',
       'preset.builtin.vivid': '动感',
-      'preset.builtin.vividSub': 'Vivid',
+      'preset.builtin.vividSub': '动感',
       'preset.customSub': '自定义方案',
       'preset.current': '当前方案',
       'preset.contrastHint': '色板在深浅背景下的较低对比度约 {ratio}:1，低于 4.5 会标黄。',
@@ -3934,6 +3949,7 @@ const BOT_FACE_RIGS = {
       'preset.saveCurrent': '保存当前外观',
       'preset.needName': '先输入方案名称。',
       'preset.full': '最多保存 {limit} 套自定义方案，请先删除一套。',
+      'preset.copySuffix': '副本',
       'preset.duplicate': '名称已存在，请换一个。',
       'preset.saved': '已保存「{name}」',
       'preset.applied': '已应用「{name}」',
@@ -3958,6 +3974,8 @@ const BOT_FACE_RIGS = {
       'config.exported': '已导出 {count} 项设置。',
       'config.preview': '将从「{name}」导入 {count} 项设置：',
       'config.done': '已导入并保存 {count} 项设置。',
+      'config.previewItemChanged': '{key}：{from} → {to}',
+      'config.previewItemSame': '{key}：{value}（不变）',
       'config.invalid': '这不是有效的配置备份文件。',
       'config.empty': '备份里没有可导入的设置项。',
       'config.failed': '导入失败，设置未保存，请检查内容或稍后重试。',
@@ -4150,8 +4168,13 @@ const BOT_FACE_RIGS = {
       'graph.hint': 'Drag a node or empty space to pan · Ctrl+wheel to zoom · Double-click empty space to reset',
       'graph.legend': 'Kind legend',
       'graph.edge.superseded': 'superseded',
+      'graph.status.resolved': 'resolved',
+      'graph.status.superseded': 'superseded',
       'graph.edge.reference': 'links to',
       'graph.edge.related': 'related',
+      'graph.edge.project': 'in project',
+      'graph.status.reviewDue': 'review due',
+      'graph.a11yTitle': 'Graph text list',
       'graph.kind.fact': 'Fact',
       'graph.kind.decision': 'Decision',
       'graph.kind.preference': 'Preference',
@@ -4285,6 +4308,7 @@ const BOT_FACE_RIGS = {
       'conflict.sameEntry': 'Within one entry',
       'conflict.crossEntry': 'Across entries',
       'conflict.keepA': 'Keep A',
+      'conflict.confirmDrop': 'Click again to discard the other',
     'conflict.keptBothTitle': 'Confirmed coexistence (annotation can be undone)',
     'conflict.undoKeepBoth': 'Undo note',
       'conflict.keepB': 'Keep B',
@@ -4328,6 +4352,7 @@ const BOT_FACE_RIGS = {
       'health.code.conflicting_values': 'Possible conflicting values',
       'health.code.no_handoff': 'Missing handoff',
       'health.code.handoff_too_long': 'Handoff too long',
+      'health.code.handoff_mixed': 'Handoff contains preferences or facts',
       'health.code.report_like': 'Report-like content',
       'health.code.long_sections': 'Oversized entry',
       'health.code.long_memory': 'Memory overall too long',
@@ -4431,6 +4456,7 @@ const BOT_FACE_RIGS = {
       'learn.cancel': 'Cancel',
       'learn.reject': 'Ignore',
       'learn.more': 'Show {n} more',
+      'learn.listCount': 'Showing {shown} of {total}',
       'learn.impact': 'Check impact',
       'learn.clearImpact': 'No currently passing checks would fail.',
       'learn.approved': 'Saved to project memory.',
@@ -4753,6 +4779,7 @@ const BOT_FACE_RIGS = {
       'settings.updateInstalledRefresh': 'Updated to v{version}. Refresh the page to apply.',
       'settings.updateInstalledLive': 'Updated to v{version}. Applied live.',
       'settings.updateInstallForce': 'Force update',
+      'settings.updateInstallConfirm': 'Confirm update',
       'settings.updateRefreshNow': 'Refresh now',
       'settings.updateProgressLabel': 'Update progress',
       'settings.updateCopyCommand': 'Copy command',
@@ -4842,6 +4869,11 @@ const BOT_FACE_RIGS = {
       'settings.deleting': 'Deleting…',
       'settings.botGroupOutfit': 'Outfits',
       'settings.botGroupOutfitHint': 'Pick a festive or themed accessory; each character card previews it live with the current silhouette and color.',
+      'settings.botCollapse': 'Collapse',
+      'settings.botExpand': 'Expand',
+      'settings.botOutfitCollapse': 'Collapse outfits',
+      'settings.botOutfitExpand': 'Expand outfits',
+      'settings.botFoldQuickEdit': 'Click to expand and focus the first editable control',
       'settings.botOutfitNone': 'No outfit',
       'settings.botOutfitNoneDesc': 'Clean look, just the face',
       'settings.botOutfitSanta': 'Santa hat',
@@ -5037,15 +5069,12 @@ const BOT_FACE_RIGS = {
       'settings.botShape': 'Shape',
       'settings.botShapeHint': 'One flat body and two eyes; change the outline, keep the personality.',
       'settings.botShapeClassic': 'Classic',
-      'settings.botShapeRound': 'Round',
       'settings.botShapeWide': 'Wide',
       'settings.botShapeOutline': 'Outline',
       'settings.botShapePill': 'Pill',
       'settings.botShapeSquircle': 'Squircle',
       'settings.botShapeTall': 'Tall',
       'settings.botShapeHexagon': 'Hexagon',
-      'settings.botShapeDrop': 'Drop',
-      'settings.botShapeCloud': 'Cloud',
       'settings.botEyes': 'Eyes',
       'settings.botEyesHint': 'Expressions still follow memory states; eye style sets the base look.',
       'settings.botEyesCapsule': 'Capsule',
@@ -5356,6 +5385,7 @@ const BOT_FACE_RIGS = {
       'onboard.goSettings': 'Open project settings',
       'onboard.dismiss': 'Not now',
       'error.load': 'Failed to load: {message}',
+      'error.unknown': 'Unknown error',
       'error.auth': 'Session expired ({status}): reopen DSH or refresh the page.',
       'error.route': 'API not loaded (404): make sure the plugin is enabled and DSH was fully restarted.',
       'error.disabled': 'Meta Memory is disabled: enable the plugin in DSH settings and try again.',
@@ -5455,6 +5485,9 @@ const BOT_FACE_RIGS = {
       'history.retentionSaved': 'History retention updated.',
       'history.clear': 'Clear history',
       'history.viewLabel': 'Timeline grouping',
+      'select.search': 'Search…',
+      'select.empty': 'No matches',
+      'history.heatDay': '{date} · {count}',
       'history.densityLabel': 'Changes in the last 7 days',
       'history.heatEmpty': 'No entries on this day',
       'history.view.flat': 'List',
@@ -5483,11 +5516,11 @@ const BOT_FACE_RIGS = {
       'preset.subtitle': 'Switch theme, glow, sound, status button and face in one click; custom presets stay in this browser.',
       'preset.count': '{count}/{limit} saved',
       'preset.builtin.calm': 'Calm',
-      'preset.builtin.calmSub': '简约',
+      'preset.builtin.calmSub': 'Calm',
       'preset.builtin.standard': 'Standard',
-      'preset.builtin.standardSub': '默认',
+      'preset.builtin.standardSub': 'Standard',
       'preset.builtin.vivid': 'Vivid',
-      'preset.builtin.vividSub': '动感',
+      'preset.builtin.vividSub': 'Vivid',
       'preset.customSub': 'Custom preset',
       'preset.current': 'Current preset',
       'preset.contrastHint': 'Lower contrast ratio of this swatch on dark/light surfaces is about {ratio}:1; below 4.5 is marked amber.',
@@ -5495,6 +5528,7 @@ const BOT_FACE_RIGS = {
       'preset.saveCurrent': 'Save current look',
       'preset.needName': 'Enter a preset name first.',
       'preset.full': 'Up to {limit} custom presets; delete one first.',
+      'preset.copySuffix': 'copy',
       'preset.duplicate': 'That name already exists.',
       'preset.saved': 'Saved “{name}”',
       'preset.applied': 'Applied “{name}”',
@@ -5519,6 +5553,8 @@ const BOT_FACE_RIGS = {
       'config.exported': 'Exported {count} settings.',
       'config.preview': 'Import {count} settings from “{name}”:',
       'config.done': 'Imported and saved {count} settings.',
+      'config.previewItemChanged': '{key}: {from} → {to}',
+      'config.previewItemSame': '{key}: {value} (unchanged)',
       'config.invalid': 'This is not a valid config backup file.',
       'config.empty': 'The backup contains no importable settings.',
       'config.failed': 'Import failed; settings were not saved. Check the file or retry.',
@@ -5944,7 +5980,7 @@ function translateWith(dict, key, params) {
 
     const HEALTH_CODES = new Set([
       'duplicate_titles', 'duplicate_content', 'conflicting_values', 'no_handoff', 'handoff_too_long',
-      'report_like', 'long_sections', 'long_memory', 'sensitive',
+      'report_like', 'long_sections', 'long_memory', 'sensitive', 'review_due', 'superseded', 'handoff_mixed',
     ])
 
     function healthLabel(t, code, fallback = '') {
@@ -7617,8 +7653,8 @@ function translateWith(dict, key, params) {
 @keyframes fm-ambient-halo{0%,100%{opacity:.35;transform:scale(.94)}50%{opacity:.85;transform:scale(1.04)}}
 @keyframes fm-ambient-glow{0%,100%{box-shadow:0 0 0 0 rgba(217,154,43,0)}50%{box-shadow:0 0 0 3px rgba(217,154,43,.12)}}
 /* 历史快照、差异对比与回滚 */
-.fm-btn.danger{color:#b84f4f;border-color:rgba(184,79,79,.28);background:rgba(184,79,79,.08)}
-.fm-btn.danger:hover:not(:disabled){border-color:rgba(184,79,79,.44);background:rgba(184,79,79,.13)}
+.fm-btn.danger{color:var(--fm-tone-danger-ink,#b84f4f);border-color:color-mix(in srgb,var(--fm-tone-danger,#b84f4f) 34%,transparent);background:color-mix(in srgb,var(--fm-tone-danger,#b84f4f) 9%,transparent)}
+.fm-btn.danger:hover:not(:disabled){border-color:color-mix(in srgb,var(--fm-tone-danger,#b84f4f) 52%,transparent);background:color-mix(in srgb,var(--fm-tone-danger,#b84f4f) 15%,transparent)}
 .fm-history-skeleton{display:flex;flex-direction:column;gap:8px;padding:4px 0}
 .fm-hist-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .fm-hist-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:11px;
@@ -9096,7 +9132,8 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-config-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .fm-config-preview{margin-top:8px;padding:9px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.28));border-radius:10px;background:var(--dsw-alias-bg-layer-1,transparent)}
 .fm-config-preview-text{font-size:12px;font-weight:600;line-height:1.4}
-.fm-config-preview-keys{margin-top:3px;font-size:10.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary,#8b949e);overflow-wrap:anywhere}
+.fm-config-preview-keys{margin-top:3px;font-size:10.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary,#8b949e);overflow-wrap:anywhere;display:grid;gap:1px}
+.fm-config-preview-item.is-changed{color:var(--dsw-alias-label-primary,inherit);font-weight:550}
 .fm-config-preview-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
 .fm-preset-group{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .fm-preset-group.is-custom{padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.16))}
@@ -9498,6 +9535,86 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-root[data-theme="dark"] .fm-hmenu-write-action.is-add{color:#56d39a}
 .fm-root[data-theme="dark"] .fm-hmenu-write-action.is-update{color:#e3b341}
 .fm-root[data-theme="dark"] .fm-hmenu-write-action.is-delete{color:#ff8f85}
+/* === 统一设计规则（全界面共用；规范见 memory/skill/dsh-meta-memory-design-rules）=== */
+.fm-root{
+  --fm-space-1:4px;--fm-space-2:8px;--fm-space-3:12px;--fm-space-4:16px;--fm-space-5:20px;--fm-space-6:24px;
+  --fm-radius-card:16px;--fm-radius-control:9px;--fm-radius-sm:8px;--fm-radius-pill:999px;
+  --fm-control-h:30px;--fm-control-h-sm:26px;
+  --fm-font-xs:11px;--fm-font-sm:12px;--fm-font-base:12.5px;--fm-font-title:13.5px;
+  --fm-border-card:color-mix(in srgb,var(--fm-accent) 8%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));
+  --fm-border-card-hover:color-mix(in srgb,var(--fm-accent) 20%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));
+  --fm-surface-card:linear-gradient(180deg,color-mix(in srgb,var(--dsw-alias-bg-layer-1,#fff) 96%,var(--fm-accent) 4%) 0%,var(--dsw-alias-bg-layer-1,#fff) 96%);
+  --fm-shadow-card:0 14px 34px -30px rgba(15,23,42,.35),0 1px 2px rgba(15,23,42,.04);
+  --fm-shadow-card-hover:0 18px 40px -30px rgba(15,23,42,.42),0 1px 2px rgba(15,23,42,.05);
+}
+.fm-root[data-theme="dark"]{
+  --fm-border-card:color-mix(in srgb,var(--fm-accent) 14%,rgba(255,255,255,.09));
+  --fm-border-card-hover:color-mix(in srgb,var(--fm-accent) 26%,rgba(255,255,255,.12));
+  --fm-surface-card:linear-gradient(180deg,color-mix(in srgb,var(--dsw-alias-bg-layer-1,#151922) 94%,var(--fm-accent) 6%) 0%,var(--dsw-alias-bg-layer-1,#151922) 96%);
+  --fm-shadow-card:inset 0 1px 0 rgba(255,255,255,.03),0 16px 36px -30px rgba(0,0,0,.8);
+  --fm-shadow-card-hover:inset 0 1px 0 rgba(255,255,255,.04),0 18px 40px -30px rgba(0,0,0,.85);
+}
+/* 布局：所有主界面同宽居中 */
+.fm-root .fm-wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.fm-settings{width:100%;max-width:1120px;margin:0 auto 8px}
+.fm-settings-masonry{gap:16px;margin-bottom:16px}
+.fm-settings-masonry-col{gap:14px}
+/* 卡片：统一圆角、内边距、淡强调色表面与阴影 */
+.fm-root .fm-card{box-sizing:border-box;border-radius:var(--fm-radius-card);padding:16px 18px;margin-bottom:14px;border:1px solid var(--fm-border-card);background:var(--fm-surface-card);box-shadow:var(--fm-shadow-card);transition:border-color .2s ease,box-shadow .22s ease}
+.fm-root .fm-card:hover{border-color:var(--fm-border-card-hover);box-shadow:var(--fm-shadow-card-hover)}
+.fm-root .fm-card-head{margin-bottom:10px;gap:10px}
+.fm-root .fm-card-title{font-size:var(--fm-font-title);letter-spacing:.01em;gap:8px}
+.fm-root .fm-card-title .fm-icon{width:26px;height:26px;padding:6px;box-sizing:border-box;border-radius:var(--fm-radius-sm);background:var(--fm-accent-soft);color:var(--fm-accent);flex:none}
+.fm-root .fm-card-sub{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-label-tertiary,#8b949e)}
+/* 控件：统一尺寸与圆角，设置页不再单独缩小 */
+.fm-root .fm-btn{min-height:var(--fm-control-h);padding:4px 11px;font-size:var(--fm-font-sm);border-radius:var(--fm-radius-control)}
+.fm-root .fm-btn.ghost{min-height:var(--fm-control-h-sm);padding:2px 7px;font-size:11.5px;border-radius:var(--fm-radius-sm)}
+.fm-root .fm-seg{padding:3px;border-radius:10px}
+.fm-root .fm-seg button{min-height:24px;padding:2px 9px;font-size:11.5px;border-radius:7px}
+.fm-root .fm-input,.fm-root .fm-select{height:var(--fm-control-h);padding:0 9px;font-size:var(--fm-font-sm);border-radius:var(--fm-radius-control)}
+.fm-root .fm-textarea{border-radius:var(--fm-radius-control)}
+.fm-root .fm-set-row{padding:10px 0;gap:16px}
+.fm-root .fm-set-label{font-size:var(--fm-font-sm)}
+.fm-root .fm-set-hint{font-size:11.5px;line-height:1.55}
+.fm-root .fm-set-actions{gap:8px;padding-top:2px}
+/* 小元定制折叠 */
+.fm-bot-studio-card .fm-card-head{align-items:center}
+.fm-bot-card-actions{display:flex;align-items:center;gap:4px;flex:none}
+.fm-bot-collapse .fm-icon{transition:transform .2s ease}
+.fm-bot-studio-card[data-collapsed="true"]{padding-bottom:14px}
+.fm-bot-studio-card[data-collapsed="true"] .fm-bot-studio{display:none}
+.fm-bot-studio-card[data-collapsed="true"] .fm-bot-collapse .fm-icon{transform:rotate(-90deg)}
+.fm-bot-studio-card .fm-bot-group{padding:10px 11px 11px}
+.fm-bot-fold-group .fm-bot-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fm-bot-fold-group .fm-bot-group-title{display:inline-flex;align-items:center;gap:4px;min-width:0;flex-wrap:wrap}
+.fm-bot-fold-summary{padding:1px 6px;border-radius:999px;background:var(--fm-accent-soft);color:var(--fm-accent);font-size:10.5px;font-weight:500;line-height:1.5;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis;border:0;font-family:inherit;cursor:pointer;transition:background-color .18s ease,color .18s ease}
+.fm-bot-fold-summary:hover,.fm-bot-fold-summary:focus-visible{background:var(--fm-accent);color:var(--dsw-alias-label-primary-foreground,#fff);outline:none}
+.fm-bot-fold-group[data-collapsed="true"] .fm-bot-fold-body{display:none!important}
+.fm-bot-fold-group[data-collapsed="true"] .fm-bot-fold-toggle .fm-icon{transform:rotate(-90deg)}
+.fm-bot-fold-toggle .fm-icon{transition:transform .2s ease}
+/* 项目设置长卡片折叠 */
+.fm-card-fold-summary{margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--fm-accent-soft);color:var(--fm-accent);font-size:10.5px;font-weight:500;line-height:1.5;white-space:nowrap}
+.fm-card-fold-toggle .fm-icon{transition:transform .2s ease}
+.fm-card[data-collapsed="true"] .fm-card-fold-toggle .fm-icon{transform:rotate(-90deg)}
+.fm-card-fold-body[hidden]{display:none!important}
+.fm-card[data-collapsed="true"]>.fm-card-head{margin-bottom:0}
+.fm-card .fm-card-head{align-items:center}
+/* 弹窗 / 菜单 / 空态 / 历史 / 回收站 沿用统一圆角、间距与控件尺度 */
+.fm-announce-modal,.fm-import-modal-card{border-radius:var(--fm-radius-card)}
+.fm-announce-modal{border:1px solid var(--fm-border-card);box-shadow:var(--fm-shadow-card-hover);background:var(--fm-surface-card)}
+.fm-import-modal-card{border:1px solid var(--fm-border-card);box-shadow:var(--fm-shadow-card-hover);background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-announce-modal-head,.fm-import-modal-card .fm-import-card.is-modal{padding:16px 18px 12px}
+.fm-announce-modal-body{padding:12px 18px}
+.fm-announce-modal-foot{padding:10px 18px 14px}
+.fm-hmenu{border-radius:var(--fm-radius-card);border:1px solid var(--fm-border-card);box-shadow:var(--fm-shadow-card-hover)}
+.fm-toast{border-radius:var(--fm-radius-pill);border:1px solid var(--fm-border-card);box-shadow:var(--fm-shadow-card-hover)}
+.fm-empty{border-radius:var(--fm-radius-card)}
+.fm-empty-icon{border-radius:var(--fm-radius-control)}
+.fm-empty-title{font-size:var(--fm-font-title)}
+.fm-recycle-item{border-radius:var(--fm-radius-control)}
+.fm-graph-canvas-wrap{border-radius:var(--fm-radius-card)}
+.fm-graph-state{border-radius:var(--fm-radius-card)}
+@media (max-width:700px){.fm-root .fm-wrap{padding:0 16px}.fm-root .fm-card{padding:14px 15px}.fm-root .fm-btn{min-height:28px;padding:3px 9px}}
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -9534,6 +9651,17 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       }
     }
 
+    function safeErrorMessage(failure) {
+      const raw = typeof failure?.message === 'string' ? failure.message : ''
+      const firstLine = raw.split(/[\r\n]+/u)[0] || (typeof failure === 'string' ? failure : '')
+      if (firstLine === '') return ''
+      let text = firstLine.replace(/[A-Za-z]:\\[^\s"'`]+/gu, '…').replace(/(^|\s)\/[^\s"'`]+/gu, '$1…')
+      text = text.replace(/(\b(?:token|api[_-]?key|secret|password|authorization))\s*[:=]\s*[^\s,;]+/giu, '$1=…')
+      text = text.replace(/\s+/gu, ' ').trim()
+      if (text.length > 160) text = `${text.slice(0, 157)}…`
+      return text
+    }
+
     function errorTextFor(t, failure) {
       const status = Number(failure?.status ?? 0)
       if (failure?.code === 'DISABLED') return t('error.disabled')
@@ -9543,7 +9671,8 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
       if (failure?.code === 'NETWORK') return t('error.network')
       if (status === 401 || status === 403) return t('error.auth', { status })
       if (status === 404 && !failure?.code) return t('error.route')
-      return t('error.load', { message: failure?.message ?? String(failure) })
+      const safe = safeErrorMessage(failure)
+      return t('error.load', { message: safe !== '' ? safe : t('error.unknown') })
     }
 
     async function copyText(value) {
@@ -10625,9 +10754,10 @@ function AppearancePresetsCard(props) {
 
   const copyScheme = (item) => {
     if (schemes.length >= APPEARANCE_SCHEME_LIMIT) { flash('', t('preset.full', { limit: APPEARANCE_SCHEME_LIMIT })); return }
-    let name = `${item.name} 副本`
+    const suffix = t('preset.copySuffix')
+    let name = `${item.name} ${suffix}`
     let index = 2
-    while (schemes.some((other) => other.name === name)) name = `${item.name} 副本 ${index++}`
+    while (schemes.some((other) => other.name === name)) name = `${item.name} ${suffix} ${index++}`
     const next = [{
       id: `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       name: name.slice(0, 32),
@@ -10864,7 +10994,17 @@ function ConfigBackupCard(props) {
         showFailure(t('config.empty'))
         return
       }
-      setPreview({ fileName: file.name || 'settings.json', patch, count: Object.keys(patch).length })
+      setPreview({
+        fileName: file.name || 'settings.json',
+        patch,
+        count: Object.keys(patch).length,
+        keys: Object.keys(patch).map((key) => ({
+          key,
+          current: status[key],
+          next: patch[key],
+          changed: JSON.stringify(status[key]) !== JSON.stringify(patch[key]),
+        })),
+      })
     } catch {
       showFailure(t('config.invalid'))
     }
@@ -10914,7 +11054,19 @@ function ConfigBackupCard(props) {
     preview
       ? h('div', { className: 'fm-config-preview', role: 'status' },
         h('div', { className: 'fm-config-preview-text' }, t('config.preview', { name: preview.fileName, count: preview.count })),
-        h('div', { className: 'fm-config-preview-keys' }, Object.keys(preview.patch).join(' · ')),
+        h('div', { className: 'fm-config-preview-keys' },
+          ...(Array.isArray(preview.keys) ? preview.keys : []).map((item) => {
+            const fmt = (value) => {
+              if (value === undefined) return '—'
+              const text = typeof value === 'string' ? value : JSON.stringify(value)
+              return text.length > 60 ? `${text.slice(0, 57)}…` : text
+            }
+            const line = item.changed
+              ? t('config.previewItemChanged', { key: item.key, from: fmt(item.current), to: fmt(item.next) })
+              : t('config.previewItemSame', { key: item.key, value: fmt(item.next) })
+            return h('div', { key: item.key, className: `fm-config-preview-item${item.changed ? ' is-changed' : ''}` }, line)
+          }),
+        ),
         h('div', { className: 'fm-config-preview-actions' },
           h('button', { type: 'button', className: 'fm-btn ghost', disabled: working, onClick: () => setPreview(null) }, t('action.cancel')),
           h('button', { type: 'button', className: 'fm-btn', disabled: working || busy, onClick: applyImport }, working ? t('config.importing') : t('config.confirm')),
@@ -10953,6 +11105,9 @@ function ConfigBackupCard(props) {
       const options = Array.isArray(props.options) ? props.options : []
       const value = typeof props.value === 'string' ? props.value : String(options[0]?.[0] ?? '')
       const label = typeof props.label === 'string' ? props.label : ''
+      const tr = typeof props.t === 'function' ? props.t : null
+      const searchLabel = props.searchPlaceholder || (tr ? tr('select.search') : 'Search…')
+      const emptyLabel = props.emptyText || (tr ? tr('select.empty') : 'No matches')
       const disabled = props.disabled === true
       const [open, setOpen] = useState(false)
       const [activeIndex, setActiveIndex] = useState(-1)
@@ -11049,6 +11204,9 @@ function ConfigBackupCard(props) {
           'aria-haspopup': 'listbox',
           'aria-expanded': open ? 'true' : 'false',
           'aria-controls': menuId,
+          'aria-activedescendant': open && visibleOptions.length > 0
+            ? `${menuId}-opt-${Math.max(0, Math.min(visibleOptions.length - 1, activeIndex))}`
+            : undefined,
           'aria-label': label,
           'aria-disabled': disabled ? 'true' : undefined,
           disabled: disabled || undefined,
@@ -11073,9 +11231,9 @@ function ConfigBackupCard(props) {
                 type: 'search',
                 className: 'fm-select-search-input',
                 value: query,
-                placeholder: props.searchPlaceholder || '搜索…',
+                placeholder: searchLabel,
                 autoFocus: true,
-                'aria-label': props.searchPlaceholder || label,
+                'aria-label': searchLabel,
                 onChange: (event) => { setQuery(String(event?.target?.value ?? '')); setActiveIndex(0) },
                 onKeyDown: (event) => {
                   if (event?.key === 'Escape') { event.preventDefault(); close(true) }
@@ -11095,14 +11253,16 @@ function ConfigBackupCard(props) {
               }))
             : null,
           visibleOptions.length === 0
-            ? h('div', { className: 'fm-select-empty' }, props.emptyText || '没有匹配项')
+            ? h('div', { className: 'fm-select-empty' }, emptyLabel)
             : visibleOptions.map(([optionValue, optionLabel, optionSwatch], index) => h('button', {
               key: optionValue,
               type: 'button',
+              id: `${menuId}-opt-${index}`,
               role: 'option',
               'aria-selected': optionValue === value ? 'true' : 'false',
               className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
               onMouseEnter: () => setActiveIndex(index),
+              onMouseDown: (event) => { event?.preventDefault?.() },
               onClick: () => choose(optionValue),
             }, h('span', { className: 'fm-select-option-main' },
               optionSwatch ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: optionSwatch } }) : null,
@@ -11518,6 +11678,8 @@ function ConfigBackupCard(props) {
       const [annVisibleCount, setAnnVisibleCount] = useState(ANNOUNCEMENT_PREVIEW_COUNT)
       const [commandCopied, setCommandCopied] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
+      const [installConfirm, setInstallConfirm] = useState(false)
+      const installConfirmRef = useRef(false)
       const annExpanded = annOpen === true
       useEffect(() => {
         if (!commandCopied) return undefined
@@ -11730,7 +11892,8 @@ function ConfigBackupCard(props) {
         : ''
       const showRefreshAction = installPhase === 'installed' && installState.refreshRequired === true
       const forceUpdate = installPhase === 'failed' && installState.canForce === true
-      const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
+      const updateUrl = updateResult !== null && updateResult.ok === true && typeof updateResult.url === 'string' && /^https?:\/\//i.test(updateResult.url) ? updateResult.url : ''
+      const updateAvailable = updateUrl !== '' && updateResult.hasUpdate === true
       const currentNorm = String(current).replace(/^v/i, '')
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
@@ -11863,7 +12026,7 @@ function ConfigBackupCard(props) {
             updateAvailable
               ? h('a', {
                 className: 'fm-btn ghost fm-update-link',
-                href: updateResult.url,
+                href: updateUrl,
                 target: '_blank',
                 rel: 'noopener noreferrer',
               }, t('settings.updateView'))
@@ -11874,8 +12037,13 @@ function ConfigBackupCard(props) {
                 className: 'fm-btn primary fm-update-install',
                 disabled: updating || installPhase === 'installing',
                 'aria-busy': installPhase === 'installing' ? 'true' : 'false',
-                onClick: () => installUpdate(forceUpdate),
-              }, forceUpdate ? t('settings.updateInstallForce') : (installPhase === 'installing' ? t('settings.updateInstallingShort') : t('settings.updateInstall')))
+                onClick: () => {
+                  if (!installConfirmRef.current) { installConfirmRef.current = true; setInstallConfirm(true); return }
+                  installConfirmRef.current = false
+                  setInstallConfirm(false)
+                  return installUpdate(forceUpdate)
+                },
+              }, installConfirm ? t('settings.updateInstallConfirm') : (forceUpdate ? t('settings.updateInstallForce') : (installPhase === 'installing' ? t('settings.updateInstallingShort') : t('settings.updateInstall'))))
               : null,
             showRefreshAction
               ? h('button', {
@@ -11889,7 +12057,7 @@ function ConfigBackupCard(props) {
               }, h(Icon, { name: 'refresh', size: 12 }), t('settings.updateRefreshNow'))
               : null,
             h('div', { className: 'fm-update-auto-inline' },
-              h(SelectMenu, {
+              h(SelectMenu, { t,
                 id: 'update-check-interval',
                 label: t('settings.autoCheckLabel'),
                 value: autoPrefs.mode,
@@ -12317,6 +12485,62 @@ function ConfigBackupCard(props) {
     }
 
     /** 设置页：全局与项目各自以单页分区展示，仅小元定制内部使用标签栏。 */
+    /** 折叠状态本地持久化：同一界面重进时保留上次展开/收起选择。 */
+    function useStoredOpen(key, initial = false) {
+      const storageKey = `dsh-meta-memory:fm.fold.${key}`
+      const [open, setOpen] = useState(() => {
+        try {
+          if (typeof window === 'undefined' || !window.localStorage) return initial
+          const raw = window.localStorage.getItem(storageKey)
+          return raw === '1' ? true : raw === '0' ? false : initial
+        } catch (_) { return initial }
+      })
+      useEffect(() => {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(storageKey, open ? '1' : '0')
+        } catch (_) {}
+      }, [storageKey, open])
+      return [open, setOpen]
+    }
+
+    /** 小元定制的可复用折叠分组：标题 + 当前值摘要 + 展开/收起按钮。 */
+    function BotFoldGroup({ id, titleKey, hintKey, summary, defaultOpen = false, scope = '', t, helpTip, Icon, children }) {
+      const [open, setOpen] = useStoredOpen(`bot:${scope ? `${scope}:` : ''}${id}`, defaultOpen)
+      const bodyRef = useRef(null)
+      const quickEdit = () => {
+        setOpen(true)
+        setTimeout(() => {
+          const body = bodyRef.current
+          if (!body || typeof body.querySelector !== 'function') return
+          const target = body.querySelector('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])')
+          if (target && typeof target.focus === 'function') target.focus()
+        }, 30)
+      }
+      return h('div', { className: 'fm-bot-group fm-bot-fold-group', 'data-collapsed': open ? 'false' : 'true' },
+        h('div', { className: 'fm-bot-group-head' },
+          h('span', { className: 'fm-bot-group-title' },
+            t(titleKey),
+            summary ? h('button', {
+              type: 'button',
+              className: 'fm-bot-fold-summary',
+              title: t('settings.botFoldQuickEdit'),
+              'aria-label': `${t(titleKey)} · ${summary} · ${t('settings.botFoldQuickEdit')}`,
+              onClick: quickEdit,
+            }, summary) : null,
+            hintKey ? helpTip(t(hintKey)) : null,
+          ),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost fm-bot-fold-toggle',
+            'aria-expanded': open ? 'true' : 'false',
+            'aria-controls': id,
+            onClick: () => setOpen(value => !value),
+          }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand')),
+        ),
+        h('div', { className: 'fm-bot-group-body fm-bot-fold-body', id, ref: bodyRef, hidden: !open }, children),
+      )
+    }
+
     function SettingsView(props) {
       const t = props.t
       const globalMode = props.globalMode === true
@@ -12368,6 +12592,12 @@ function ConfigBackupCard(props) {
       const settingsRef = useRef(null)
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
+      const [botStudioOpen, setBotStudioOpen] = useState(true)
+      const foldScope = typeof props.workspace === 'string' && props.workspace.trim() !== '' ? props.workspace.trim() : (globalMode ? 'global' : 'default')
+      const [projectSettingsOpen, setProjectSettingsOpen] = useStoredOpen(`${foldScope}:project:settings`)
+      const [projectHabitsOpen, setProjectHabitsOpen] = useStoredOpen(`${foldScope}:project:habits`)
+      const [appearanceOpen, setAppearanceOpen] = useStoredOpen(`${foldScope}:project:appearance`)
+      const [tidyOpen, setTidyOpen] = useStoredOpen(`${foldScope}:tidy:prompt`)
       // 全局/项目设置保持 1.2.26 的单页分区布局，只在「小元定制」内部使用标签栏。
       const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
       const [botTab, setBotTab] = useState('appearance')
@@ -12733,6 +12963,17 @@ function ConfigBackupCard(props) {
         ['bow', 'settings.botOutfitBow', 'settings.botOutfitBowDesc', '#e85d92'],
       ]
       const selectInlineOptions = (options) => options.map(([value, labelKey]) => [value, t(labelKey)])
+      const optionLabel = (options, value) => {
+        const hit = options.find(([itemValue]) => itemValue === value)
+        return hit ? t(hit[1]) : ''
+      }
+      const botShapeSummary = optionLabel(botShapeOptions, botShapeValue)
+      const botColorSummary = `${isCustomHex ? `${t('settings.botColorCustom')} ${globalBotColor}` : (optionLabel(botColorOptions, botPrefs.color) || optionLabel(visibleBotColorOptions, botPrefs.color) || t('settings.botColorCustom'))} · ${optionLabel(botInkOptions, botInkValue)}`
+      const botOutfitSummary = optionLabel(botOutfitOptions, botOutfitValue)
+      const botDetailSummary = optionLabel(botDetailModeOptions, botDetailModeValue)
+      const botBehaviorSummary = `${botBehaviorOptions.filter(([key]) => botPrefs[key] !== false).length}/${botBehaviorOptions.length}`
+      const botPlacementSummary = `${botPlacementOptions.filter(([key]) => botPrefs[key] !== false).length}/${botPlacementOptions.length}`
+      const botAiSummary = `${botAiOn ? t('settings.on') : t('settings.off')}${botAiOn ? ` · ${t('settings.botAiOutfit')} ${botAiOutfitOn ? t('settings.on') : t('settings.off')}` : ''}`
       const bubbleOn = botPrefs.bubble !== false
       const bubbleAutoOn = botPrefs.bubbleAuto !== false
       const bubbleDodgeOn = botPrefs.bubbleDodge !== false
@@ -12742,6 +12983,9 @@ function ConfigBackupCard(props) {
       const bubbleSizeValue = botFaceNormalizeBubbleSize(botPrefs.bubbleSize)
       const bubbleTempoValue = botFaceNormalizeBubbleTempo(botPrefs.bubbleTempo)
       const bubbleModelValue = botFaceNormalizeBubbleModel(botPrefs.bubbleModel)
+      const bubbleStyleSummary = optionLabel(botBubbleStyleOptions, bubbleStyleValue)
+      const bubbleDisplaySummary = `${optionLabel(botBubblePosOptions, bubblePosValue)} · ${optionLabel(botBubbleSizeOptions, bubbleSizeValue)} · ${optionLabel(botBubbleTempoOptions, bubbleTempoValue)}`
+      const bubbleMoodSummary = optionLabel(botMoodOptions, bubbleMoodValue)
       const bubbleModelProviders = Array.isArray(bubbleModels.providers) ? bubbleModels.providers : []
       const bubbleModelListed = bubbleModelValue === 'follow' || bubbleModelValue === 'preset' || bubbleModelProviders.some((provider) => Array.isArray(provider?.models) && provider.models.some((model) => `${provider.id}|${model.id}` === bubbleModelValue))
       const bubbleModelCurrent = bubbleModels.current && bubbleModels.current.provider && bubbleModels.current.model
@@ -12763,6 +13007,7 @@ function ConfigBackupCard(props) {
         ])),
         ...(!bubbleModelListed ? [[bubbleModelValue, bubbleModelValue]] : []),
       ]
+      const bubbleModelSummary = (bubbleModelOptions.find(([value]) => value === bubbleModelValue) || ['', ''])[1] || ''
       const botField = (labelKey, hintKey, control, wide = false) => h('div', { className: `fm-bot-field${wide ? ' is-wide' : ''}` },
         h('div', { className: 'fm-bot-field-head' },
           h('span', { className: 'fm-bot-field-label' }, t(labelKey), hintKey ? helpTip(t(hintKey)) : null),
@@ -12776,6 +13021,13 @@ function ConfigBackupCard(props) {
       },
       ...(Array.isArray(children) ? children : [children]),
       )
+      const cardFoldToggle = (id, open, setOpen) => h('button', {
+        type: 'button',
+        className: 'fm-btn ghost fm-card-fold-toggle',
+        'aria-expanded': open ? 'true' : 'false',
+        'aria-controls': id,
+        onClick: () => setOpen(value => !value),
+      }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand'))
       const botGroup = (titleKey, hintKey, children) => h('div', { className: 'fm-bot-group' },
         h('div', { className: 'fm-bot-group-head' },
           h('span', { className: 'fm-bot-group-title' }, t(titleKey), hintKey ? helpTip(t(hintKey)) : null),
@@ -13137,16 +13389,18 @@ function ConfigBackupCard(props) {
       ]
       const tidyEnabled = globalMode ? status.autoEvolve === true : projectAutoEvolve
       const tidySwitchDisabled = globalMode ? false : (!hasWorkspace || projectBusy)
-      const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy' },
+      const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy', 'data-collapsed': tidyOpen ? 'false' : 'true' },
         h('div', { className: 'fm-card-head' },
-          h('div', null,
+          h('div', { className: 'fm-grow' },
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt'), helpTip(t('settings.tidyPromptHint'))),
           ),
           h('span', {
             className: 'fm-badge fm-tidy-badge',
             'data-on': tidyEnabled ? 'true' : 'false',
           }, tidyEnabled ? t('settings.tidyStateOn') : t('settings.tidyStateOff')),
+          cardFoldToggle('fm-set-tidy-body', tidyOpen, setTidyOpen),
         ),
+        h('div', { className: 'fm-card-fold-body', id: 'fm-set-tidy-body', hidden: !tidyOpen },
         toggleRow('tidyAutoEvolve',
           globalMode ? t('settings.tidySwitchGlobal') : t('settings.tidySwitchProject'),
           globalMode ? t('settings.tidySwitchHintGlobal') : t('settings.tidySwitchHintProject'),
@@ -13216,14 +13470,17 @@ function ConfigBackupCard(props) {
             }),
           ),
         ),
+        ),
       )
       const projectSettingsCard = hasWorkspace
-        ? h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
+        ? h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project', 'data-collapsed': projectSettingsOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head' },
-              h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings'), helpTip(t('settings.projectSettingsHint'))),
+              h('div', { className: 'fm-grow' },
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings'), helpTip(t('settings.projectSettingsHint')), h('span', { className: 'fm-card-fold-summary' }, t(projectSettings.enabled === false ? 'settings.off' : 'settings.on'))),
               ),
+              cardFoldToggle('fm-set-project-body', projectSettingsOpen, setProjectSettingsOpen),
             ),
+            h('div', { className: 'fm-card-fold-body', id: 'fm-set-project-body', hidden: !projectSettingsOpen },
             enabledRow,
             initializeRow,
             sceneRow,
@@ -13265,6 +13522,7 @@ function ConfigBackupCard(props) {
               : null,
             h('div', { className: 'fm-set-group', key: 'danger' }, t('settings.dangerZone')),
             h(DeleteMemoryRow, { key: 'deleteMemory', t, onDelete: deleteProjectMemory }),
+            ),
           )
         : h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project' },
             h('div', { className: 'fm-card-head' },
@@ -13275,13 +13533,15 @@ function ConfigBackupCard(props) {
             h('p', { className: 'fm-card-sub' }, t('settings.projectSettingsNoProject')),
           )
       const projectHabitsCard = hasWorkspace
-        ? h('div', { className: 'fm-card fm-anim fm-project-habits', key: 'projectHabits', id: 'fm-set-project-habits' },
+        ? h('div', { className: 'fm-card fm-anim fm-project-habits', key: 'projectHabits', id: 'fm-set-project-habits', 'data-collapsed': projectHabitsOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head' },
-              h('div', null,
+              h('div', { className: 'fm-grow' },
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.projectHabits'), helpTip(`${t('settings.projectHabitsHint')} ${t('settings.projectEvolveMovedHint')}`)),
               ),
               h('span', { className: 'fm-badge' }, projectHabitState),
+              cardFoldToggle('fm-set-project-habits-body', projectHabitsOpen, setProjectHabitsOpen),
             ),
+            h('div', { className: 'fm-card-fold-body', id: 'fm-set-project-habits-body', hidden: !projectHabitsOpen },
             toggleRow('projectAutoHabits', t('settings.projectAutoHabits'), t('settings.projectAutoHabitsHint'),
               projectAutoHabits,
               (value) => saveProjectSettings({ autoHabits: value }),
@@ -13333,16 +13593,19 @@ function ConfigBackupCard(props) {
               buildParams: props.buildParams,
               onChanged: props.onHabitsChanged,
             }),
+            ),
           )
         : null
       const appearanceCard = hasWorkspace
-        ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
+        ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-project-appearance', key: 'appearance', 'data-collapsed': appearanceOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head' },
-              h('div', null,
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle'))),
+              h('div', { className: 'fm-grow' },
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle')), h('span', { className: 'fm-card-fold-summary' }, `${t(prefs.theme === 'light' ? 'settings.themeLight' : prefs.theme === 'dark' ? 'settings.themeDark' : 'settings.themeAuto')} · ${t(prefs.density === 'compact' ? 'settings.densityCompact' : 'settings.densityComfortable')}`)),
                 h('div', { className: 'fm-prefs-scope', title: props.workspace }, t('settings.prefsScope'), h('span', { className: 'fm-prefs-path' }, props.workspace)),
               ),
+              cardFoldToggle('fm-set-project-appearance-body', appearanceOpen, setAppearanceOpen),
             ),
+            h('div', { className: 'fm-card-fold-body', id: 'fm-set-project-appearance-body', hidden: !appearanceOpen },
             themeRow(),
             glowRow(),
             row('defaultTab', t('settings.defaultTab'), t('settings.defaultTabHint'),
@@ -13367,6 +13630,14 @@ function ConfigBackupCard(props) {
                 onChange: (value) => update({ density: value }),
               }),
             ),
+            h(BotFoldGroup, {
+              scope: foldScope,
+              id: 'fm-set-project-appearance-motion',
+              titleKey: 'settings.motion',
+              hintKey: 'settings.motionHint',
+              summary: t(prefs.motion === 'reduced' ? 'settings.motionReduced' : 'settings.motionFull'),
+              t, helpTip, Icon,
+            },
             row('motion', t('settings.motion'), t('settings.motionHint'),
               h(SettingSegmented, {
                 label: t('settings.motion'),
@@ -13412,6 +13683,7 @@ function ConfigBackupCard(props) {
                 ),
               ),
             ),
+            ),
             row('autoRefresh', t('settings.autoRefresh'), t('settings.autoRefreshHint'),
               h('button', {
                 type: 'button',
@@ -13422,8 +13694,9 @@ function ConfigBackupCard(props) {
                 onClick: () => update({ autoRefresh: !prefs.autoRefresh }),
               }),
             ),
+            ),
           )
-        : h('div', { className: 'fm-card fm-anim', id: 'fm-set-appearance', key: 'appearance' },
+        : h('div', { className: 'fm-card fm-anim', id: 'fm-set-project-appearance', key: 'appearance' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle'))),
@@ -13636,23 +13909,32 @@ function ConfigBackupCard(props) {
           )
         : null
       const botStudioCard = props.globalMode === true
-        ? h('div', { className: 'fm-card fm-anim fm-bot-studio-card', id: 'fm-set-bot', key: 'botStudio' },
+        ? h('div', { className: 'fm-card fm-anim fm-bot-studio-card', id: 'fm-set-bot', key: 'botStudio', 'data-collapsed': botStudioOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head' },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio'), helpTip(t('settings.botStudioHint'))),
               ),
-              h('button', {
-                type: 'button',
-                className: 'fm-btn ghost fm-bot-reset',
-                disabled: busy,
-                onClick: async () => {
-                  if (status.xiaoyuanTool && !await saveSettings({ xiaoyuanTool: false, xiaoyuanOutfit: false })) return
-                  closeYuanAudio()
-                  updateGlobalUi({ bot: botFaceDefaultPrefs() })
-                },
-              }, h(Icon, { name: 'refresh', size: 12 }), t('settings.botReset')),
+              h('div', { className: 'fm-bot-card-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'fm-btn ghost fm-bot-collapse',
+                  'aria-expanded': botStudioOpen ? 'true' : 'false',
+                  'aria-controls': 'fm-bot-studio-body',
+                  onClick: () => setBotStudioOpen(open => !open),
+                }, h(Icon, { name: 'chevron', size: 12 }), t(botStudioOpen ? 'settings.botCollapse' : 'settings.botExpand')),
+                h('button', {
+                  type: 'button',
+                  className: 'fm-btn ghost fm-bot-reset',
+                  disabled: busy,
+                  onClick: async () => {
+                    if (status.xiaoyuanTool && !await saveSettings({ xiaoyuanTool: false, xiaoyuanOutfit: false })) return
+                    closeYuanAudio()
+                    updateGlobalUi({ bot: botFaceDefaultPrefs() })
+                  },
+                }, h(Icon, { name: 'refresh', size: 12 }), t('settings.botReset')),
+              ),
             ),
-            h('div', { className: 'fm-bot-studio' },
+            h('div', { className: 'fm-bot-studio', id: 'fm-bot-studio-body' },
               h('div', { className: 'fm-bot-stage' },
                 h('button', {
                   type: 'button',
@@ -13712,7 +13994,7 @@ function ConfigBackupCard(props) {
                   helpTip(t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
                 ),
                 botSection([
-                botGroup('settings.botGroupShapes', 'settings.botGroupShapesHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-shapes', titleKey: 'settings.botGroupShapes', hintKey: 'settings.botGroupShapesHint', summary: botShapeSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-shapes', role: 'radiogroup', 'aria-label': t('settings.botGroupShapes') },
                     ...botShapeOptions.map(([value, labelKey, descKey]) => {
                       const selected = botShapeValue === value
@@ -13742,7 +14024,7 @@ function ConfigBackupCard(props) {
                     }),
                   ),
                 ]),
-                botGroup('settings.botGroupColors', null, [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-colors', titleKey: 'settings.botGroupColors', summary: botColorSummary, t, helpTip, Icon }, [
                 botField('settings.botColor', 'settings.botColorHint',
                   h('div', { className: 'fm-bot-color-row' },
                     h('div', { className: 'fm-bot-colors', role: 'radiogroup', 'aria-label': t('settings.botColor') },
@@ -13776,7 +14058,7 @@ function ConfigBackupCard(props) {
                       ),
                     ),
                     h('div', { className: 'fm-bot-more-colors' },
-                      h(SelectMenu, {
+                      h(SelectMenu, { t,
                         id: 'bot-more-colors',
                         label: t('settings.botColorMore'),
                         value: moreColorSelectValue,
@@ -13790,7 +14072,7 @@ function ConfigBackupCard(props) {
                 ),
                 botField('settings.botInk', 'settings.botInkHint',
                   h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
+                    h(SelectMenu, { t,
                       id: 'bot-ink',
                       label: t('settings.botInk'),
                       value: botInkValue,
@@ -13800,7 +14082,7 @@ function ConfigBackupCard(props) {
                   ),
                 ),
                 ]),
-                botGroup('settings.botGroupOutfit', 'settings.botGroupOutfitHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-outfit-body', titleKey: 'settings.botGroupOutfit', hintKey: 'settings.botGroupOutfitHint', summary: botOutfitSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-outfits', role: 'radiogroup', 'aria-label': t('settings.botGroupOutfit') },
                     ...botOutfitOptions.map(([value, labelKey, descKey, tint]) => {
                       const selected = botOutfitValue === value
@@ -13834,7 +14116,7 @@ function ConfigBackupCard(props) {
                     }),
                   ),
                 ]),
-                botGroup('settings.botGroupFeatures', null, [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-features', titleKey: 'settings.botGroupFeatures', summary: botDetailSummary, t, helpTip, Icon }, [
                 botField('settings.botDetailMode', 'settings.botDetailModeHint',
                   h('div', { className: 'fm-bot-detail-modes', role: 'radiogroup', 'aria-label': t('settings.botDetailMode') },
                     ...botDetailModeOptions.map(([value, labelKey]) => {
@@ -13889,7 +14171,7 @@ function ConfigBackupCard(props) {
                 ),
                 botField('settings.botPupil', 'settings.botPupilHint',
                   h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
+                    h(SelectMenu, { t,
                       id: 'bot-pupil',
                       label: t('settings.botPupil'),
                       value: botPupilValue,
@@ -13901,7 +14183,7 @@ function ConfigBackupCard(props) {
                 ),
                 botField('settings.botPupilColor', 'settings.botPupilColorHint',
                   h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, {
+                    h(SelectMenu, { t,
                       id: 'bot-pupil-color',
                       label: t('settings.botPupilColor'),
                       value: botPupilColorValue,
@@ -13914,7 +14196,7 @@ function ConfigBackupCard(props) {
                 ]),
                 ], { hidden: currentBotTab !== 'appearance', id: 'fm-bot-panel-appearance', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-appearance' }),
                 botSection([
-                botGroup('settings.botGroupBehavior', 'settings.botBehaviorHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-behavior', titleKey: 'settings.botGroupBehavior', hintKey: 'settings.botBehaviorHint', summary: botBehaviorSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-behavior-grid' },
                     ...botBehaviorOptions.map(([key, labelKey, hintKey]) => {
                       const checked = botPrefs[key] !== false
@@ -13941,7 +14223,7 @@ function ConfigBackupCard(props) {
                   ),
                 ]),
                 h(YuanSoundControls, { prefs: botPrefs, t, save: setBotPrefs }),
-                botGroup('settings.botPlacements', 'settings.botPlacementsHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-placements', titleKey: 'settings.botPlacements', hintKey: 'settings.botPlacementsHint', summary: botPlacementSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-placement-grid' },
                     ...botPlacementOptions.map(([key, labelKey]) => {
                       const checked = botPrefs[key] !== false
@@ -13960,14 +14242,14 @@ function ConfigBackupCard(props) {
                     }),
                   ),
                 ]),
-                botGroup('settings.botGroupAiCall', 'settings.botGroupAiCallHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-ai', titleKey: 'settings.botGroupAiCall', hintKey: 'settings.botGroupAiCallHint', summary: botAiSummary, t, helpTip, Icon }, [
                   botToggleRow('settings.botAiCall', 'settings.botAiCallHint', botAiOn, () => allowBotAi(!botAiOn), busy || (!botAiOn && (!status.tools || status.readOnlyTools)), 'fm-bot-toggle-ai'),
                   botToggleRow('settings.botAiOutfit', 'settings.botAiOutfitHint', botAiOutfitOn, () => allowBotAi(true, !botAiOutfitOn), busy || !botAiOn || !status.tools || status.readOnlyTools),
                 ]),
                 ], { hidden: currentBotTab !== 'behavior', id: 'fm-bot-panel-behavior', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-behavior' }),
                 botSection([
                 botToggleRow('settings.botBubble', 'settings.botBubbleHint', bubbleOn, () => setBotPrefs({ bubble: !bubbleOn }), false, 'fm-bot-toggle-master'),
-                botGroup('settings.botGroupStyleLink', 'settings.botBubbleStyleHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-bubble-style', titleKey: 'settings.botGroupStyleLink', hintKey: 'settings.botBubbleStyleHint', summary: bubbleStyleSummary, t, helpTip, Icon }, [
                 botField('settings.botBubbleStyle', null,
                   h('div', { className: 'fm-bubble-style-grid', role: 'radiogroup', 'aria-label': t('settings.botBubbleStyle') },
                     ...botBubbleStyleOptions.map(([value, labelKey]) => {
@@ -13996,7 +14278,7 @@ function ConfigBackupCard(props) {
                   true,
                 ),
                 ]),
-                botGroup('settings.botGroupBubbleDisplay', null, [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-bubble-display', titleKey: 'settings.botGroupBubbleDisplay', summary: bubbleDisplaySummary, t, helpTip, Icon }, [
                   botField('settings.botBubbleAuto', 'settings.botBubbleAutoHint',
                   h('button', {
                     type: 'button',
@@ -14011,7 +14293,7 @@ function ConfigBackupCard(props) {
                 botToggleRow('settings.botBubbleDodge', 'settings.botBubbleDodgeHint', bubbleDodgeOn, () => setBotPrefs({ bubbleDodge: !bubbleDodgeOn }), !bubbleOn),
                   botField('settings.botBubblePos', 'settings.botBubblePosHint',
                     h('div', { className: 'fm-bot-select-box' },
-                      h(SelectMenu, {
+                      h(SelectMenu, { t,
                         id: 'bot-bubble-pos',
                         label: t('settings.botBubblePos'),
                         value: bubblePosValue,
@@ -14023,7 +14305,7 @@ function ConfigBackupCard(props) {
                   ),
                   botField('settings.botBubbleSize', 'settings.botBubbleSizeHint',
                     h('div', { className: 'fm-bot-select-box' },
-                      h(SelectMenu, {
+                      h(SelectMenu, { t,
                         id: 'bot-bubble-size',
                         label: t('settings.botBubbleSize'),
                         value: bubbleSizeValue,
@@ -14048,7 +14330,7 @@ function ConfigBackupCard(props) {
                     true,
                   ),
                 ]),
-                botGroup('settings.botBubbleMood', 'settings.botBubbleMoodHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-mood', titleKey: 'settings.botBubbleMood', hintKey: 'settings.botBubbleMoodHint', summary: bubbleMoodSummary, t, helpTip, Icon }, [
                   h('div', {
                     className: 'fm-bot-mood-grid',
                     role: 'radiogroup',
@@ -14070,9 +14352,9 @@ function ConfigBackupCard(props) {
                   )),
                   ),
                 ]),
-                botGroup('settings.botBubbleModel', 'settings.botBubbleModelHint', [
+                h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-model', titleKey: 'settings.botBubbleModel', hintKey: 'settings.botBubbleModelHint', summary: bubbleModelSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-model-box' },
-                    h(SelectMenu, {
+                    h(SelectMenu, { t,
                       id: 'bot-bubble-model',
                       label: t('settings.botBubbleModel'),
                       value: bubbleModelValue,
@@ -14335,7 +14617,7 @@ function ConfigBackupCard(props) {
             ? h('div', { className: 'fm-retrieval-picked' },
                 h('span', { className: 'fm-retrieval-picked-label' }, `${t('settings.retrievalPickModel')} · ${models.length}`),
                 h('div', { className: 'fm-retrieval-select' },
-                  h(SelectMenu, {
+                  h(SelectMenu, { t,
                     id: `retrieval-${target}-model-picker`,
                     label: t('settings.retrievalPickModel'),
                     value: current,
@@ -14528,14 +14810,6 @@ function ConfigBackupCard(props) {
       const configBackupCard = globalMode
         ? h(ConfigBackupCard, { t, status, saveSettings, busy, notify: typeof props.onNotify === 'function' ? props.onNotify : null })
         : null
-      const appearancePresetsCard = globalMode
-        ? h(AppearancePresetsCard, {
-          t,
-          globalUi: props.globalUi,
-          onGlobalUiChange: typeof props.onGlobalUiChange === 'function' ? props.onGlobalUiChange : null,
-          onNotify: typeof props.onNotify === 'function' ? props.onNotify : null,
-        })
-        : null
       const scrollToSettingsSection = (id, event) => {
         event?.preventDefault?.()
         setActiveSection(id)
@@ -14584,7 +14858,6 @@ function ConfigBackupCard(props) {
         ? renderSettingsNav([
           ['fm-set-bot', 'face', 'settings.botStudio'],
           ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
-          ['fm-set-presets', 'star', 'preset.nav'],
           ['fm-set-language', 'globe', 'settings.language'],
           ['fm-set-plugin', 'shield', 'settings.plugin'],
           ['fm-set-config', 'file', 'config.nav'],
@@ -14600,7 +14873,7 @@ function ConfigBackupCard(props) {
             ['fm-set-project', 'book', 'settings.projectSettings'],
             ['fm-set-project-habits', 'flow', 'settings.projectHabits'],
             ['fm-set-language', 'globe', 'settings.language'],
-            ['fm-set-appearance', 'sliders', 'settings.appearance'],
+            ['fm-set-project-appearance', 'sliders', 'settings.appearance'],
             ['fm-set-tidy', 'wrench', 'settings.tidyPrompt'],
             ['fm-set-plugin', 'shield', 'settings.plugin'],
             ['fm-set-retrieval', 'flow', 'settings.retrieval'],
@@ -14631,8 +14904,8 @@ function ConfigBackupCard(props) {
             botStudioCard,
             h(BalancedSettingsMasonry, {
               key: 'globalMasonry',
-              cards: [globalAppearanceCard, appearancePresetsCard, languageCard, pluginCard, configBackupCard, retrievalCard, globalHabitsCard, tidyCopyCard].filter(Boolean),
-              measureKey: `global:${globalUi.theme}:${uiLocale}`,
+              cards: [globalAppearanceCard, languageCard, pluginCard, configBackupCard, retrievalCard, globalHabitsCard, tidyCopyCard].filter(Boolean),
+              measureKey: `global:${uiLocale}`,
             }),
           ]
           : [
@@ -14716,6 +14989,7 @@ function ConfigBackupCard(props) {
         ) : null,
       )
     }
+
 // 旧记忆导入向导：粘贴/选择旧文本 → 扫描候选 → 勾选预览 → 确认导入；写入保留历史可回滚。
 
 function MemoryImportWizard(props) {
@@ -14923,18 +15197,52 @@ function MemoryImportWizard(props) {
 function MemoryImportLauncher(props) {
   const t = props.t
   const [open, setOpen] = useState(false)
+  const cardRef = useRef(null)
+  const openerRef = useRef(null)
   useEffect(() => {
     if (!open) return undefined
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
-    const onKeyDown = (event) => { if (event?.key === 'Escape') setOpen(false) }
+    const doc = typeof document !== 'undefined' ? document : null
+    const previous = doc && doc.activeElement ? doc.activeElement : null
+    if (!openerRef.current && previous && typeof previous.focus === 'function') openerRef.current = previous
+    if (doc && cardRef.current) {
+      const first = cardRef.current.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+      const target = first || cardRef.current
+      if (typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }) } catch { try { target.focus() } catch { /* 忽略 */ } }
+      }
+    }
+    const onKeyDown = (event) => {
+      if (event?.key === 'Escape') { setOpen(false); return }
+      if (event?.key !== 'Tab' || !cardRef.current || typeof cardRef.current.querySelectorAll !== 'function') return
+      const items = Array.from(cardRef.current.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+        .filter((node) => node && node.offsetParent !== null || node === doc?.activeElement)
+      if (items.length === 0) { if (typeof event.preventDefault === 'function') event.preventDefault(); return }
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && (doc?.activeElement === first || !cardRef.current.contains(doc?.activeElement))) {
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        if (typeof last.focus === 'function') last.focus()
+      } else if (!event.shiftKey && doc?.activeElement === last) {
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        if (typeof first.focus === 'function') first.focus()
+      }
+    }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      const opener = openerRef.current
+      if (opener && typeof opener.focus === 'function' && (!doc || doc.contains(opener))) {
+        try { opener.focus({ preventScroll: true }) } catch { try { opener.focus() } catch { /* 忽略 */ } }
+      }
+      openerRef.current = null
+    }
   }, [open])
   return h('span', { className: 'fm-import-launcher' },
     h('button', {
       type: 'button',
       className: 'fm-btn ghost fm-import-open',
-      onClick: () => setOpen(true),
+      onClick: (event) => { openerRef.current = event?.currentTarget ?? openerRef.current; setOpen(true) },
     }, h(Icon, { name: 'inbox', size: 12 }), t('import.open')),
     open
       ? h('div', {
@@ -14942,7 +15250,7 @@ function MemoryImportLauncher(props) {
         role: 'presentation',
         onMouseDown: (event) => { if (event?.target === event?.currentTarget) setOpen(false) },
       },
-        h('div', { className: 'fm-import-modal-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('import.title') },
+        h('div', { ref: cardRef, tabIndex: -1, className: 'fm-import-modal-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('import.title') },
           h(MemoryImportWizard, { ...props, modal: true, onClose: () => setOpen(false) }),
         ),
       )
@@ -14992,9 +15300,7 @@ function MemoryImportLauncher(props) {
           start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
           const end = new Date(start)
           end.setDate(start.getDate() + 6)
-          return locale === 'en'
-            ? `${start.toLocaleDateString(lang, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(lang, { month: 'short', day: 'numeric' })}`
-            : `${start.getMonth() + 1}月${start.getDate()}日 – ${end.getMonth() + 1}月${end.getDate()}日`
+          return `${start.toLocaleDateString(lang, { month: 'numeric', day: 'numeric' })} – ${end.toLocaleDateString(lang, { month: 'numeric', day: 'numeric' })}`
         }
         return date.toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
       } catch {
@@ -15467,6 +15773,14 @@ function MemoryImportLauncher(props) {
           const now = new Date()
           const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
           const source = Array.isArray(list) ? list : []
+          const localeLang = props.uiLocale === 'en' ? 'en-US' : 'zh-CN'
+          const dayLabelOf = (date) => {
+            try {
+              return new Intl.DateTimeFormat(localeLang, { month: 'numeric', day: 'numeric' }).format(date)
+            } catch {
+              return `${date.getMonth() + 1}/${date.getDate()}`
+            }
+          }
           const days = []
           for (let i = 34; i >= 0; i -= 1) {
             const from = start - i * 86400000
@@ -15484,7 +15798,7 @@ function MemoryImportLauncher(props) {
             }
             days.push({
               key: `${date.getMonth() + 1}/${date.getDate()}`,
-              label: `${date.getMonth() + 1}月${date.getDate()}日`,
+              label: dayLabelOf(date),
               count: dayEntries.length,
               titles,
             })
@@ -15500,7 +15814,7 @@ function MemoryImportLauncher(props) {
               style: { '--fm-heat': day.count > 0 ? String(0.28 + 0.72 * day.count / max) : '0' },
             },
             h('span', { className: 'fm-heat-tip', role: 'tooltip' },
-              h('strong', null, `${day.label} · ${day.count} 条`),
+              h('strong', null, t('history.heatDay', { date: day.label, count: day.count })),
               day.titles.length > 0
                 ? day.titles.map((title) => h('span', { key: title, className: 'fm-heat-tip-title' }, title))
                 : h('span', { className: 'fm-heat-tip-empty' }, t('history.heatEmpty')),
@@ -15541,7 +15855,7 @@ function MemoryImportLauncher(props) {
           h('div', { className: 'fm-hist-toolbar' },
             h('div', { className: 'fm-hist-retention' },
               h('span', { className: 'fm-hist-retention-label' }, t('history.retention')),
-              h(SelectMenu, {
+              h(SelectMenu, { t,
                 id: 'history-retention',
                 label: t('history.retention'),
                 value: retention,
@@ -15839,18 +16153,48 @@ function MemoryImportLauncher(props) {
       }, [action, props.revision, scene, settings.enabled, settings.captureMode, settings.customGuidance])
       useEffect(() => {
         if (typeof EventSource === 'undefined') return undefined
-        let source
-        try { source = new EventSource(API + '/events' + buildParams()) } catch { return undefined }
-        source.onmessage = e => {
-          let msg
-          try { msg = JSON.parse(e.data) } catch { return }
-          if (!msg || !(msg.type === 'learning-end' || msg.type === 'write-end' && msg.ok)) return
-          if (workspace && msg.workspace && normalizedWorkspacePath(msg.workspace) !== normalizedWorkspacePath(workspace)) return
-          if (msg.changed || msg.type === 'write-end') onChange()
-          if (!active.current) void action('get')
+        let source = null
+        let timer = null
+        let retry = 0
+        let disposed = false
+        const connect = () => {
+          if (disposed) return
+          try { source = new EventSource(API + '/events' + buildParams()) } catch { schedule(); return }
+          source.onopen = () => { retry = 0 }
+          source.onmessage = e => {
+            let msg
+            try { msg = JSON.parse(e.data) } catch { return }
+            if (!msg || !(msg.type === 'learning-end' || msg.type === 'write-end' && msg.ok)) return
+            if (workspace && msg.workspace && normalizedWorkspacePath(msg.workspace) !== normalizedWorkspacePath(workspace)) return
+            if (msg.changed || msg.type === 'write-end') onChange()
+            if (!active.current) void action('get')
+          }
+          source.onerror = () => {
+            try { source?.close?.() } catch { /* 忽略 */ }
+            source = null
+            schedule()
+          }
         }
-        source.onerror = () => source.close()
-        return () => source.close()
+        const schedule = () => {
+          if (disposed || timer !== null) return
+          const delay = Math.min(15000, 1000 * (2 ** Math.min(retry, 3)))
+          retry += 1
+          timer = setTimeout(() => { timer = null; connect() }, delay)
+        }
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible' && source === null) {
+            if (timer !== null) { clearTimeout(timer); timer = null }
+            connect()
+          }
+        }
+        if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', onVisible)
+        connect()
+        return () => {
+          disposed = true
+          if (timer !== null) clearTimeout(timer)
+          if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', onVisible)
+          try { source?.close?.() } catch { /* 忽略 */ }
+        }
       }, [action, onChange, workspace, buildParams])
 
       const blocked = !!(data?.disabled || data?.broken || data?.unreadable)
@@ -15947,6 +16291,8 @@ function MemoryImportLauncher(props) {
         data.stats.lastError && data.pending.length > 0 && h('p', { className: 'fm-learn-caution' }, l('errors.auto')),
         filtered.length === 0 && h('div', { className: 'fm-learn-empty' },
           h(Icon, { name: 'inbox', size: 18 }), h('span', null, l('nonePending')), h('span', { className: 'fm-sub' }, l('empty'))),
+        filtered.length > limit && h('p', { className: 'fm-sub fm-learn-list-count', role: 'status' },
+          l('listCount', { shown: limit, total: filtered.length })),
         ...filtered.slice(0, limit).map(item => h(LearningDraft, {
           key: item.id + ':' + data.revision, item, data, t, busy: locked, act: action,
         })),
@@ -15957,13 +16303,17 @@ function MemoryImportLauncher(props) {
         h('div', { className: 'fm-learn-inline' },
           !blocked && data.stats.rejected > 0 && button('forget', () => action('forgetIgnored'), 'ghost'),
           !reset && button('reset', () => setReset(true), 'ghost fm-learn-danger')),
-        reset && h('div', null, h('p', { className: 'fm-learn-caution' }, l('resetHint')),
+        reset && !data.broken && h('div', null, h('p', { className: 'fm-learn-caution' }, l('resetHint')),
           h('div', { className: 'fm-learn-inline' }, button('cancel', () => setReset(false)),
             button('confirmReset', () => action('reset'), 'fm-learn-danger'))))
       return h('div', { className: 'fm-main fm-anim fm-learning', id: 'fm-panel-learning', role: 'tabpanel',
         'aria-labelledby': 'fm-tab-learning', 'aria-busy': busy },
-        blocked && h('div', { role: 'alert', className: 'fm-card fm-learn-caution' },
-          l(data.broken ? 'broken' : data.disabled ? 'disabled' : 'unreadable')),
+        blocked && h('div', { role: 'alert', className: 'fm-card fm-learn-caution fm-learn-blocked' },
+          h('span', { className: 'fm-grow' }, l(data.broken ? 'broken' : data.disabled ? 'disabled' : 'unreadable')),
+          data.broken && !reset && button('reset', () => setReset(true), 'fm-learn-danger'),
+          data.broken && reset && h('span', { className: 'fm-learn-inline' },
+            button('cancel', () => setReset(false)),
+            button('confirmReset', () => action('reset'), 'fm-learn-danger'))),
         !data.broken && settingsPanel,
         !blocked && (handlingEnabled || data.pending.length > 0 || data.managed.activity.length > 0) && (data.handling === 'smart' && (handlingEnabled || !data.pending.length || data.managed.activity.length > 0)
           ? h(LearningDecisions, { data, t, uiLocale, busy: locked, act: action, onHistory: props.onHistory }) : queue),
@@ -16164,7 +16514,7 @@ function MemoryImportLauncher(props) {
           setNote({ text: t('settings.rulesSaved'), bad: false })
           if (onSaved) await onSaved()
         } catch (failure) {
-          setNote({ text: failure?.message || t('error.network'), bad: true })
+          setNote({ text: errorTextFor(t, failure), bad: true })
         } finally {
           setBusy(false)
         }
@@ -16357,6 +16707,7 @@ function MemoryImportLauncher(props) {
       const [busyState, setBusy] = useState('')
       const [noteState, setNote] = useState('')
       const [errorState, setError] = useState('')
+      const [confirmDrop, setConfirmDrop] = useState('')
       const editingKey = typeof editingState === 'string' ? editingState : ''
       const draft = typeof draftState === 'string' ? draftState : ''
       const busyKey = typeof busyState === 'string' ? busyState : ''
@@ -16395,7 +16746,7 @@ function MemoryImportLauncher(props) {
           setDraft('')
           onResolved()
         } catch (failure) {
-          setError(failure?.message || t('error.network'))
+          setError(errorTextFor(t, failure))
         } finally {
           setBusy('')
         }
@@ -16430,8 +16781,16 @@ function MemoryImportLauncher(props) {
               h('code', null, item.bLine),
             ),
             h('div', { className: 'fm-conflict-actions' },
-              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepA') }, t('conflict.keepA')),
-              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepB') }, t('conflict.keepB')),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => {
+                if (confirmDrop !== `${index}:keepA`) { setConfirmDrop(`${index}:keepA`); return }
+                setConfirmDrop('')
+                return resolve(item, index, 'keepA')
+              } }, confirmDrop === `${index}:keepA` ? t('conflict.confirmDrop') : t('conflict.keepA')),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => {
+                if (confirmDrop !== `${index}:keepB`) { setConfirmDrop(`${index}:keepB`); return }
+                setConfirmDrop('')
+                return resolve(item, index, 'keepB')
+              } }, confirmDrop === `${index}:keepB` ? t('conflict.confirmDrop') : t('conflict.keepB')),
               h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, onClick: () => resolve(item, index, 'keepBoth') }, t('conflict.keepBoth')),
               h('button', {
                 type: 'button',
@@ -16516,7 +16875,7 @@ function MemoryImportLauncher(props) {
           const next = await request(`${API}/injection-preview${buildParams()}`)
           if (mine === seq.current) setData(next)
         } catch (failure) {
-          if (mine === seq.current) setError(failure?.message || t('error.network'))
+          if (mine === seq.current) setError(errorTextFor(t, failure))
         } finally {
           if (mine === seq.current) setLoading(false)
         }
@@ -16799,7 +17158,7 @@ function MemoryImportLauncher(props) {
           const data = await request(`${API}/history${buildParams({ id: report.id })}`, 12000)
           setDiff(data?.diff ?? { entries: [] })
         } catch (failure) {
-          setError(failure?.message || t('tidyReport.error'))
+          setError(errorTextFor(t, failure))
         } finally { setBusy('') }
       }
       const undo = async () => {
@@ -16819,7 +17178,7 @@ function MemoryImportLauncher(props) {
           setNote(t('tidyReport.undone'))
           refresh()
         } catch (failure) {
-          setError(failure?.message || t('tidyReport.error'))
+          setError(errorTextFor(t, failure))
         } finally { setBusy('') }
       }
       const dismiss = async () => {
@@ -16835,7 +17194,7 @@ function MemoryImportLauncher(props) {
           if (result?.ok === false) throw new Error(result?.message || t('tidyReport.error'))
           refresh()
         } catch (failure) {
-          setError(failure?.message || t('tidyReport.error'))
+          setError(errorTextFor(t, failure))
         } finally { setBusy('') }
       }
       const diffRows = []
@@ -17325,7 +17684,7 @@ function MemoryImportLauncher(props) {
           setOverview((prev) => prev === null ? prev : { ...prev, status: before ?? prev.status })
           const message = failure?.code === 'SETTINGS_UNAVAILABLE'
             ? t('error.settingsUnavailable')
-            : (failure?.message || t('error.network'))
+            : (errorTextFor(t, failure))
           showToast(message, true)
           return false
         } finally {
@@ -17353,7 +17712,7 @@ function MemoryImportLauncher(props) {
           return true
         } catch (failure) {
           setOverview((prev) => prev === null ? prev : { ...prev, projectSettings: before ?? prev.projectSettings })
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
           return false
         } finally {
           setProjectSettingsBusy(false)
@@ -17417,7 +17776,7 @@ function MemoryImportLauncher(props) {
           await load(true, false)
           return true
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
           return false
         } finally {
           setInitializeBusy(false)
@@ -17439,7 +17798,7 @@ function MemoryImportLauncher(props) {
           await load(true, false)
           return true
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
           return false
         } finally {
           deleteBusyRef.current = false
@@ -17594,7 +17953,7 @@ function MemoryImportLauncher(props) {
           await load(true, false, true)
           return true
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
           return false
         } finally {
           setMetaBusy(false)
@@ -17974,7 +18333,7 @@ function MemoryImportLauncher(props) {
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
         toast !== null && toast !== undefined
-          ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
+          ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: toast.bad ? 'alert' : 'status', 'aria-live': toast.bad ? 'assertive' : 'polite', 'aria-atomic': 'true' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
           : null,
       ),
@@ -18531,7 +18890,7 @@ function MemoryImportLauncher(props) {
             type: 'button', className: 'fm-chip' + (fullText ? ' on' : ''),
             'aria-pressed': fullText, onClick: () => setFullText((value) => !value),
           }, t('dir.full')),
-          scopes.length ? h(SelectMenu, {
+          scopes.length ? h(SelectMenu, { t,
             id: 'dir-scope', value: scope, label: t('dir.scope'), onChange: setScopeFilter,
             options: [['', t('dir.scope')], ...scopes.map((value) => [value, value])],
           }) : null,
@@ -18781,7 +19140,7 @@ function MemoryImportLauncher(props) {
       if (writtenAt) tags.push(h('span', { key: 'tag-written', className: 'fm-badge', title: t('detail.writtenHint') }, `${t('detail.writtenAt')} ${writtenAt}`))
       if (savedStatus === 'resolved') tags.push(h('span', { key: 'tag-resolved', className: 'fm-badge' }, t('detail.resolved')))
       if (savedStatus === 'superseded') tags.push(h('span', { key: 'tag-superseded', className: 'fm-badge is-warn', title: detail.supersededBy || '' }, t('detail.superseded')))
-      if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded-by', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')}：${detail.supersededBy}`))
+      if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded-by', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')} · ${detail.supersededBy}`))
       return h('div', { className: 'fm-detail-meta' },
         h('div', { className: 'fm-detail-meta-head' },
           h(Icon, { name: 'settings', size: 13 }),
@@ -19176,6 +19535,12 @@ function MemoryImportLauncher(props) {
       const edges = Array.isArray(graph?.edges) ? graph.edges : []
       const displayGraph = withProjectGraph(graph)
       const displayNodes = Array.isArray(displayGraph?.nodes) ? displayGraph.nodes : nodes
+      const tabStopId = displayNodes.some((item) => item.id === selected) ? selected : (displayNodes[0]?.id ?? '')
+      const nodeStatusText = (node) => {
+        const status = node?.status
+        const statusPart = status === 'resolved' ? ` · ${t('graph.status.resolved')}` : (status === 'superseded' ? ` · ${t('graph.status.superseded')}` : '')
+        return node?.reviewDue ? `${statusPart} · ${t('graph.status.reviewDue')}` : statusPart
+      }
       const displayEdges = Array.isArray(displayGraph?.edges) ? displayGraph.edges : edges
       const projectLabel = projectName(workspaceKey) || 'PROJECT'
       const stats = graph?.stats && typeof graph.stats === 'object' ? graph.stats : {}
@@ -19340,9 +19705,10 @@ function MemoryImportLauncher(props) {
               style: { '--fm-graph-i': Math.min(14, nodeElements.length) },
               className: `fm-graph-node${isProject ? ' is-project' : ''}${isFocus ? ' is-focused' : ''}${dimBySearch || dimByFocus ? ' is-dim' : ''}${node.status === 'superseded' ? ' is-superseded' : ''}${node.reviewDue ? ' is-review-due' : ''}`,
               transform: `translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`,
-              tabIndex: 0,
+              tabIndex: node.id === tabStopId ? 0 : -1,
               role: 'button',
-              'aria-label': isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}`,
+              'aria-label': isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}${nodeStatusText(node)}`,
+              'aria-pressed': selected === node.id ? 'true' : undefined,
               onMouseEnter: () => setHovered(node.id),
               onMouseLeave: () => setHovered((current) => current === node.id ? '' : current),
               onFocus: () => setHovered(node.id),
@@ -19359,6 +19725,15 @@ function MemoryImportLauncher(props) {
                   event.preventDefault()
                   setSelected(node.id)
                   if (!isProject && typeof openEntry === 'function') openEntry(node.title)
+                  return
+                }
+                if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+                  event.preventDefault()
+                  const all = Array.from(event.currentTarget?.parentNode?.querySelectorAll?.('[role="button"]') ?? [])
+                  const at = all.indexOf(event.currentTarget)
+                  if (at < 0 || all.length === 0) return
+                  const next = event.key === 'Home' ? 0 : (event.key === 'End' ? all.length - 1 : (at + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1) + all.length) % all.length)
+                  if (typeof all[next]?.focus === 'function') all[next].focus()
                 }
               },
             },
@@ -19371,11 +19746,30 @@ function MemoryImportLauncher(props) {
             }),
             isProject ? h('text', { className: 'fm-graph-node-mark', y: 4, textAnchor: 'middle', 'aria-hidden': 'true' }, 'P') : null,
             h('text', { className: 'fm-graph-node-label', y: radius + 15, textAnchor: 'middle' }, graphTruncate(isProject ? 'PROJECT' : node.title)),
-            h('title', null, isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}${node.status === 'resolved' ? ' · 已解决' : (node.status === 'superseded' ? ' · 已替代' : '')}`),
+            h('title', null, isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}${nodeStatusText(node)}`),
             ))
           }
         }
 
+        // 关系图的可视样式是唯一视觉载体，这里补一份文字版给读屏，等价列出每个节点与每条边。
+        const titleById = new Map(displayNodes.map((node) => {
+          const isProject = node.kind === 'project' || node.isProject === true
+          return [node.id, isProject ? (projectLabel || 'PROJECT') : node.title]
+        }))
+        const kindTextOf = (node) => {
+          const isProject = node.kind === 'project' || node.isProject === true
+          return isProject ? 'PROJECT' : (node.kind && GRAPH_KIND_KEYS[node.kind] ? t(GRAPH_KIND_KEYS[node.kind]) : t('graph.kind.none'))
+        }
+        const edgeTextOf = (type) => type === 'superseded' ? t('graph.edge.superseded')
+          : (type === 'reference' ? t('graph.edge.reference') : (type === 'project' ? t('graph.edge.project') : t('graph.edge.related')))
+        const textList = h('div', { className: 'fm-visually-hidden', role: 'group', 'aria-label': t('graph.a11yTitle') },
+          ...displayNodes.map((node) => {
+            const isProject = node.kind === 'project' || node.isProject === true
+            return h('div', { key: `graph-a11y-n-${node.id}` },
+              isProject ? `${titleById.get(node.id)} · PROJECT` : `${node.title} · ${kindTextOf(node)}${nodeStatusText(node)}`)
+          }),
+          ...displayEdges.map((edge, index) => h('div', { key: `graph-a11y-e-${edge.source}-${edge.target}-${index}` },
+            `${titleById.get(edge.source) ?? edge.source} → ${titleById.get(edge.target) ?? edge.target} · ${edgeTextOf(edge.type)}`)))
         return h('div', { className: 'fm-graph-body' },
           h('div', { className: 'fm-graph-toolbar' },
             h('div', { className: 'fm-graph-search' },
@@ -19428,6 +19822,7 @@ function MemoryImportLauncher(props) {
               ...nodeElements,
             ),
             ),
+            textList,
           ),
           h('div', { className: 'fm-graph-foot' },
             h('span', null, t('graph.hint')),
@@ -19757,7 +20152,7 @@ function MemoryRecyclePanel(props) {
         } catch (failure) {
           const message = failure?.code === 'SETTINGS_UNAVAILABLE'
             ? t('error.settingsUnavailable')
-            : (failure?.message || t('error.network'))
+            : (errorTextFor(t, failure))
           showToast(message, true)
           return false
         } finally {
@@ -19807,7 +20202,7 @@ function MemoryRecyclePanel(props) {
           showToast(t('hub.removeDone'))
           load(true, false)
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
         }
       }, [load, showToast, t])
 
@@ -19820,7 +20215,7 @@ function MemoryRecyclePanel(props) {
           showToast(t('hub.deleteDone'))
           load(true, false)
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
         } finally {
           setProjectBusy(false)
         }
@@ -19852,7 +20247,7 @@ function MemoryRecyclePanel(props) {
           showToast(t('hub.restored'))
           load(true, false)
         } catch (failure) {
-          showToast(failure?.message || t('error.network'), true)
+          showToast(errorTextFor(t, failure), true)
         }
       }, [load, showToast, t])
 
@@ -20225,7 +20620,7 @@ function MemoryRecyclePanel(props) {
 
         h(PluginFoot, { rootRef, motion: prefs.motion, t }),
         toast !== null && toast !== undefined
-          ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: 'status', 'aria-live': 'polite' },
+          ? h('div', { key: toast.id ?? 0, className: `fm-toast${toast.bad ? ' bad' : ''}`, role: toast.bad ? 'alert' : 'status', 'aria-live': toast.bad ? 'assertive' : 'polite', 'aria-atomic': 'true' },
             h(Icon, { name: toast.bad ? 'alert' : 'check', size: 13 }), toast.text)
           : null,
       ),
@@ -20234,6 +20629,92 @@ function MemoryRecyclePanel(props) {
     }
 
     // 总控台卡片：通过 c 读取 HubPanel 当前数据与回调。
+
+    /** 项目操作菜单：非模态对话框，支持 Esc 关闭、Tab 焦点循环，关闭后把焦点还给触发按钮。 */
+    function HubProjectMenu({ t, open, label, confirming, busy, onClose, onConfirm, onHide, onDelete }) {
+      const ref = useRef(null)
+      const closeRef = useRef(onClose)
+      closeRef.current = onClose
+      useEffect(() => {
+        if (!open) return undefined
+        const previous = typeof document !== 'undefined' ? document.activeElement : null
+        const focusables = () => {
+          const root = ref.current
+          if (!root || typeof root.querySelectorAll !== 'function') return []
+          return Array.from(root.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+        }
+        const first = focusables()[0]
+        if (first && typeof first.focus === 'function') first.focus()
+        const onKey = (event) => {
+          if (event?.key === 'Escape') {
+            event.preventDefault?.()
+            event.stopPropagation?.()
+            closeRef.current?.()
+            return
+          }
+          if (event?.key !== 'Tab') return
+          const list = focusables()
+          if (list.length === 0) { event.preventDefault?.(); return }
+          const firstEl = list[0]
+          const lastEl = list[list.length - 1]
+          const active = typeof document !== 'undefined' ? document.activeElement : null
+          if (event.shiftKey && active === firstEl) { event.preventDefault?.(); lastEl.focus?.() }
+          else if (!event.shiftKey && active === lastEl) { event.preventDefault?.(); firstEl.focus?.() }
+        }
+        if (typeof document !== 'undefined') document.addEventListener('keydown', onKey, true)
+        return () => {
+          if (typeof document !== 'undefined') document.removeEventListener('keydown', onKey, true)
+          if (previous && typeof previous.focus === 'function') { try { previous.focus() } catch { /* 忽略 */ } }
+        }
+      }, [open, confirming])
+      if (!open) return null
+      return h('div', {
+        className: 'fm-project-menu',
+        role: 'dialog',
+        'aria-modal': 'false',
+        'aria-label': label,
+        ref,
+        onClick: (event) => { event?.stopPropagation?.() },
+      },
+        confirming
+          ? h('div', { className: 'fm-project-menu-confirm' },
+            h('div', { className: 'fm-project-menu-warn' }, t('hub.deleteConfirmTitle')),
+            h('p', { className: 'fm-project-menu-desc' }, t('hub.deleteConfirmDesc')),
+            h('div', { className: 'fm-project-menu-actions' },
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost',
+                disabled: busy,
+                onClick: () => onConfirm(false),
+              }, t('action.cancel')),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn fm-project-menu-danger',
+                disabled: busy,
+                onClick: () => { onDelete?.() },
+              }, busy ? t('settings.deleting') : t('hub.deleteConfirmAction')),
+            ),
+          )
+          : h('div', { className: 'fm-project-menu-list' },
+            h('button', {
+              type: 'button',
+              className: 'fm-project-menu-item',
+              onClick: () => { onHide?.() },
+            }, h(Icon, { name: 'eyeOff', size: 13 }), h('span', null,
+              h('span', { className: 'fm-project-menu-title' }, t('hub.menuHide')),
+              h('span', { className: 'fm-project-menu-sub' }, t('hub.menuHideDesc')),
+            )),
+            h('button', {
+              type: 'button',
+              className: 'fm-project-menu-item is-danger',
+              onClick: () => { onConfirm(true) },
+            }, h(Icon, { name: 'trash', size: 13 }), h('span', null,
+              h('span', { className: 'fm-project-menu-title' }, t('hub.menuDelete')),
+              h('span', { className: 'fm-project-menu-sub' }, t('hub.menuDeleteDesc')),
+            )),
+          ),
+      )
+    }
 
     function hubAttentionQueue(c) {
       const { queueProjects, hubView, prefsView, updateViewPrefs, t, copiedKey, handleCopy, setOpenIntent, setSelected, issueCodesOf } = c
@@ -20398,14 +20879,14 @@ function MemoryRecyclePanel(props) {
               }, h(Icon, { name: 'close', size: 12 }))
               : null,
           ),
-          h(SelectMenu, {
+          h(SelectMenu, { t,
             id: 'filter',
             label: t('hub.filterLabel'),
             value: prefsView.filter,
             options: stateOptions,
             onChange: (next) => updateViewPrefs({ filter: String(next ?? 'all') }),
           }),
-          h(SelectMenu, {
+          h(SelectMenu, { t,
             id: 'sort',
             label: t('hub.sortLabel'),
             value: prefsView.sort,
@@ -20514,52 +20995,17 @@ function MemoryRecyclePanel(props) {
                   setProjectMenu(menuOpen ? null : { path, confirm: false })
                 },
               }, h(Icon, { name: menuOpen ? 'close' : 'more', size: 12 })),
-              menuOpen
-                ? h('div', {
-                  className: 'fm-project-menu',
-                  role: 'dialog',
-                  'aria-label': `${t('hub.removeProject')} ${projectName(path) || path}`,
-                  onClick: (event) => { event?.stopPropagation?.() },
-                },
-                  confirming
-                    ? h('div', { className: 'fm-project-menu-confirm' },
-                      h('div', { className: 'fm-project-menu-warn' }, t('hub.deleteConfirmTitle')),
-                      h('p', { className: 'fm-project-menu-desc' }, t('hub.deleteConfirmDesc')),
-                      h('div', { className: 'fm-project-menu-actions' },
-                        h('button', {
-                          type: 'button',
-                          className: 'fm-btn ghost',
-                          disabled: projectBusy,
-                          onClick: () => setProjectMenu({ path, confirm: false }),
-                        }, t('action.cancel')),
-                        h('button', {
-                          type: 'button',
-                          className: 'fm-btn fm-project-menu-danger',
-                          disabled: projectBusy,
-                          onClick: () => { void deleteWorkspace(path) },
-                        }, projectBusy ? t('settings.deleting') : t('hub.deleteConfirmAction')),
-                      ),
-                    )
-                    : h('div', { className: 'fm-project-menu-list' },
-                      h('button', {
-                        type: 'button',
-                        className: 'fm-project-menu-item',
-                        onClick: () => { setProjectMenu(null); void hideWorkspace(path) },
-                      }, h(Icon, { name: 'eyeOff', size: 13 }), h('span', null,
-                        h('span', { className: 'fm-project-menu-title' }, t('hub.menuHide')),
-                        h('span', { className: 'fm-project-menu-sub' }, t('hub.menuHideDesc')),
-                      )),
-                      h('button', {
-                        type: 'button',
-                        className: 'fm-project-menu-item is-danger',
-                        onClick: () => setProjectMenu({ path, confirm: true }),
-                      }, h(Icon, { name: 'trash', size: 13 }), h('span', null,
-                        h('span', { className: 'fm-project-menu-title' }, t('hub.menuDelete')),
-                        h('span', { className: 'fm-project-menu-sub' }, t('hub.menuDeleteDesc')),
-                      )),
-                    ),
-                )
-                : null,
+              h(HubProjectMenu, {
+                open: menuOpen,
+                t,
+                label: `${t('hub.removeProject')} ${projectName(path) || path}`,
+                confirming,
+                busy: projectBusy,
+                onClose: () => setProjectMenu(null),
+                onConfirm: (next) => setProjectMenu(next ? { path, confirm: true } : { path, confirm: false }),
+                onHide: () => { setProjectMenu(null); void hideWorkspace(path) },
+                onDelete: () => { void deleteWorkspace(path) },
+              }),
               )
             })(),
           )
@@ -20708,9 +21154,25 @@ function MemoryRecyclePanel(props) {
       useEffect(() => {
         if (sessionId === '' || typeof EventSource === 'undefined') return undefined
         let source = null
-        try {
-          source = new EventSource(`${API}/events?session=${encodeURIComponent(sessionId)}`)
-        } catch { return undefined }
+        let timer = null
+        let retry = 0
+        let disposed = false
+        const schedule = () => {
+          if (disposed || timer !== null) return
+          const delay = Math.min(15000, 1000 * (2 ** Math.min(retry, 3)))
+          retry += 1
+          timer = setTimeout(() => { timer = null; connect() }, delay)
+        }
+        const connect = () => {
+          if (disposed) return
+          try { const next = new EventSource(`${API}/events?session=${encodeURIComponent(sessionId)}`); attach(next) } catch { schedule(); return }
+        }
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible' && source === null) {
+            if (timer !== null) { clearTimeout(timer); timer = null }
+            connect()
+          }
+        }
         const matches = (workspace) => {
           const current = statusRef.current.workspace || sessionCwd
           if (current === '') return true
@@ -20722,7 +21184,7 @@ function MemoryRecyclePanel(props) {
             writeTimer.current = null
           }
         }
-        source.onmessage = (event) => {
+        const onMessage = (event) => {
           let payload = null
           try { payload = JSON.parse(String(event?.data ?? '')) } catch { return }
           if (payload === null || typeof payload !== 'object' || !matches(payload.workspace)) return
@@ -20779,11 +21241,22 @@ function MemoryRecyclePanel(props) {
             refreshStatus()
           }
         }
-        source.onerror = () => {
-          // 宿主不支持长连接时不重连、不退化成轮询。
-          try { source?.close?.() } catch { /* 忽略 */ }
+        const attach = (src) => {
+          source = src
+          src.onopen = () => { retry = 0 }
+          src.onmessage = onMessage
+          src.onerror = () => {
+            try { source?.close?.() } catch { /* 忽略 */ }
+            source = null
+            schedule()
+          }
         }
+        if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', onVisible)
+        connect()
         return () => {
+          disposed = true
+          if (timer !== null) clearTimeout(timer)
+          if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', onVisible)
           clearWriteTimer()
           try { source?.close?.() } catch { /* 忽略 */ }
         }

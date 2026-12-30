@@ -8,7 +8,7 @@
     }
 
 // === 界面音效：外部 CC0 可爱 UI 音效（uisfx soft 风格），内联 OGG 离线播放 ===
-    // 受全局偏好 sound 控制，默认开启；只在用户手势后播放，不轮询、不占用后台音频上下文。
+    // 受全局偏好 sound 控制，默认关闭，由用户在设置里开启；只在用户手势后播放，不轮询、不占用后台音频上下文。
     const UI_SOUND_KIND_TO_ASSET = {
       tap: 'press',
       toggle: 'toggle-on',

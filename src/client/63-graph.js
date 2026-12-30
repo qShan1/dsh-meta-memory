@@ -185,6 +185,12 @@
       const edges = Array.isArray(graph?.edges) ? graph.edges : []
       const displayGraph = withProjectGraph(graph)
       const displayNodes = Array.isArray(displayGraph?.nodes) ? displayGraph.nodes : nodes
+      const tabStopId = displayNodes.some((item) => item.id === selected) ? selected : (displayNodes[0]?.id ?? '')
+      const nodeStatusText = (node) => {
+        const status = node?.status
+        const statusPart = status === 'resolved' ? ` · ${t('graph.status.resolved')}` : (status === 'superseded' ? ` · ${t('graph.status.superseded')}` : '')
+        return node?.reviewDue ? `${statusPart} · ${t('graph.status.reviewDue')}` : statusPart
+      }
       const displayEdges = Array.isArray(displayGraph?.edges) ? displayGraph.edges : edges
       const projectLabel = projectName(workspaceKey) || 'PROJECT'
       const stats = graph?.stats && typeof graph.stats === 'object' ? graph.stats : {}
@@ -349,9 +355,10 @@
               style: { '--fm-graph-i': Math.min(14, nodeElements.length) },
               className: `fm-graph-node${isProject ? ' is-project' : ''}${isFocus ? ' is-focused' : ''}${dimBySearch || dimByFocus ? ' is-dim' : ''}${node.status === 'superseded' ? ' is-superseded' : ''}${node.reviewDue ? ' is-review-due' : ''}`,
               transform: `translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`,
-              tabIndex: 0,
+              tabIndex: node.id === tabStopId ? 0 : -1,
               role: 'button',
-              'aria-label': isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}`,
+              'aria-label': isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}${nodeStatusText(node)}`,
+              'aria-pressed': selected === node.id ? 'true' : undefined,
               onMouseEnter: () => setHovered(node.id),
               onMouseLeave: () => setHovered((current) => current === node.id ? '' : current),
               onFocus: () => setHovered(node.id),
@@ -368,6 +375,15 @@
                   event.preventDefault()
                   setSelected(node.id)
                   if (!isProject && typeof openEntry === 'function') openEntry(node.title)
+                  return
+                }
+                if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+                  event.preventDefault()
+                  const all = Array.from(event.currentTarget?.parentNode?.querySelectorAll?.('[role="button"]') ?? [])
+                  const at = all.indexOf(event.currentTarget)
+                  if (at < 0 || all.length === 0) return
+                  const next = event.key === 'Home' ? 0 : (event.key === 'End' ? all.length - 1 : (at + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1) + all.length) % all.length)
+                  if (typeof all[next]?.focus === 'function') all[next].focus()
                 }
               },
             },
@@ -380,11 +396,30 @@
             }),
             isProject ? h('text', { className: 'fm-graph-node-mark', y: 4, textAnchor: 'middle', 'aria-hidden': 'true' }, 'P') : null,
             h('text', { className: 'fm-graph-node-label', y: radius + 15, textAnchor: 'middle' }, graphTruncate(isProject ? 'PROJECT' : node.title)),
-            h('title', null, isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}${node.status === 'resolved' ? ' · 已解决' : (node.status === 'superseded' ? ' · 已替代' : '')}`),
+            h('title', null, isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}${nodeStatusText(node)}`),
             ))
           }
         }
 
+        // 关系图的可视样式是唯一视觉载体，这里补一份文字版给读屏，等价列出每个节点与每条边。
+        const titleById = new Map(displayNodes.map((node) => {
+          const isProject = node.kind === 'project' || node.isProject === true
+          return [node.id, isProject ? (projectLabel || 'PROJECT') : node.title]
+        }))
+        const kindTextOf = (node) => {
+          const isProject = node.kind === 'project' || node.isProject === true
+          return isProject ? 'PROJECT' : (node.kind && GRAPH_KIND_KEYS[node.kind] ? t(GRAPH_KIND_KEYS[node.kind]) : t('graph.kind.none'))
+        }
+        const edgeTextOf = (type) => type === 'superseded' ? t('graph.edge.superseded')
+          : (type === 'reference' ? t('graph.edge.reference') : (type === 'project' ? t('graph.edge.project') : t('graph.edge.related')))
+        const textList = h('div', { className: 'fm-visually-hidden', role: 'group', 'aria-label': t('graph.a11yTitle') },
+          ...displayNodes.map((node) => {
+            const isProject = node.kind === 'project' || node.isProject === true
+            return h('div', { key: `graph-a11y-n-${node.id}` },
+              isProject ? `${titleById.get(node.id)} · PROJECT` : `${node.title} · ${kindTextOf(node)}${nodeStatusText(node)}`)
+          }),
+          ...displayEdges.map((edge, index) => h('div', { key: `graph-a11y-e-${edge.source}-${edge.target}-${index}` },
+            `${titleById.get(edge.source) ?? edge.source} → ${titleById.get(edge.target) ?? edge.target} · ${edgeTextOf(edge.type)}`)))
         return h('div', { className: 'fm-graph-body' },
           h('div', { className: 'fm-graph-toolbar' },
             h('div', { className: 'fm-graph-search' },
@@ -437,6 +472,7 @@
               ...nodeElements,
             ),
             ),
+            textList,
           ),
           h('div', { className: 'fm-graph-foot' },
             h('span', null, t('graph.hint')),

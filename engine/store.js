@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  MEMORY_FILE, SHARD_DIR, isHandoffTitle, nl, scanSecrets, parseSections,
+  MEMORY_FILE, SHARD_DIR, isHandoffTitle, nl, scanSecrets, parseSections, sha1,
   shardNameOf, renderShard, upsertSection, deleteSection, validateEntry,
 } from './format.js'
 import { emitMemoryEvent } from './events.js'
@@ -13,8 +13,10 @@ import { invalidateMemory, readMemory, refreshAfterWrite, revisionAfterWrite } f
 import { atomicWrite, rollbackFiles, withLock } from './fsutil.js'
 import { recordHistory, readHistorySnapshot } from './history.js'
 import { cleanTempArtifacts, migrateUnderLock } from './migrate.js'
+import { clearJournal, recoverJournal, writeJournal } from './journal.js'
 import { externalModificationGuard, recordKnownRevision } from './write-state.js'
 import { recordRecycle } from './recycle.js'
+import { isForgotten } from './forget.js'
 
 export * from './format.js'
 export { clearMemoryCache, readMemory, getSection } from './snapshot.js'
@@ -39,6 +41,9 @@ function beforeChange(root, memory, reason, detail, strict = false, onBackup) {
 }
 
 async function saveUnderLock(root, title, mode, inputBody, expectedRevision = '', { restoring = false, beforeToolWrite, guard, requireBackup = false, onBackup } = {}) {
+  // 先处理上次崩溃留下的 journal（可能需要 .stale 文件回滚），再清理临时残留。
+  const recovered = recoverJournal(root)
+  if (recovered.recovered) invalidateMemory(root)
   cleanTempArtifacts(root)
   const rootPath = join(root, MEMORY_FILE)
   let memory = readMemory(root)
@@ -57,6 +62,12 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     if (denied) return { ...denied, title, mode }
   }
   const previous = memory.sections.filter((item) => isHandoffTitle(title) ? isHandoffTitle(item.title) : item.title === title)
+  if (mode !== 'delete' && typeof inputBody === 'string') {
+    const candidateBody = mode === 'append' && previous.length > 0 ? `${previous[0].body.trim()}\n${inputBody.trim()}`.trim() : inputBody
+    if (isForgotten(root, title, candidateBody)) {
+      return { ok: false, code: 'FORGOTTEN', message: '这条内容已被用户要求遗忘，不会重新记住；如需新的替代结论，请先向用户确认。', title, mode }
+    }
+  }
   if (previous.length && typeof beforeToolWrite === 'function') {
     const denied = beforeToolWrite(previous[0]?.title ?? title)
     if (denied) return { ...denied, title, mode }
@@ -272,6 +283,8 @@ export async function replaceAllMemory(root, sections, options = {}) {
   }
   try {
     return await withLock(root, async () => {
+      const recovered = recoverJournal(root)
+      if (recovered.recovered) invalidateMemory(root)
       cleanTempArtifacts(root)
       const rootPath = join(root, MEMORY_FILE)
       const dirPath = join(root, SHARD_DIR)
@@ -309,19 +322,42 @@ export async function replaceAllMemory(root, sections, options = {}) {
           .filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !entry.name.startsWith('.')).map((entry) => entry.name)
       } catch { /* 目录尚未创建 */ }
       const backups = []
+      const createdNames = []
+      for (const [name, content] of plan) {
+        const path = join(dirPath, name)
+        let before = null
+        try { before = readFileSync(path, 'utf8') } catch { /* 新建 */ }
+        if (before === content) continue
+        if (before === null) createdNames.push(name)
+        backups.push({ name, path, text: before })
+      }
+      const movedNames = []
       const moved = []
       const token = randomBytes(4).toString('hex')
+      // 写前 journal：中途崩溃时下一次读取/写入据此回滚或收尾。
+      const journal = {
+        op: 'replace',
+        token,
+        prevRoot: oldRoot,
+        nextRoot: sha1(nextRoot),
+        backups: backups.map((item) => ({ name: item.name, text: item.text })),
+        created: createdNames,
+        moved: [...movedNames],
+      }
+      for (const name of existingNames) {
+        if (!plan.has(name)) movedNames.push(name)
+      }
+      journal.moved = movedNames
       try {
-        for (const [name, content] of plan) {
-          const path = join(dirPath, name)
-          let before = null
-          try { before = readFileSync(path, 'utf8') } catch { /* 新建 */ }
-          if (before === content) continue
-          backups.push({ path, text: before })
-          atomicWrite(path, content)
+        writeJournal(root, journal)
+      } catch (error) {
+        return { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}` }
+      }
+      try {
+        for (const item of backups) {
+          atomicWrite(item.path, plan.get(item.name))
         }
-        for (const name of existingNames) {
-          if (plan.has(name)) continue
+        for (const name of movedNames) {
           const path = join(dirPath, name)
           const trash = `${path}.stale-${token}`
           renameSync(path, trash)
@@ -332,8 +368,10 @@ export async function replaceAllMemory(root, sections, options = {}) {
         for (const item of moved.reverse()) { try { renameSync(item.trash, item.path) } catch { /* 忽略 */ } }
         rollbackFiles(backups)
         try { if (oldRoot !== '') atomicWrite(rootPath, oldRoot) } catch { /* 忽略 */ }
+        try { clearJournal(root) } catch { /* 忽略 */ }
         return { ok: false, message: `写入失败：${error instanceof Error ? error.message : String(error)}` }
       }
+      try { clearJournal(root) } catch { /* 忽略 */ }
       for (const item of moved) { try { unlinkSync(item.trash) } catch { /* 忽略 */ } }
       invalidateMemory(root)
       const nextRevision = readMemory(root).revision

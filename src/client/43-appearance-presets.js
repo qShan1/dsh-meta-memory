@@ -138,9 +138,10 @@ function AppearancePresetsCard(props) {
 
   const copyScheme = (item) => {
     if (schemes.length >= APPEARANCE_SCHEME_LIMIT) { flash('', t('preset.full', { limit: APPEARANCE_SCHEME_LIMIT })); return }
-    let name = `${item.name} 副本`
+    const suffix = t('preset.copySuffix')
+    let name = `${item.name} ${suffix}`
     let index = 2
-    while (schemes.some((other) => other.name === name)) name = `${item.name} 副本 ${index++}`
+    while (schemes.some((other) => other.name === name)) name = `${item.name} ${suffix} ${index++}`
     const next = [{
       id: `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       name: name.slice(0, 32),

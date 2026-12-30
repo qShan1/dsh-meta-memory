@@ -25,7 +25,8 @@
         autoEvolve: false
         # 超过此字符阈值后可提示整理，0 关闭。
         memoryLimitChars: 0
-        # 可选语义检索：local 本机部署（兼容 Ollama 与 OpenAI 风格本地服务）；openai 兼容云端 /v1 接口（如千问）；off 只用 BM25 关键词。
+        # 可选语义检索：local 本机部署；openai 兼容云端；off 只用 BM25；auto/ollama 自动探测本机 Ollama。
+        ragEnabled: true
         embeddingMode: local
         ollamaUrl: http://127.0.0.1:11434
         embeddingBaseUrl: ''

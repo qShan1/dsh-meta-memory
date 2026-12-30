@@ -2,11 +2,12 @@
 // 手动隔离时把条目原文备份到 .projectmemory/quarantine.json 后从活动记忆删除，之后可恢复。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { atomicWrite } from './fsutil.js'
+import { atomicWrite, withLockSync } from './fsutil.js'
 import { SHARD_DIR, MAX_BODY_CHARS, MAX_TITLE_CHARS, isHandoffTitle, scanSecrets, sha1 } from './format.js'
 import { parseBoundaryMeta } from './boundaries.js'
 import { riskyContext } from './context-safety.js'
 import { readMemory, saveMemory } from './store.js'
+import { recheckEntryWrite } from './entry-guard.js'
 
 export const QUARANTINE_FILE = 'quarantine.json'
 export const QUARANTINE_LIMIT = 100
@@ -72,6 +73,16 @@ function writeQuarantine(root, items) {
   atomicWrite(quarantinePath(root), `${JSON.stringify(items.slice(-QUARANTINE_LIMIT), null, 2)}\n`)
 }
 
+/** 锁内读改写 quarantine.json：多个窗口同时隔离/恢复时不会互相覆盖。 */
+function updateQuarantine(root, mutate) {
+  return withLockSync(root, () => {
+    const current = readQuarantine(root)
+    const next = mutate(current)
+    writeQuarantine(root, next)
+    return next
+  })
+}
+
 /** 手动隔离：备份原文后从活动记忆删除（同时进入回收站）。 */
 export async function quarantineEntry(root, title, reason = 'manual', now = Date.now()) {
   const cleanTitle = String(title ?? '').trim()
@@ -80,7 +91,6 @@ export async function quarantineEntry(root, title, reason = 'manual', now = Date
   const memory = readMemory(root)
   const targets = memory.sections.filter((section) => section.title === cleanTitle)
   if (targets.length === 0) return { ok: false, code: 'NOT_FOUND', message: `没有找到「${cleanTitle}」。` }
-  const existing = readQuarantine(root)
   const added = targets.map((section) => {
     const bad = badEntryReason(section)
     return {
@@ -93,10 +103,16 @@ export async function quarantineEntry(root, title, reason = 'manual', now = Date
       quarantinedAt: now,
     }
   })
-  writeQuarantine(root, [...existing, ...added])
+  const addedIds = new Set(added.map((item) => item.id))
+  try {
+    updateQuarantine(root, (current) => [...current, ...added])
+  } catch (error) {
+    return { ok: false, code: 'WRITE_FAILED', message: `隔离备份失败：${error instanceof Error ? error.message : String(error)}` }
+  }
   const outcome = await saveMemory(root, { title: cleanTitle, mode: 'delete' })
   if (!outcome.ok) {
-    writeQuarantine(root, existing)
+    // 只撤回本次新增的备份，保留期间其他窗口写入的隔离条目。
+    try { updateQuarantine(root, (current) => current.filter((item) => !addedIds.has(item.id))) } catch { /* 尽力回滚 */ }
     return { ok: false, code: 'DELETE_FAILED', message: outcome.message }
   }
   return { ok: true, title: cleanTitle, items: added, revision: outcome.revision }
@@ -108,9 +124,13 @@ export async function restoreQuarantined(root, id, now = Date.now()) {
   const items = readQuarantine(root)
   const found = items.find((item) => item.id === cleanId)
   if (!found) return { ok: false, code: 'NOT_FOUND', message: '隔离区里没有这一条。' }
+  const blocked = recheckEntryWrite(root, found.title, found.body)
+  if (blocked) return blocked
   const outcome = await saveMemory(root, { title: found.title, body: found.body, mode: 'upsert' })
   if (!outcome.ok) return { ok: false, code: 'RESTORE_FAILED', message: outcome.message }
-  writeQuarantine(root, items.filter((item) => item.id !== cleanId))
+  try {
+    updateQuarantine(root, (current) => current.filter((item) => item.id !== cleanId))
+  } catch { /* 已恢复进记忆，隔离区清理失败不影响结果 */ }
   if (!items.some((item) => item.id !== cleanId && item.title === found.title)) {
     // 保留恢复记录无意义；更新时间仅用于调用方展示。
     void now

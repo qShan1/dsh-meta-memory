@@ -223,6 +223,8 @@
       const [annVisibleCount, setAnnVisibleCount] = useState(ANNOUNCEMENT_PREVIEW_COUNT)
       const [commandCopied, setCommandCopied] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
+      const [installConfirm, setInstallConfirm] = useState(false)
+      const installConfirmRef = useRef(false)
       const annExpanded = annOpen === true
       useEffect(() => {
         if (!commandCopied) return undefined
@@ -435,7 +437,8 @@
         : ''
       const showRefreshAction = installPhase === 'installed' && installState.refreshRequired === true
       const forceUpdate = installPhase === 'failed' && installState.canForce === true
-      const updateAvailable = updateResult !== null && updateResult.ok === true && updateResult.hasUpdate === true && updateResult.url !== ''
+      const updateUrl = updateResult !== null && updateResult.ok === true && typeof updateResult.url === 'string' && /^https?:\/\//i.test(updateResult.url) ? updateResult.url : ''
+      const updateAvailable = updateUrl !== '' && updateResult.hasUpdate === true
       const currentNorm = String(current).replace(/^v/i, '')
       let announceContent
       if (annLoading) announceContent = h('div', { className: 'fm-announce-empty' }, t('settings.announcementsLoading'))
@@ -568,7 +571,7 @@
             updateAvailable
               ? h('a', {
                 className: 'fm-btn ghost fm-update-link',
-                href: updateResult.url,
+                href: updateUrl,
                 target: '_blank',
                 rel: 'noopener noreferrer',
               }, t('settings.updateView'))
@@ -579,8 +582,13 @@
                 className: 'fm-btn primary fm-update-install',
                 disabled: updating || installPhase === 'installing',
                 'aria-busy': installPhase === 'installing' ? 'true' : 'false',
-                onClick: () => installUpdate(forceUpdate),
-              }, forceUpdate ? t('settings.updateInstallForce') : (installPhase === 'installing' ? t('settings.updateInstallingShort') : t('settings.updateInstall')))
+                onClick: () => {
+                  if (!installConfirmRef.current) { installConfirmRef.current = true; setInstallConfirm(true); return }
+                  installConfirmRef.current = false
+                  setInstallConfirm(false)
+                  return installUpdate(forceUpdate)
+                },
+              }, installConfirm ? t('settings.updateInstallConfirm') : (forceUpdate ? t('settings.updateInstallForce') : (installPhase === 'installing' ? t('settings.updateInstallingShort') : t('settings.updateInstall'))))
               : null,
             showRefreshAction
               ? h('button', {
@@ -594,7 +602,7 @@
               }, h(Icon, { name: 'refresh', size: 12 }), t('settings.updateRefreshNow'))
               : null,
             h('div', { className: 'fm-update-auto-inline' },
-              h(SelectMenu, {
+              h(SelectMenu, { t,
                 id: 'update-check-interval',
                 label: t('settings.autoCheckLabel'),
                 value: autoPrefs.mode,

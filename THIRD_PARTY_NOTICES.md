@@ -1,5 +1,10 @@
 # 第三方声明
 
+## grok-bot.directory（小元轮廓造型数据）
+
+- 来源：grok-bot.directory 开源机器人骨架数据。
+- 用途：`src/client/06-bot-rig-data.js` 仅复用其开源的机器人身体轮廓 SVG 路径与 body/eyes 盒参数，运行时缩放到插件小脸尺寸；未使用该站点其他内容。
+
 ## dsh-memory-keeper
 
 - 仓库：https://github.com/flywalker68/dsh-memory-keeper

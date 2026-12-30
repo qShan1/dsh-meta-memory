@@ -130,9 +130,25 @@
       useEffect(() => {
         if (sessionId === '' || typeof EventSource === 'undefined') return undefined
         let source = null
-        try {
-          source = new EventSource(`${API}/events?session=${encodeURIComponent(sessionId)}`)
-        } catch { return undefined }
+        let timer = null
+        let retry = 0
+        let disposed = false
+        const schedule = () => {
+          if (disposed || timer !== null) return
+          const delay = Math.min(15000, 1000 * (2 ** Math.min(retry, 3)))
+          retry += 1
+          timer = setTimeout(() => { timer = null; connect() }, delay)
+        }
+        const connect = () => {
+          if (disposed) return
+          try { const next = new EventSource(`${API}/events?session=${encodeURIComponent(sessionId)}`); attach(next) } catch { schedule(); return }
+        }
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible' && source === null) {
+            if (timer !== null) { clearTimeout(timer); timer = null }
+            connect()
+          }
+        }
         const matches = (workspace) => {
           const current = statusRef.current.workspace || sessionCwd
           if (current === '') return true
@@ -144,7 +160,7 @@
             writeTimer.current = null
           }
         }
-        source.onmessage = (event) => {
+        const onMessage = (event) => {
           let payload = null
           try { payload = JSON.parse(String(event?.data ?? '')) } catch { return }
           if (payload === null || typeof payload !== 'object' || !matches(payload.workspace)) return
@@ -201,11 +217,22 @@
             refreshStatus()
           }
         }
-        source.onerror = () => {
-          // 宿主不支持长连接时不重连、不退化成轮询。
-          try { source?.close?.() } catch { /* 忽略 */ }
+        const attach = (src) => {
+          source = src
+          src.onopen = () => { retry = 0 }
+          src.onmessage = onMessage
+          src.onerror = () => {
+            try { source?.close?.() } catch { /* 忽略 */ }
+            source = null
+            schedule()
+          }
         }
+        if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', onVisible)
+        connect()
         return () => {
+          disposed = true
+          if (timer !== null) clearTimeout(timer)
+          if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', onVisible)
           clearWriteTimer()
           try { source?.close?.() } catch { /* 忽略 */ }
         }

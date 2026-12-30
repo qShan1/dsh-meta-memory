@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseBoundaryMeta } from './boundaries.js'
-import { atomicWrite } from './fsutil.js'
+import { atomicWrite, withLockSync } from './fsutil.js'
 import { SHARD_DIR } from './format.js'
 import { readMemory, saveMemory } from './store.js'
 
@@ -51,13 +51,15 @@ export function isForgotten(root, title, body) {
 }
 
 export function recordForgotten(root, title, body, now = Date.now()) {
-  const list = readForgotten(root)
-  const hash = contentHash(title, body)
-  const items = list.items.filter((item) => item.hash !== hash)
-  items.push({ hash, at: now })
-  const next = { version: FORGOTTEN_VERSION, items: items.slice(-FORGOTTEN_LIMIT) }
-  atomicWrite(forgottenPath(root), `${JSON.stringify(next, null, 2)}\n`)
-  return { hash, count: next.items.length }
+  return withLockSync(root, () => {
+    const list = readForgotten(root)
+    const hash = contentHash(title, body)
+    const items = list.items.filter((item) => item.hash !== hash)
+    items.push({ hash, at: now })
+    const next = { version: FORGOTTEN_VERSION, items: items.slice(-FORGOTTEN_LIMIT) }
+    atomicWrite(forgottenPath(root), `${JSON.stringify(next, null, 2)}\n`)
+    return { hash, count: next.items.length }
+  })
 }
 
 export async function forgetMemory(root, title, expectedRevision) {

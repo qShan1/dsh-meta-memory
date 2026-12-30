@@ -26,6 +26,9 @@
       const options = Array.isArray(props.options) ? props.options : []
       const value = typeof props.value === 'string' ? props.value : String(options[0]?.[0] ?? '')
       const label = typeof props.label === 'string' ? props.label : ''
+      const tr = typeof props.t === 'function' ? props.t : null
+      const searchLabel = props.searchPlaceholder || (tr ? tr('select.search') : 'Search…')
+      const emptyLabel = props.emptyText || (tr ? tr('select.empty') : 'No matches')
       const disabled = props.disabled === true
       const [open, setOpen] = useState(false)
       const [activeIndex, setActiveIndex] = useState(-1)
@@ -122,6 +125,9 @@
           'aria-haspopup': 'listbox',
           'aria-expanded': open ? 'true' : 'false',
           'aria-controls': menuId,
+          'aria-activedescendant': open && visibleOptions.length > 0
+            ? `${menuId}-opt-${Math.max(0, Math.min(visibleOptions.length - 1, activeIndex))}`
+            : undefined,
           'aria-label': label,
           'aria-disabled': disabled ? 'true' : undefined,
           disabled: disabled || undefined,
@@ -146,9 +152,9 @@
                 type: 'search',
                 className: 'fm-select-search-input',
                 value: query,
-                placeholder: props.searchPlaceholder || '搜索…',
+                placeholder: searchLabel,
                 autoFocus: true,
-                'aria-label': props.searchPlaceholder || label,
+                'aria-label': searchLabel,
                 onChange: (event) => { setQuery(String(event?.target?.value ?? '')); setActiveIndex(0) },
                 onKeyDown: (event) => {
                   if (event?.key === 'Escape') { event.preventDefault(); close(true) }
@@ -168,14 +174,16 @@
               }))
             : null,
           visibleOptions.length === 0
-            ? h('div', { className: 'fm-select-empty' }, props.emptyText || '没有匹配项')
+            ? h('div', { className: 'fm-select-empty' }, emptyLabel)
             : visibleOptions.map(([optionValue, optionLabel, optionSwatch], index) => h('button', {
               key: optionValue,
               type: 'button',
+              id: `${menuId}-opt-${index}`,
               role: 'option',
               'aria-selected': optionValue === value ? 'true' : 'false',
               className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
               onMouseEnter: () => setActiveIndex(index),
+              onMouseDown: (event) => { event?.preventDefault?.() },
               onClick: () => choose(optionValue),
             }, h('span', { className: 'fm-select-option-main' },
               optionSwatch ? h('span', { className: 'fm-select-swatch', 'aria-hidden': 'true', style: { background: optionSwatch } }) : null,

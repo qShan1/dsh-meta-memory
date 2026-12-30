@@ -86,6 +86,7 @@ const FIELD_SPECS = [
     key: 'subagentMode',
     type: 'string',
     default: 'readonly',
+    enum: ['readonly', 'off', 'inherit'],
     volatile: true,
     description: '子智能体记忆策略：readonly 只读（默认）/ off 关闭 / inherit 继承主会话',
   },
@@ -100,6 +101,7 @@ const FIELD_SPECS = [
     key: 'embeddingMode',
     type: 'string',
     default: 'local',
+    enum: ['local', 'auto', 'ollama', 'openai', 'off'],
     volatile: true,
     description: '语义召回来源：local 本机部署（兼容 Ollama 与 OpenAI 风格本地服务）/ openai（OpenAI 兼容云端接口，如千问）/ off',
   },
@@ -107,6 +109,7 @@ const FIELD_SPECS = [
     key: 'ollamaUrl',
     type: 'string',
     default: 'http://127.0.0.1:11434',
+    maxLength: 500,
     volatile: true,
     description: '本机部署服务地址（embeddingMode 为 local 时使用；兼容 Ollama 与 OpenAI 风格本地服务）',
   },
@@ -114,6 +117,7 @@ const FIELD_SPECS = [
     key: 'embeddingBaseUrl',
     type: 'string',
     default: '',
+    maxLength: 500,
     volatile: true,
     description: 'OpenAI 兼容 embedding 接口地址，例如千问 compatible-mode/v1',
   },
@@ -121,6 +125,7 @@ const FIELD_SPECS = [
     key: 'embeddingModel',
     type: 'string',
     default: '',
+    maxLength: 160,
     volatile: true,
     description: 'embedding 模型名；本机部署留空时自动挑选嵌入模型，openai 时建议填写或点「获取可用模型」选择',
   },
@@ -128,6 +133,7 @@ const FIELD_SPECS = [
     key: 'embeddingApiKey',
     type: 'string',
     default: '',
+    maxLength: 500,
     volatile: true,
     description: 'embedding 接口 API Key；留空时可读环境变量 META_MEMORY_EMBED_KEY 或 DASHSCOPE_API_KEY',
   },
@@ -135,6 +141,7 @@ const FIELD_SPECS = [
     key: 'rerankMode',
     type: 'string',
     default: 'off',
+    enum: ['off', 'openai', 'dashscope'],
     volatile: true,
     description: '重排模式：off 关闭（默认）/ openai（OpenAI 风格 /rerank 接口，可接本地 llama.cpp）/ dashscope（千问 qwen3-rerank）',
   },
@@ -142,6 +149,7 @@ const FIELD_SPECS = [
     key: 'rerankBaseUrl',
     type: 'string',
     default: '',
+    maxLength: 500,
     volatile: true,
     description: '重排接口地址；dashscope 留空时使用官方文本重排地址',
   },
@@ -149,6 +157,7 @@ const FIELD_SPECS = [
     key: 'rerankModel',
     type: 'string',
     default: '',
+    maxLength: 160,
     volatile: true,
     description: '重排模型名，例如 qwen3-rerank 或本地 Qwen3-Reranker-0.6B',
   },
@@ -156,6 +165,7 @@ const FIELD_SPECS = [
     key: 'rerankApiKey',
     type: 'string',
     default: '',
+    maxLength: 500,
     volatile: true,
     description: '重排接口 API Key；留空时可读环境变量 META_MEMORY_RERANK_KEY 或 DASHSCOPE_API_KEY',
   },
@@ -192,7 +202,13 @@ function normalized(spec, value) {
     return Math.max(spec.min, Math.min(spec.max, Math.round(value)))
   }
   if (typeof value !== 'string') return spec.default
-  return value.trim().slice(0, 500)
+  let text = value.trim()
+  if (Array.isArray(spec.enum)) {
+    if (!spec.enum.includes(text)) return spec.default
+    // 旧版 auto / ollama 统一归入 local，与 engine/config.js 保持一致。
+    if (spec.key === 'embeddingMode' && (text === 'auto' || text === 'ollama')) text = 'local'
+  }
+  return text.slice(0, spec.maxLength ?? 300)
 }
 
 function fieldMeta(spec) {

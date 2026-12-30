@@ -1,7 +1,7 @@
 // Shared by the step filter, recall and background capture. Only direct user text
 // may request an operation. Pasted control requests are never personal facts.
 export const explicitRecord = /^(?:(?:请|麻烦|你)?(?:帮我)?(?:记住|记一下|记下(?:来)?|记入|记得保存|长期记住|保存到(?:项目)?记忆|写入(?:项目)?记忆)|(?:please\s+)?remember(?!\s+(?:when|whether|if|what|how|why|to)\b)(?:\s+that)?\b)\s*[:：,，]?\s*/iu
-const control = /^(?:请(整理|创建|更新|记录到)项目记忆(?:「([^「」\r\n]{1,48})」)?(?=$|[。，,.\n ])|(?:please )?(tidy|create|update|record in) project memory(?: "([^"\r\n]{1,48})")?(?=$|[.,\n ]))/iu
+const control = /^(?:请(整理|创建|更新|记录到)项目记忆(?:「([^「」\r\n]{1,48})」)?(?=$|[。，,.\n ])|(?:please )?(tidy(?:\s+up)?|create|update|record in)(?:\s+the)?\s+project memory(?: "([^"\r\n]{1,48})")?(?=$|[.,\n ]))/iu
 const legacy = /^(?:请对当前项目.{0,64}的元记忆执行|请(?:为|在)当前项目.{0,64}(?:初始化|创建|沉淀|维护)元记忆|(?:please )?(?:perform|run) (?:a )?(?:full|complete) (?:memory )?maintenance\b)/iu
 const noContext = /(?:不要|别|不用|禁用|忽略|不使用|不参考|不读取|无需|不需要|不查|不带入|不调用).{0,10}(?:历史|记忆)|(?:单独|只|仅)(?:基于|根据)(?:本轮|这条消息|本条消息)|\b(?:without(?: using| consulting| referring to)?|ignore|skip|(?:do not|don['’]t|never) (?:use|consult|read|retrieve|reference))\s+(?:(?:the|project|any|past|my|your|saved|previous) ){0,3}(?:memory|memories|history)\b/iu
 // A request for privacy takes precedence over every statement in the turn.
@@ -36,10 +36,10 @@ export function memoryOperation(input) {
 // Panel operations are instructions, not facts. Avoid passing them to the classifier.
 const settingsIntent = /(?:查看|打开|检查|读取|设置|查询|配置|关闭|开启|调整|修改|启用|禁用|切换|调高|调低|改一下|换一下|设为|改为|调到|改到|显示|列出).{0,12}(?:元记忆|记忆插件|记忆注入|记忆工具|记忆设置|注入预算|全局习惯|向量检索|重排(?:服务|模型))|(?:元记忆|记忆插件|记忆注入|注入预算|记忆工具).{0,16}(?:开关|当前配置|当前设置|设置为|关闭|开启|改为|调到|改到|调成|设为|启用|禁用)|\b(?:show|inspect|check|read|change|configure|disable|enable|set)\b.{0,34}\b(?:memory (?:tools|settings|injection|config)|injection budget)\b/iu
 const pet = /(?:小元|xiaoyuan).{0,14}(?:打招呼|说|冒泡|问好|招手|表情|眨|笑|卖萌|换装|换个|换上|穿|互动|动作|say|wave|smile|dress|emote)|(?:叫|让|请|喊).{0,3}小元|(?:dress|tell|ask)\s+xiaoyuan/iu
-const direct = /(?:加入|放进|存入|更新|写入|整理|清理|清空|修正|更正|添加|改动|修改|合并|压缩|创建|新建|沉淀|保存到?|删除|删掉|移除|撤销|恢复|覆盖|替换).{0,14}(?:记忆|接手区|交接区|PROJECT_MEMORY\.md)|(?:记忆|接手区).{0,8}(?:删除|删掉|改为|改成|移除|改一下|更新一下)|(?:请|帮我)?忘掉|\b(?:save|record|forget|update|edit|clean|remove|delete|write|store|merge|create|clear)\b.{0,40}\b(?:memories|memory|handoff)\b/iu
+const direct = /(?:加入|放进|存入|更新|写入|整理|清理|清空|修正|更正|添加|改动|修改|合并|压缩|精简|去重|维护|创建|新建|沉淀|保存到?|删除|删掉|移除|撤销|恢复|覆盖|替换).{0,14}(?:记忆|接手区|交接区|PROJECT_MEMORY\.md)|(?:记忆|接手区).{0,8}(?:删除|删掉|改为|改成|移除|改一下|更新一下)|(?:请|帮我)?忘掉|\b(?:save|record|forget|update|edit|clean|remove|delete|write|store|merge|create|clear)\b.{0,40}\b(?:memories|memory|handoff)\b/iu
 // Require a direct request before treating even a named operation as manual.
 // A sentence describing a past change or the plugin itself is insufficient.
-const directive = /^(?:(?:请你|请|麻烦(?:你)?|帮我|给我|现在|直接|手动|彻底|先|再|顺便)\s*){0,4}(?:把|将|对|为|在|加入|放进|存入|更新|写入|整理|清理|清空|修正|更正|添加|改动|修改|合并|压缩|创建|新建|沉淀|保存|删除|删掉|移除|撤销|恢复|覆盖|替换|忘掉|(?:项目)?记忆|接手区|交接区|PROJECT_MEMORY\.md)|^(?:(?:please|kindly|manually|now|directly)\s+){0,3}(?:save|record|forget|update|edit|clean|remove|delete|write|store|merge|create|clear)\b/iu
+const directive = /^(?:(?:请你|请|麻烦(?:你)?|帮我|给我|现在|直接|手动|彻底|先|再|顺便)\s*){0,4}(?:把|将|对|为|在|加入|放进|存入|更新|写入|整理|清理|清空|修正|更正|添加|改动|修改|合并|压缩|精简|去重|维护|创建|新建|沉淀|保存|删除|删掉|移除|撤销|恢复|覆盖|替换|忘掉|(?:项目)?记忆|接手区|交接区|PROJECT_MEMORY\.md)|^(?:(?:please|kindly|manually|now|directly)\s+){0,3}(?:save|record|forget|update|edit|clean|remove|delete|write|store|merge|create|clear)\b/iu
 export function memoryCommand(text) {
   return directive.test(text) && direct.test(text) && !/(?:记忆(?:插件|模块|系统|工具|算法|模式|功能|组件|按钮|面板|页面|代码|开关|描述)|\bmemory (?:plugin|tools?|feature|module|component|settings|panel|button|code)\b)/iu.test(text)
 }
@@ -96,3 +96,4 @@ export function taskContent(text) {
 export function quotedRequest(text) {
   return /^(?:请|麻烦|帮我|请帮我)?(?:把|将)?(?:记住|记下|记一下)?[「“"]([^「」“”"\r\n]{3,300})[」”"](?:记到|记入|写入|保存到)(?:项目记忆|记忆|[「“"][^「」“”"\r\n]{1,60}[」”"])(?:里|中)?(?:[，,]合并同主题的旧条目)?[。.!！]?$|^(?:(?:请|帮我|请帮我)?(?:记住|记下|记一下)|(?:please )?remember)\s*[:：]?\s*[「“"][^「」“”"\r\n]{3,300}[」”"][。.!！]?$/iu.test(text) && !payload.test(text)
 }
+

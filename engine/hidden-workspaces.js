@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { atomicWrite } from './fsutil.js'
+import { atomicWrite, withLockSync } from './fsutil.js'
 import { habitsRoot } from './habits.js'
 import { workspaceKey } from './host.js'
 
@@ -34,16 +34,20 @@ export function isHiddenWorkspace(path, list) {
 export function setWorkspaceHidden(path, hidden, root = habitsRoot()) {
   const value = typeof path === 'string' ? path.trim() : ''
   if (value === '') return readHiddenWorkspaces(root)
-  const current = readHiddenWorkspaces(root)
-  const key = workspaceKey(value)
-  const rest = current.filter((item) => workspaceKey(item) !== key)
-  const next = hidden === true ? [...rest, value] : rest
-  atomicWrite(hiddenPath(root), `${JSON.stringify({ version: 1, workspaces: next }, null, 2)}\n`)
-  return next
+  return withLockSync(root, () => {
+    const current = readHiddenWorkspaces(root)
+    const key = workspaceKey(value)
+    const rest = current.filter((item) => workspaceKey(item) !== key)
+    const next = hidden === true ? [...rest, value] : rest
+    atomicWrite(hiddenPath(root), `${JSON.stringify({ version: 1, workspaces: next }, null, 2)}\n`)
+    return next
+  })
 }
 
 /** 恢复全部隐藏项目（清空名单）。 */
 export function restoreHiddenWorkspaces(root = habitsRoot()) {
-  atomicWrite(hiddenPath(root), `${JSON.stringify({ version: 1, workspaces: [] }, null, 2)}\n`)
-  return []
+  return withLockSync(root, () => {
+    atomicWrite(hiddenPath(root), `${JSON.stringify({ version: 1, workspaces: [] }, null, 2)}\n`)
+    return []
+  })
 }

@@ -9,6 +9,9 @@ export const LONG_SECTIONS = 40
 export const LONG_SECTION_LINES = 120
 export const LONG_SECTION_CHARS = 4000
 export const HANDOFF_WARN_CHARS = 400
+// 冲突/重复配对上限：正常记忆远达不到；超大记忆里降级为采样比较，避免 O(n²) 卡死面板。
+export const MAX_PAIR_GROUP = 24
+export const MAX_PAIRS = 400
 
 const REPORT_SIGNALS = [
   { label: '基准/性能数字', re: /(?:\b\d+(?:\.\d+)?\s*(?:ms|µs|μs|ns|MB|KB|GB|RSS|heap)\b|\bLOC\b|\bsearchHot\b|\bsearchCold\b|\bwriteUpsert\b|基准(?:数据|结果))/i },
@@ -114,12 +117,15 @@ function duplicateContent(memory) {
     }
   }
   const repeated = []
+  let pairBudget = MAX_PAIRS
   for (const [line, entries] of byLine) {
-    const unique = [...new Map(entries.map((entry) => [`${entry.index}\n${entry.title}`, entry])).values()]
+    if (pairBudget <= 0) break
+    const unique = [...new Map(entries.map((entry) => [`${entry.index}\n${entry.title}`, entry])).values()].slice(0, MAX_PAIR_GROUP)
     if (unique.length < 2) continue
     const titles = new Set()
-    for (let i = 0; i < unique.length; i += 1) {
-      for (let j = i + 1; j < unique.length; j += 1) {
+    for (let i = 0; i < unique.length && pairBudget > 0; i += 1) {
+      for (let j = i + 1; j < unique.length && pairBudget > 0; j += 1) {
+        pairBudget -= 1
         const a = unique[i]
         const b = unique[j]
         if (a.title === b.title || !compatibleApplies(a.appliesTo, b.appliesTo)) continue
@@ -137,9 +143,13 @@ function conflictingValues(memory) {
   const crossConflicts = []
   const sameEntryConflicts = []
   const seen = new Set()
-  for (const [skeleton, entries] of groups) {
-    for (let i = 0; i < entries.length; i += 1) {
-      for (let j = i + 1; j < entries.length; j += 1) {
+  let pairBudget = MAX_PAIRS
+  for (const [skeleton, rawEntries] of groups) {
+    if (pairBudget <= 0) break
+    const entries = rawEntries.length > MAX_PAIR_GROUP ? rawEntries.slice(0, MAX_PAIR_GROUP) : rawEntries
+    for (let i = 0; i < entries.length && pairBudget > 0; i += 1) {
+      for (let j = i + 1; j < entries.length && pairBudget > 0; j += 1) {
+        pairBudget -= 1
         const a = entries[i]
         const b = entries[j]
         if (a.line === b.line) continue
@@ -300,14 +310,18 @@ export function reviewWriteWarnings(memory, title) {
     }))
     const targetGroups = indexNumericLines(targetSections)
     const internalConflicts = []
+    let internalBudget = MAX_PAIRS
     for (const entries of targetGroups.values()) {
-      for (let i = 0; i < entries.length; i += 1) {
-        for (let j = i + 1; j < entries.length; j += 1) {
-          const a = entries[i]
-          const b = entries[j]
+      const sample = entries.length > MAX_PAIR_GROUP ? entries.slice(0, MAX_PAIR_GROUP) : entries
+      for (let i = 0; i < sample.length && internalBudget > 0; i += 1) {
+        for (let j = i + 1; j < sample.length && internalBudget > 0; j += 1) {
+          internalBudget -= 1
+          const a = sample[i]
+          const b = sample[j]
           if (a.sectionId === b.sectionId && a.line !== b.line) internalConflicts.push({ aLine: a.line, bLine: b.line })
         }
       }
+      if (internalBudget <= 0) break
     }
     if (internalConflicts.length > 0) {
       const ownSample = internalConflicts[0].aLine.length > 28 ? `${internalConflicts[0].aLine.slice(0, 27)}…` : internalConflicts[0].aLine
@@ -321,11 +335,13 @@ export function reviewWriteWarnings(memory, title) {
     const seen = new Set()
     const seenConflicts = new Set()
     for (const section of memory.sections) {
+      if (matches.length >= 20 && conflicts.length >= 20) break
       if (section.title === targetTitle || isHandoffTitle(section.title)) continue
       const otherApplies = parseBoundaryMeta(section.body).appliesTo
       if (otherApplies !== '' && ownApplies.size > 0 && !ownApplies.has(otherApplies)) continue
       for (const line of normalizedContentLines(section.body)) {
         if (ownLines.has(line)) {
+          if (matches.length >= 20) continue
           const key = `${section.title}\n${line}`
           if (!seen.has(key)) {
             seen.add(key)
@@ -335,7 +351,8 @@ export function reviewWriteWarnings(memory, title) {
         }
         const otherSkeleton = numericSkeleton(line)
         if (otherSkeleton === null) continue
-        for (const ownEntry of targetGroups.get(otherSkeleton) ?? []) {
+        for (const ownEntry of (targetGroups.get(otherSkeleton) ?? []).slice(0, MAX_PAIR_GROUP)) {
+          if (conflicts.length >= 20) break
           if (ownEntry.line === line) continue
           const key = `${section.title}\n${ownEntry.line}\n${line}`
           if (seenConflicts.has(key)) continue
