@@ -38,7 +38,6 @@
         if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
       }, [])
       useEffect(() => installUiSoundDelegation(), [])
-
       const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
 
       const showToast = useCallback((text, bad = false) => {
@@ -129,6 +128,20 @@
           if (mine === seq.current) { setLoading(false); setRefreshing(false) }
         }
       }, [errorText, showToast, t])
+      useEffect(() => {
+        if (typeof document === 'undefined') return undefined
+        const onShortcut = (event) => {
+          if (event?.ctrlKey || event?.metaKey || event?.altKey) return
+          const target = event?.target
+          const tag = String(target?.tagName ?? '').toLowerCase()
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          if (event?.key === 'r' && hubView === 'projects' && !loading && !refreshing) { event.preventDefault(); load(true, true) }
+          else if (event?.key === 's') { event.preventDefault(); setHubView(hubView === 'settings' ? 'projects' : 'settings') }
+          else if (event?.key === 'Escape' && hubView === 'settings') { event.preventDefault(); setHubView('projects') }
+        }
+        document.addEventListener('keydown', onShortcut)
+        return () => document.removeEventListener('keydown', onShortcut)
+      }, [hubView, loading, refreshing, load])
 
       const hideWorkspace = useCallback(async (path) => {
         if (typeof path !== 'string' || path === '') return
@@ -204,10 +217,19 @@
       useEffect(() => {
         if (selected !== '' || hubView !== 'projects' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
         const onKeyDown = (event) => {
-          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
           const target = event?.target
           const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
-          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const editable = tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true
+          const key = String(event?.key ?? '').toLowerCase()
+          if (key === 'k' && (event?.ctrlKey || event?.metaKey) && !event?.altKey && !editable) {
+            const node = typeof document.getElementById === 'function' ? document.getElementById('fm-hub-search') : null
+            if (!node || typeof node.focus !== 'function') return
+            event.preventDefault()
+            node.focus()
+            if (typeof node.select === 'function') node.select()
+            return
+          }
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey || editable) return
           const node = typeof document.getElementById === 'function' ? document.getElementById('fm-hub-search') : null
           if (!node || typeof node.focus !== 'function') return
           event.preventDefault()
@@ -380,6 +402,7 @@
         t, prefsView, updateViewPrefs, hubView, catalog, projects, sortedProjects, queueProjects,
         hasActiveFilter, stateOf, issueCodesOf, restoreHidden, hideWorkspace, setOpenIntent, setSelected,
         copiedKey, handleCopy, projectMenu, setProjectMenu, deleteWorkspace, projectBusy,
+        attentionCount, readyCount, missingCount, setHubView, load, busy,
       }
 
       const noteText = refreshMeta(t, refreshNote)
@@ -413,10 +436,11 @@
         'data-accent': prefs.accent,
         'data-theme': globalUi.theme,
         'data-glow': globalUi.glow === false ? 'off' : 'on',
+        'data-bg-layer': globalUi.bgLayer === false ? 'off' : 'on',
         'data-status-display': globalStatusDisplay,
         'data-bot-watermark': globalUi.bot?.inWatermark === false ? 'off' : 'on',
         'data-bot-empty': globalUi.bot?.inEmpty === false ? 'off' : 'on',
-        style: accentStyleFor(prefs) || undefined,
+        style: { ...(accentStyleFor(prefs) || {}), ...(globalUiFontStyle(globalUi) || {}) },
       },
       h('div', { className: 'fm-wrap' },
         h('div', { className: 'fm-hero' },
@@ -509,6 +533,7 @@
             }),
           )
           : h('div', { key: 'projects', className: 'fm-main fm-anim' },
+            hubCommandBar(hubContext),
             catalog !== null || firstLoad
               ? h('div', { className: 'fm-stats' },
                 statCard({

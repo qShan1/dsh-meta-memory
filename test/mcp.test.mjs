@@ -13,8 +13,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const mcpPath = join(root, 'bin', 'meta-memory-mcp.mjs')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
-function startMcp(workspace, extra = []) {
-  const child = spawn(process.execPath, [mcpPath, '--workspace', workspace, ...extra], { stdio: ['pipe', 'pipe', 'pipe'] })
+function startMcp(workspace, extra = [], { trusted = true } = {}) {
+  const trustArgs = trusted ? ['--trust-workspace'] : []
+  const child = spawn(process.execPath, [mcpPath, '--workspace', workspace, ...trustArgs, ...extra], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, DSH_META_MEMORY_HOME: join(dirname(workspace), '.meta-memory-home') },
+  })
   let buffer = ''
   const pending = []
   child.stdout.setEncoding('utf8')
@@ -101,6 +105,24 @@ test('MCP：--read-only=true 也生效，不暴露写入工具', async () => {
     const update = await request('tools/call', { name: 'meta_memory_update', arguments: { title: 'x', body: 'y' } })
     assert.equal(update.result.isError, true)
     assert.equal(readFileSync(join(workspace, MEMORY_FILE), 'utf8').includes('## x'), false)
+  } finally {
+    child.kill()
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+})
+
+test('MCP：未信任工作区不暴露工具，显式启动参数才登记信任', async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-mcp-trust-'))
+  const workspace = join(sandbox, 'ws')
+  mkdirSync(workspace, { recursive: true })
+  writeFileSync(join(workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 目标\n', 'utf8')
+  const { child, request } = startMcp(workspace, [], { trusted: false })
+  try {
+    const list = await request('tools/list', {})
+    assert.deepEqual(list.result.tools, [])
+    const result = await request('tools/call', { name: 'meta_memory_list', arguments: {} })
+    assert.equal(result.result.isError, true)
+    assert.match(result.result.content[0].text, /尚未信任/)
   } finally {
     child.kill()
     rmSync(sandbox, { recursive: true, force: true })

@@ -1,13 +1,13 @@
 // 旧单文件记忆迁移：把入口文件里的非「接手」条目搬到 .projectmemory/，失败回滚并保留原文件。
 
-import { readFileSync, readdirSync, unlinkSync } from 'node:fs'
+import { lstatSync, readFileSync, readdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   MEMORY_FILE, SHARD_DIR, isHandoffTitle, sha1, nl, parseSections, parseShard,
-  shardNameOf, renderShard,
+  shardNameOf, renderShard, MAX_MEMORY_FILE_BYTES,
 } from './format.js'
 import { invalidateMemory } from './snapshot.js'
-import { atomicWrite, withLock } from './fsutil.js'
+import { atomicWrite, hasSymlinkPath, withLock } from './fsutil.js'
 import { clearJournal, recoverJournal, writeJournal } from './journal.js'
 
 const H2 = /^##\s+(.+?)\s*$/
@@ -34,17 +34,29 @@ export function cleanTempArtifacts(root) {
     }
   }
   sweep(root, MEMORY_FILE)
-  sweep(join(root, SHARD_DIR))
+  const shardDir = join(root, SHARD_DIR)
+  if (!hasSymlinkPath(root, shardDir)) sweep(shardDir)
 }
 
 /** 锁内迁移：把入口文件里的非「接手」条目搬到 .projectmemory/，失败回滚并保留原文件。 */
 export function migrateUnderLock(root) {
+  const rootPath = join(root, MEMORY_FILE)
+  const dirPath = join(root, SHARD_DIR)
+  if (hasSymlinkPath(root, rootPath) || hasSymlinkPath(root, dirPath)) {
+    return { ok: false, code: 'SYMLINK_REFUSED', migrated: false, moved: 0, message: '迁移中止：项目记忆路径包含符号链接，已拒绝读写。' }
+  }
   const recovered = recoverJournal(root)
   if (recovered.recovered) invalidateMemory(root)
   cleanTempArtifacts(root)
-  const rootPath = join(root, MEMORY_FILE)
   let raw
   try {
+    const stat = lstatSync(rootPath)
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      return { ok: false, code: 'SYMLINK_REFUSED', migrated: false, moved: 0, message: '迁移失败：入口文件不是普通文件，原记忆未改动。' }
+    }
+    if (stat.size > MAX_MEMORY_FILE_BYTES) {
+      return { ok: false, migrated: false, moved: 0, message: `迁移失败：入口文件超过 ${MAX_MEMORY_FILE_BYTES} 字节读取上限，原记忆未改动。` }
+    }
     raw = readFileSync(rootPath, 'utf8')
   } catch (error) {
     if (error?.code === 'ENOENT') return { ok: true, migrated: false, moved: 0, message: '无需迁移：入口文件不存在。' }
@@ -54,7 +66,6 @@ export function migrateUnderLock(root) {
   const moved = sections.filter((section) => !isHandoffTitle(section.title))
   if (moved.length === 0) return { ok: true, migrated: false, moved: 0, message: '无需迁移：入口文件没有主题条目。' }
 
-  const dirPath = join(root, SHARD_DIR)
   const plan = []
   const used = new Set()
   for (const section of moved) {
@@ -67,8 +78,15 @@ export function migrateUnderLock(root) {
     used.add(name)
     const content = renderShard(section.title, section.body)
     const path = join(dirPath, name)
+    if (hasSymlinkPath(root, path)) {
+      return { ok: false, code: 'SYMLINK_REFUSED', migrated: false, moved: 0, message: `迁移中止：目标分片 ${name} 是符号链接，原记忆未改动。` }
+    }
     let existing = null
     try {
+      const stat = lstatSync(path)
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_MEMORY_FILE_BYTES) {
+        return { ok: false, code: 'SYMLINK_REFUSED', migrated: false, moved: 0, message: `迁移中止：目标分片 ${name} 不是可读取的普通文件，原记忆未改动。` }
+      }
       existing = readFileSync(path, 'utf8')
     } catch (error) {
       if (error?.code !== 'ENOENT') return { ok: false, migrated: false, moved: 0, message: `迁移中止：读取目标分片 ${name} 失败，原记忆未改动。` }

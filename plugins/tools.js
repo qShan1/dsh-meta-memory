@@ -14,7 +14,8 @@ import {
 } from '../engine/settings.js'
 import { service, bindEffect, workspaceOfAgent, rememberWorkspace, isSubagentAgent } from '../engine/host.js'
 import { emitMemoryEvent } from '../engine/events.js'
-import { noteSessionWrite } from '../engine/recall-trace.js'
+import { noteSessionAccess, noteSessionWrite } from '../engine/recall-trace.js'
+import { schedulePostWriteCheck } from '../engine/post-write-check.js'
 
 import { safeBubble } from './bubble.js'
 import { trackInputs } from './tool-preview.js'
@@ -59,6 +60,13 @@ export function apply({ ctx, config, log, privacy }) {
       }
       const completed = WRITE_TOOLS.has(name) && policy.onResult(exec?.agent, name, args)
       const value = await body(args ?? {}, root, exec)
+      if (value?.ok !== false && root !== '' && exec?.agent?.session?.id
+        && ['meta_memory_search', 'meta_memory_list', 'meta_memory_read'].includes(name)) {
+        const titles = name === 'meta_memory_read'
+          ? [value.title]
+          : Array.isArray(value.items) ? value.items.map(item => item?.title) : []
+        noteSessionAccess(exec.agent.session.id, root, titles)
+      }
       if (completed) completed(value)
       if (value?.ok === false && typeof value.message === 'string') return { ...value, message: redactLocalPaths(value.message) }
       return value
@@ -198,7 +206,7 @@ export function apply({ ctx, config, log, privacy }) {
     },
     execute: wrap('meta_memory_update', { title: '', mode: 'upsert', lines: 0 }, async (args, root, exec) => {
       const result = await toolUpdate(root, args, { ...policy.writeGuard(exec?.agent, 'meta_memory_update', args), maxInjectChars: config.maxInjectChars })
-      if (result?.ok === true && result.changed !== false && typeof result.title === 'string' && result.title !== '') {
+      if (result?.ok === true && result.mode !== 'preview' && result.changed !== false && typeof result.title === 'string' && result.title !== '') {
         const action = result.removed === true || result.mode === 'delete' ? 'delete' : (result.created === true ? 'add' : 'update')
         try {
           noteSessionWrite(exec?.agent?.session?.id ?? '', root, {
@@ -207,6 +215,14 @@ export function apply({ ctx, config, log, privacy }) {
             ...(typeof result.backupId === 'string' && result.backupId !== '' ? { backupId: result.backupId } : {}),
           })
         } catch { /* 回执记录失败不影响写入结果 */ }
+        // 写后检查默认关闭；开启后写入成功才排队，延迟校验并在下一次提示一次。
+        if (action !== 'delete') {
+          try {
+            if (readProjectSettings(root).postWriteCheck === true) {
+              schedulePostWriteCheck(root, { title: result.title, action, at: Date.now() })
+            }
+          } catch { /* 写后检查排队失败不影响写入结果 */ }
+        }
       }
       return result
     }),

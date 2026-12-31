@@ -9,7 +9,7 @@ import { MEMORY_FILE, SHARD_DIR, isHandoffTitle, handoffTitleForLanguage, readMe
 import { transactLearning } from './learning-state.js'
 import { parseRecallAliases } from './recall-aliases.js'
 import { invalidateMemory } from './snapshot.js'
-import { atomicWrite, withLock } from './fsutil.js'
+import { atomicWrite, hasSymlinkPath, withLock } from './fsutil.js'
 import {
   CUSTOM_GUIDANCE_LIMIT, DEFAULT_CAPTURE_MODE, DEFAULT_MEMORY_LANGUAGE, DEFAULT_MEMORY_STYLE, DEFAULT_SCENE, EXTRA_GUIDANCE_LIMIT,
   CAPTURE_MODES, MEMORY_LANGUAGES, MEMORY_STYLES, SCENES, cleanCustomGuidance, cleanExtraGuidance,
@@ -54,6 +54,7 @@ export function defaultProjectSettings() {
     pinnedTitles: [],
     decayEnabled: true,
     tidyReminderDays: DEFAULT_TIDY_REMINDER_DAYS,
+    postWriteCheck: false,
     exists: false,
   }
 }
@@ -69,7 +70,7 @@ export function activeSettings(root) {
 export function readProjectSettings(root) {
   const fallback = defaultProjectSettings()
   const path = projectSettingsPath(root)
-  if (path === '') return fallback
+  if (path === '' || hasSymlinkPath(root, path)) return fallback
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8'))
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return fallback
@@ -103,6 +104,7 @@ export function readProjectSettings(root) {
       pinnedTitles: [...new Set((raw.pinnedTitles ?? []).map((name) => name.trim()))],
       decayEnabled: raw.decayEnabled !== false,
       tidyReminderDays: TIDY_REMINDER_OPTIONS.includes(raw.tidyReminderDays) ? raw.tidyReminderDays : DEFAULT_TIDY_REMINDER_DAYS,
+      postWriteCheck: raw.postWriteCheck === true,
       exists: true,
     }
   } catch {
@@ -200,6 +202,9 @@ export function parseProjectSettingsPatch(input) {
         return { error: `tidyReminderDays 只能是 ${TIDY_REMINDER_OPTIONS.join(' / ')}（0 表示不提醒）。` }
       }
       patch.tidyReminderDays = value
+    } else if (key === 'postWriteCheck') {
+      if (typeof value !== 'boolean') return { error: 'postWriteCheck 必须是布尔值。' }
+      patch.postWriteCheck = value
     } else {
       return { error: `不支持修改项目设置项 ${key}。` }
     }
@@ -217,6 +222,9 @@ export async function updateProjectSettings(root, input) {
   if (parsed.error !== undefined) return { ok: false, code: 'INVALID_ARGUMENT', message: parsed.error }
   try {
     return await withLock(root, async () => {
+      if (hasSymlinkPath(root, projectSettingsPath(root))) {
+        return { ok: false, code: 'SYMLINK_REFUSED', message: '项目设置路径包含符号链接，已拒绝读写。' }
+      }
       const current = readProjectSettings(root)
       if (!current.exists && existsSync(projectSettingsPath(root))) {
         return { ok: false, code: 'UNREADABLE', message: '项目设置不可读，已取消保存，请先检查 settings.json。' }
@@ -273,6 +281,7 @@ export async function updateProjectSettings(root, input) {
         autoRecall: parsed.patch.autoRecall ?? current.autoRecall,
         decayEnabled: parsed.patch.decayEnabled !== undefined ? parsed.patch.decayEnabled : current.decayEnabled,
         tidyReminderDays: parsed.patch.tidyReminderDays !== undefined ? parsed.patch.tidyReminderDays : current.tidyReminderDays,
+        postWriteCheck: parsed.patch.postWriteCheck !== undefined ? parsed.patch.postWriteCheck : current.postWriteCheck,
       }
       atomicWrite(projectSettingsPath(root), `${JSON.stringify(next, null, 2)}\n`)
       return { ok: true, projectSettings: { ...next, exists: true } }

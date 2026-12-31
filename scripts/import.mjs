@@ -8,12 +8,14 @@ import { importMemory } from '../engine/portable.js'
 const args = process.argv.slice(2)
 const replace = args.includes('--replace')
 const positional = args.filter((arg) => !arg.startsWith('--'))
-const workspace = resolve(positional[0] || process.env.META_MEMORY_WORKSPACE || '')
-const file = positional[1] || ''
-if (workspace === '' || file === '') {
+const workspaceInput = positional[0] || process.env.META_MEMORY_WORKSPACE || ''
+const fileInput = positional[1] || ''
+if (workspaceInput === '' || fileInput === '') {
   console.error('用法：node scripts/import.mjs <workspace> <file.json> [--replace]')
   process.exit(1)
 }
+const workspace = resolve(workspaceInput)
+const file = fileInput
 let data
 try {
   data = JSON.parse(readFileSync(resolve(file), 'utf8'))

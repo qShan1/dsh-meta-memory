@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TOOL_NAMES } from '../plugins/tool-policy.js'
 
 const repoRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 const skillRoot = resolve(repoRoot, '..', 'skill')
@@ -28,7 +29,7 @@ test('package contract keeps the documented runtime boundary', () => {
   assert.match(packageJson.engines?.dsh ?? '', />=\s*0\.3\.0-rc\.2/)
   assert.doesNotMatch(packageJson.engines?.dsh ?? '', /<\s*\d/, '不限制 DSH 最高版本，避免小版本升级后被误判不兼容')
   assert.equal(packageJson.dsh?.compatibility?.dshReleases?.['0.3.0-rc.2+'], 'compatible')
-  assert.equal(packageJson.scripts?.test, 'node --test test/*.test.mjs')
+  assert.equal(packageJson.scripts?.test, 'node --test --test-concurrency=1 test/*.test.mjs')
   assert.equal(packageJson.scripts?.doctor, 'node scripts/doctor.mjs')
   assert.equal(packageJson.scripts?.['build:client'], 'node scripts/build-client.mjs')
   for (const forbidden of ['src', 'test', 'skill', '.dsh']) {
@@ -105,4 +106,13 @@ test('architecture skill does not snapshot volatile source counts', { skip: !exi
   const text = readFileSync(archFile, 'utf8')
   assert.doesNotMatch(text, /PLUGIN_VERSION\s*=\s*['"]\d+\.\d+\.\d+/)
   assert.doesNotMatch(text, /\d+\s*(条路由|个测试|个片段|个文件|个模块)/)
+})
+
+test('项目产品地图列出当前 DSH 工具清单', { skip: !existsSync(skillRoot) }, () => {
+  const productMap = join(skillRoot, 'dsh-meta-memory-product-map', 'SKILL.md')
+  if (!existsSync(productMap)) return
+  const line = readFileSync(productMap, 'utf8').split(/\r?\n/).find((row) => row.startsWith('- **当前工具清单**：'))
+  assert.ok(line, '产品地图应记录当前工具目录')
+  const listed = [...line.matchAll(/`(meta_memory_[a-z_]+)`/g)].map((match) => match[1]).sort()
+  assert.deepEqual(listed, [...TOOL_NAMES].sort())
 })

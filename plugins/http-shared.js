@@ -7,6 +7,7 @@ import { configSnapshot } from '../engine/config.js'
 import { habitsRoot, readHabits, readProjectHabits } from '../engine/habits.js'
 import { readProjectSettings } from '../engine/project-settings.js'
 import { readAgentRules } from '../engine/rules.js'
+import { isWorkspaceTrusted } from '../engine/workspace-trust.js'
 import { readHiddenWorkspaces, isHiddenWorkspace } from '../engine/hidden-workspaces.js'
 import {
   knownWorkspaces, rememberWorkspace, resolveRequestWorkspace, defaultWorkspace, workspaceKey,
@@ -94,6 +95,7 @@ export function hubPayload(ctx, config) {
       chars: memory.chars,
       totalLines: memory.totalLines,
       updatedAt: memory.updatedAt,
+      trusted: isWorkspaceTrusted(root),
       sections: memory.sections.map((section) => ({
         title: section.title,
         lines: section.lines,

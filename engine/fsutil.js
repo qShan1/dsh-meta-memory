@@ -2,12 +2,48 @@
 // 锁文件放在系统临时目录，按记忆根路径哈希隔离；不抢占活跃锁，超时直接报错。
 
 import { randomBytes } from 'node:crypto'
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { sha1 } from './format.js'
 
 export const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
+/** 检查 root 内 target 的路径分量，返回第一个符号链接路径；相对路径必须先 join(root, ...)。 */
+export function symlinkPathIn(root, target) {
+  const base = resolve(String(root ?? ''))
+  const full = resolve(String(target ?? ''))
+  const rel = relative(base, full)
+  if (rel === '' || rel === '.' || rel.startsWith('..') || isAbsolute(rel)) return null
+  let current = base
+  for (const part of rel.split(/[\\/]+/u)) {
+    if (part === '') continue
+    current = join(current, part)
+    try {
+      if (lstatSync(current).isSymbolicLink()) return current
+    } catch (error) {
+      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null
+      return null
+    }
+  }
+  return null
+}
+
+/** root 内路径（含中间目录和目标本身）是否包含符号链接。 */
+export function hasSymlinkPath(root, target) {
+  return symlinkPathIn(root, target) !== null
+}
+
+/** 拒绝跟随项目目录内的符号链接，抛出 code=SYMLINK_REFUSED。 */
+export function assertNoSymlinkPath(root, target) {
+  const hit = symlinkPathIn(root, target)
+  if (hit !== null) {
+    const error = new Error('记忆路径包含符号链接，已拒绝跟随读写。')
+    error.code = 'SYMLINK_REFUSED'
+    error.path = hit
+    throw error
+  }
+}
 
 export function atomicWrite(path, text, mode = 0o666) {
   mkdirSync(dirname(path), { recursive: true })

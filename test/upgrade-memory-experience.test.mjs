@@ -1,4 +1,4 @@
-// 1.3.7 记忆体验升级：置顶每轮注入、整理记录可查看/撤销、本轮写入回执与撤销。
+// 记忆体验回归：置顶每轮注入、整理记录可查看/撤销、本轮写入回执与撤销。
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

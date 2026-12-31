@@ -505,7 +505,14 @@ export function relatedEntries(memory, title, limit = 3) {
   const target = memory.sections.find((section) => section.title === wantedTitle)
   if (!target || isHandoffTitle(target.title)) return []
   const boundary = parseBoundaryMeta(target.body)
-  const seed = `${target.title}\n${boundary.content.replace(/\s+/g, ' ').trim().slice(0, 260)}`
+  const cleanContent = boundary.content.replace(/\s+/g, ' ').trim()
+  // 长条目的关键信息常在末尾，例如部署命令、回滚条件和最终结论。
+  // 只取开头会让相关条目退化成按标题猜测，头尾联合能保留两端的主题信号，
+  // 同时限制查询长度，避免一篇长文把 BM25 查询词稀释掉。
+  const contentSeed = cleanContent.length <= 520
+    ? cleanContent
+    : `${cleanContent.slice(0, 180)} … ${cleanContent.slice(-340)}`
+  const seed = `${target.title}\n${contentSeed}`
   if (seed.trim() === '') return []
   const result = searchSnapshot(memory, seed, Math.max(size * 3, 6), { kind: '', appliesTo: '' }, false)
   return result.items

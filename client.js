@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.3.10'
+    const PLUGIN_VERSION = '1.4.0'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -2612,6 +2612,13 @@ const BOT_FACE_RIGS = {
       'panel.copyPath': '复制项目路径',
       'hub.title': '元记忆',
       'hub.subtitle': '跨项目查看记忆状态、处理待整理项与界面设置。',
+      'hub.commandTitle': '工作区脉搏',
+      'hub.commandMetrics': '工作区状态统计',
+      'hub.commandReady': '{count} 个项目运行正常',
+      'hub.commandAttention': '{count} 个项目需要整理',
+      'hub.commandMissing': '{count} 个项目尚未初始化',
+      'hub.commandEmpty': '还没有可用项目',
+      'hub.commandSearch': '快速搜索',
       'hub.projects': '项目',
       'hub.projectCount': '{count} 个项目',
       'hub.statReady': '正常',
@@ -2694,6 +2701,13 @@ const BOT_FACE_RIGS = {
       'quarantine.restore': '恢复',
       'ledger.title': '召回账本',
       'ledger.summary': '最近 {total} 次自动召回，命中 {hit} 次，平均注入 {avg} 字符。',
+      'feedbackHeat.title': "采用热力图",
+      'feedbackHeat.hint': "近 4 周按天统计的采用与未采用次数，只用于回顾，不影响检索与注入。",
+      'feedbackHeat.summary': "近 {days} 天：采用 {adopted} 次，未采用 {rejected} 次，活跃 {active} 天。",
+      'feedbackHeat.empty': "近 4 周还没有采用/未采用记录。",
+      'feedbackHeat.cell': "{date}：采用 {adopted}，未采用 {rejected}",
+      'feedbackHeat.legendAdopted': "采用",
+      'feedbackHeat.legendRejected': "未采用",
     'ledger.trend': '近 7 天召回 {d7} 次，近 30 天召回 {d30} 次。',
       'overview.healthTitle': '记忆健康与新鲜度',
       'overview.healthSub': '把自动检查发现的问题和条目新旧放在一起看，先处理最影响接手的两件事。',
@@ -2725,6 +2739,21 @@ const BOT_FACE_RIGS = {
       'health.risk.toolsOff': '记忆工具已关闭：智能体无法检索或写入记忆。',
       'health.risk.projectOff': '当前项目已关闭元记忆。',
       'conflict.title': '冲突处理',
+      'mergePreview.open': "合并预览",
+      'mergePreview.title': "合并预览",
+      'mergePreview.hint': "预览不会写入记忆；勾选重复或相近的分组后可确认应用，写前自动留快照、可回滚；冲突分组需在冲突面板人工处理。",
+      'mergePreview.loading': "正在生成合并预览…",
+      'mergePreview.empty': "没有发现重复、相近或冲突的条目。",
+      'mergePreview.summary': "共 {total} 组：重复 {duplicate} · 相近 {similar} · 冲突 {conflict}；{entries} 个条目。",
+      'mergePreview.runId': "预览指纹",
+      'mergePreview.type.duplicate': "重复",
+      'mergePreview.type.similar': "相近",
+      'mergePreview.type.conflict': "冲突",
+      'mergePreview.overlap': "重叠度 {value}%",
+      'mergePreview.keep': "建议保留：{title}",
+      'mergePreview.draft': "合并后正文草案",
+      'mergePreview.close': "关闭",
+      'mergePreview.error': "合并预览获取失败",
       'conflict.count': '{count} 组冲突',
       'conflict.sameEntry': '同一条目内',
       'conflict.crossEntry': '跨条目',
@@ -3120,6 +3149,89 @@ const BOT_FACE_RIGS = {
       'detail.statusSuperseded': '已替代',
       'detail.resolved': '已解决',
       'detail.statusHint': '已解决或已替代的条目不再进入接手区/自动召回，但保留在原文和历史里。',
+      'detail.mastery': "掌握状态",
+      'detail.masteryHint': "标记你对这条记忆的掌握程度，仅作标记与展示，不影响自动召回。",
+      'detail.masteryNone': "未标记",
+      'detail.mastery.new': "待理解",
+      'detail.mastery.learning': "复习中",
+      'detail.mastery.mastered': "已掌握",
+      'kind.fact': "事实",
+      'kind.decision': "决策",
+      'kind.preference': "偏好",
+      'kind.constraint': "约束",
+      'kind.task': "任务",
+      'kind.other': "未分类",
+      'unsaved.title': "有未保存的修改，确定放弃？",
+      'unsaved.keep': "继续编辑",
+      'unsaved.discard': "放弃修改",
+      'import.originsTitle': "已导入来源",
+      'import.originsHint': "这里列出通过导入向导写入过的来源。撤销会删除该来源导入的条目（已被你手动改过的会跳过），并保留一条记录。",
+      'import.originsEmpty': "还没有导入过外部来源。",
+      'import.originMeta': "{count} 条 · {time}",
+      'import.originRevoke': "撤销导入",
+      'import.originRevokeHint': "撤销这次导入写入的条目",
+      'import.originRevokeConfirm': "确认撤销",
+      'import.originRevoking': "撤销中…",
+      'import.originRevoked': "已撤销该来源的导入。",
+      'menu.scoreToggle': "打分说明",
+      'menu.scorePanelLabel': "打分说明",
+      'menu.scorePath': "路径：{mode}",
+      'menu.scoreModeLexical': "词面 BM25",
+      'menu.scoreModeHybrid': "词面 + 语义（RRF 融合）",
+      'menu.scoreModeRerank': "词面 + 重排",
+      'menu.scoreTotal': "总分",
+      'menu.scoreTotalValue': "总分 {score}",
+      'menu.scoreLexical': "词面 BM25 得分",
+      'menu.scoreSemantic': "语义相似度",
+      'menu.scoreRerank': "重排分",
+      'menu.scoreNone': "未命中或未启用",
+      'menu.scoreSemanticOff': "未启用（语义召回关闭或失败）",
+      'menu.scoreFreshnessLabel': "新鲜度",
+      'menu.scoreFreshness': "不单独加分；只在词面同分时按最近更新排序",
+      'menu.scoreLinkLabel': "关联 / 画像",
+      'menu.scoreLink': "无独立打分臂；别名在检索前展开，适用条件不符会被扣留",
+      'menu.scoreRrfNote': "RRF 融合：词面与语义各按名次贡献 1/({k}+名次)，求和后 ×1000 作为展示分；重排开启时会用重排分覆盖总分。",
+      'menu.scoreRrfOff': "本轮未走 RRF 融合（语义召回未启用或未命中）。",
+      'history.calendar': "月历",
+      'history.calPrev': "上个月",
+      'history.calNext': "下个月",
+      'history.calToday': "今天",
+      'history.calDay': "{day} 日 · {count} 条",
+      'history.dayFilter': "仅看 {date} 的记录",
+      'history.dayClear': "查看全部",
+      'history.dayEmpty': "这一天没有历史记录",
+      'history.dayEmptyHint': "换一天，或清除日期筛选查看全部记录。",
+      'history.heatJump': "点击查看 {date} 的记录",
+      'mergePreview.title': "合并预览",
+      'mergePreview.hint': "预览不会写入记忆；勾选重复或相近的分组后可确认应用，写前自动留快照、可回滚；冲突分组需在冲突面板人工处理。",
+      'mergePreview.select': "选择",
+      'mergePreview.selectGroup': "选择分组：{titles}",
+      'mergePreview.applyHint': "可合并 {count} 组；勾选后在下方确认。",
+      'mergePreview.apply': "应用到记忆（{count} 组）",
+      'mergePreview.confirmApply': "确认合并 {count} 组？将把合并草案写回建议保留的条目并删除同组其他成员；写前会留快照，可在历史里整体回滚。",
+      'mergePreview.confirmApplyBtn': "确认合并 {count} 组",
+      'mergePreview.applying': "正在合并…",
+      'mergePreview.applied': "已合并：保留 {kept}；移除 {removed}。",
+      'mergePreview.applyError': "合并应用失败",
+      'mergePreview.stale': "预览已过期（记忆在预览后被改动），已重新生成预览，请重新选择分组。",
+      'mergePreview.revisionConflict': "记忆版本已变化，已刷新数据，请重新选择分组再试。",
+      'mergePreview.conflictBlocked': "冲突分组需要人工确认要保留哪种说法，不能自动合并。",
+      'mergePreview.conflictManual': "冲突需人工处理",
+      'ledgerStats.title': "记忆账本",
+      'ledgerStats.hint': "只看数据统计，不会改动记忆：注入字符、整理成本、召回命中与采用反馈。",
+      'ledgerStats.injectLabel': "注入字符",
+      'ledgerStats.injectValue': "{chars} / {budget} 字符",
+      'ledgerStats.injectOk': "预算内实际注入 {used} 字符",
+      'ledgerStats.injectTruncated': "内容超出预算，已截断",
+      'ledgerStats.maintenanceLabel': "整理成本",
+      'ledgerStats.maintenanceValue': "快照 {count} 份 · 最近 {chars} 字符",
+      'ledgerStats.maintenanceSub': "脏写入 {dirty} 次 · 维护债务 {debt} 分 · 最近快照 {time}",
+      'ledgerStats.recallLabel': "召回漏斗",
+      'ledgerStats.recallValue': "召回 {total} 次 · 命中 {hit} 次 · {rate}",
+      'ledgerStats.recallSub': "近 7 天 {d7hit}/{d7} · 近 30 天 {d30hit}/{d30}",
+      'ledgerStats.adoptionLabel': "采用漏斗",
+      'ledgerStats.adoptionValue': "采用 {adopted} · 未采用 {rejected} · 采用率 {rate}",
+      'ledgerStats.adoptionSub': "近 28 天有反馈 {active}/{days} 天",
       'detail.saveMeta': '保存条目信息',
       'detail.saving': '保存中…',
       'detail.metaSaved': '条目信息已保存',
@@ -3272,6 +3384,8 @@ const BOT_FACE_RIGS = {
       'settings.motionToast': '提示条弹出与回弹',
       'settings.accent': '强调色',
       'settings.accentCustom': '自选',
+      'settings.accentContrast': '当前{theme}主题对比度 {ratio}:1',
+      'settings.accentContrastHint': '按当前主题卡片背景计算，普通文字建议至少 4.5:1。',
       'settings.accentTheme': '主题蓝',
       'settings.accentMist': '雾蓝',
       'settings.accentViolet': '靛紫',
@@ -3285,6 +3399,21 @@ const BOT_FACE_RIGS = {
       'settings.themeDark': '深色',
       'settings.glow': '背景光晕',
       'settings.glowHint': '开启后标题与页面背景带柔和的强调色光晕；关闭后更接近纯色界面。',
+      'settings.bgLayer': "背景层",
+      'settings.bgLayerHint': "关闭后去掉页面与标题区的渐变背景，更接近纯色界面；不影响任何功能。",
+      'settings.fontUi': "界面字体",
+      'settings.fontUiHint': "用于按钮、标签、设置项等界面文字；宿主显式设置的界面字体优先生效。",
+      'settings.fontBody': "正文字体",
+      'settings.fontBodyHint': "用于记忆内容等阅读区域；宿主显式设置的字体优先，选“默认”保持原观感。",
+      'settings.fontCode': "代码字体",
+      'settings.fontCodeHint': "用于路径、代码块等区域；宿主显式设置的等宽字体优先。",
+      'settings.fontOption.default': "默认",
+      'settings.fontOption.sans': "黑体",
+      'settings.fontOption.serif': "宋体",
+      'settings.fontOption.kai': "楷体",
+      'settings.fontOption.mono': "等宽",
+      'settings.fontOption.consolas': "Consolas",
+      'settings.fontOption.fira': "Fira",
       'settings.sound': '界面音效',
       'settings.soundHint': '只为元记忆的按钮、开关和标签播放提示音。小元音效在「小元定制 → 行为与位置」中单独控制。',
       'settings.deleting': '删除中…',
@@ -3451,6 +3580,14 @@ const BOT_FACE_RIGS = {
       'health.stateGood': '健康',
       'health.stateWarn': '留意',
       'health.stateBad': '建议整理',
+      'trust.untrustedTitle': '此工作区尚未信任',
+      'trust.untrustedHint': '仓库里的记忆不会进入模型、召回或后台学习。确认来源后再启用。',
+      'trust.enable': '信任并启用',
+      'trust.disable': '取消信任',
+      'trust.trustedHint': '此工作区已登记为可信，记忆功能按项目设置运行。',
+      'trust.working': '正在保存…',
+      'trust.enabled': '已信任此工作区',
+      'trust.disabled': '已取消信任',
       'settings.globalAppearance': '外观与动效',
       'settings.globalAppearanceHint': '以下外观设置只影响元记忆面板与右上角「元记忆」按钮，不改变 DSH 其他界面；外观模式与背景光晕全局生效，项目内的密度、强调色与动效在具体项目的「项目设置」里调整。',
       'settings.statusDisplay': '状态按钮显示',
@@ -3850,6 +3987,13 @@ const BOT_FACE_RIGS = {
       'menu.recallMute': '下次不再自动召回',
       'menu.recallMuting': '保存中…',
       'menu.recallMuted': '已设为下次不再自动召回',
+      'menu.feedbackAdopt': '采用',
+      'menu.feedbackAdoptHint': '本轮这条记忆确实用上了：记为采用，遗忘曲线重新起算并按采用次数强化',
+      'menu.feedbackReject': '未采用',
+      'menu.feedbackRejectHint': '本轮没有用上这条记忆',
+      'menu.feedbackAdopted': '已记为采用，这条记忆的遗忘曲线会重新起算并强化',
+      'menu.feedbackRejected': '已记为未采用',
+      'menu.feedbackFailed': '反馈保存失败，请重试',
       'menu.recallMuteFailed': '设置失败，请重试',
       'menu.sediment': '沉淀本轮',
       'menu.sedimentBlank': '当前会话还没有内容',
@@ -3922,6 +4066,7 @@ const BOT_FACE_RIGS = {
       'recycle.empty': '回收站是空的',
       'recycle.emptyHint': '删除记忆条目后会出现在这里。',
       'recycle.warning': '回收站文件损坏，当前按空列表显示。',
+      'recycle.recovered': '回收站主文件损坏，已从最近有效备份恢复。',
       'recycle.chars': '{count} 字符',
       'recycle.restore': '恢复',
       'recycle.restoring': '恢复中…',
@@ -3998,6 +4143,8 @@ const BOT_FACE_RIGS = {
       'import.selectAll': '全选',
       'import.selectNone': '全不选',
       'import.exists': '同名',
+      'import.duplicate': '批内重复，默认跳过',
+      'import.sourcePlaceholder': '来源名称（可选，例如：旧版 PROJECT_MEMORY.md）',
       'import.charsLines': '{lines} 行 · {chars} 字符',
       'import.confirm': '导入所选（{count}）',
       'import.importing': '导入中…',
@@ -4063,6 +4210,15 @@ const BOT_FACE_RIGS = {
       'settings.tidyReminder.10': '每 10 天',
       'settings.tidyReminder.14': '每 14 天',
       'settings.tidyReminder.30': '每 30 天',
+      'settings.postWriteGroup': '写后检查',
+      'settings.postWriteCheck': '开启写后检查',
+      'settings.postWriteCheckHint': '开启后，模型通过工具写入记忆后会延后检查重复、体积、类型标记和敏感信息；发现问题只在下一轮提示一次，不阻止写入或自动改记忆。',
+      'pwc.title': '写后检查',
+      'pwc.hint': '上一次工具写入后的延后检查结果；只提示一次，不自动修改记忆。',
+      'pwc.summary': '{time} 写入 {titles} 后发现 {count} 个问题',
+      'pwc.badge': '{count} 个问题',
+      'pwc.dismiss': '知道了',
+      'pwc.dismissHint': '清除这条写后检查结果，不改动记忆',
       'settings.dangerZone': '危险操作',
       'settings.deleteMemory': '删除项目记忆',
       'settings.deleteMemoryHint': '删除当前项目的 PROJECT_MEMORY.md 与 .projectmemory/ 目录，不可恢复；不影响 DSH 工作区本身。',
@@ -4191,6 +4347,13 @@ const BOT_FACE_RIGS = {
       'panel.copyPath': 'Copy project path',
       'hub.title': 'Meta Memory',
       'hub.subtitle': 'Project memory status, tidy queue and interface settings.',
+      'hub.commandTitle': 'Workspace pulse',
+      'hub.commandMetrics': 'Workspace status metrics',
+      'hub.commandReady': '{count} projects are healthy',
+      'hub.commandAttention': '{count} projects need attention',
+      'hub.commandMissing': '{count} projects are not initialized',
+      'hub.commandEmpty': 'No active projects yet',
+      'hub.commandSearch': 'Quick search',
       'hub.projects': 'Projects',
       'hub.projectCount': '{count} projects',
       'hub.statReady': 'Ready',
@@ -4273,6 +4436,13 @@ const BOT_FACE_RIGS = {
       'quarantine.restore': 'Restore',
       'ledger.title': 'Recall ledger',
       'ledger.summary': 'Last {total} auto-recalls, {hit} hits, {avg} chars injected on average.',
+      'feedbackHeat.title': "Adoption heatmap",
+      'feedbackHeat.hint': "Daily adopted / not-used counts over the last 4 weeks, for review only; retrieval and injection are unchanged.",
+      'feedbackHeat.summary': "Last {days} days: {adopted} adopted, {rejected} not used, active on {active} days.",
+      'feedbackHeat.empty': "No adopted / not-used feedback in the last 4 weeks.",
+      'feedbackHeat.cell': "{date}: {adopted} adopted, {rejected} not used",
+      'feedbackHeat.legendAdopted': "Adopted",
+      'feedbackHeat.legendRejected': "Not used",
     'ledger.trend': '{d7} recalls in the last 7 days, {d30} in the last 30 days.',
       'overview.healthTitle': 'Memory health & freshness',
       'overview.healthSub': 'See automated checks and entry age together, then handle the issues that most affect handoff first.',
@@ -4304,6 +4474,21 @@ const BOT_FACE_RIGS = {
       'health.risk.toolsOff': 'Memory tools are off: agents cannot search or write memory.',
       'health.risk.projectOff': 'Meta memory is off for this project.',
       'conflict.title': 'Resolve conflicts',
+      'mergePreview.open': "Merge preview",
+      'mergePreview.title': "Merge preview",
+      'mergePreview.hint': "Preview writes nothing. Tick duplicate or similar groups to apply: a snapshot is saved first and can be rolled back; conflict groups must be resolved manually in the conflicts panel.",
+      'mergePreview.loading': "Building merge preview…",
+      'mergePreview.empty': "No duplicate, similar or conflicting entries found.",
+      'mergePreview.summary': "{total} groups: {duplicate} duplicate · {similar} similar · {conflict} conflict; {entries} entries.",
+      'mergePreview.runId': "Preview fingerprint",
+      'mergePreview.type.duplicate': "Duplicate",
+      'mergePreview.type.similar': "Similar",
+      'mergePreview.type.conflict': "Conflict",
+      'mergePreview.overlap': "Overlap {value}%",
+      'mergePreview.keep': "Suggested keep: {title}",
+      'mergePreview.draft': "Merged body draft",
+      'mergePreview.close': "Close",
+      'mergePreview.error': "Failed to load merge preview",
       'conflict.count': '{count} conflict group(s)',
       'conflict.sameEntry': 'Within one entry',
       'conflict.crossEntry': 'Across entries',
@@ -4699,6 +4884,89 @@ const BOT_FACE_RIGS = {
       'detail.statusSuperseded': 'Superseded',
       'detail.resolved': 'Resolved',
       'detail.statusHint': 'Resolved or superseded entries stay in the file and history, but leave the handoff and automatic recall.',
+      'detail.mastery': "Mastery",
+      'detail.masteryHint': "Marks how well you know this entry; informational only and does not affect recall.",
+      'detail.masteryNone': "Unmarked",
+      'detail.mastery.new': "Unfamiliar",
+      'detail.mastery.learning': "Reviewing",
+      'detail.mastery.mastered': "Mastered",
+      'kind.fact': "Fact",
+      'kind.decision': "Decision",
+      'kind.preference': "Preference",
+      'kind.constraint': "Constraint",
+      'kind.task': "Task",
+      'kind.other': "Uncategorized",
+      'unsaved.title': "You have unsaved changes. Discard them?",
+      'unsaved.keep': "Keep editing",
+      'unsaved.discard': "Discard changes",
+      'import.originsTitle': "Imported sources",
+      'import.originsHint': "Sources written through the import wizard. Revoking removes the entries from that import (entries you edited later are skipped) and keeps a log record.",
+      'import.originsEmpty': "No external sources imported yet.",
+      'import.originMeta': "{count} entries · {time}",
+      'import.originRevoke': "Revoke import",
+      'import.originRevokeHint': "Remove the entries written by this import",
+      'import.originRevokeConfirm': "Confirm revoke",
+      'import.originRevoking': "Revoking…",
+      'import.originRevoked': "Import source revoked.",
+      'menu.scoreToggle': "Scoring",
+      'menu.scorePanelLabel': "Scoring details",
+      'menu.scorePath': "Mode: {mode}",
+      'menu.scoreModeLexical': "Lexical BM25",
+      'menu.scoreModeHybrid': "Lexical + semantic (RRF)",
+      'menu.scoreModeRerank': "Lexical + rerank",
+      'menu.scoreTotal': "Total score",
+      'menu.scoreTotalValue': "Total {score}",
+      'menu.scoreLexical': "Lexical BM25 score",
+      'menu.scoreSemantic': "Semantic similarity",
+      'menu.scoreRerank': "Rerank score",
+      'menu.scoreNone': "not matched / disabled",
+      'menu.scoreSemanticOff': "disabled (semantic recall off or failed)",
+      'menu.scoreFreshnessLabel': "Freshness",
+      'menu.scoreFreshness': "No separate boost; only breaks lexical ties by most recent update",
+      'menu.scoreLinkLabel': "Association / profile",
+      'menu.scoreLink': "No separate scoring arm; aliases expand before search and mismatched scopes are withheld",
+      'menu.scoreRrfNote': "RRF fusion: lexical and semantic each contribute 1/({k}+rank); the sum ×1000 is the displayed score. Rerank overrides it when enabled.",
+      'menu.scoreRrfOff': "RRF fusion was not used this turn (semantic recall off or no match).",
+      'history.calendar': "Calendar",
+      'history.calPrev': "Previous month",
+      'history.calNext': "Next month",
+      'history.calToday': "Today",
+      'history.calDay': "Day {day} · {count} entries",
+      'history.dayFilter': "Showing entries on {date}",
+      'history.dayClear': "Show all",
+      'history.dayEmpty': "No history on this day",
+      'history.dayEmptyHint': "Pick another day, or clear the date filter to see all records.",
+      'history.heatJump': "Click to view entries on {date}",
+      'mergePreview.title': "Merge preview",
+      'mergePreview.hint': "Preview writes nothing. Tick duplicate or similar groups to apply: a snapshot is saved first and can be rolled back; conflict groups must be resolved manually in the conflicts panel.",
+      'mergePreview.select': "Select",
+      'mergePreview.selectGroup': "Select group: {titles}",
+      'mergePreview.applyHint': "{count} groups can be merged; tick and confirm below.",
+      'mergePreview.apply': "Apply to memory ({count} groups)",
+      'mergePreview.confirmApply': "Merge {count} groups? The merged draft replaces the kept entry and other members are removed; a snapshot is saved first so it can be rolled back in History.",
+      'mergePreview.confirmApplyBtn': "Confirm merge ({count})",
+      'mergePreview.applying': "Merging…",
+      'mergePreview.applied': "Merged: kept {kept}; removed {removed}.",
+      'mergePreview.applyError': "Failed to apply merge",
+      'mergePreview.stale': "Preview is stale (memory changed after preview). A fresh preview was loaded; please select groups again.",
+      'mergePreview.revisionConflict': "Memory revision changed. Data was refreshed; please select groups and try again.",
+      'mergePreview.conflictBlocked': "Conflict groups need a human decision on which claim to keep; they cannot be merged automatically.",
+      'mergePreview.conflictManual': "Conflicts need manual review",
+      'ledgerStats.title': "Memory ledger",
+      'ledgerStats.hint': "Read-only statistics: injected chars, tidy cost, recall hits and adoption feedback.",
+      'ledgerStats.injectLabel': "Injected chars",
+      'ledgerStats.injectValue': "{chars} / {budget} chars",
+      'ledgerStats.injectOk': "{used} chars actually injected within budget",
+      'ledgerStats.injectTruncated': "Over budget, truncated",
+      'ledgerStats.maintenanceLabel': "Tidy cost",
+      'ledgerStats.maintenanceValue': "{count} snapshots · latest {chars} chars",
+      'ledgerStats.maintenanceSub': "{dirty} dirty writes · debt {debt} · latest snapshot {time}",
+      'ledgerStats.recallLabel': "Recall funnel",
+      'ledgerStats.recallValue': "{total} recalls · {hit} hits · {rate}",
+      'ledgerStats.recallSub': "Last 7 days {d7hit}/{d7} · last 30 days {d30hit}/{d30}",
+      'ledgerStats.adoptionLabel': "Adoption funnel",
+      'ledgerStats.adoptionValue': "{adopted} adopted · {rejected} rejected · {rate}",
+      'ledgerStats.adoptionSub': "Feedback on {active}/{days} days (last 28 days)",
       'detail.saveMeta': 'Save entry info',
       'detail.saving': 'Saving…',
       'detail.metaSaved': 'Entry info saved',
@@ -4851,6 +5119,8 @@ const BOT_FACE_RIGS = {
       'settings.motionToast': 'Toast pop & bounce',
       'settings.accent': 'Accent color',
       'settings.accentCustom': 'Custom',
+      'settings.accentContrast': 'Current {theme} theme contrast {ratio}:1',
+      'settings.accentContrastHint': 'Measured against the current card surface; 4.5:1 is recommended for normal text.',
       'settings.accentTheme': 'Theme blue',
       'settings.accentMist': 'Mist blue',
       'settings.accentViolet': 'Indigo',
@@ -4864,6 +5134,21 @@ const BOT_FACE_RIGS = {
       'settings.themeDark': 'Dark',
       'settings.glow': 'Background glow',
       'settings.glowHint': 'Adds a soft accent glow behind the header and page; turn off for flatter surfaces.',
+      'settings.bgLayer': "Background layer",
+      'settings.bgLayerHint': "Turn off to drop the gradient backdrop behind the page and header for flatter surfaces; nothing else changes.",
+      'settings.fontUi': "Interface font",
+      'settings.fontUiHint': "Used for buttons, labels and settings; an explicit host UI font still takes precedence.",
+      'settings.fontBody': "Body font",
+      'settings.fontBodyHint': "Used for memory content and reading areas; an explicit host font wins, and Default keeps the current look.",
+      'settings.fontCode': "Code font",
+      'settings.fontCodeHint': "Used for paths and code blocks; an explicit host monospace font wins.",
+      'settings.fontOption.default': "Default",
+      'settings.fontOption.sans': "Sans",
+      'settings.fontOption.serif': "Serif",
+      'settings.fontOption.kai': "Kai",
+      'settings.fontOption.mono': "Mono",
+      'settings.fontOption.consolas': "Consolas",
+      'settings.fontOption.fira': "Fira",
       'settings.sound': 'Interface sounds',
       'settings.soundHint': 'Interface sounds apply only to memory controls. Xiaoyuan sounds are configured separately.',
       'settings.deleting': 'Deleting…',
@@ -5030,6 +5315,14 @@ const BOT_FACE_RIGS = {
       'health.stateGood': 'Healthy',
       'health.stateWarn': 'Attention',
       'health.stateBad': 'Needs tidy',
+      'trust.untrustedTitle': 'This workspace is not trusted',
+      'trust.untrustedHint': 'Memory from this repository stays out of model context, recall, and background learning until you confirm its source.',
+      'trust.enable': 'Trust and enable',
+      'trust.disable': 'Remove trust',
+      'trust.trustedHint': 'This workspace is trusted. Memory follows the project settings.',
+      'trust.working': 'Saving…',
+      'trust.enabled': 'Workspace trusted',
+      'trust.disabled': 'Workspace trust removed',
       'settings.globalAppearance': 'Appearance & motion',
       'settings.globalAppearanceHint': 'These appearance options affect only the Meta Memory panel and header button, not the rest of DSH. Appearance mode and background glow apply globally; per-project density, accent and motion are adjusted in that project\'s Project settings.',
       'settings.statusDisplay': 'Header button display',
@@ -5429,6 +5722,13 @@ const BOT_FACE_RIGS = {
       'menu.recallMute': 'Skip in future automatic recall',
       'menu.recallMuting': 'Saving…',
       'menu.recallMuted': 'Will skip this entry in future automatic recall',
+      'menu.feedbackAdopt': 'Used',
+      'menu.feedbackAdoptHint': 'This recalled entry was actually used this turn: record adoption, reset and strengthen its retention curve',
+      'menu.feedbackReject': 'Not used',
+      'menu.feedbackRejectHint': 'This recalled entry was not used this turn',
+      'menu.feedbackAdopted': 'Recorded as used; its retention curve resets and strengthens',
+      'menu.feedbackRejected': 'Recorded as not used',
+      'menu.feedbackFailed': 'Could not save feedback; try again',
       'menu.recallMuteFailed': 'Could not save; try again',
       'menu.sediment': 'Capture this turn',
       'menu.sedimentBlank': 'No conversation content yet',
@@ -5501,6 +5801,7 @@ const BOT_FACE_RIGS = {
       'recycle.empty': 'Recycle bin is empty',
       'recycle.emptyHint': 'Deleted memory entries will appear here.',
       'recycle.warning': 'The recycle file is damaged and is shown as empty.',
+      'recycle.recovered': 'The recycle file was damaged and has been restored from the latest valid backup.',
       'recycle.chars': '{count} chars',
       'recycle.restore': 'Restore',
       'recycle.restoring': 'Restoring…',
@@ -5577,6 +5878,8 @@ const BOT_FACE_RIGS = {
       'import.selectAll': 'Select all',
       'import.selectNone': 'Select none',
       'import.exists': 'Same title',
+      'import.duplicate': 'Duplicate in batch, skipped by default',
+      'import.sourcePlaceholder': 'Source name (optional, e.g. old PROJECT_MEMORY.md)',
       'import.charsLines': '{lines} lines · {chars} chars',
       'import.confirm': 'Import checked ({count})',
       'import.importing': 'Importing…',
@@ -5642,6 +5945,15 @@ const BOT_FACE_RIGS = {
       'settings.tidyReminder.10': 'Every 10 days',
       'settings.tidyReminder.14': 'Every 14 days',
       'settings.tidyReminder.30': 'Every 30 days',
+      'settings.postWriteGroup': 'Post-write check',
+      'settings.postWriteCheck': 'Enable post-write check',
+      'settings.postWriteCheckHint': 'When on, memory written through tools is checked shortly after for duplicates, size, type tags and sensitive data; issues are reminded once on the next turn without blocking writes or editing memory.',
+      'pwc.title': 'Post-write check',
+      'pwc.hint': 'Result of the delayed check after the last tool write; shown once and never edits memory.',
+      'pwc.summary': '{time}: {count} issue(s) found after writing {titles}',
+      'pwc.badge': '{count} issue(s)',
+      'pwc.dismiss': 'Got it',
+      'pwc.dismissHint': 'Clear this post-write check result without touching memory',
       'settings.dangerZone': 'Danger zone',
       'settings.deleteMemory': 'Delete project memory',
       'settings.deleteMemoryHint': 'Deletes this project\'s PROJECT_MEMORY.md and .projectmemory/ directory permanently; the DSH workspace itself is untouched.',
@@ -5794,6 +6106,37 @@ function translateWith(dict, key, params) {
       return value === 'light' || value === 'dark' ? value : 'auto'
     }
 
+    // 字体设置预设：界面 / 正文 / 代码三个角色，各自带中文兜底字体；默认跟随宿主或原有观感。
+    const FONT_ROLE_OPTIONS = Object.freeze({
+      ui: Object.freeze(['default', 'sans', 'serif', 'kai']),
+      body: Object.freeze(['default', 'sans', 'serif', 'kai']),
+      code: Object.freeze(['default', 'mono', 'consolas', 'fira']),
+    })
+
+    const FONT_STACKS = Object.freeze({
+      ui: Object.freeze({
+        sans: 'system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif',
+        serif: 'Georgia,"Times New Roman","Songti SC",SimSun,"Noto Serif SC",serif',
+        kai: '"Kaiti SC",KaiTi,STKaiti,"LXGW WenKai","Noto Serif SC",serif',
+      }),
+      body: Object.freeze({
+        sans: 'system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif',
+        serif: 'Georgia,"Times New Roman","Songti SC",SimSun,"Noto Serif SC",serif',
+        kai: '"Kaiti SC",KaiTi,STKaiti,"LXGW WenKai","Noto Serif SC",serif',
+      }),
+      code: Object.freeze({
+        mono: 'ui-monospace,SFMono-Regular,Menlo,Consolas,"Cascadia Mono","PingFang SC","Microsoft YaHei",monospace',
+        consolas: 'Consolas,"Cascadia Mono","Courier New","Microsoft YaHei","PingFang SC",monospace',
+        fira: '"Fira Code","JetBrains Mono",ui-monospace,Consolas,"Microsoft YaHei","PingFang SC",monospace',
+      }),
+    })
+
+    function normalizeFontPrefs(raw) {
+      const value = raw !== null && typeof raw === 'object' ? raw : {}
+      const pick = (role) => (FONT_ROLE_OPTIONS[role].includes(value[role]) ? value[role] : 'default')
+      return { ui: pick('ui'), body: pick('body'), code: pick('code') }
+    }
+
     function normalizeGlobalUiPrefs(raw) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
       return {
@@ -5802,6 +6145,8 @@ function translateWith(dict, key, params) {
         neuralFlow: value.neuralFlow !== false,
         theme: normalizeTheme(value.theme),
         glow: value.glow !== false,
+        bgLayer: value.bgLayer !== false,
+        fonts: normalizeFontPrefs(value.fonts),
         sound: value.soundRev === 2 ? value.sound === true : false,
         soundRev: 2,
         bot: value.bot !== null && typeof value.bot === 'object' ? value.bot : botFaceDefaultPrefs(),
@@ -5809,7 +6154,7 @@ function translateWith(dict, key, params) {
     }
 
     function readGlobalUiPrefs() {
-      const fallback = { statusDisplay: 'text', statusButtonWidth: STATUS_BUTTON_WIDTH.default, neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: botFaceDefaultPrefs() }
+      const fallback = { statusDisplay: 'text', statusButtonWidth: STATUS_BUTTON_WIDTH.default, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2, bot: botFaceDefaultPrefs() }
       try {
         const storage = globalUiStorage()
         const raw = storage ? storage.getItem(GLOBAL_UI_KEY) : null
@@ -6000,6 +6345,16 @@ function translateWith(dict, key, params) {
         '--fm-accent-soft': `color-mix(in srgb, ${hex} 12%, transparent)`,
         '--fm-accent-line': `color-mix(in srgb, ${hex} 42%, var(--dsw-alias-border-l2, rgba(0,0,0,.14)))`,
       }
+    }
+
+    /** 全局字体偏好的内联 CSS 变量：未选默认时留空；是否生效由样式表按“宿主显式设置优先”决定。 */
+    function globalUiFontStyle(globalUi) {
+      const fonts = normalizeFontPrefs(globalUi !== null && typeof globalUi === 'object' ? globalUi.fonts : null)
+      const style = {}
+      if (FONT_STACKS.ui[fonts.ui]) style['--fm-font-ui-user'] = FONT_STACKS.ui[fonts.ui]
+      if (FONT_STACKS.body[fonts.body]) style['--fm-font-body-user'] = FONT_STACKS.body[fonts.body]
+      if (FONT_STACKS.code[fonts.code]) style['--fm-font-code-user'] = FONT_STACKS.code[fonts.code]
+      return Object.keys(style).length > 0 ? style : null
     }
 
     function normalizePrefs(raw) {
@@ -6208,10 +6563,35 @@ function translateWith(dict, key, params) {
     }
 
     // 样式只用 --dsw-alias-* / --dsh-* 主题令牌（带主题回退值）；强调色可在设置里切换。
+
+    // 分类模板包：五类记忆各自的符号与色调（用于目录、详情与分类卡的统一识别），未知类型回退中性样式。
+    const MEMORY_KIND_META = Object.freeze({
+      fact: { symbol: '●', key: 'kind.fact', tone: '#3b82f6' },
+      decision: { symbol: '◆', key: 'kind.decision', tone: '#8b5cf6' },
+      preference: { symbol: '★', key: 'kind.preference', tone: '#eab308' },
+      constraint: { symbol: '▲', key: 'kind.constraint', tone: '#ef4444' },
+      task: { symbol: '✓', key: 'kind.task', tone: '#10b981' },
+    })
+    const MEMORY_KIND_ORDER = Object.freeze(['fact', 'decision', 'preference', 'constraint', 'task'])
+    function memoryKindMeta(kind) {
+      const key = String(kind ?? '').trim().toLowerCase()
+      return MEMORY_KIND_META[key] ?? { symbol: '○', key: 'kind.other', tone: '#94a3b8', other: true }
+    }
+    const MEMORY_MASTERY_TONES = Object.freeze({ new: '#f59e0b', learning: '#3b82f6', mastered: '#10b981' })
+    function memoryMasteryMeta(value) {
+      const key = ['new', 'learning', 'mastered'].includes(value) ? value : ''
+      if (key === '') return { key: '', labelKey: 'detail.masteryNone', symbol: '○', tone: '#94a3b8' }
+      const symbol = key === 'new' ? '◌' : (key === 'learning' ? '◐' : '✔')
+      return { key, labelKey: `detail.mastery.${key}`, symbol, tone: MEMORY_MASTERY_TONES[key] }
+    }
     // 外观动效以交互与状态反馈为主；动态小脸允许低频空闲微动，并统一尊重 reduced-motion。
     const CSS = `
 .fm-root{--fm-radius:14px;--fm-ease:cubic-bezier(.22,.8,.26,1);--fm-ease-out:cubic-bezier(.22,1,.36,1);
   --fm-dur-fast:.18s;--fm-dur-base:.28s;--fm-dur-slow:.46s;--fm-spring-soft:cubic-bezier(.3,1.25,.5,1);--fm-spring-pop:cubic-bezier(.34,1.56,.64,1);
+  /* 字体：宿主显式设置的字体变量优先；未设置时用用户在全局外观里选的角色字体（自带中文兜底）；都没有则保持原观感。 */
+  --fm-font-ui:var(--dsh-font-family-ui,var(--fm-font-ui-user,inherit));
+  --fm-font-body:var(--dsh-font-family-body,var(--dsh-font-family-ui,var(--fm-font-body-user,inherit)));
+  --fm-font-code:var(--dsh-font-family-code,var(--dsh-font-family-mono,var(--fm-font-code-user,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)));
   --fm-accent:var(--dsw-alias-state-business-primary,#4f6bed);
   --fm-accent-soft:rgba(79,107,237,.10);
   --fm-accent-soft:color-mix(in srgb,var(--fm-accent) 11%,transparent);
@@ -6219,7 +6599,7 @@ function translateWith(dict, key, params) {
   --fm-accent-line:color-mix(in srgb,var(--fm-accent) 42%,var(--dsw-alias-border-l2,rgba(0,0,0,.14)));
   height:100%;width:100%;min-width:0;overflow:auto;box-sizing:border-box;position:relative;container:fm / inline-size;
   background:radial-gradient(1100px 360px at 50% -140px,var(--fm-accent-soft),transparent 72%),var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#1f2328);
-  padding:var(--dsh-frame-top-clearance,20px) 0 36px;font-size:13px;line-height:1.55;font-family:var(--dsh-font-family-ui,inherit);
+  padding:var(--dsh-frame-top-clearance,20px) 0 36px;font-size:13px;line-height:1.55;font-family:var(--fm-font-ui);
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .fm-root[data-accent="violet"]{--fm-accent:#6558d9;--fm-accent-soft:rgba(101,88,217,.11);--fm-accent-line:rgba(101,88,217,.42)}
 .fm-root[data-accent="amber"]{--fm-accent:#c07a12;--fm-accent-soft:rgba(192,122,18,.12);--fm-accent-line:rgba(192,122,18,.42)}
@@ -6391,7 +6771,7 @@ function translateWith(dict, key, params) {
 .fm-meta{display:flex;flex-wrap:wrap;gap:6px 10px;margin-bottom:8px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11.5px}
 .fm-pre{margin:0;padding:13px 14px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));
   background:var(--dsw-alias-bg-layer-2,#f6f8fa);white-space:pre-wrap;word-break:break-word;
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.68;max-height:min(60vh,620px);overflow:auto}
+  font-family:var(--fm-font-code);font-size:12px;line-height:1.68;max-height:min(60vh,620px);overflow:auto}
 .fm-list{display:flex;flex-direction:column;gap:4px}
 .fm-outline-list{max-height:min(62vh,650px);overflow:auto;padding-right:3px;overscroll-behavior:contain}
 .fm-item{position:relative;display:flex;flex-direction:column;gap:4px;width:100%;padding:9px 10px;box-sizing:border-box;
@@ -6479,14 +6859,14 @@ function translateWith(dict, key, params) {
 .fm-project .fm-item-main{gap:8px;min-width:0}
 .fm-project .fm-item-title{flex:1;font-weight:650}
 .fm-project .fm-item-side{gap:4px}
-.fm-project-path{padding-left:16px;color:var(--dsw-alias-label-tertiary,#8b949e);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-project-path{padding-left:16px;color:var(--dsw-alias-label-tertiary,#8b949e);font-family:var(--fm-font-code);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fm-project-meta{display:flex;flex-wrap:wrap;gap:2px 8px;padding-left:16px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px;line-height:1.45}
 .fm-project-meta>span{position:relative}
 .fm-project-meta>span+span::before{content:'·';position:absolute;left:-5px;color:var(--dsw-alias-label-tertiary,#8b949e);opacity:.6}
 .fm-project-issue{color:var(--dsw-alias-label-secondary,#57606a);font-weight:500}
 .fm-project-open{color:var(--fm-accent);font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:2px}
 .fm-prefs-scope{margin-top:5px;display:flex;flex-wrap:wrap;gap:3px 5px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px;line-height:1.45}
-.fm-prefs-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.fm-prefs-path{font-family:var(--fm-font-code);overflow-wrap:anywhere}
 .fm-scene-desc{margin-top:6px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-set-warn{color:var(--dsw-alias-state-error-primary,#b42318)}
 .fm-set-row.fm-set-row-col{flex-direction:column;align-items:stretch;gap:8px}
@@ -6502,12 +6882,12 @@ function translateWith(dict, key, params) {
 .fm-rule-scope{font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-rule-state{font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b949e);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:5px;padding:0 5px;line-height:16px}
 .fm-rule-state.off{opacity:.72}
-.fm-rule-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e);overflow-wrap:anywhere}
+.fm-rule-path{font-family:var(--fm-font-code);font-size:11px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8b949e);overflow-wrap:anywhere}
 .fm-rule-body{margin-top:5px}
 .fm-rule-meta{font-size:11px;color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-rule-details{margin-top:5px}
 .fm-rule-details>summary{cursor:pointer;font-size:11.5px;color:var(--fm-accent);font-weight:600;width:max-content}
-.fm-rule-pre{margin:6px 0 0;padding:8px 9px;max-height:180px;overflow:auto;border-radius:8px;background:var(--dsw-alias-bg-l2,transparent);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-rule-pre{margin:6px 0 0;padding:8px 9px;max-height:180px;overflow:auto;border-radius:8px;background:var(--dsw-alias-bg-l2,transparent);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));font-family:var(--fm-font-code);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-queue{border-color:var(--fm-accent-line)}
 .fm-queue-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
 .fm-queue-row:first-of-type{border-top:0;padding-top:2px}
@@ -6658,7 +7038,7 @@ function translateWith(dict, key, params) {
 .fm-status-value.off .fm-icon{color:var(--dsw-alias-label-tertiary,#8b949e)}
 .fm-path-box{display:flex;align-items:center;gap:8px;margin-top:7px;padding:7px 9px;border-radius:9px;
   background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06))}
-.fm-path-text{min-width:0;flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:var(--dsw-alias-label-secondary,#57606a);overflow-wrap:anywhere}
+.fm-path-text{min-width:0;flex:1;font-family:var(--fm-font-code);font-size:11.5px;color:var(--dsw-alias-label-secondary,#57606a);overflow-wrap:anywhere}
 .fm-settings-foot{display:flex;justify-content:flex-end;padding:2px 0 6px}
 .fm-btn:focus-visible,.fm-tab:focus-visible,.fm-item:focus-visible,.fm-chip:focus-visible,.fm-cat:focus-visible,
 .fm-group-head:focus-visible,.fm-seg button:focus-visible,.fm-switch:focus-visible,.fm-swatch:focus-visible,.fm-queue-main:focus-visible{
@@ -6879,7 +7259,7 @@ function translateWith(dict, key, params) {
 .fm-root[data-motion-buttons="off"] .fm-path-chip{transition:none!important}
 .fm-root[data-motion-buttons="off"] .fm-path-chip:active{transform:none!important}
 .fm-path-chip .fm-icon{flex:none;opacity:.8}
-.fm-path-chip-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.fm-path-chip-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--fm-font-code)}
 .fm-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
 .fm-stat{display:flex;align-items:center;gap:11px;min-width:0;padding:12px 13px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:14px;cursor:default;
   background:linear-gradient(155deg,var(--dsw-alias-bg-layer-1,#fff),var(--dsw-alias-bg-layer-2,#f6f8fa));
@@ -7281,9 +7661,9 @@ function translateWith(dict, key, params) {
 .fm-bot-bubble[data-bubble-style="minimal"]::after{width:6px;height:6px;border:1px solid var(--fm-bubble-tail-border);border-radius:50%;background:var(--fm-bubble-tail-bg);transform:none}
 .fm-bot-bubble[data-bubble-style="glass"]{--fm-bubble-radius:16px;--fm-bubble-border:color-mix(in srgb,var(--fm-accent) 34%,rgba(255,255,255,.72));--fm-bubble-tail-border:var(--fm-bubble-border);--fm-bubble-tail-bg:color-mix(in srgb,var(--fm-bubble-bg) 58%,rgba(255,255,255,.34));background:linear-gradient(135deg,color-mix(in srgb,var(--fm-bubble-bg) 66%,rgba(255,255,255,.55)),color-mix(in srgb,var(--fm-bubble-bg) 42%,rgba(255,255,255,.2)));backdrop-filter:blur(14px) saturate(1.45);-webkit-backdrop-filter:blur(14px) saturate(1.45);outline:1px solid rgba(255,255,255,.45);outline-offset:-1px}
 .fm-bot-bubble[data-bubble-style="glass"]::after{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.fm-bot-bubble[data-bubble-style="terminal"]{--fm-bubble-bg:#0d1520;--fm-bubble-border:rgba(124,255,178,.48);--fm-bubble-ink:#a8ffc4;--fm-bubble-tail-bg:#0d1520;--fm-bubble-tail-border:rgba(124,255,178,.48);--fm-bubble-radius:6px;--fm-bubble-pad-x:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.2px}
+.fm-bot-bubble[data-bubble-style="terminal"]{--fm-bubble-bg:#0d1520;--fm-bubble-border:rgba(124,255,178,.48);--fm-bubble-ink:#a8ffc4;--fm-bubble-tail-bg:#0d1520;--fm-bubble-tail-border:rgba(124,255,178,.48);--fm-bubble-radius:6px;--fm-bubble-pad-x:12px;font-family:var(--fm-font-code);letter-spacing:.2px}
 .fm-bot-bubble[data-bubble-style="terminal"] .fm-bot-bubble-text::before{content:'> ';color:#7cffb2;opacity:.85}
-.fm-bot-bubble[data-bubble-style="pixel"]{--fm-bubble-border-w:2px;--fm-bubble-radius:3px;--fm-bubble-pad-y:5px;--fm-bubble-pad-x:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.4px}
+.fm-bot-bubble[data-bubble-style="pixel"]{--fm-bubble-border-w:2px;--fm-bubble-radius:3px;--fm-bubble-pad-y:5px;--fm-bubble-pad-x:10px;font-family:var(--fm-font-code);font-weight:700;letter-spacing:.4px}
 .fm-bot-bubble[data-bubble-style="pixel"]::after{border-radius:0}
 /* 主视觉 / 预览台：默认向上；左右与下方可选 */
 .fm-bot-wrap[data-bot-variant="hero"] .fm-bot-bubble,
@@ -7693,7 +8073,7 @@ function translateWith(dict, key, params) {
 .fm-hist-status[data-status="changed"]{color:#986510;border-color:rgba(217,154,43,.3)}
 .fm-hist-status[data-status="removed"]{color:#a34c4c;border-color:rgba(194,107,107,.28)}
 .fm-hist-change-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-primary,#1f2328)}
-.fm-hist-diff{margin:0;padding:8px 9px;max-height:280px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+.fm-hist-diff{margin:0;padding:8px 9px;max-height:280px;overflow:auto;font-family:var(--fm-font-code);
   font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-hist-line{padding:0 3px;border-radius:3px}
 .fm-hist-line-add{background:rgba(48,164,108,.11);color:#1e7a4d}
@@ -7894,8 +8274,8 @@ function translateWith(dict, key, params) {
 .fm-rule-tabs button{border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:11.5px;padding:4px 9px;cursor:pointer}
 .fm-rule-tabs button.on{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--fm-accent);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .fm-rule-preview{margin:0;padding:10px 12px;height:180px;min-height:180px;max-height:180px;box-sizing:border-box;overflow:auto;border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);
-  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#57606a)}
-.fm-rule-edit-area{margin:0;height:180px;min-height:180px;max-height:180px;resize:none;box-sizing:border-box;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.65}
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));font-family:var(--fm-font-code);font-size:11.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-rule-edit-area{margin:0;height:180px;min-height:180px;max-height:180px;resize:none;box-sizing:border-box;font-family:var(--fm-font-code);font-size:11.5px;line-height:1.65}
 .fm-rule-reveal{display:grid;grid-template-rows:0fr;opacity:0;pointer-events:none;margin-top:0;
   transition:grid-template-rows .32s var(--fm-spring),opacity .2s ease,margin-top .32s var(--fm-spring)}
 .fm-rule-reveal[data-open="true"]{grid-template-rows:1fr;opacity:1;pointer-events:auto;margin-top:8px}
@@ -7909,7 +8289,7 @@ function translateWith(dict, key, params) {
 /* 本地注入预览 */
 .fm-inject-card .fm-inject-body{margin-top:4px}
 .fm-inject-pre{margin:8px 0 0;padding:10px 12px;max-height:250px;overflow:auto;border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);
-  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#57606a)}
+  border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));font-family:var(--fm-font-code);font-size:11.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-inject-empty{padding:12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);color:var(--dsw-alias-label-tertiary,#8b949e);font-size:12px;line-height:1.55}
 .fm-inject-meta{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:8px;color:var(--dsw-alias-label-tertiary,#8b949e);font-size:11px;line-height:1.5}
 .fm-inject-warn{color:#9a6714}
@@ -8113,6 +8493,9 @@ function translateWith(dict, key, params) {
 .fm-root[data-theme="dark"][data-accent="rose"]{--fm-accent:#f27fa3;--fm-accent-soft:rgba(242,127,163,.17);--fm-accent-line:rgba(242,127,163,.48)}
 .fm-root[data-glow="off"]{background:var(--dsw-alias-bg-base,#fff)}
 .fm-root[data-glow="off"] .fm-hero{background:var(--dsw-alias-bg-layer-1,#fff)}
+/* 轻量背景层：关闭后去掉页面与标题区的强调色渐变，不改任何内容与交互。 */
+.fm-root[data-bg-layer="off"]{background:var(--dsw-alias-bg-base,#fff)}
+.fm-root[data-bg-layer="off"] .fm-hero{background:var(--dsw-alias-bg-layer-1,#fff)}
 .fm-root[data-theme="dark"] .fm-card{box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
 .fm-root[data-theme="dark"] .fm-tree-watermark{opacity:.115}
 .fm-root[data-theme="dark"] .fm-card:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 30px -24px rgba(0,0,0,.8)}
@@ -8124,6 +8507,10 @@ function translateWith(dict, key, params) {
 .fm-root[data-theme="dark"] .fm-decay-chip.is-dormant{background:rgba(135,147,168,.18);color:#c2cad8}
 .fm-swatch[data-swatch="teal"] .fm-swatch-dot{--sw:#0f8f80}
 .fm-swatch[data-swatch="rose"] .fm-swatch-dot{--sw:#d4466f}
+.fm-accent-settings{display:grid;gap:5px;min-width:0}
+.fm-contrast-readout{display:flex;align-items:center;gap:5px;color:var(--dsw-alias-label-secondary,#57606a);font-size:11px;line-height:1.4}
+.fm-contrast-readout.is-pass{color:var(--fm-tone-ok-ink,#0b7a5c)}
+.fm-contrast-readout.is-warn{color:var(--fm-tone-warn-ink,#a35a08)}
 
 /* Overview stat cards */
 .fm-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:13px;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
@@ -8147,6 +8534,9 @@ function translateWith(dict, key, params) {
 
 /* Merged health & freshness card */
 .fm-hf-card{padding:0;overflow:hidden;margin-bottom:12px}
+.fm-trust-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 17px;background:color-mix(in srgb,var(--fm-accent-soft,#f1edff) 68%,transparent);border-bottom:1px solid color-mix(in srgb,var(--fm-accent) 18%,transparent);font-size:12px}
+.fm-trust-notice.is-trusted{background:color-mix(in srgb,var(--fm-fresh-soft,#eefaf5) 72%,transparent);border-bottom-color:color-mix(in srgb,var(--fm-fresh) 18%,transparent)}
+.fm-trust-copy{display:grid;gap:2px;min-width:0}.fm-trust-copy strong{font-size:12px}.fm-trust-copy span{color:var(--dsw-alias-label-secondary,#57606a);line-height:1.45}.fm-trust-notice>span{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-hf-head{padding:15px 17px 0;margin-bottom:10px}
 .fm-hf-badge{display:inline-flex;align-items:center;height:23px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:650;border:1px solid transparent;white-space:nowrap}
 .fm-hf-badge.is-good{background:var(--fm-fresh-soft);color:#237a58;border-color:rgba(47,157,120,.28)}
@@ -9011,6 +9401,12 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-hmenu-recall-mute:hover{background:var(--fm-accent-soft,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,#1f2328)}
 .fm-hmenu-recall-mute:disabled{opacity:.55;cursor:default}
 .fm-hmenu-recall-muted{align-self:center;font-size:10.5px;line-height:1.3;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
+.fm-hmenu-recall-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.fm-hmenu-recall-feedback{display:flex;gap:4px}
+.fm-hmenu-recall-fb{flex:none;padding:2px 6px;border:1px solid var(--fm-accent-line,rgba(128,128,128,.24));border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary,#57606a);font:inherit;font-size:10.5px;line-height:1.3;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.fm-hmenu-recall-fb:hover{background:var(--fm-accent-soft,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-hmenu-recall-fb.is-on{background:var(--fm-accent,#3b82f6);border-color:var(--fm-accent,#3b82f6);color:#fff}
+.fm-hmenu-recall-fb:disabled{opacity:.55;cursor:default}
 .fm-hist-density{display:grid;grid-template-columns:repeat(7,12px);grid-auto-rows:12px;gap:4px;width:max-content;padding:4px 2px 0}
 .fm-hist-density-cell{width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#e6edf3) 14%,transparent);transition:background .15s ease,transform .15s ease}
 .fm-hist-density-cell.has-data{background:color-mix(in srgb,var(--fm-accent,#4f6bed) calc(var(--fm-heat,0) * 85%),transparent)}
@@ -9157,6 +9553,7 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-preset-save{display:flex;align-items:center;gap:6px;margin-top:9px}
 .fm-preset-save .fm-preset-input{flex:1;min-width:0}
 .fm-import-input-wrap{display:flex;flex-direction:column;gap:8px}
+.fm-import-source{width:100%;font-size:12px}
 .fm-import-text{width:100%;min-height:96px;resize:vertical;font-size:12px;line-height:1.5}
 .fm-import-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .fm-import-tools .fm-set-hint{flex:1;min-width:160px}
@@ -9340,8 +9737,8 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-bubble-style-sample .fm-bot-bubble-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fm-bubble-style-sample[data-bubble-style="minimal"]{border-radius:999px}
 .fm-bubble-style-sample[data-bubble-style="glass"]{background:linear-gradient(135deg,rgba(255,255,255,.78),rgba(230,238,255,.42));border:1px solid var(--fm-accent-line);color:var(--dsw-alias-label-primary,#1f2328)}
-.fm-bubble-style-sample[data-bubble-style="terminal"]{background:#0d1520!important;border:1px solid rgba(124,255,178,.48)!important;color:#a8ffc4!important;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.fm-bubble-style-sample[data-bubble-style="pixel"]{border-radius:3px!important;border:2px solid var(--dsw-alias-border-l2,rgba(0,0,0,.35))!important;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700}
+.fm-bubble-style-sample[data-bubble-style="terminal"]{background:#0d1520!important;border:1px solid rgba(124,255,178,.48)!important;color:#a8ffc4!important;font-family:var(--fm-font-code)}
+.fm-bubble-style-sample[data-bubble-style="pixel"]{border-radius:3px!important;border:2px solid var(--dsw-alias-border-l2,rgba(0,0,0,.35))!important;font-family:var(--fm-font-code);font-weight:700}
 .fm-bubble-style-name{font-size:10px;font-weight:600;line-height:1.25;text-align:center}
 /* 更新区：自动检查下拉紧贴检测按钮左侧 */
 .fm-update-actions{flex-wrap:wrap;align-items:center;gap:7px}
@@ -9577,6 +9974,8 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-root .fm-set-label{font-size:var(--fm-font-sm)}
 .fm-root .fm-set-hint{font-size:11.5px;line-height:1.55}
 .fm-root .fm-set-actions{gap:8px;padding-top:2px}
+/* 字体角色：正文（记忆内容阅读区）使用正文角色字体，代码区域已统一改用 --fm-font-code。 */
+.fm-root .fm-pre{font-family:var(--fm-font-body)}
 /* 小元定制折叠 */
 .fm-bot-studio-card .fm-card-head{align-items:center}
 .fm-bot-card-actions{display:flex;align-items:center;gap:4px;flex:none}
@@ -9615,6 +10014,194 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-graph-canvas-wrap{border-radius:var(--fm-radius-card)}
 .fm-graph-state{border-radius:var(--fm-radius-card)}
 @media (max-width:700px){.fm-root .fm-wrap{padding:0 16px}.fm-root .fm-card{padding:14px 15px}.fm-root .fm-btn{min-height:28px;padding:3px 9px}}
+/* 总控台高级命令栏：用轻量层次把状态、指标和动作收拢到首屏。 */
+.fm-command-bar{position:relative;display:flex;align-items:center;gap:14px;min-height:58px;margin:0 0 12px;padding:10px 12px 10px 14px;border:1px solid color-mix(in srgb,var(--fm-accent) 22%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));border-radius:16px;overflow:hidden;background:linear-gradient(105deg,color-mix(in srgb,var(--fm-accent) 10%,var(--dsw-alias-bg-layer-1,#fff)),var(--dsw-alias-bg-layer-1,#fff) 48%,color-mix(in srgb,var(--fm-accent) 5%,var(--dsw-alias-bg-layer-2,#f6f8fa)));box-shadow:0 10px 28px -24px color-mix(in srgb,var(--fm-accent) 70%,transparent);isolation:isolate}
+.fm-command-bar::before{content:'';position:absolute;inset:-80% 45% auto -8%;height:180%;background:radial-gradient(circle,color-mix(in srgb,var(--fm-accent) 15%,transparent),transparent 68%);opacity:.75;pointer-events:none;z-index:-1;animation:fm-command-glow 7s ease-in-out infinite alternate}
+.fm-command-summary{display:flex;align-items:center;gap:10px;min-width:180px;flex:1}.fm-command-pulse{width:9px;height:9px;flex:none;border-radius:50%;background:var(--fm-accent);box-shadow:0 0 0 4px var(--fm-accent-soft),0 0 18px color-mix(in srgb,var(--fm-accent) 45%,transparent);animation:fm-command-pulse 2.4s ease-in-out infinite}.fm-command-copy{display:flex;flex-direction:column;min-width:0;gap:1px}.fm-command-copy strong{font-size:12.5px;font-weight:700;letter-spacing:.1px}.fm-command-copy span{font-size:11px;color:var(--dsw-alias-label-secondary,#57606a);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-command-metrics{display:flex;align-items:center;gap:5px;flex:none}.fm-command-metric{display:inline-flex;align-items:center;gap:4px;height:25px;padding:0 7px;border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary,#57606a)}.fm-command-metric .fm-icon{color:var(--fm-accent)}.fm-command-metric.is-attention .fm-icon{color:#c08a2e}.fm-command-metric.is-muted .fm-icon{color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-command-actions{display:flex;align-items:center;gap:4px;flex:none}.fm-command-btn{min-height:28px;padding:3px 8px;font-size:11.5px;border-radius:8px}.fm-command-btn .fm-icon{opacity:.85}
+@keyframes fm-command-pulse{0%,100%{transform:scale(.86);opacity:.78}50%{transform:scale(1.12);opacity:1}}@keyframes fm-command-glow{from{transform:translate3d(-4%,0,0);opacity:.48}to{transform:translate3d(15%,5%,0);opacity:.9}}
+@container fm (max-width:700px){.fm-command-bar{align-items:flex-start;flex-wrap:wrap;gap:8px}.fm-command-summary{min-width:calc(100% - 2px)}.fm-command-metrics{margin-left:19px}.fm-command-actions{margin-left:auto}}@container fm (max-width:460px){.fm-command-metrics{margin-left:0}.fm-command-actions{width:100%;justify-content:flex-end}.fm-command-btn span{display:none}.fm-command-btn{width:31px;padding:3px}}
+@media (prefers-reduced-motion:reduce){.fm-command-pulse,.fm-command-bar::before{animation:none!important}}
+/* 统一页面语言：项目详情、关系图和设置共用同一组层次、焦点和悬停反馈。 */
+.fm-root .fm-card{background:linear-gradient(145deg,var(--dsw-alias-bg-layer-1,#fff),color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 34%,var(--dsw-alias-bg-layer-1,#fff)));box-shadow:0 5px 18px -18px rgba(15,23,42,.6),0 1px 1px rgba(15,23,42,.025)}
+.fm-root .fm-card:hover{border-color:color-mix(in srgb,var(--fm-accent) 23%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));box-shadow:0 14px 30px -24px color-mix(in srgb,var(--fm-accent) 38%,rgba(15,23,42,.35))}
+.fm-root .fm-hero{border-color:color-mix(in srgb,var(--fm-accent) 20%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));box-shadow:0 15px 36px -27px color-mix(in srgb,var(--fm-accent) 55%,rgba(15,23,42,.38))}
+.fm-root .fm-tabs{box-shadow:0 8px 24px -22px rgba(15,23,42,.65)}
+.fm-root .fm-tab-ind{background:linear-gradient(135deg,var(--dsw-alias-bg-layer-1,#fff),color-mix(in srgb,var(--fm-accent) 7%,var(--dsw-alias-bg-layer-1,#fff)));box-shadow:0 5px 12px -8px color-mix(in srgb,var(--fm-accent) 45%,rgba(15,23,42,.35))}
+.fm-root .fm-tab.on{letter-spacing:.01em}
+.fm-root .fm-main>.fm-card,.fm-root .fm-main>.fm-layout,.fm-root .fm-main>.fm-settings{animation:fm-page-settle .32s var(--fm-ease) both}
+@keyframes fm-page-settle{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+/* 项目详情：让目录、详情和元信息形成清晰的工作台关系。 */
+.fm-root .fm-layout.split{gap:16px}.fm-root .fm-tree-card{position:relative;overflow:hidden}.fm-root .fm-tree-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--fm-accent),transparent 78%);opacity:.6}.fm-root .fm-detail{border-color:color-mix(in srgb,var(--fm-accent) 20%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));box-shadow:0 16px 32px -28px color-mix(in srgb,var(--fm-accent) 52%,rgba(15,23,42,.4))}.fm-root .fm-detail-meta{border-color:color-mix(in srgb,var(--fm-accent) 18%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));background:linear-gradient(135deg,var(--fm-accent-soft),color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 72%,transparent))}.fm-root .fm-item{transition:background-color .18s ease,border-color .18s ease,transform .22s var(--fm-spring),box-shadow .2s ease}.fm-root .fm-item.on{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fm-accent) 18%,transparent),0 7px 18px -17px var(--fm-accent)}.fm-root .fm-item.on::before{box-shadow:0 0 10px var(--fm-accent)}
+/* 关系图：将画布变成独立的沉浸式工作区，并强化焦点路径。 */
+.fm-root .fm-graph-card{border-color:color-mix(in srgb,var(--fm-accent) 18%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));box-shadow:0 14px 32px -28px color-mix(in srgb,var(--fm-accent) 48%,rgba(15,23,42,.4))}.fm-root .fm-graph-head{background:linear-gradient(110deg,var(--fm-accent-soft),var(--dsw-alias-bg-layer-1,#fff) 48%)}.fm-root .fm-graph-toolbar{padding:2px 2px 4px}.fm-root .fm-graph-search:focus-within{border-color:var(--fm-accent-line);box-shadow:0 0 0 3px var(--fm-accent-soft);transform:translateY(-1px)}.fm-root .fm-graph-canvas-wrap{min-height:clamp(300px,46vh,560px);border-color:color-mix(in srgb,var(--fm-accent) 18%,var(--dsw-alias-border-l1,rgba(15,23,42,.09)));box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 14px 28px -25px color-mix(in srgb,var(--fm-accent) 35%,transparent)}.fm-root .fm-graph-node.is-focused circle{filter:drop-shadow(0 0 12px color-mix(in srgb,var(--fm-accent) 55%,transparent));transform:scale(1.12)}.fm-root .fm-graph-edge.is-focused path{stroke-width:2.2;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--fm-accent) 48%,transparent))}.fm-root .fm-graph-foot{padding:0 3px}.fm-root .fm-graph-zoom-value{font-weight:700;color:var(--fm-accent)}
+/* 设置页：导航、卡片和字段状态统一为同一套产品语言。 */
+.fm-root .fm-settings{gap:2px}.fm-root .fm-settings .fm-card{border-radius:17px;background:linear-gradient(145deg,var(--dsw-alias-bg-layer-1,#fff),color-mix(in srgb,var(--fm-accent) 2.5%,var(--dsw-alias-bg-layer-1,#fff)));}.fm-root .fm-settings .fm-card-head{padding-bottom:10px;border-bottom:1px solid color-mix(in srgb,var(--fm-accent) 10%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)))}.fm-root .fm-settings .fm-card-title .fm-icon{width:26px;height:26px;border-radius:8px;background:var(--fm-accent-soft);opacity:1}.fm-root .fm-set-nav{border-color:color-mix(in srgb,var(--fm-accent) 20%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));box-shadow:0 12px 28px -24px color-mix(in srgb,var(--fm-accent) 60%,rgba(15,23,42,.5))}.fm-root .fm-set-nav-link[data-active="true"]{background:linear-gradient(135deg,var(--fm-accent-soft),var(--dsw-alias-bg-layer-1,#fff));box-shadow:inset 0 0 0 1px var(--fm-accent-line),0 8px 14px -12px var(--fm-accent)}.fm-root .fm-set-row{padding:11px 0;border-bottom-color:color-mix(in srgb,var(--fm-accent) 8%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)))}.fm-root .fm-set-row:focus-within{padding-left:8px;padding-right:8px;border-radius:10px;background:var(--fm-accent-soft)}.fm-root .fm-preset:hover,.fm-root .fm-style-chip:hover,.fm-root .fm-swatch:hover{transform:translateY(-2px);box-shadow:0 8px 15px -12px var(--fm-accent)}.fm-root .fm-preset.on,.fm-root .fm-style-chip.on{box-shadow:inset 0 0 0 1px var(--fm-accent-line),0 7px 15px -12px var(--fm-accent)}
+.fm-root[data-theme="dark"] .fm-card{background:linear-gradient(145deg,var(--dsw-alias-bg-layer-1,#151922),color-mix(in srgb,var(--fm-accent) 4%,var(--dsw-alias-bg-layer-1,#151922)))}.fm-root[data-theme="dark"] .fm-graph-head{background:linear-gradient(110deg,color-mix(in srgb,var(--fm-accent) 14%,var(--dsw-alias-bg-layer-1,#151922)),var(--dsw-alias-bg-layer-1,#151922) 62%)}
+@media (prefers-reduced-motion:reduce){.fm-root .fm-main>.fm-card,.fm-root .fm-main>.fm-layout,.fm-root .fm-main>.fm-settings{animation:none}.fm-root .fm-card:hover,.fm-root .fm-set-row:focus-within{transform:none}}
+/* 克制配色：降低渐变和光晕存在感，避免页面产生泛化的 AI 产品观感。 */
+.fm-root{--fm-accent:#53657d;--fm-accent-soft:rgba(83,101,125,.075);--fm-accent-line:rgba(83,101,125,.28);--fm-g-node:#5d718b;--fm-graph-reference:#60748d;--fm-graph-star:rgba(83,101,125,.14)}
+.fm-root[data-accent="violet"]{--fm-accent:#5d6476;--fm-accent-soft:rgba(93,100,118,.075);--fm-accent-line:rgba(93,100,118,.28)}
+.fm-root[data-accent="amber"]{--fm-accent:#826c4c;--fm-accent-soft:rgba(130,108,76,.08);--fm-accent-line:rgba(130,108,76,.28)}
+/* 深色主题恢复足够亮的强调色，避免末尾的克制配色覆盖前面的可读性令牌。 */
+.fm-root[data-theme="dark"]{--fm-accent:#7c93ff;--fm-accent-soft:rgba(124,147,255,.16);--fm-accent-line:rgba(124,147,255,.46);--fm-g-node:#8ea8ff;--fm-graph-reference:#8ea8ff;--fm-graph-star:rgba(142,168,255,.44)}
+.fm-root[data-theme="dark"][data-accent="violet"]{--fm-accent:#a79bff;--fm-accent-soft:rgba(167,155,255,.17);--fm-accent-line:rgba(167,155,255,.48)}
+.fm-root[data-theme="dark"][data-accent="amber"]{--fm-accent:#e4b25c;--fm-accent-soft:rgba(228,178,92,.17);--fm-accent-line:rgba(228,178,92,.48)}
+.fm-root[data-theme="dark"][data-accent="teal"]{--fm-accent:#3ec8b4;--fm-accent-soft:rgba(62,200,180,.17);--fm-accent-line:rgba(62,200,180,.48)}
+.fm-root[data-theme="dark"][data-accent="rose"]{--fm-accent:#f27fa3;--fm-accent-soft:rgba(242,127,163,.17);--fm-accent-line:rgba(242,127,163,.48)}
+.fm-root[data-theme="dark"][data-accent="mist"]{--fm-accent:#7fb3ff;--fm-accent-soft:rgba(127,179,255,.14);--fm-accent-line:rgba(127,179,255,.40)}
+.fm-root .fm-hero,.fm-root .fm-command-bar{background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 8px 24px -24px rgba(15,23,42,.38)}
+.fm-root .fm-hero::before,.fm-root .fm-command-bar::before{display:none}
+.fm-root .fm-command-pulse{background:var(--fm-accent);box-shadow:0 0 0 3px var(--fm-accent-soft);animation:none}
+.fm-root .fm-command-metric,.fm-root .fm-chip-status{background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-root .fm-tab-ind{background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 2px 7px rgba(15,23,42,.08)}
+.fm-root .fm-card,.fm-root .fm-settings .fm-card{background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 2px 10px -9px rgba(15,23,42,.45)}
+.fm-root .fm-card:hover{box-shadow:0 8px 20px -18px rgba(15,23,42,.42)}
+.fm-root .fm-detail-meta{background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-root .fm-graph-head{background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-root .fm-graph-canvas-wrap{background:var(--fm-graph-bg,#f8f9fc);box-shadow:inset 0 1px 0 rgba(15,23,42,.04)}
+.fm-root .fm-graph-canvas-wrap::after{opacity:.2;animation:none}
+.fm-root .fm-graph-node.is-focused circle{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--fm-accent) 25%,transparent));transform:scale(1.07)}
+.fm-root .fm-graph-edge.is-focused path{filter:none}
+.fm-root .fm-set-nav-link[data-active="true"]{background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 1px 4px rgba(15,23,42,.10),inset 0 0 0 1px var(--fm-accent-line)}
+.fm-root .fm-settings .fm-card-title .fm-icon{background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-root .fm-set-row:focus-within{background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+/* 其余功能页统一打磨：历史、学习、导入、回收站、健康、神经流、规则、更新和习惯。 */
+.fm-root .fm-hist-toolbar,.fm-root .fm-hist-fold-bar,.fm-root .fm-import-panel-head,.fm-root .fm-recycle-toolbar{border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-2,#f6f8fa);border-radius:11px}
+.fm-root .fm-hist-row,.fm-root .fm-hist-change,.fm-root .fm-recycle-item,.fm-root .fm-import-item,.fm-root .fm-learn-option,.fm-root .fm-neural-src,.fm-root .fm-neural-node{border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-1,#fff);transition:background-color .18s ease,border-color .18s ease,transform .2s var(--fm-spring),box-shadow .2s ease}
+.fm-root .fm-hist-row:hover,.fm-root .fm-recycle-item:hover,.fm-root .fm-import-item:hover,.fm-root .fm-learn-option:hover,.fm-root .fm-neural-src:hover,.fm-root .fm-neural-node:hover{border-color:var(--fm-accent-line);background:var(--dsw-alias-bg-layer-2,#f6f8fa);box-shadow:0 8px 18px -17px rgba(15,23,42,.55);transform:translateY(-1px)}
+.fm-root .fm-hist-row.on,.fm-root .fm-import-item.is-picked,.fm-root .fm-learn-option.enabled{background:var(--fm-accent-soft);border-color:var(--fm-accent-line)}
+.fm-root .fm-hist-search-row{margin-bottom:10px}.fm-root .fm-hist-filter:focus-within{box-shadow:0 0 0 3px var(--fm-accent-soft);border-radius:10px}
+.fm-root .fm-hist-density{padding:7px 8px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}.fm-root .fm-hist-density-cell{border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,rgba(0,0,0,.08)) 75%,transparent)}
+.fm-root .fm-hist-detail{border:1px solid color-mix(in srgb,var(--fm-accent) 16%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));background:var(--dsw-alias-bg-layer-1,#fff)}.fm-root .fm-hist-change-head{background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-root .fm-import-card,.fm-root .fm-recycle-card,.fm-root .fm-rules-card,.fm-root .fm-flow-card{overflow:hidden}.fm-root .fm-import-text{min-height:150px;resize:vertical;transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease}.fm-root .fm-import-text.is-dragging{border-color:var(--fm-accent);background:var(--fm-accent-soft);box-shadow:inset 0 0 0 2px var(--fm-accent-line),0 0 0 4px var(--fm-accent-soft)}.fm-root .fm-import-item{padding:10px 11px}.fm-root .fm-import-item input{accent-color:var(--fm-accent)}.fm-root .fm-import-exists{color:var(--dsw-alias-label-secondary,#57606a);background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-root .fm-recycle-item{padding:11px 12px;border-radius:12px}.fm-root .fm-recycle-item+.fm-recycle-item{margin-top:7px}.fm-root .fm-recycle-actions .danger{color:#9b4c4c}.fm-root .fm-recycle-empty{border:1px dashed var(--dsw-alias-border-l1,rgba(0,0,0,.14));border-radius:12px;background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-root .fm-health-card,.fm-root .fm-inject-card,.fm-root .fm-tidy-report{border-color:color-mix(in srgb,var(--fm-accent) 16%,var(--dsw-alias-border-l1,rgba(0,0,0,.08)));background:var(--dsw-alias-bg-layer-1,#fff)}.fm-root .fm-health-card .fm-card-head,.fm-root .fm-inject-card .fm-card-head,.fm-root .fm-tidy-report .fm-card-head{border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));padding-bottom:9px}.fm-root .fm-fresh-bar,.fm-root .fm-inject-meter{background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}.fm-root .fm-inject-meter-seg{filter:none}.fm-root .fm-decay-chip{background:var(--dsw-alias-bg-layer-2,#f6f8fa);border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08))}.fm-root .fm-decay-chip:hover{border-color:var(--fm-accent-line);background:var(--fm-accent-soft)}
+.fm-root .fm-neural-board{padding-top:6px}.fm-root .fm-neural-lane{padding:14px 0}.fm-root .fm-neural-src{box-shadow:0 4px 12px -12px rgba(15,23,42,.5)}.fm-root .fm-neural-node::after{background:var(--fm-accent-line);animation:none}.fm-root .fm-neural-node{box-shadow:0 2px 8px -8px rgba(15,23,42,.5)}
+.fm-root .fm-flow-band{border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 6px 18px -18px rgba(15,23,42,.4)}.fm-root .fm-flow-pulse,.fm-root .fm-flow-tail{animation:none}.fm-root .fm-flow-dot{filter:none;opacity:.8}.fm-root .fm-flow-node-dot{background:var(--dsw-alias-bg-layer-2,#f6f8fa);box-shadow:inset 0 0 0 1px var(--fm-accent-line)}
+.fm-root .fm-rule-preview,.fm-root .fm-rule-edit-area{border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-2,#f6f8fa);border-radius:10px}.fm-root .fm-rule-reveal{border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}.fm-root .fm-rule-btn{border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-root .fm-updates .fm-update-row{border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}.fm-root .fm-update-progress-bar{background:var(--fm-accent)}.fm-root .fm-update-command{border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08));background:var(--dsw-alias-bg-layer-2,#f6f8fa)}
+.fm-root .fm-habits-manager{border-top-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08))}.fm-root .fm-habits-textarea{min-height:160px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08))}.fm-root .fm-habits-textarea:focus{background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-root[data-theme="dark"] .fm-hist-row,.fm-root[data-theme="dark"] .fm-hist-change,.fm-root[data-theme="dark"] .fm-recycle-item,.fm-root[data-theme="dark"] .fm-import-item,.fm-root[data-theme="dark"] .fm-learn-option,.fm-root[data-theme="dark"] .fm-neural-src,.fm-root[data-theme="dark"] .fm-neural-node{background:var(--dsw-alias-bg-layer-1,#151922)}
+@media (prefers-reduced-motion:reduce){.fm-root .fm-hist-row:hover,.fm-root .fm-recycle-item:hover,.fm-root .fm-import-item:hover,.fm-root .fm-learn-option:hover,.fm-root .fm-neural-src:hover,.fm-root .fm-neural-node:hover{transform:none}}
+/* 小元专属收敛：保留角色识别度，减少霓虹、玻璃和过度发光。 */
+.fm-root .fm-bot-studio-card{border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.10));background:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-root .fm-bot-stage{background:var(--dsw-alias-bg-layer-2,#f6f8fa);border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.10));box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.fm-root .fm-bot-stage::before{display:none}.fm-root .fm-bot-stage-face{background:var(--dsw-alias-bg-layer-1,#fff);border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.12));box-shadow:0 5px 14px -12px rgba(15,23,42,.5)}.fm-root .fm-bot-stage-face:not(:disabled):hover{box-shadow:0 9px 18px -14px rgba(15,23,42,.48)}
+.fm-root .fm-bot-tabs{background:var(--dsw-alias-bg-layer-2,#f6f8fa);border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.08));box-shadow:none}.fm-root .fm-bot-tab-ind{background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 1px 4px rgba(15,23,42,.12)}.fm-root .fm-bot-tab[aria-selected="true"]{color:var(--dsw-alias-label-primary,#1f2328)}
+.fm-root .fm-bot-behavior-item,.fm-root .fm-bot-placement,.fm-root .fm-bot-mood,.fm-root .fm-bubble-style-card{background:var(--dsw-alias-bg-layer-1,#fff);border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.09));box-shadow:none}.fm-root .fm-bot-behavior-item:hover,.fm-root .fm-bot-placement:hover,.fm-root .fm-bot-mood:hover,.fm-root .fm-bubble-style-card:hover{box-shadow:0 5px 12px -12px rgba(15,23,42,.5)}
+.fm-root .fm-bot-bubble{--fm-bubble-border:var(--dsw-alias-border-l2,rgba(0,0,0,.18));--fm-bubble-bg:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 7px 16px -14px rgba(15,23,42,.55);font-weight:550}.fm-root .fm-bot-bubble[data-bubble-style="glass"]{background:var(--dsw-alias-bg-layer-1,#fff);backdrop-filter:none;-webkit-backdrop-filter:none;outline:none}.fm-root .fm-bot-bubble[data-bubble-style="terminal"]{box-shadow:none}.fm-root .fm-bot-bubble[data-mood="lively"],.fm-root .fm-bot-bubble[data-mood="chuuni"]{--fm-bubble-border:var(--dsw-alias-border-l2,rgba(0,0,0,.18));--fm-bubble-bg:var(--dsw-alias-bg-layer-1,#fff)}
+.fm-root .fm-bot-color-dot[data-botcolor="blue"]{background:#667892}.fm-root .fm-bot-color-dot[data-botcolor="violet"]{background:#777487}.fm-root .fm-bot-color-dot[data-botcolor="teal"]{background:#5d8984}.fm-root .fm-bot-color-dot[data-botcolor="amber"]{background:#9a8059}.fm-root .fm-bot-color-dot[data-botcolor="rose"]{background:#a47782}.fm-root .fm-bot-color-dot[data-botcolor="indigo"]{background:#687392}.fm-root .fm-bot-color-dot[data-botcolor="plum"]{background:#89718b}
+.fm-root .fm-empty-bot{background:var(--dsw-alias-bg-layer-2,#f6f8fa);box-shadow:0 6px 14px -14px rgba(15,23,42,.45);animation:none}.fm-root .fm-hero-icon.fm-hero-bot::after{display:none}
+.fm-root .fm-hbtn-liquid{opacity:0!important}.fm-root .fm-hbtn[data-liquid-fill="true"]{color:inherit;border-color:var(--dsw-alias-border-l1,rgba(0,0,0,.10))}.fm-root .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-label,.fm-root .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-chevron{color:inherit}.fm-root .fm-hbtn[data-liquid-fill="true"] .fm-hbtn-dot{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.fm-root .fm-bot-stage-face:not(:disabled):hover,.fm-root .fm-bot-behavior-item:hover,.fm-root .fm-bot-placement:hover,.fm-root .fm-bot-mood:hover,.fm-root .fm-bubble-style-card:hover{transform:none}}
+/* 采用热力图：近 4 周按天展示采用/未采用反馈。 */
+.fm-root .fm-feedback-heat .fm-heat-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px;max-width:260px}
+.fm-root .fm-heat-cell{display:block;aspect-ratio:1/1;border-radius:4px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.fm-root .fm-heat-cell[data-level="adopted"]{background:var(--fm-accent);border-color:var(--fm-accent)}
+.fm-root .fm-heat-cell[data-level="rejected"]{background:repeating-linear-gradient(45deg,var(--dsw-alias-bg-layer-2,#f6f8fa),var(--dsw-alias-bg-layer-2,#f6f8fa) 2px,rgba(190,70,60,.35) 2px,rgba(190,70,60,.35) 4px);border-color:rgba(190,70,60,.45)}
+.fm-root .fm-heat-cell[data-level="mixed"]{background:linear-gradient(135deg,var(--fm-accent) 50%,rgba(190,70,60,.5) 50%);border-color:var(--fm-accent-line)}
+.fm-root .fm-heat-legend{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-root .fm-heat-legend-item{display:inline-flex;align-items:center;gap:5px}
+.fm-root .fm-heat-legend .fm-heat-cell{width:12px;height:12px;aspect-ratio:auto}
+/* 合并预览只读弹窗。 */
+.fm-root .fm-merge-open{flex:none}
+.fm-root .fm-merge-modal-card{width:min(760px,100%);padding:0 0 4px}
+.fm-root .fm-merge-head{align-items:center;padding:14px 16px 8px;display:flex;justify-content:space-between;gap:10px}
+.fm-root .fm-merge-readonly{margin:0 16px 8px}
+.fm-root .fm-merge-body{padding:4px 16px 14px;display:flex;flex-direction:column;gap:10px}
+.fm-root .fm-merge-runid{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8b949e)}
+.fm-root .fm-merge-runid code{font-family:var(--fm-font-code);font-size:11.5px}
+.fm-root .fm-merge-group{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:12px;padding:10px 12px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);display:flex;flex-direction:column;gap:6px}
+.fm-root .fm-merge-group-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fm-root .fm-merge-type.is-duplicate{background:var(--fm-accent-soft);color:var(--fm-accent)}
+.fm-root .fm-merge-type.is-conflict{color:#b04a3a}
+.fm-root .fm-merge-titles{flex:1;min-width:0;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.fm-root .fm-merge-overlap{font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8b949e);white-space:nowrap}
+.fm-root .fm-merge-draft-wrap{display:flex;flex-direction:column;gap:4px}
+.fm-root .fm-merge-draft{max-height:220px;overflow:auto;font-family:var(--fm-font-body);font-size:12px}
+@media (max-width:560px){.fm-root .fm-merge-body,.fm-root .fm-merge-head{padding-left:12px;padding-right:12px}.fm-root .fm-heat-grid{max-width:none}}
+
+/* ---- 导入来源管理 ---- */
+.fm-import-origins{margin:6px 0 10px;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);display:flex;flex-direction:column;gap:8px}
+.fm-import-origins-head{display:flex;align-items:center;gap:6px}
+.fm-import-origins-title{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}
+.fm-import-origin{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.08))}
+.fm-import-origin-info{display:flex;flex-direction:column;min-width:0;gap:2px}
+.fm-import-origin-name{font-size:12.5px;font-weight:600;word-break:break-all}
+.fm-import-origin-meta{font-size:11px;color:var(--dsw-alias-label-tertiary,#6b7280)}
+.fm-import-origin-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fm-import-origin-confirm{display:inline-flex;align-items:center;gap:4px}
+
+/* ---- 未保存修改确认 ---- */
+.fm-unsaved-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;border-radius:8px;background:rgba(217,154,43,.10);color:var(--dsw-alias-label-primary,#1f2328);font-size:12px}
+.fm-unsaved-confirm-text{font-weight:600}
+.fm-unsaved-confirm-actions{display:inline-flex;gap:6px;flex-wrap:wrap}
+
+/* ---- 分类模板包：kind 颜色/符号 + 掌握状态 ---- */
+.fm-root .fm-kind-badge,.fm-root .fm-mastery-badge{display:inline-flex;align-items:center;gap:4px;border-color:var(--fm-kind-tone,#94a3b8);color:var(--fm-kind-tone,#374151)}
+.fm-root .fm-mastery-badge{border-color:var(--fm-mastery-tone,#94a3b8);color:var(--fm-mastery-tone,#374151)}
+.fm-kind-symbol,.fm-mastery-symbol{font-size:11px;line-height:1}
+.fm-root .fm-item-kind{display:inline-flex;align-items:center;justify-content:center;width:16px;flex:none;color:var(--fm-kind-tone,#94a3b8)}
+.fm-root .fm-item-mastery{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--fm-mastery-tone,#94a3b8);color:var(--fm-mastery-tone,#374151);font-size:10.5px;line-height:1.4;padding:0 5px;border-radius:999px}
+.fm-root .fm-item-main{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.fm-cat-kinds{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+.fm-cat-kind{display:inline-flex;align-items:center;gap:2px;font-size:10.5px;color:var(--fm-kind-tone,#57606a);font-weight:600}
+.fm-cat-node[data-kind="fact"]{box-shadow:inset 2px 0 0 var(--fm-kind-tone,#3b82f6)}
+.fm-cat-node[data-kind="decision"]{box-shadow:inset 2px 0 0 var(--fm-kind-tone,#8b5cf6)}
+.fm-cat-node[data-kind="preference"]{box-shadow:inset 2px 0 0 var(--fm-kind-tone,#eab308)}
+.fm-cat-node[data-kind="constraint"]{box-shadow:inset 2px 0 0 var(--fm-kind-tone,#ef4444)}
+.fm-cat-node[data-kind="task"]{box-shadow:inset 2px 0 0 var(--fm-kind-tone,#10b981)}
+.fm-cat-node[data-kind="other"]{box-shadow:inset 2px 0 0 var(--fm-kind-tone,#94a3b8)}
+
+/* ---- 历史月历视图 + 热力图点击 ---- */
+.fm-root button.fm-hist-density-cell{appearance:none;border:1px solid transparent;padding:0;cursor:pointer;position:relative}
+.fm-root button.fm-hist-density-cell.is-selected{outline:2px solid var(--fm-accent);outline-offset:1px}
+.fm-hist-day-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fm-hist-day-filter-text{font-weight:600}
+.fm-hist-calendar{border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.08));border-radius:12px;padding:10px 12px;margin:8px 0 10px;background:var(--dsw-alias-bg-layer-1,#fff);max-width:420px}
+.fm-cal-head{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.fm-cal-month{font-size:13px;font-weight:600;flex:1;min-width:90px;text-align:center}
+.fm-cal-weekdays,.fm-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.fm-cal-weekday{font-size:10.5px;color:var(--dsw-alias-label-tertiary,#6b7280);text-align:center;padding:2px 0}
+.fm-root .fm-cal-cell{appearance:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:34px;border-radius:8px;border:1px solid transparent;background:transparent;padding:2px 0;font-size:12px;color:var(--dsw-alias-label-primary,#1f2328);cursor:pointer}
+.fm-root .fm-cal-cell.is-blank{visibility:hidden;cursor:default}
+.fm-root .fm-cal-cell:hover{border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.12))}
+.fm-root .fm-cal-cell.has-data{background:var(--fm-accent-soft);font-weight:600}
+.fm-root .fm-cal-cell.is-today{border-color:var(--fm-accent-line)}
+.fm-root .fm-cal-cell.is-selected{background:var(--fm-accent);color:#fff}
+.fm-cal-dot{font-size:9.5px;line-height:1;border-radius:999px;padding:0 4px;background:var(--fm-accent);color:#fff}
+.fm-root .fm-cal-cell.is-selected .fm-cal-dot{background:rgba(255,255,255,.25)}
+
+/* ---- 合并预览：勾选与确认应用 ---- */
+.fm-merge-check{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;cursor:pointer;user-select:none}
+.fm-merge-checkbox{width:14px;height:14px;accent-color:var(--fm-accent);cursor:pointer}
+.fm-merge-group.is-selected{border-color:var(--fm-accent-line);background:var(--fm-accent-soft)}
+.fm-merge-conflict-note{font-size:11px;color:var(--dsw-alias-label-tertiary,#6b7280)}
+.fm-merge-apply-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.08))}
+.fm-merge-apply-bar .fm-health-hint{margin:0;flex:1;min-width:180px}
+.fm-merge-confirm-warn{flex:1 1 100%;margin:0}
+
+/* ---- 记忆账本统计小卡 ---- */
+.fm-ledger-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.fm-ledger-cell{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.08));min-width:0}
+.fm-ledger-label{font-size:11px;color:var(--dsw-alias-label-tertiary,#6b7280)}
+.fm-ledger-value{font-size:12.5px;font-weight:600;word-break:break-word}
+.fm-ledger-sub{font-size:11px;color:var(--dsw-alias-label-secondary,#57606a);word-break:break-word}
+
+/* ---- 状态菜单：本条打分说明 ---- */
+.fm-root .fm-hmenu-recall-score-toggle{font-size:10.5px;padding:0 6px;line-height:1.6}
+.fm-hmenu-recall-item.is-score-open{border-color:var(--fm-accent-line)}
+.fm-hmenu-recall-scores{flex-basis:100%;display:flex;flex-direction:column;gap:3px;margin-top:4px;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);font-size:11px;line-height:1.45}
+.fm-score-path{font-weight:600;margin-bottom:2px}
+.fm-score-row{display:flex;justify-content:space-between;gap:8px}
+.fm-score-row.is-muted .fm-score-label,.fm-score-row.is-muted .fm-score-value{color:var(--dsw-alias-label-tertiary,#6b7280)}
+.fm-score-label{color:var(--dsw-alias-label-secondary,#57606a);flex:none}
+.fm-score-value{font-weight:600;text-align:right}
+.fm-score-note{margin-top:2px;color:var(--dsw-alias-label-secondary,#57606a)}
+@media (max-width:520px){.fm-hist-calendar{max-width:none}.fm-merge-apply-bar{justify-content:stretch}.fm-merge-apply-bar .fm-btn{flex:1}}
+
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -9940,6 +10527,9 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
           break
         case 'trash':
           body = [h('path', { key: 'a', d: 'M5 7h14M9.5 7V4.8h5V7M7 7l.8 12.2h8.4L17 7M10 11v5M14 11v5' })]
+          break
+        case 'calendar':
+          body = [h('rect', { key: 'a', x: 4, y: 5.5, width: 16, height: 14.5, rx: 2 }), h('path', { key: 'b', d: 'M4 10h16M8.5 3.5v4M15.5 3.5v4' })]
           break
         case 'book':
         case 'file':
@@ -10617,16 +11207,42 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
     }// 外观方案：内置三档 + 本地命名方案（保存当前、改名、复制、删除，最多 8 套）。
 // 只保存全局外观偏好（主题/光晕/音效/状态按钮/神经流/小脸），不涉及项目记忆。
 
-/** 相对亮度与对比度估算：色板小圆点对深/浅两种卡片背景里较差的那个读数。 */
-function swatchContrast(hex) {
+/** WCAG 相对亮度与对比度。读数使用当前主题的实际卡片背景，并保留无效值的安全回退。 */
+function colorLuminance(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? ''))
-  if (!m) return 4.5
+  if (!m) return null
   const rgb = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255)
   const lin = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-  const lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
-  const dark = 0.017, light = 0.92
-  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-  return Math.min(ratio(lum, dark), ratio(lum, light))
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+}
+
+function contrastRatio(foreground, background = '#ffffff') {
+  const fg = colorLuminance(foreground)
+  const bg = colorLuminance(background)
+  if (fg === null || bg === null) return 1
+  return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
+}
+
+/** 预设卡同时展示深浅背景下的保守值。 */
+function swatchContrast(hex) {
+  return Math.min(contrastRatio(hex, '#151922'), contrastRatio(hex, '#ffffff'))
+}
+
+const ACCENT_HEX = Object.freeze({
+  light: { theme: '#53657d', mist: '#3b82f6', violet: '#5d6476', amber: '#826c4c', teal: '#0f8f80', rose: '#d4466f' },
+  dark: { theme: '#7c93ff', mist: '#7fb3ff', violet: '#a79bff', amber: '#e4b25c', teal: '#3ec8b4', rose: '#f27fa3' },
+})
+
+function currentContrastTheme(theme) {
+  if (theme === 'dark' || theme === 'light') return theme
+  try {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  } catch { return 'light' }
+}
+
+function accentHexForContrast(accent, custom, theme) {
+  if (accent === 'custom' && /^#[0-9a-f]{6}$/i.test(String(custom ?? ''))) return String(custom).toLowerCase()
+  return ACCENT_HEX[theme]?.[accent] ?? ACCENT_HEX[theme]?.theme ?? '#53657d'
 }
 
 const APPEARANCE_SCHEMES_KEY = 'dsh-meta-memory:appearance-schemes'
@@ -10642,6 +11258,8 @@ function appearanceSchemeSnapshot() {
   return {
     theme: prefs.theme,
     glow: prefs.glow,
+    bgLayer: prefs.bgLayer,
+    fonts: prefs.fonts,
     sound: prefs.sound,
     statusDisplay: prefs.statusDisplay,
     statusButtonWidth: prefs.statusButtonWidth,
@@ -10712,6 +11330,7 @@ function AppearancePresetsCard(props) {
   const isCustomActive = (item) => {
     const s = item.settings || {}
     return prefs.theme === (s.theme ?? prefs.theme) && prefs.glow === (s.glow ?? prefs.glow)
+      && prefs.bgLayer === (s.bgLayer ?? prefs.bgLayer) && JSON.stringify(prefs.fonts ?? {}) === JSON.stringify(s.fonts ?? prefs.fonts ?? {})
       && prefs.sound === (s.sound ?? prefs.sound) && prefs.statusDisplay === (s.statusDisplay ?? prefs.statusDisplay)
       && prefs.statusButtonWidth === (s.statusButtonWidth ?? prefs.statusButtonWidth)
       && prefs.neuralFlow === (s.neuralFlow ?? prefs.neuralFlow)
@@ -10872,7 +11491,8 @@ function AppearancePresetsCard(props) {
     message !== '' ? h('div', { className: 'fm-note fm-hist-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), message) : null,
     error !== '' ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, error)) : null,
   )
-}// 配置备份：把可公开的全局设置导出为 JSON，或从 JSON 预览后导入。
+}
+// 配置备份：把可公开的全局设置导出为 JSON，或从 JSON 预览后导入。
 // 不包含 API Key、插件总开关和面板接口开关，避免把密钥带进备份文件。
 
 const CONFIG_BACKUP_KEYS = Object.freeze([
@@ -11289,6 +11909,7 @@ function ConfigBackupCard(props) {
       const [error, setError] = useState('')
       const [note, setNote] = useState('')
       const [confirmClear, setConfirmClear] = useState(false)
+      const [confirmClose, setConfirmClose] = useState(false)
 
       const load = useCallback(async () => {
         setLoading(true)
@@ -11308,19 +11929,33 @@ function ConfigBackupCard(props) {
         }
       }, [endpoint, t])
 
-      const openPanel = () => {
-        if (open) {
-          setOpen(false)
-          return
-        }
-        setOpen(true)
-        if (!loaded) load()
-      }
-
       const bodyText = typeof body === 'string' ? body : ''
       const savedText = typeof savedBody === 'string' ? savedBody : ''
       const errorText = typeof error === 'string' ? error : ''
       const noteText = typeof note === 'string' ? note : ''
+
+      const openPanel = () => {
+        if (open) {
+          // 有未保存修改时不直接收起：先确认继续编辑或放弃。
+          if (changed) { setConfirmClose(true); return }
+          setOpen(false)
+          return
+        }
+        setConfirmClose(false)
+        setOpen(true)
+        if (!loaded) load()
+      }
+
+      const keepEditing = () => setConfirmClose(false)
+      const discardAndClose = () => {
+        if (busy) return
+        setConfirmClose(false)
+        setBody(savedText)
+        setError('')
+        setNote('')
+        setConfirmClear(false)
+        setOpen(false)
+      }
 
       const save = async (mode = 'upsert') => {
         if (busy) return
@@ -11360,6 +11995,16 @@ function ConfigBackupCard(props) {
 
       const charCount = Array.from(bodyText).length
       const changed = bodyText !== savedText
+      useEffect(() => {
+        if (!open || !changed) return undefined
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const warn = (event) => {
+          if (typeof event?.preventDefault === 'function') event.preventDefault()
+          event.returnValue = ''
+        }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+      }, [open, changed])
       const overLimit = charCount > limit
       const discard = () => {
         if (busy || !changed) return
@@ -11369,6 +12014,11 @@ function ConfigBackupCard(props) {
         setConfirmClear(false)
       }
       const onEditorKeyDown = (event) => {
+        if (event?.key === 'Escape' && confirmClose) {
+          event.preventDefault()
+          setConfirmClose(false)
+          return
+        }
         if (event?.key === 'Escape' && confirmClear) {
           event.preventDefault()
           setConfirmClear(false)
@@ -11396,6 +12046,15 @@ function ConfigBackupCard(props) {
             onClick: openPanel,
           }, h(Icon, { name: open ? 'down' : 'book', size: 13 }), h('span', { className: 'fm-btn-label' }, open ? t('habits.collapse') : t('habits.manage'))),
         ),
+        confirmClose
+          ? h('div', { className: 'fm-unsaved-confirm fm-habits-unsaved-confirm', role: 'alertdialog', 'aria-label': t('unsaved.title') },
+            h('span', { className: 'fm-unsaved-confirm-text' }, t('unsaved.title')),
+            h('div', { className: 'fm-unsaved-confirm-actions' },
+              h('button', { type: 'button', className: 'fm-btn ghost fm-unsaved-keep', onClick: keepEditing }, t('unsaved.keep')),
+              h('button', { type: 'button', className: 'fm-btn danger fm-unsaved-discard', disabled: busy, onClick: discardAndClose }, t('unsaved.discard')),
+            ),
+          )
+          : null,
         open
           ? h('div', { className: 'fm-habits-editor' },
             loading && !loaded
@@ -12571,7 +13230,7 @@ function ConfigBackupCard(props) {
       const habits = props.habits ?? {}
       const projectSettings = props.projectSettings && typeof props.projectSettings === 'object'
         ? props.projectSettings
-        : { enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
+        : { enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, postWriteCheck: false, exists: false }
       const savedCustom = typeof projectSettings.customGuidance === 'string' ? projectSettings.customGuidance : ''
       const [customDraftState, setCustomDraft] = useState(savedCustom)
       useEffect(() => { setCustomDraft(savedCustom) }, [savedCustom, props.workspace])
@@ -12797,6 +13456,19 @@ function ConfigBackupCard(props) {
         }),
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
+      const bgLayerRow = () => globalToggleRow('bgLayer', t('settings.bgLayer'), t('settings.bgLayerHint'), globalUi.bgLayer !== false, (value) => updateGlobalUi({ bgLayer: value }))
+      const fontPrefsValue = normalizeFontPrefs(globalUi.fonts)
+      const fontRow = (role, labelKey, hintKey) => row(`font-${role}`, t(labelKey), t(hintKey),
+        h(SettingSegmented, {
+          label: t(labelKey),
+          value: fontPrefsValue[role],
+          options: FONT_ROLE_OPTIONS[role].map((id) => ({ value: id, label: t(`settings.fontOption.${id}`) })),
+          onChange: (value) => {
+            const latest = normalizeFontPrefs(readGlobalUiPrefs().fonts)
+            if (value !== latest[role]) updateGlobalUi({ fonts: { ...latest, [role]: value } })
+          },
+        }),
+      )
       const soundRow = () => globalToggleRow('sound', t('settings.sound'), t('settings.soundHint'), globalUi.sound === true, (value) => updateGlobalUi({ sound: value }))
       const storedBot = globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : null
       const botPrefs = { ...botFaceDefaultPrefs(), ...(storedBot || {}) }
@@ -13086,6 +13758,10 @@ function ConfigBackupCard(props) {
         ['rose', 'settings.accentRose'],
       ]
       const accentCustomHex = normalizeAccentCustom(prefs.accentCustom) || '#4f6bed'
+      const contrastTheme = currentContrastTheme(globalUi.theme)
+      const accentContrastColor = accentHexForContrast(prefs.accent, accentCustomHex, contrastTheme)
+      const accentContrast = contrastRatio(accentContrastColor, contrastTheme === 'dark' ? '#151922' : '#ffffff')
+      const accentContrastPass = accentContrast >= 4.5
       const motionDetail = prefs.motion === 'full'
       const motionRows = [
         ['motionCards', 'settings.motionCards'],
@@ -13520,6 +14196,12 @@ function ConfigBackupCard(props) {
                 }),
               )
               : null,
+            h('div', { className: 'fm-set-group', key: 'post-write-check' }, t('settings.postWriteGroup')),
+            toggleRow('postWriteCheck', t('settings.postWriteCheck'), t('settings.postWriteCheckHint'),
+              projectSettings.postWriteCheck === true,
+              (value) => saveProjectSettings({ postWriteCheck: value }),
+              projectBusy,
+            ),
             h('div', { className: 'fm-set-group', key: 'danger' }, t('settings.dangerZone')),
             h(DeleteMemoryRow, { key: 'deleteMemory', t, onDelete: deleteProjectMemory }),
             ),
@@ -13658,29 +14340,37 @@ function ConfigBackupCard(props) {
               !motionDetail,
             )),
             row('accent', t('settings.accent'), '',
-              h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
-                ...accentOptions.map(([value, key]) => h('button', {
-                  key: value,
-                  type: 'button',
-                  role: 'radio',
-                  'aria-checked': prefs.accent === value ? 'true' : 'false',
-                  'data-swatch': value,
-                  className: `fm-swatch${prefs.accent === value ? ' on' : ''}`,
-                  onClick: () => update({ accent: value }),
-                }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
-                h('label', {
-                  className: `fm-swatch fm-swatch-custom${prefs.accent === 'custom' ? ' on' : ''}`,
-                  title: t('settings.accentCustom'),
-                },
-                  h('input', {
-                    type: 'color',
-                    value: accentCustomHex,
-                    'aria-label': t('settings.accentCustom'),
-                    onChange: (event) => update({ accent: 'custom', accentCustom: normalizeAccentCustom(event?.target?.value) || accentCustomHex }),
-                  }),
-                  h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true', style: { background: accentCustomHex } }),
-                  t('settings.accentCustom'),
+              h('div', { className: 'fm-accent-settings' },
+                h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
+                  ...accentOptions.map(([value, key]) => h('button', {
+                    key: value,
+                    type: 'button',
+                    role: 'radio',
+                    'aria-checked': prefs.accent === value ? 'true' : 'false',
+                    'data-swatch': value,
+                    className: `fm-swatch${prefs.accent === value ? ' on' : ''}`,
+                    onClick: () => update({ accent: value }),
+                  }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
+                  h('label', {
+                    className: `fm-swatch fm-swatch-custom${prefs.accent === 'custom' ? ' on' : ''}`,
+                    title: t('settings.accentCustom'),
+                  },
+                    h('input', {
+                      type: 'color',
+                      value: accentCustomHex,
+                      'aria-label': t('settings.accentCustom'),
+                      onChange: (event) => update({ accent: 'custom', accentCustom: normalizeAccentCustom(event?.target?.value) || accentCustomHex }),
+                    }),
+                    h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true', style: { background: accentCustomHex } }),
+                    t('settings.accentCustom'),
+                  ),
                 ),
+                h('div', {
+                  className: `fm-contrast-readout${accentContrastPass ? ' is-pass' : ' is-warn'}`,
+                  role: 'status',
+                  title: t('settings.accentContrastHint'),
+                }, h(Icon, { name: accentContrastPass ? 'check' : 'alert', size: 12 }),
+                t('settings.accentContrast', { ratio: accentContrast.toFixed(1), theme: t(contrastTheme === 'dark' ? 'settings.themeDark' : 'settings.themeLight') })),
               ),
             ),
             ),
@@ -13814,6 +14504,10 @@ function ConfigBackupCard(props) {
             ),
             themeRow(),
             glowRow(),
+            bgLayerRow(),
+            fontRow('ui', 'settings.fontUi', 'settings.fontUiHint'),
+            fontRow('body', 'settings.fontBody', 'settings.fontBodyHint'),
+            fontRow('code', 'settings.fontCode', 'settings.fontCodeHint'),
             soundRow(),
             h('div', { className: 'fm-status-options', role: 'group', 'aria-label': t('settings.statusDisplay'), key: 'statusDisplay' },
               ...statusSwitchItems.map(([id, labelKey, hintKey, checked, disabled]) => h('button', {
@@ -15003,6 +15697,57 @@ function MemoryImportWizard(props) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
+  const [dragging, setDragging] = useState(false)
+  const [sourceName, setSourceName] = useState('')
+  const [origins, setOrigins] = useState(null)
+  const [confirmOrigin, setConfirmOrigin] = useState('')
+  const [originBusy, setOriginBusy] = useState('')
+
+  const loadOrigins = async () => {
+    try {
+      const data = await request(`${API}/memory-import${buildParams()}`, 15000, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'origins' }),
+      })
+      const list = Array.isArray(data?.origins) ? data.origins : []
+      setOrigins(list
+        .filter((item) => item !== null && typeof item === 'object' && typeof item.sourceId === 'string' && item.sourceId !== '')
+        .map((item) => ({
+          sourceId: item.sourceId,
+          sourceName: typeof item.sourceName === 'string' && item.sourceName.trim() !== '' ? item.sourceName.trim() : item.sourceId,
+          count: Array.isArray(item.entries) ? item.entries.length : 0,
+          createdAt: Number(item.createdAt) || 0,
+          revoked: item.revoked === true,
+        })))
+    } catch {
+      setOrigins([])
+    }
+  }
+
+  useEffect(() => { loadOrigins() }, [])
+
+  const revokeOrigin = async (sourceId) => {
+    if (originBusy !== '' || sourceId === '') return
+    setOriginBusy(sourceId)
+    setError('')
+    setNote('')
+    try {
+      await request(`${API}/memory-import${buildParams()}`, 15000, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'revoke-origin', sourceId }),
+      })
+      setConfirmOrigin('')
+      setNote(t('import.originRevoked'))
+      await loadOrigins()
+      if (typeof props.onImported === 'function') props.onImported()
+    } catch (failure) {
+      setError(errorTextFor(t, failure))
+    } finally {
+      setOriginBusy('')
+    }
+  }
 
   useEffect(() => () => { seqRef.current += 1 }, [])
 
@@ -15013,6 +15758,8 @@ function MemoryImportWizard(props) {
     setPicked({})
     setBusy('')
     setError('')
+    setNote('')
+    setSourceName('')
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -15029,6 +15776,7 @@ function MemoryImportWizard(props) {
         reader.readAsText(file)
       })
       setText(content)
+      setSourceName((prev) => (prev.trim() === '' ? String(file.name ?? '').trim().slice(0, 120) : prev))
       setCandidates(null)
       setPicked({})
       setNote(t('import.loaded', { name: file.name }))
@@ -15048,13 +15796,13 @@ function MemoryImportWizard(props) {
       const data = await request(`${API}/memory-import${buildParams()}`, 20000, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'scan', text }),
+        body: JSON.stringify({ action: 'scan', text, sourceName: sourceName.trim() }),
       })
       if (mine !== seqRef.current) return
       const list = Array.isArray(data?.candidates) ? data.candidates : []
       setCandidates(list)
       const nextPicked = {}
-      for (const item of list) nextPicked[item.index] = item.exists !== true
+      for (const item of list) nextPicked[item.index] = item.exists !== true && item.skip !== true
       setPicked(nextPicked)
       if (list.length === 0) setError(t('import.none'))
     } catch (failure) {
@@ -15086,6 +15834,7 @@ function MemoryImportWizard(props) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           action: 'import',
+          sourceName: sourceName.trim(),
           sections: pickedList.map((item) => ({ title: item.title, body: item.body })),
         }),
       })
@@ -15096,6 +15845,7 @@ function MemoryImportWizard(props) {
       setPicked({})
       setBusy('')
       setNote(t('import.done', { count }))
+      loadOrigins()
       if (typeof props.onImported === 'function') props.onImported()
     } catch (failure) {
       if (mine === seqRef.current) setError(errorTextFor(t, failure))
@@ -15130,6 +15880,7 @@ function MemoryImportWizard(props) {
             h('span', { className: 'fm-import-item-head' },
               h('strong', { className: 'fm-import-item-title' }, item.title),
               item.exists ? h('span', { className: 'fm-badge fm-import-exists' }, t('import.exists')) : null,
+              item.skip === true && item.exists !== true ? h('span', { className: 'fm-badge fm-import-exists' }, t('import.duplicate')) : null,
               h('span', { className: 'fm-import-meta' }, t('import.charsLines', { lines: item.lines ?? 0, chars: item.chars ?? 0 })),
             ),
             item.excerpt ? h('span', { className: 'fm-import-excerpt' }, item.excerpt) : null,
@@ -15156,16 +15907,72 @@ function MemoryImportWizard(props) {
         ? h('button', { type: 'button', className: 'fm-btn ghost fm-import-close', onClick: props.onClose }, h(Icon, { name: 'close', size: 12 }), t('import.close'))
         : null,
     ),
+    h('div', { className: 'fm-import-origins', role: 'region', 'aria-label': t('import.originsTitle') },
+      h('div', { className: 'fm-import-origins-head' },
+        h('strong', { className: 'fm-import-origins-title' }, h(Icon, { name: 'layers', size: 12 }), t('import.originsTitle')),
+        fmHelpTip(t('import.originsHint')),
+      ),
+      origins === null
+        ? null
+        : origins.length === 0
+          ? h('div', { className: 'fm-health-hint fm-import-origins-empty' }, t('import.originsEmpty'))
+          : h('div', { className: 'fm-import-origin-list' },
+            ...origins.map((source) => {
+              const confirming = confirmOrigin === source.sourceId
+              const busyNow = originBusy === source.sourceId
+              return h('div', { className: `fm-import-origin${confirming ? ' is-confirming' : ''}`, key: source.sourceId, 'data-source-id': source.sourceId },
+                h('span', { className: 'fm-import-origin-name' }, source.sourceName),
+                h('span', { className: 'fm-import-origin-meta' }, t('import.originMeta', { count: source.count, time: formatTime(source.createdAt) || '—' })),
+                confirming
+                  ? [
+                    h('button', {
+                      type: 'button',
+                      className: 'fm-btn ghost fm-import-origin-confirm',
+                      disabled: originBusy !== '',
+                      onClick: () => revokeOrigin(source.sourceId),
+                    }, busyNow ? t('import.originRevoking') : t('import.originRevokeConfirm')),
+                    h('button', { type: 'button', className: 'fm-btn ghost', disabled: originBusy !== '', onClick: () => setConfirmOrigin('') }, t('action.cancel')),
+                  ]
+                  : h('button', {
+                    type: 'button',
+                    className: 'fm-btn ghost fm-import-origin-revoke',
+                    disabled: originBusy !== '',
+                    title: t('import.originRevokeHint'),
+                    onClick: () => { setConfirmOrigin(source.sourceId); setError(''); setNote('') },
+                  }, t('import.originRevoke')),
+              )
+            }),
+          ),
+    ),
     h('div', { className: 'fm-import-input-wrap' },
+      h('input', {
+        type: 'text',
+        className: 'fm-input fm-import-source',
+        value: sourceName,
+        maxLength: 120,
+        placeholder: t('import.sourcePlaceholder'),
+        'aria-label': t('import.sourcePlaceholder'),
+        disabled: busy !== '',
+        onChange: (event) => setSourceName(String(event?.target?.value ?? '')),
+      }),
       h('textarea', {
-        className: 'fm-input fm-textarea fm-import-text',
+        className: `fm-input fm-textarea fm-import-text${dragging ? ' is-dragging' : ''}`,
         rows: 5,
         value: text,
         maxLength: 200000,
         placeholder: t('import.textPlaceholder'),
         'aria-label': t('import.textPlaceholder'),
         disabled: busy !== '',
-        onChange: (event) => { setText(String(event?.target?.value ?? '')); setCandidates(null); setPicked({}); setError('') },
+        onDragEnter: (event) => { event.preventDefault?.(); if (busy === '') setDragging(true) },
+        onDragOver: (event) => { event.preventDefault?.(); if (busy === '') setDragging(true) },
+        onDragLeave: (event) => { if (!event.currentTarget?.contains?.(event.relatedTarget)) setDragging(false) },
+        onDrop: (event) => {
+          event.preventDefault?.()
+          setDragging(false)
+          const file = event?.dataTransfer?.files?.[0]
+          if (file && busy === '') loadFile({ target: { files: [file] } })
+        },
+        onChange: (event) => { setText(String(event?.target?.value ?? '')); setCandidates(null); setPicked({}); setError(''); setNote('') },
       }),
       h('div', { className: 'fm-import-tools' },
         h('div', { className: 'fm-import-buttons' },
@@ -15256,7 +16063,8 @@ function MemoryImportLauncher(props) {
       )
       : null,
   )
-}    const HISTORY_PAGE_SIZE = 6
+}
+    const HISTORY_PAGE_SIZE = 6
 
     function formatHistoryTime(time, uiLocale) {
       const value = Number(time)
@@ -15273,6 +16081,13 @@ function MemoryImportLauncher(props) {
     function historyDate(time) {
       const date = new Date(Number(time))
       return Number.isFinite(date.getTime()) ? date : null
+    }
+
+    /** 本地日历日键（YYYY-MM-DD），用于热力图 / 月历筛选与高亮。 */
+    function historyDayKey(time) {
+      const date = historyDate(time)
+      if (!date) return ''
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
     }
 
     function historyGroupKey(time, mode) {
@@ -15335,6 +16150,9 @@ function MemoryImportLauncher(props) {
       const [onlyChanges, setOnlyChanges] = useState(true)
       const [visibleCount, setVisibleCount] = useState(HISTORY_PAGE_SIZE)
       const [timeline, setTimeline] = useState('flat')
+      const [dayFilter, setDayFilter] = useState('')
+      const [calendarOpen, setCalendarOpen] = useState(false)
+      const [calMonth, setCalMonth] = useState('')
       const list = Array.isArray(entries) ? entries : null
       const selectedRef = useRef('')
       selectedRef.current = selectedId
@@ -15353,11 +16171,13 @@ function MemoryImportLauncher(props) {
         : HISTORY_PAGE_SIZE
       useEffect(() => { setVisibleCount(HISTORY_PAGE_SIZE) }, [searchText])
       const reasonKeyOf = (value) => `history.reason.${['write', 'import', 'restore', 'maintenance'].includes(value) ? value : 'write'}`
+      const activeDay = typeof dayFilter === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dayFilter) ? dayFilter : ''
       const filteredList = list === null
         ? null
-        : (searchText === ''
-          ? list
-          : list.filter((entry) => {
+        : (() => {
+          const byDay = activeDay === '' ? list : list.filter((entry) => historyDayKey(entry?.time) === activeDay)
+          if (searchText === '') return byDay
+          return byDay.filter((entry) => {
             const titleText = Array.isArray(entry.sectionTitles) ? entry.sectionTitles.join(' ') : ''
             const haystack = [
               t(reasonKeyOf(entry.reason)),
@@ -15367,7 +16187,8 @@ function MemoryImportLauncher(props) {
               entry.reason ?? '',
             ].join(' ').toLowerCase()
             return haystack.includes(searchText)
-          }))
+          })
+        })()
 
       const loadList = useCallback(async () => {
         setLoading(true)
@@ -15552,6 +16373,18 @@ function MemoryImportLauncher(props) {
             ...panelEmptyVisual('clock', 'empty'),
             h('div', { className: 'fm-empty-title' }, t('history.empty')),
             h('div', { className: 'fm-empty-hint' }, t('history.emptyHint')),
+          )]
+        }
+        if (activeDay !== '' && (filteredList === null || filteredList.length === 0)) {
+          return [h('div', { key: 'hist-day-empty', className: 'fm-empty fm-hist-day-empty' },
+            ...panelEmptyVisual('clock', 'empty'),
+            h('div', { className: 'fm-empty-title' }, t('history.dayEmpty')),
+            h('div', { className: 'fm-empty-hint' }, t('history.dayEmptyHint')),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost fm-hist-day-clear',
+              onClick: () => setDayFilter(''),
+            }, t('history.dayClear')),
           )]
         }
         if (filteredList === null || filteredList.length === 0) {
@@ -15798,29 +16631,120 @@ function MemoryImportLauncher(props) {
             }
             days.push({
               key: `${date.getMonth() + 1}/${date.getDate()}`,
+              dayKey: historyDayKey(from),
               label: dayLabelOf(date),
               count: dayEntries.length,
               titles,
             })
           }
           const max = Math.max(1, ...days.map((day) => day.count))
+          const toggleDay = (key) => setDayFilter((current) => (current === key ? '' : key))
           return h('div', { className: 'fm-hist-density is-heatmap', role: 'group', 'aria-label': t('history.densityLabel') },
-            ...days.map((day) => h('span', {
+            ...days.map((day) => h('button', {
               key: day.key,
-              className: `fm-hist-density-cell${day.count > 0 ? ' has-data' : ''}`,
+              type: 'button',
+              className: `fm-hist-density-cell${day.count > 0 ? ' has-data' : ''}${activeDay === day.dayKey ? ' is-selected' : ''}`,
               'data-count': day.count,
-              tabIndex: 0,
+              'data-day': day.dayKey,
+              'aria-pressed': activeDay === day.dayKey ? 'true' : 'false',
               'aria-label': `${day.label} · ${day.count}`,
+              title: t('history.heatJump', { date: day.label }),
               style: { '--fm-heat': day.count > 0 ? String(0.28 + 0.72 * day.count / max) : '0' },
+              onClick: () => toggleDay(day.dayKey),
             },
             h('span', { className: 'fm-heat-tip', role: 'tooltip' },
               h('strong', null, t('history.heatDay', { date: day.label, count: day.count })),
               day.titles.length > 0
                 ? day.titles.map((title) => h('span', { key: title, className: 'fm-heat-tip-title' }, title))
                 : h('span', { className: 'fm-heat-tip-empty' }, t('history.heatEmpty')),
-            ))),
+            )),
+          ),
           )
         })()
+        : null
+      const calendarBar = hasEntries && calendarOpen
+        ? (() => {
+          const source = Array.isArray(list) ? list : []
+          const now = new Date()
+          const match = /^(\d{4})-(\d{2})$/.exec(typeof calMonth === 'string' ? calMonth : '')
+          const year = match ? Number(match[1]) : now.getFullYear()
+          const month = match ? Number(match[2]) - 1 : now.getMonth()
+          const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`
+          const todayKey = historyDayKey(Date.now())
+          const counts = {}
+          for (const entry of source) {
+            const key = historyDayKey(entry?.time)
+            if (key !== '') counts[key] = (counts[key] ?? 0) + 1
+          }
+          const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7
+          const daysInMonth = new Date(year, month + 1, 0).getDate()
+          const weekdays = props.uiLocale === 'en'
+            ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+            : ['一', '二', '三', '四', '五', '六', '日']
+          const shiftMonth = (delta) => {
+            const next = new Date(year, month + delta, 1)
+            setCalMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`)
+          }
+          const monthLabel = (() => {
+            try {
+              return new Date(year, month, 1).toLocaleDateString(props.uiLocale === 'en' ? 'en-US' : 'zh-CN', { year: 'numeric', month: 'long' })
+            } catch {
+              return monthKey
+            }
+          })()
+          const cells = []
+          for (let i = 0; i < firstWeekday; i += 1) cells.push(h('span', { key: `blank-${i}`, className: 'fm-cal-cell is-blank', 'aria-hidden': 'true' }))
+          for (let d = 1; d <= daysInMonth; d += 1) {
+            const key = `${monthKey}-${String(d).padStart(2, '0')}`
+            const count = counts[key] ?? 0
+            cells.push(h('button', {
+              key,
+              type: 'button',
+              className: `fm-cal-cell${count > 0 ? ' has-data' : ''}${activeDay === key ? ' is-selected' : ''}${todayKey === key ? ' is-today' : ''}`,
+              'data-day': key,
+              'data-count': count,
+              'aria-pressed': activeDay === key ? 'true' : 'false',
+              'aria-label': t('history.calDay', { day: d, count }),
+              onClick: () => setDayFilter((current) => (current === key ? '' : key)),
+            },
+            h('span', { className: 'fm-cal-num' }, String(d)),
+            count > 0 ? h('span', { className: 'fm-cal-dot', 'aria-hidden': 'true' }, String(count)) : null,
+            ))
+          }
+          return h('div', { className: 'fm-hist-calendar', role: 'group', 'aria-label': t('history.calendar') },
+            h('div', { className: 'fm-cal-head' },
+              h('button', {
+                type: 'button', className: 'fm-btn ghost fm-cal-prev', 'aria-label': t('history.calPrev'), title: t('history.calPrev'),
+                onClick: () => shiftMonth(-1),
+              }, h(Icon, { name: 'back', size: 12 })),
+              h('span', { className: 'fm-cal-month' }, monthLabel),
+              h('button', {
+                type: 'button', className: 'fm-btn ghost fm-cal-next', 'aria-label': t('history.calNext'), title: t('history.calNext'),
+                onClick: () => shiftMonth(1),
+              }, h(Icon, { name: 'back', size: 12, style: { transform: 'rotate(180deg)' } })),
+              h('button', {
+                type: 'button', className: 'fm-btn ghost fm-cal-today', disabled: activeDay === todayKey && monthKey === todayKey.slice(0, 7),
+                onClick: () => { setCalMonth(todayKey.slice(0, 7)); setDayFilter(todayKey) },
+              }, t('history.calToday')),
+              h('button', {
+                type: 'button', className: 'fm-btn ghost fm-cal-close', 'aria-label': t('detail.close'),
+                onClick: () => setCalendarOpen(false),
+              }, h(Icon, { name: 'close', size: 12 })),
+            ),
+            h('div', { className: 'fm-cal-weekdays', 'aria-hidden': 'true' }, ...weekdays.map((name) => h('span', { key: name, className: 'fm-cal-weekday' }, name))),
+            h('div', { className: 'fm-cal-grid' }, ...cells),
+          )
+        })()
+        : null
+      const dayFilterBar = activeDay !== ''
+        ? h('div', { className: 'fm-note fm-hist-day-filter', role: 'status' },
+          h(Icon, { name: 'clock', size: 13 }),
+          h('span', { className: 'fm-hist-day-filter-text' }, t('history.dayFilter', { date: activeDay })),
+          h('button', {
+            type: 'button', className: 'fm-btn ghost fm-hist-day-clear-2',
+            onClick: () => setDayFilter(''),
+          }, t('history.dayClear')),
+        )
         : null
       const viewBar = hasEntries
         ? h('div', { className: 'fm-hist-view-row', role: 'group', 'aria-label': t('history.viewLabel') },
@@ -15831,6 +16755,12 @@ function MemoryImportLauncher(props) {
             'aria-pressed': timeline === mode ? 'true' : 'false',
             onClick: () => { setTimeline(mode); setVisibleCount(HISTORY_PAGE_SIZE) },
           }, t(`history.view.${mode}`))),
+          h('button', {
+            type: 'button',
+            className: `fm-chip fm-hist-cal-toggle${calendarOpen ? ' on' : ''}`,
+            'aria-pressed': calendarOpen ? 'true' : 'false',
+            onClick: () => setCalendarOpen((value) => !value),
+          }, h(Icon, { name: 'calendar', size: 12 }), t('history.calendar')),
         )
         : null
 
@@ -15902,7 +16832,9 @@ function MemoryImportLauncher(props) {
             : null,
           searchBar,
           densityBar,
+          dayFilterBar,
           viewBar,
+          calendarBar,
           ...renderList(),
         ),
         h(MemoryRecyclePanel, { t, buildParams, revision, onRestored, uiLocale: props.uiLocale }),
@@ -17126,6 +18058,58 @@ function MemoryImportLauncher(props) {
       )
     }
 
+    /** 写后检查：展示上一次工具写入后的延后检查结果，点「知道了」只清结果，不改动记忆。 */
+    function PostWriteCheckCard(props) {
+      const t = props.t
+      const data = props.data !== null && typeof props.data === 'object' ? props.data : null
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const [busyState, setBusy] = useState(false)
+      const [errorState, setError] = useState('')
+      const busy = busyState === true
+      const error = typeof errorState === 'string' ? errorState : ''
+      if (data === null) return null
+      const issues = Array.isArray(data.issues)
+        ? data.issues.filter((item) => item !== null && typeof item === 'object' && typeof item.message === 'string' && item.message !== '')
+        : []
+      if (issues.length === 0) return null
+      const titles = (Array.isArray(data.titles) ? data.titles : []).filter((item) => typeof item === 'string' && item.trim() !== '')
+      const timeText = Number(data.checkedAt) > 0 ? new Date(Number(data.checkedAt)).toLocaleString() : ''
+      const dismiss = async () => {
+        if (busy) return
+        setBusy(true)
+        setError('')
+        try {
+          const result = await request(`${API}/post-write-check${buildParams()}`, 12000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'dismiss' }),
+          })
+          if (result?.ok === false) throw new Error(result?.message || t('pwc.title'))
+          if (typeof props.onChanged === 'function') props.onChanged()
+        } catch (failure) {
+          setError(errorTextFor(t, failure))
+        } finally { setBusy(false) }
+      }
+      return h('div', { className: 'fm-health-risks fm-post-write-check' },
+        h('div', { className: 'fm-tidy-report-head' },
+          h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'check', size: 12 }), t('pwc.title'), fmHelpTip(t('pwc.hint'))),
+          h('span', { className: 'fm-badge is-warn' }, t('pwc.badge', { count: issues.length })),
+        ),
+        h('div', { className: 'fm-health-hint' }, t('pwc.summary', {
+          time: timeText || t('time.never'),
+          titles: titles.slice(0, 3).map((title) => `「${title}」`).join(' / '),
+          count: issues.length,
+        })),
+        h('ul', { className: 'fm-health-list' },
+          ...issues.slice(0, 4).map((item, index) => h('li', { key: `pwc-${index}` }, item.message)),
+        ),
+        error !== '' ? h('div', { className: 'fm-note fm-set-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error) : null,
+        h('div', { className: 'fm-tidy-report-actions' },
+          h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, title: t('pwc.dismissHint'), onClick: dismiss }, t('pwc.dismiss')),
+        ),
+      )
+    }
+
     /** 整理记录：查看整理前后差异、一键恢复到整理前基线，或只结束这次记录。 */
     function TidyReportCard(props) {
       const t = props.t
@@ -17261,6 +18245,374 @@ function MemoryImportLauncher(props) {
       )
     }
 
+    /** 采用热力图：近 4 周按天展示采用/未采用反馈，只读展示，不写库、不影响检索与注入。 */
+    function FeedbackHeatmapCard(props) {
+      const t = props.t
+      const data = props.data !== null && typeof props.data === 'object' ? props.data : null
+      if (data === null) return null
+      const cells = Array.isArray(data.cells)
+        ? data.cells.filter((cell) => cell !== null && typeof cell === 'object' && typeof cell.date === 'string')
+        : []
+      if (cells.length === 0) return null
+      const activeDays = Number(data.activeDays) || 0
+      const levelOf = (cell) => {
+        const adopted = Number(cell.adopted) || 0
+        const rejected = Number(cell.rejected) || 0
+        if (adopted === 0 && rejected === 0) return 'none'
+        if (adopted > 0 && rejected > 0) return 'mixed'
+        return adopted > 0 ? 'adopted' : 'rejected'
+      }
+      const cellProps = (cell, index) => {
+        const label = t('feedbackHeat.cell', {
+          date: cell.date,
+          adopted: Number(cell.adopted) || 0,
+          rejected: Number(cell.rejected) || 0,
+        })
+        return {
+          key: `heat-${cell.date}-${index}`,
+          className: 'fm-heat-cell',
+          'data-level': levelOf(cell),
+          title: label,
+          'aria-label': label,
+        }
+      }
+      return h('div', { className: 'fm-health-risks fm-feedback-heat' },
+        h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('feedbackHeat.title'), fmHelpTip(t('feedbackHeat.hint'))),
+        h('div', { className: 'fm-health-hint' }, t('feedbackHeat.summary', {
+          days: Number(data.days) || cells.length,
+          adopted: Number(data.totalAdopted) || 0,
+          rejected: Number(data.totalRejected) || 0,
+          active: activeDays,
+        })),
+        h('div', { className: 'fm-heat-grid', role: 'img', 'aria-label': t('feedbackHeat.title') },
+          ...cells.map((cell, index) => h('span', cellProps(cell, index))),
+        ),
+        activeDays === 0 ? h('div', { className: 'fm-health-hint' }, t('feedbackHeat.empty')) : null,
+        h('div', { className: 'fm-heat-legend' },
+          h('span', { className: 'fm-heat-legend-item' }, h('span', { className: 'fm-heat-cell', 'data-level': 'adopted', 'aria-hidden': 'true' }), t('feedbackHeat.legendAdopted')),
+          h('span', { className: 'fm-heat-legend-item' }, h('span', { className: 'fm-heat-cell', 'data-level': 'rejected', 'aria-hidden': 'true' }), t('feedbackHeat.legendRejected')),
+        ),
+      )
+    }
+
+    /** 记账小卡：注入字符、整理成本、召回/采用漏斗，纯只读统计。 */
+    function LedgerStatsCard(props) {
+      const t = props.t
+      const ledger = props.ledger !== null && typeof props.ledger === 'object' ? props.ledger : null
+      if (ledger === null) return null
+      const inject = ledger.inject !== null && typeof ledger.inject === 'object' ? ledger.inject : {}
+      const maintenance = ledger.maintenance !== null && typeof ledger.maintenance === 'object' ? ledger.maintenance : {}
+      const recall = ledger.recall !== null && typeof ledger.recall === 'object' ? ledger.recall : {}
+      const adoption = ledger.adoption !== null && typeof ledger.adoption === 'object' ? ledger.adoption : {}
+      const pct = (value) => `${Math.round((Number(value) || 0) * 100)}%`
+      const num = (value) => (Number.isFinite(Number(value)) ? String(Math.round(Number(value))) : '0')
+      const d7 = recall.d7 !== null && typeof recall.d7 === 'object' ? recall.d7 : {}
+      const d30 = recall.d30 !== null && typeof recall.d30 === 'object' ? recall.d30 : {}
+      const fmtTime = (ms) => (Number.isFinite(ms) && ms > 0 ? formatTime(ms) : '—')
+      return h('div', { className: 'fm-health-risks fm-ledger-card' },
+        h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'layers', size: 12 }), t('ledgerStats.title'), fmHelpTip(t('ledgerStats.hint'))),
+        h('div', { className: 'fm-ledger-grid' },
+          h('div', { className: 'fm-ledger-cell' },
+            h('span', { className: 'fm-ledger-label' }, t('ledgerStats.injectLabel')),
+            h('span', { className: 'fm-ledger-value' }, t('ledgerStats.injectValue', { chars: num(inject.chars), budget: num(inject.budget) })),
+            h('span', { className: 'fm-ledger-sub' }, inject.truncated === true ? t('ledgerStats.injectTruncated') : t('ledgerStats.injectOk', { used: num(inject.memoryUsed) })),
+          ),
+          h('div', { className: 'fm-ledger-cell' },
+            h('span', { className: 'fm-ledger-label' }, t('ledgerStats.maintenanceLabel')),
+            h('span', { className: 'fm-ledger-value' }, t('ledgerStats.maintenanceValue', { count: num(maintenance.snapshotCount), chars: num(maintenance.latestSnapshotChars) })),
+            h('span', { className: 'fm-ledger-sub' }, t('ledgerStats.maintenanceSub', { dirty: num(maintenance.dirtyWrites), debt: num(maintenance.debtScore), time: fmtTime(maintenance.latestSnapshotAt) })),
+          ),
+          h('div', { className: 'fm-ledger-cell' },
+            h('span', { className: 'fm-ledger-label' }, t('ledgerStats.recallLabel')),
+            h('span', { className: 'fm-ledger-value' }, t('ledgerStats.recallValue', { total: num(recall.total), hit: num(recall.hit), rate: pct(recall.hitRate) })),
+            h('span', { className: 'fm-ledger-sub' }, t('ledgerStats.recallSub', { d7: num(d7.total), d7hit: num(d7.hit), d7hitRate: pct(d7.hitRate), d30: num(d30.total), d30hit: num(d30.hit) })),
+          ),
+          h('div', { className: 'fm-ledger-cell' },
+            h('span', { className: 'fm-ledger-label' }, t('ledgerStats.adoptionLabel')),
+            h('span', { className: 'fm-ledger-value' }, t('ledgerStats.adoptionValue', { adopted: num(adoption.totalAdopted), rejected: num(adoption.totalRejected), rate: pct(adoption.adoptionRate) })),
+            h('span', { className: 'fm-ledger-sub' }, t('ledgerStats.adoptionSub', { active: num(adoption.activeDays), days: num(adoption.days) })),
+          ),
+        ),
+      )
+    }
+
+    /** 合并预览入口：只读预览分组；勾选重复/相近分组后可二次确认应用，带 runId 与 expectedRevision 校验、写前快照可回滚。 */
+    function MergePreviewLauncher(props) {
+      const t = props.t
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const expectedRevision = typeof props.revision === 'string' ? props.revision : ''
+      const [open, setOpen] = useState(false)
+      const [loading, setLoading] = useState(false)
+      const [error, setError] = useState('')
+      const [report, setReport] = useState(null)
+      const [selected, setSelected] = useState([])
+      const [confirmApply, setConfirmApply] = useState(false)
+      const [applying, setApplying] = useState(false)
+      const [applyError, setApplyError] = useState('')
+      const [applyNote, setApplyNote] = useState('')
+      const cardRef = useRef(null)
+      const openerRef = useRef(null)
+      const loadReport = async () => {
+        setLoading(true)
+        setError('')
+        try {
+          const data = await request(`${API}/merge-preview${buildParams()}`, 15000)
+          if (data !== null && typeof data === 'object' && data.ok === false) {
+            throw new Error(data.message || t('mergePreview.error'))
+          }
+          setReport(data !== null && typeof data === 'object' ? data : null)
+          setSelected([])
+        } catch (failure) {
+          setError(errorTextFor(t, failure))
+        } finally {
+          setLoading(false)
+        }
+      }
+      useEffect(() => {
+        if (!open) return undefined
+        const doc = typeof document !== 'undefined' ? document : null
+        if (cardRef.current && typeof cardRef.current.focus === 'function') {
+          try { cardRef.current.focus({ preventScroll: true }) } catch { /* 忽略 */ }
+        }
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const onKeyDown = (event) => {
+          if (event?.key === 'Escape') {
+            if (applying) return
+            setOpen(false)
+            return
+          }
+          if (event?.key !== 'Tab') return
+          const root = cardRef.current
+          if (!root || typeof root.querySelectorAll !== 'function') return
+          // 焦点陷阱：Tab / Shift+Tab 只在弹窗内可交互元素之间循环。
+          const nodes = Array.from(root.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'))
+            .filter((node) => node && typeof node.focus === 'function')
+          if (nodes.length === 0) {
+            event.preventDefault()
+            if (typeof root.focus === 'function') root.focus()
+            return
+          }
+          const first = nodes[0]
+          const last = nodes[nodes.length - 1]
+          const active = doc?.activeElement ?? null
+          if (event.shiftKey) {
+            if (active === first || !root.contains(active) || active === root) {
+              event.preventDefault()
+              last.focus()
+            }
+          } else if (active === last || !root.contains(active) || active === root) {
+            event.preventDefault()
+            first.focus()
+          }
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => {
+          window.removeEventListener('keydown', onKeyDown)
+          const opener = openerRef.current
+          if (opener && typeof opener.focus === 'function' && (!doc || doc.contains(opener))) {
+            try { opener.focus({ preventScroll: true }) } catch { /* 忽略 */ }
+          }
+          openerRef.current = null
+        }
+      }, [open, applying])
+      const openModal = (event) => {
+        openerRef.current = event?.currentTarget ?? openerRef.current
+        setReport(null)
+        setError('')
+        setApplyError('')
+        setApplyNote('')
+        setConfirmApply(false)
+        setSelected([])
+        setOpen(true)
+        loadReport()
+      }
+      const closeModal = () => {
+        if (applying) return
+        setOpen(false)
+      }
+      const groups = report !== null && Array.isArray(report.groups)
+        ? report.groups.filter((group) => group !== null && typeof group === 'object')
+        : []
+      const kinds = ['duplicate', 'similar', 'conflict']
+      const groupIdOf = (group, index) => (typeof group.id === 'string' && group.id !== '' ? group.id : String(index))
+      const applicableIds = groups
+        .map((group, index) => ({ group, id: groupIdOf(group, index) }))
+        .filter(({ group }) => group.type !== 'conflict')
+        .map(({ id }) => id)
+      const selectedIds = selected.filter((id) => applicableIds.includes(id))
+      const toggleGroup = (id) => {
+        if (applying) return
+        setConfirmApply(false)
+        setApplyError('')
+        setSelected((prev) => {
+          const list = Array.isArray(prev) ? prev : []
+          return list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
+        })
+      }
+      const applyMerge = async () => {
+        if (applying) return
+        const ids = selected.filter((id) => applicableIds.includes(id))
+        if (ids.length === 0) return
+        if (report === null || typeof report.runId !== 'string' || report.runId === '') {
+          setApplyError(t('mergePreview.stale'))
+          setConfirmApply(false)
+          return
+        }
+        setApplying(true)
+        setApplyError('')
+        try {
+          const data = await request(`${API}/merge-preview/apply${buildParams()}`, 20000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ runId: report.runId, groupIds: ids, expectedRevision }),
+          })
+          if (data === null || typeof data !== 'object' || data.ok === false) {
+            throw new Error((data && data.message) || t('mergePreview.applyError'))
+          }
+          const kept = Array.isArray(data.keptTitles) ? data.keptTitles.filter((item) => typeof item === 'string') : []
+          const removed = Array.isArray(data.removedTitles) ? data.removedTitles.filter((item) => typeof item === 'string') : []
+          setConfirmApply(false)
+          setSelected([])
+          setApplyNote(t('mergePreview.applied', {
+            kept: kept.length > 0 ? kept.join('、') : '—',
+            removed: removed.length > 0 ? removed.join('、') : '—',
+          }))
+          if (typeof props.onApplied === 'function') props.onApplied(data)
+          await loadReport()
+        } catch (failure) {
+          const code = typeof failure?.code === 'string' ? failure.code : ''
+          setConfirmApply(false)
+          if (code === 'STALE_PREVIEW' || code === 'REVISION_CONFLICT') {
+            setApplyError(code === 'STALE_PREVIEW' ? t('mergePreview.stale') : t('mergePreview.revisionConflict'))
+            setSelected([])
+            if (typeof props.onRefresh === 'function') props.onRefresh()
+            await loadReport()
+          } else if (code === 'CONFLICT_REQUIRES_REVIEW') {
+            setApplyError(t('mergePreview.conflictBlocked'))
+          } else {
+            setApplyError(errorTextFor(t, failure) || t('mergePreview.applyError'))
+          }
+        } finally {
+          setApplying(false)
+        }
+      }
+      const summary = report !== null && report.summary !== null && typeof report.summary === 'object' ? report.summary : {}
+      const renderGroup = (group, index) => {
+        const type = kinds.includes(group.type) ? group.type : 'similar'
+        const gid = groupIdOf(group, index)
+        const selectable = type !== 'conflict'
+        const checked = selectable && selectedIds.includes(gid)
+        const titles = (Array.isArray(group.titles) ? group.titles : []).filter((item) => typeof item === 'string' && item !== '')
+        const entryIds = (Array.isArray(group.entryIds) ? group.entryIds : []).filter((item) => typeof item === 'string' && item !== '')
+        const overlap = Math.round((Number(group.overlap) || 0) * 100)
+        const keepTitle = group.suggestedKeep !== null && typeof group.suggestedKeep === 'object' && typeof group.suggestedKeep.title === 'string'
+          ? group.suggestedKeep.title
+          : ''
+        const draft = typeof group.mergedDraft === 'string' ? group.mergedDraft : ''
+        return h('div', { className: `fm-merge-group${checked ? ' is-selected' : ''}`, key: `merge-${gid}`, 'data-type': type, 'data-group': gid },
+          h('div', { className: 'fm-merge-group-head' },
+            selectable
+              ? h('label', { className: 'fm-merge-check' },
+                h('input', {
+                  type: 'checkbox',
+                  className: 'fm-merge-checkbox',
+                  checked,
+                  disabled: applying,
+                  'aria-label': t('mergePreview.selectGroup', { titles: titles.join(' / ') || gid }),
+                  onChange: () => toggleGroup(gid),
+                }),
+                h('span', null, t('mergePreview.select')),
+              )
+              : h('span', { className: 'fm-merge-conflict-note', title: t('mergePreview.conflictBlocked') }, t('mergePreview.conflictManual')),
+            h('span', { className: `fm-badge fm-merge-type is-${type}` }, t(`mergePreview.type.${type}`)),
+            h('span', { className: 'fm-merge-titles' }, titles.length > 0 ? titles.join(' ↔ ') : entryIds.join(' ↔ ')),
+            h('span', { className: 'fm-merge-overlap' }, t('mergePreview.overlap', { value: overlap })),
+          ),
+          keepTitle !== ''
+            ? h('div', { className: 'fm-health-hint' }, t('mergePreview.keep', { title: keepTitle }))
+            : null,
+          draft !== ''
+            ? h('div', { className: 'fm-merge-draft-wrap' },
+              h('div', { className: 'fm-health-subtitle' }, t('mergePreview.draft')),
+              h('pre', { className: 'fm-pre fm-merge-draft' }, draft),
+            )
+            : null,
+        )
+      }
+      const canApply = !loading && error === '' && report !== null && applicableIds.length > 0
+      return h('span', { className: 'fm-merge-launcher' },
+        h('button', {
+          type: 'button',
+          className: 'fm-btn ghost fm-merge-open',
+          onClick: openModal,
+        }, h(Icon, { name: 'layers', size: 12 }), t('mergePreview.open')),
+        open
+          ? h('div', {
+            className: 'fm-import-modal fm-merge-modal',
+            role: 'presentation',
+            onMouseDown: (event) => { if (event?.target === event?.currentTarget) closeModal() },
+          },
+            h('div', {
+              ref: cardRef,
+              tabIndex: -1,
+              className: 'fm-import-modal-card fm-merge-modal-card',
+              role: 'dialog',
+              'aria-modal': 'true',
+              'aria-label': t('mergePreview.title'),
+            },
+              h('div', { className: 'fm-card-head fm-merge-head' },
+                h('div', null,
+                  h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('mergePreview.title'), fmHelpTip(t('mergePreview.hint'))),
+                ),
+                h('button', { type: 'button', className: 'fm-btn ghost fm-merge-close', disabled: applying, onClick: closeModal }, t('mergePreview.close')),
+              ),
+              h('div', { className: 'fm-note fm-merge-readonly', role: 'note' }, h(Icon, { name: 'shield', size: 13 }), t('mergePreview.hint')),
+              loading ? h('div', { className: 'fm-health-hint' }, t('mergePreview.loading')) : null,
+              error !== '' ? h('div', { className: 'fm-note fm-set-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error) : null,
+              applyNote !== '' ? h('div', { className: 'fm-note fm-merge-applied', role: 'status' }, h(Icon, { name: 'check', size: 13 }), applyNote) : null,
+              applyError !== '' ? h('div', { className: 'fm-note fm-set-warn fm-merge-apply-error', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), applyError) : null,
+              !loading && error === '' && report !== null
+                ? (groups.length === 0
+                  ? h('div', { className: 'fm-health-hint' }, t('mergePreview.empty'))
+                  : h('div', { className: 'fm-merge-body' },
+                    h('div', { className: 'fm-health-hint' }, t('mergePreview.summary', {
+                      total: Number(summary.total) || groups.length,
+                      duplicate: Number(summary.duplicate) || 0,
+                      similar: Number(summary.similar) || 0,
+                      conflict: Number(summary.conflict) || 0,
+                      entries: Number(report.entryCount) || 0,
+                    })),
+                    typeof report.runId === 'string' && report.runId !== ''
+                      ? h('div', { className: 'fm-merge-runid' }, h('span', null, t('mergePreview.runId')), h('code', null, report.runId))
+                      : null,
+                    ...groups.map(renderGroup),
+                  ))
+                : null,
+              canApply
+                ? h('div', { className: 'fm-merge-apply-bar' },
+                  confirmApply
+                    ? [
+                      h('div', { key: 'warn', className: 'fm-note fm-merge-confirm-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), t('mergePreview.confirmApply', { count: selectedIds.length })),
+                      h('button', { key: 'cancel', type: 'button', className: 'fm-btn ghost fm-merge-apply-cancel', disabled: applying, onClick: () => { setConfirmApply(false); setApplyError('') } }, t('action.cancel')),
+                      h('button', { key: 'confirm', type: 'button', className: 'fm-btn danger fm-merge-apply-confirm', disabled: applying || selectedIds.length === 0, onClick: applyMerge }, applying ? t('mergePreview.applying') : t('mergePreview.confirmApplyBtn', { count: selectedIds.length })),
+                    ]
+                    : [
+                      h('div', { key: 'hint', className: 'fm-health-hint' }, t('mergePreview.applyHint', { count: applicableIds.length })),
+                      h('button', {
+                        key: 'apply',
+                        type: 'button',
+                        className: 'fm-btn fm-merge-apply',
+                        disabled: selectedIds.length === 0 || applying,
+                        onClick: () => { setApplyError(''); setConfirmApply(true) },
+                      }, t('mergePreview.apply', { count: selectedIds.length })),
+                    ],
+                )
+                : null,
+            ),
+          )
+          : null,
+      )
+    }
     /** 神经流：只读展示项目 → 分类泳道，点击即可跳转项目概览或对应目录分类。 */
     function NeuralFlowView(props) {
       const t = props.t
@@ -17415,26 +18767,52 @@ function MemoryImportLauncher(props) {
           'data-pulse': pulse > 0 ? 'true' : 'false',
         },
         h('div', { className: 'fm-cat-rail', role: 'list' },
-          ...groups.map((group, index) => h('button', {
-            key: group.id,
-            type: 'button',
-            role: 'listitem',
-            className: 'fm-cat fm-cat-node',
-            'data-cat': group.id,
-            'data-tone': String(index % 6),
-            style: { '--fm-cat-i': String(index % 6) },
-            onClick: () => onOpenCategory(group.id),
-          },
-          h('span', { className: 'fm-cat-top' },
-            h('span', { className: 'fm-cat-icon' }, h(Icon, { name: group.icon, size: 15 })),
-            h('span', { className: 'fm-cat-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
-          ),
-          h('span', { className: 'fm-cat-body' },
-            h('span', { className: 'fm-cat-name' }, t(group.key)),
-            h('span', { className: 'fm-cat-count' }, t('dir.groupCount', { count: group.sections.length })),
-            h('span', { className: 'fm-cat-titles' }, group.sections.slice(0, 3).map((section) => section.title).join(' · ')),
-          ),
-          )),
+          ...groups.map((group, index) => {
+            // 分类模板包：按组内条目的实际分类（kind）统计出主色调与符号分布，未知类型归入 other。
+            const kindCounts = new Map()
+            for (const section of Array.isArray(group.sections) ? group.sections : []) {
+              const kind = String(section?.kind ?? '').trim().toLowerCase()
+              const id = MEMORY_KIND_ORDER.includes(kind) ? kind : 'other'
+              kindCounts.set(id, (kindCounts.get(id) ?? 0) + 1)
+            }
+            const dominant = MEMORY_KIND_ORDER.slice().sort((a, b) => (kindCounts.get(b) ?? 0) - (kindCounts.get(a) ?? 0))[0]
+            const toneKind = (kindCounts.get(dominant) ?? 0) > 0 ? dominant : 'other'
+            const toneMeta = memoryKindMeta(toneKind === 'other' ? '' : toneKind)
+            const kindChips = [...MEMORY_KIND_ORDER, 'other']
+              .filter((id) => (kindCounts.get(id) ?? 0) > 0)
+              .map((id) => {
+                const meta = memoryKindMeta(id === 'other' ? '' : id)
+                return h('span', {
+                  key: `kind-${id}`,
+                  className: 'fm-cat-kind',
+                  'data-kind': id,
+                  title: `${t(meta.key)} · ${kindCounts.get(id)}`,
+                  style: { '--fm-kind-tone': meta.tone },
+                }, h('span', { className: 'fm-kind-symbol', 'aria-hidden': 'true' }, meta.symbol), h('span', { className: 'fm-cat-kind-count' }, String(kindCounts.get(id))))
+              })
+            return h('button', {
+              key: group.id,
+              type: 'button',
+              role: 'listitem',
+              className: 'fm-cat fm-cat-node',
+              'data-cat': group.id,
+              'data-tone': String(index % 6),
+              'data-kind': toneKind,
+              style: { '--fm-cat-i': String(index % 6), '--fm-kind-tone': toneMeta.tone },
+              onClick: () => onOpenCategory(group.id),
+            },
+            h('span', { className: 'fm-cat-top' },
+              h('span', { className: 'fm-cat-icon' }, h(Icon, { name: group.icon, size: 15 })),
+              h('span', { className: 'fm-cat-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
+            ),
+            h('span', { className: 'fm-cat-body' },
+              h('span', { className: 'fm-cat-name' }, t(group.key)),
+              h('span', { className: 'fm-cat-count' }, t('dir.groupCount', { count: group.sections.length })),
+              kindChips.length > 0 ? h('span', { className: 'fm-cat-kinds' }, ...kindChips) : null,
+              h('span', { className: 'fm-cat-titles' }, group.sections.slice(0, 3).map((section) => section.title).join(' · ')),
+            ),
+            )
+          }),
         ),
         ),
       )
@@ -17568,6 +18946,7 @@ function MemoryImportLauncher(props) {
       const [globalUi] = useGlobalUiPrefs()
       const [scrollMode, setScrollMode] = useState('self')
       const [botFlash, setBotFlash] = useState('')
+      const [trustBusy, setTrustBusy] = useState(false)
       const [metaBusy, setMetaBusy] = useState(false)
       const [treeView, setTreeView] = useState('list')
       const lastTabRef = useRef(readPrefs(workspace).defaultTab)
@@ -17783,6 +19162,26 @@ function MemoryImportLauncher(props) {
         }
       }, [initializeBusy, load, showToast, t, withParams])
 
+      const setWorkspaceTrust = useCallback(async (trusted) => {
+        if (trustBusy) return false
+        setTrustBusy(true)
+        try {
+          await request(`${API}/workspace-trust${withParams()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ trusted }),
+          })
+          showToast(trusted ? t('trust.enabled') : t('trust.disabled'))
+          await load(true, false)
+          return true
+        } catch (failure) {
+          showToast(errorTextFor(t, failure), true)
+          return false
+        } finally {
+          setTrustBusy(false)
+        }
+      }, [trustBusy, withParams, showToast, t, load])
+
       const deleteProjectMemory = useCallback(async () => {
         if (deleteBusyRef.current) return false
         deleteBusyRef.current = true
@@ -17887,10 +19286,19 @@ function MemoryImportLauncher(props) {
       useEffect(() => {
         if (tab !== 'tree' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
         const onKeyDown = (event) => {
-          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
           const target = event?.target
           const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
-          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const editable = tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true
+          const key = String(event?.key ?? '').toLowerCase()
+          if (key === 'k' && (event?.ctrlKey || event?.metaKey) && !event?.altKey && !editable) {
+            const node = typeof document.getElementById === 'function' ? document.getElementById('fm-dir-search') : null
+            if (!node || typeof node.focus !== 'function') return
+            event.preventDefault()
+            node.focus()
+            if (typeof node.select === 'function') node.select()
+            return
+          }
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey || editable) return
           const node = typeof document.getElementById === 'function' ? document.getElementById('fm-dir-search') : null
           if (!node || typeof node.focus !== 'function') return
           event.preventDefault()
@@ -18072,6 +19480,7 @@ function MemoryImportLauncher(props) {
         firstLoad, groups, sections, healthCodes, reviewIssues,
         fullText, setFullText, scopes, scope, setScopeFilter, searching, page,
         saveProjectSettings, projectSettingsBusy, metaBusy, saveDetailMeta, setDetailAutoRecall,
+        setWorkspaceTrust, trustBusy,
         activeCat, dirQuery, filteredGroups, detail, collapsedMap, setCollapsed, hasDirFilter, matchedCount,
       }
       const hasDetail = detail !== null || detailLoading !== null
@@ -18232,9 +19641,10 @@ function MemoryImportLauncher(props) {
         'data-accent': prefs.accent,
         'data-theme': globalUi.theme,
         'data-glow': globalUi.glow === false ? 'off' : 'on',
+        'data-bg-layer': globalUi.bgLayer === false ? 'off' : 'on',
         'data-bot-watermark': globalUi.bot?.inWatermark === false ? 'off' : 'on',
         'data-bot-empty': globalUi.bot?.inEmpty === false ? 'off' : 'on',
-        style: accentStyleFor(prefs) || undefined,
+        style: { ...(accentStyleFor(prefs) || {}), ...(globalUiFontStyle(globalUi) || {}) },
       },
       h('div', { className: 'fm-wrap' },
         h('div', { className: 'fm-hero' },
@@ -18431,6 +19841,8 @@ function MemoryImportLauncher(props) {
       )
     }
     // 单项目面板的标签页与详情渲染：通过 c 读取 Panel 当前状态与回调，避免嵌套大函数。
+    // 条目元信息编辑器的未保存状态登记处：详情卡关闭按钮据此先触发“继续编辑 / 放弃”。
+    let detailLeaveGuard = null
 
     function panelMissingGuide(c) {
       const { overview, t, initializeBusy, initializeMemory, copiedKey, handleCopy } = c
@@ -18469,7 +19881,7 @@ function MemoryImportLauncher(props) {
     }
 
     function panelHealthCard(c, extras = {}) {
-      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey, withParams, load, selectTab } = c
+      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey, withParams, load, selectTab, setWorkspaceTrust, trustBusy } = c
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
       if (overview === null) return null
       const conflicts = Array.isArray(overview.review?.conflicts) ? overview.review.conflicts : []
@@ -18521,6 +19933,28 @@ function MemoryImportLauncher(props) {
         ...risks,
       ].slice(0, 3)
       return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
+        overview.workspaceTrusted === false
+          ? h('div', { className: 'fm-trust-notice', role: 'status' },
+            h('div', { className: 'fm-trust-copy' },
+              h('strong', null, t('trust.untrustedTitle')),
+              h('span', null, t('trust.untrustedHint')),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn primary',
+              disabled: trustBusy,
+              onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(true) },
+            }, trustBusy ? t('trust.working') : t('trust.enable')),
+          )
+          : h('div', { className: 'fm-trust-notice is-trusted', role: 'status' },
+            h('span', null, h(Icon, { name: 'shield', size: 13 }), t('trust.trustedHint')),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              disabled: trustBusy,
+              onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(false) },
+            }, trustBusy ? t('trust.working') : t('trust.disable')),
+          ),
         h('div', { className: 'fm-card-head fm-hf-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('overview.healthTitle'), fmHelpTip(t('overview.healthSub'))),
@@ -18579,6 +20013,15 @@ function MemoryImportLauncher(props) {
                 )),
               )
               : null,
+            overview.postWriteCheck !== null && typeof overview.postWriteCheck === 'object'
+              ? h(PostWriteCheckCard, {
+                key: 'postWriteCheck',
+                t,
+                data: overview.postWriteCheck,
+                buildParams: typeof withParams === 'function' ? withParams : () => '',
+                onChanged: () => { if (typeof load === 'function') load(true, false) },
+              })
+              : null,
             ledgerTotal > 0
               ? h('div', { className: 'fm-health-risks fm-recall-ledger' },
                 h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('ledger.title')),
@@ -18591,6 +20034,20 @@ function MemoryImportLauncher(props) {
                 ) : null,
               )
               : null,
+            overview.ledger !== null && typeof overview.ledger === 'object'
+              ? h(LedgerStatsCard, { key: 'ledgerStats', t, ledger: overview.ledger })
+              : null,
+            overview.usageFeedback !== null && typeof overview.usageFeedback === 'object'
+              ? h(FeedbackHeatmapCard, { key: 'usageFeedback', t, data: overview.usageFeedback })
+              : null,
+            h(MergePreviewLauncher, {
+              key: 'mergePreview',
+              t,
+              buildParams: typeof withParams === 'function' ? withParams : () => '',
+              revision: overview.revision,
+              onApplied: () => { if (typeof load === 'function') load(true, false) },
+              onRefresh: () => { if (typeof load === 'function') load(true, false) },
+            }),
             conflicts.length > 0 || conflictNotes.length > 0
               ? h(ConflictPanel, {
                 key: 'conflicts',
@@ -19008,10 +20465,20 @@ function MemoryImportLauncher(props) {
                     },
                     h('span', { className: 'fm-item-row' },
                       h('span', { className: 'fm-item-main' },
+                        (() => {
+                          const kindMeta = memoryKindMeta(section.kind)
+                          return h('span', { className: 'fm-item-kind', 'data-kind': kindMeta.other ? 'other' : String(section.kind || '').toLowerCase(), title: t(kindMeta.key), style: { '--fm-kind-tone': kindMeta.tone } },
+                            h('span', { className: 'fm-kind-symbol', 'aria-hidden': 'true' }, kindMeta.symbol))
+                        })(),
                         h('span', { className: 'fm-item-title' }, highlightText(section.title, dirQuery)),
                       ),
                       h('span', { className: 'fm-item-side' },
                         hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
+                        section.mastery ? (() => {
+                          const masteryMeta = memoryMasteryMeta(section.mastery)
+                          return h('span', { className: `fm-item-chip fm-item-mastery is-${masteryMeta.key}`, 'data-mastery': masteryMeta.key, title: t('detail.mastery'), style: { '--fm-mastery-tone': masteryMeta.tone } },
+                            h('span', { className: 'fm-mastery-symbol', 'aria-hidden': 'true' }, masteryMeta.symbol), t(masteryMeta.labelKey))
+                        })() : null,
                         status === 'superseded'
                           ? h('span', { className: 'fm-item-chip is-superseded', title: section.supersededBy ? `${t('detail.supersededBy')}: ${section.supersededBy}` : t('detail.supersededHint') }, t('detail.superseded'))
                           : (status === 'resolved'
@@ -19090,6 +20557,7 @@ function MemoryImportLauncher(props) {
       const [forgetConfirm, setForgetConfirm] = useState(false)
       const [forgetBusy, setForgetBusy] = useState(false)
       const [forgetError, setForgetError] = useState('')
+      const [leaveConfirm, setLeaveConfirm] = useState(false)
       const forgetEntry = async () => {
         if (forgetBusy) return
         setForgetBusy(true)
@@ -19117,23 +20585,49 @@ function MemoryImportLauncher(props) {
       const savedStatus = detail.status === 'resolved' || detail.status === 'superseded'
         ? detail.status
         : (savedSupersededBy !== '' ? 'superseded' : 'active')
+      const savedMastery = ['new', 'learning', 'mastered'].includes(detail.mastery) ? detail.mastery : ''
       const [reviewAt, setReviewAt] = useState(savedReviewAt)
       const [occurredAt, setOccurredAt] = useState(savedOccurredAt)
       const [supersededBy, setSupersededBy] = useState(savedSupersededBy)
       const [status, setStatus] = useState(savedStatus)
+      const [mastery, setMastery] = useState(savedMastery)
       useEffect(() => {
         setReviewAt(savedReviewAt)
         setOccurredAt(savedOccurredAt)
         setSupersededBy(savedSupersededBy)
         setStatus(savedStatus)
-      }, [detail.title, detail.revision, savedReviewAt, savedOccurredAt, savedSupersededBy, savedStatus])
+        setMastery(savedMastery)
+        setLeaveConfirm(false)
+      }, [detail.title, detail.revision, savedReviewAt, savedOccurredAt, savedSupersededBy, savedStatus, savedMastery])
       const mutedTitles = Array.isArray(overview?.projectSettings?.autoRecallMutedTitles) ? overview.projectSettings.autoRecallMutedTitles : []
       const muted = mutedTitles.includes(detail.title)
-      const dirty = reviewAt !== savedReviewAt || occurredAt !== savedOccurredAt || supersededBy !== savedSupersededBy || status !== savedStatus
+      const dirty = reviewAt !== savedReviewAt || occurredAt !== savedOccurredAt || supersededBy !== savedSupersededBy || status !== savedStatus || mastery !== savedMastery
+      detailLeaveGuard = dirty ? { confirm: () => setLeaveConfirm(true) } : null
+      useEffect(() => {
+        if (!dirty) return undefined
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const warn = (event) => {
+          if (typeof event?.preventDefault === 'function') event.preventDefault()
+          event.returnValue = ''
+        }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+      }, [dirty])
+      useEffect(() => () => { detailLeaveGuard = null }, [])
       const choices = (Array.isArray(sections) ? sections : [])
         .filter((item) => item && item.title !== detail.title && !/^(接手|handoff)$/i.test(item.title))
       const related = Array.isArray(detail.related) ? detail.related : []
       const tags = []
+      if (detail.kind) {
+        const kindMeta = memoryKindMeta(detail.kind)
+        tags.push(h('span', { key: 'tag-kind', className: 'fm-badge fm-kind-badge', 'data-kind': kindMeta.other ? 'other' : String(detail.kind).toLowerCase(), style: { '--fm-kind-tone': kindMeta.tone } },
+          h('span', { className: 'fm-kind-symbol', 'aria-hidden': 'true' }, kindMeta.symbol), t(kindMeta.key)))
+      }
+      if (savedMastery !== '') {
+        const masteryMeta = memoryMasteryMeta(savedMastery)
+        tags.push(h('span', { key: 'tag-mastery', className: `fm-badge fm-mastery-badge is-${masteryMeta.key}`, 'data-mastery': masteryMeta.key, style: { '--fm-mastery-tone': masteryMeta.tone } },
+          h('span', { className: 'fm-mastery-symbol', 'aria-hidden': 'true' }, masteryMeta.symbol), t(masteryMeta.labelKey)))
+      }
       if (detail.appliesTo) tags.push(h('span', { key: 'tag-applies', className: 'fm-badge' }, detail.appliesTo))
       if (detail.reviewAt) tags.push(h('span', { key: 'tag-review', className: `fm-badge${detail.reviewDue ? ' is-warn' : ''}` }, `${t('detail.reviewAt')} ${detail.reviewAt}`))
       if (detail.occurredAt) tags.push(h('span', { key: 'tag-occurred', className: 'fm-badge' }, `${t('detail.occurredAt')} ${detail.occurredAt}`))
@@ -19166,6 +20660,21 @@ function MemoryImportLauncher(props) {
               h('option', { value: 'superseded' }, t('detail.statusSuperseded')),
             ),
             fmHelpTip(t('detail.statusHint')),
+          ),
+          h('label', { className: 'fm-detail-field' },
+            h('span', { className: 'fm-set-label' }, t('detail.mastery'), fmHelpTip(t('detail.masteryHint'))),
+            h('select', {
+              className: 'fm-select fm-detail-mastery',
+              value: mastery,
+              disabled: metaBusy,
+              'aria-label': t('detail.mastery'),
+              onChange: (event) => setMastery(['new', 'learning', 'mastered'].includes(event.target.value) ? event.target.value : ''),
+            },
+              h('option', { value: '' }, t('detail.masteryNone')),
+              h('option', { value: 'new' }, t('detail.mastery.new')),
+              h('option', { value: 'learning' }, t('detail.mastery.learning')),
+              h('option', { value: 'mastered' }, t('detail.mastery.mastered')),
+            ),
           ),
           h('label', { className: 'fm-detail-field' },
             h('span', { className: 'fm-set-label' }, t('detail.occurredAt'), fmHelpTip(t('detail.occurredHint'))),
@@ -19228,11 +20737,28 @@ function MemoryImportLauncher(props) {
         ),
         !detail.kind ? h('div', { className: 'fm-set-hint' }, t('detail.metaKindHint')) : null,
         h('div', { className: 'fm-detail-meta-actions' },
+          leaveConfirm
+            ? h('div', { className: 'fm-unsaved-confirm', role: 'alertdialog', 'aria-label': t('unsaved.title') },
+              h('span', { className: 'fm-unsaved-confirm-text' }, t('unsaved.title')),
+              h('div', { className: 'fm-unsaved-confirm-actions' },
+                h('button', { type: 'button', className: 'fm-btn ghost fm-unsaved-keep', onClick: () => setLeaveConfirm(false) }, t('unsaved.keep')),
+                h('button', {
+                  type: 'button',
+                  className: 'fm-btn danger fm-unsaved-discard',
+                  onClick: () => {
+                    setLeaveConfirm(false)
+                    detailLeaveGuard = null
+                    if (typeof closeDetail === 'function') closeDetail()
+                  },
+                }, t('unsaved.discard')),
+              ),
+            )
+            : null,
           h('button', {
             type: 'button',
             className: 'fm-btn',
             disabled: metaBusy || !dirty,
-            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, occurredAt, supersededBy, status }) },
+            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, occurredAt, supersededBy, status, mastery }) },
           }, metaBusy ? t('detail.saving') : t('detail.saveMeta')),
           forgetConfirm
             ? h('button', { type: 'button', className: 'fm-btn danger', disabled: forgetBusy, onClick: forgetEntry }, forgetBusy ? t('detail.forgetting') : t('detail.forgetConfirm'))
@@ -19290,6 +20816,11 @@ function MemoryImportLauncher(props) {
       if (detail === null) {
         return h('div', { className: 'fm-card' }, emptyState('list', t('tab.tree'), t('outline.hint')))
       }
+      // 有未保存的元信息修改时，关闭详情不直接丢掉草稿，先由编辑器弹出“继续编辑 / 放弃”。
+      const requestCloseDetail = () => {
+        if (detailLeaveGuard !== null && typeof detailLeaveGuard.confirm === 'function') { detailLeaveGuard.confirm(); return }
+        if (typeof closeDetail === 'function') closeDetail()
+      }
       const handoff = /^(接手|handoff)$/i.test(detail.title)
       const locked = (overview?.projectSettings?.protectedTitles ?? []).some(name => name === detail.title ||
         (/^(接手|handoff)$/i.test(name) && /^(接手|handoff)$/i.test(detail.title)))
@@ -19303,7 +20834,7 @@ function MemoryImportLauncher(props) {
               type: 'button',
               className: 'fm-btn ghost fm-detail-back',
               title: t('detail.close'),
-              onClick: closeDetail,
+              onClick: requestCloseDetail,
             }, h(Icon, { name: 'back', size: 13 }), t('tab.tree')),
             copyButton(`detail-${detail.title}`, t('detail.copy'), '', () => handleCopy(detail.content, `detail-${detail.title}`, 'toast.detailCopied'), 'ghost'),
             h('button', {
@@ -19311,7 +20842,7 @@ function MemoryImportLauncher(props) {
               className: 'fm-btn ghost',
               title: t('detail.close'),
               'aria-label': t('detail.close'),
-              onClick: closeDetail,
+              onClick: requestCloseDetail,
             }, h(Icon, { name: 'close', size: 13 })),
           ),
         ),
@@ -19358,7 +20889,8 @@ function MemoryImportLauncher(props) {
     const GRAPH_PROJECT_ID = '__project__'
 
     function graphNodeRadius(node) {
-      return 12 + Math.min(8, Number(node?.degree) || 0 * 2)
+      const degree = Math.max(0, Number(node?.degree) || 0)
+      return 12 + Math.min(8, degree * 2)
     }
 
     function withProjectGraph(graph) {
@@ -19653,6 +21185,24 @@ function MemoryImportLauncher(props) {
         el.addEventListener('wheel', handler, { passive: false })
         return () => el.removeEventListener('wheel', handler)
       }, [open, graph, loading, error, zoomAt])
+      useEffect(() => {
+        if (!open || graph === null) return undefined
+        const onKey = (event) => {
+          const target = event?.target
+          const tag = String(target?.tagName ?? '').toLowerCase()
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          if (event?.key === '+' || event?.key === '=') { event.preventDefault(); zoomAt(1.16, NaN, NaN) }
+          else if (event?.key === '-' || event?.key === '_') { event.preventDefault(); zoomAt(.86, NaN, NaN) }
+          else if (event?.key === '0') { event.preventDefault(); resetView() }
+          else if (event?.key === '/') {
+            const input = event.currentTarget?.querySelector?.('.fm-graph-search-input')
+            if (input && typeof input.focus === 'function') { event.preventDefault(); input.focus() }
+          }
+        }
+        const root = svgRef.current?.closest?.('.fm-graph-card')
+        root?.addEventListener?.('keydown', onKey)
+        return () => root?.removeEventListener?.('keydown', onKey)
+      }, [open, graph, resetView, zoomAt])
 
       const renderGraph = () => {
         if (loading && graph === null) {
@@ -19859,7 +21409,8 @@ function MemoryImportLauncher(props) {
         header,
         standalone || open ? renderGraph() : null,
       )
-    }// 回收站：历史页底部默认折叠，列出最近删除的记忆条目，可恢复或彻底删除。
+    }
+// 回收站：历史页底部默认折叠，列出最近删除的记忆条目，可恢复或彻底删除。
 // 恢复走服务端重新写入并校验 revision；彻底删除需在行内二次确认。
 
 function MemoryRecyclePanel(props) {
@@ -19889,7 +21440,9 @@ function MemoryRecyclePanel(props) {
       const next = Array.isArray(data?.items) ? data.items : []
       setItems(next)
       setRevision(typeof data?.revision === 'string' ? data.revision : '')
-      setServerWarning(data?.warning === true || typeof data?.warning === 'string' ? t('recycle.warning') : '')
+      setServerWarning(data?.recovered === true
+        ? t('recycle.recovered')
+        : (data?.warning === true || typeof data?.warning === 'string' ? t('recycle.warning') : ''))
     } catch (failure) {
       if (mine === seqRef.current) {
         setError(errorTextFor(t, failure))
@@ -20059,7 +21612,8 @@ function MemoryRecyclePanel(props) {
       )
       : null,
   )
-}    /** 左侧栏主面板：项目级总控台 + 设置。 */
+}
+    /** 左侧栏主面板：项目级总控台 + 设置。 */
     function HubPanel(props) {
       const [t, uiLocale] = usePluginT(props?.t)
 
@@ -20099,7 +21653,6 @@ function MemoryRecyclePanel(props) {
         if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
       }, [])
       useEffect(() => installUiSoundDelegation(), [])
-
       const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
 
       const showToast = useCallback((text, bad = false) => {
@@ -20190,6 +21743,20 @@ function MemoryRecyclePanel(props) {
           if (mine === seq.current) { setLoading(false); setRefreshing(false) }
         }
       }, [errorText, showToast, t])
+      useEffect(() => {
+        if (typeof document === 'undefined') return undefined
+        const onShortcut = (event) => {
+          if (event?.ctrlKey || event?.metaKey || event?.altKey) return
+          const target = event?.target
+          const tag = String(target?.tagName ?? '').toLowerCase()
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          if (event?.key === 'r' && hubView === 'projects' && !loading && !refreshing) { event.preventDefault(); load(true, true) }
+          else if (event?.key === 's') { event.preventDefault(); setHubView(hubView === 'settings' ? 'projects' : 'settings') }
+          else if (event?.key === 'Escape' && hubView === 'settings') { event.preventDefault(); setHubView('projects') }
+        }
+        document.addEventListener('keydown', onShortcut)
+        return () => document.removeEventListener('keydown', onShortcut)
+      }, [hubView, loading, refreshing, load])
 
       const hideWorkspace = useCallback(async (path) => {
         if (typeof path !== 'string' || path === '') return
@@ -20265,10 +21832,19 @@ function MemoryRecyclePanel(props) {
       useEffect(() => {
         if (selected !== '' || hubView !== 'projects' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
         const onKeyDown = (event) => {
-          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
           const target = event?.target
           const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
-          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const editable = tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true
+          const key = String(event?.key ?? '').toLowerCase()
+          if (key === 'k' && (event?.ctrlKey || event?.metaKey) && !event?.altKey && !editable) {
+            const node = typeof document.getElementById === 'function' ? document.getElementById('fm-hub-search') : null
+            if (!node || typeof node.focus !== 'function') return
+            event.preventDefault()
+            node.focus()
+            if (typeof node.select === 'function') node.select()
+            return
+          }
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey || editable) return
           const node = typeof document.getElementById === 'function' ? document.getElementById('fm-hub-search') : null
           if (!node || typeof node.focus !== 'function') return
           event.preventDefault()
@@ -20441,6 +22017,7 @@ function MemoryRecyclePanel(props) {
         t, prefsView, updateViewPrefs, hubView, catalog, projects, sortedProjects, queueProjects,
         hasActiveFilter, stateOf, issueCodesOf, restoreHidden, hideWorkspace, setOpenIntent, setSelected,
         copiedKey, handleCopy, projectMenu, setProjectMenu, deleteWorkspace, projectBusy,
+        attentionCount, readyCount, missingCount, setHubView, load, busy,
       }
 
       const noteText = refreshMeta(t, refreshNote)
@@ -20474,10 +22051,11 @@ function MemoryRecyclePanel(props) {
         'data-accent': prefs.accent,
         'data-theme': globalUi.theme,
         'data-glow': globalUi.glow === false ? 'off' : 'on',
+        'data-bg-layer': globalUi.bgLayer === false ? 'off' : 'on',
         'data-status-display': globalStatusDisplay,
         'data-bot-watermark': globalUi.bot?.inWatermark === false ? 'off' : 'on',
         'data-bot-empty': globalUi.bot?.inEmpty === false ? 'off' : 'on',
-        style: accentStyleFor(prefs) || undefined,
+        style: { ...(accentStyleFor(prefs) || {}), ...(globalUiFontStyle(globalUi) || {}) },
       },
       h('div', { className: 'fm-wrap' },
         h('div', { className: 'fm-hero' },
@@ -20570,6 +22148,7 @@ function MemoryRecyclePanel(props) {
             }),
           )
           : h('div', { key: 'projects', className: 'fm-main fm-anim' },
+            hubCommandBar(hubContext),
             catalog !== null || firstLoad
               ? h('div', { className: 'fm-stats' },
                 statCard({
@@ -21013,6 +22592,45 @@ function MemoryRecyclePanel(props) {
         ),
       )
     }
+    // 总控台增强层：把高频动作集中到一个轻量的命令栏，保持首屏信息密度与可操作性。
+    function hubCommandBar(c) {
+      const { t, catalog, projects, prefsView, attentionCount, readyCount, missingCount, hubView, setHubView, updateViewPrefs, load, busy } = c
+      if (hubView !== 'projects' || catalog === null) return null
+      const total = Array.isArray(projects) ? projects.length : 0
+      const summary = total === 0
+        ? t('hub.commandEmpty')
+        : attentionCount > 0
+          ? t('hub.commandAttention', { count: attentionCount })
+          : missingCount > 0
+            ? t('hub.commandMissing', { count: missingCount })
+            : t('hub.commandReady', { count: readyCount })
+      const focusSearch = () => {
+        const input = typeof document !== 'undefined' ? document.getElementById('fm-hub-search') : null
+        if (input && typeof input.focus === 'function') { input.focus(); input.select?.() }
+      }
+      return h('div', { className: 'fm-command-bar fm-anim', role: 'toolbar', 'aria-label': t('hub.commandTitle') },
+        h('div', { className: 'fm-command-summary' },
+          h('span', { className: 'fm-command-pulse', 'aria-hidden': 'true' }),
+          h('div', { className: 'fm-command-copy' },
+            h('strong', null, t('hub.commandTitle')),
+            h('span', null, summary),
+          ),
+        ),
+        h('div', { className: 'fm-command-metrics', 'aria-label': t('hub.commandMetrics') },
+          h('span', { className: 'fm-command-metric is-ready', 'aria-label': `${t('hub.statReady')}: ${readyCount}` }, h(Icon, { name: 'check', size: 12 }), readyCount),
+          h('span', { className: `fm-command-metric${attentionCount > 0 ? ' is-attention' : ''}`, 'aria-label': `${t('hub.statAttention')}: ${attentionCount}` }, h(Icon, { name: 'alert', size: 12 }), attentionCount),
+          h('span', { className: `fm-command-metric${missingCount > 0 ? ' is-muted' : ''}`, 'aria-label': `${t('hub.statMissing')}: ${missingCount}` }, h(Icon, { name: 'inbox', size: 12 }), missingCount),
+        ),
+        h('div', { className: 'fm-command-actions' },
+          h('button', { type: 'button', className: 'fm-btn ghost fm-command-btn', onClick: focusSearch, title: t('hub.commandSearch'), 'aria-label': t('hub.commandSearch'), 'aria-controls': 'fm-hub-search', 'aria-keyshortcuts': 'Control+K Meta+K' }, h(Icon, { name: 'search', size: 13 }), h('span', null, t('hub.commandSearch'))),
+          attentionCount > 0
+            ? h('button', { type: 'button', className: 'fm-btn on fm-command-btn', onClick: () => updateViewPrefs({ query: '', filter: 'attention' }), title: t('hub.statAttention'), 'aria-label': t('hub.statAttention'), 'aria-pressed': prefsView?.filter === 'attention' ? 'true' : 'false' }, h(Icon, { name: 'alert', size: 13 }), h('span', null, t('hub.statAttention')))
+            : null,
+          h('button', { type: 'button', className: 'fm-btn ghost fm-command-btn', disabled: busy, onClick: () => load(true, true), title: t('action.refresh'), 'aria-label': t('action.refresh') }, h(Icon, { name: 'refresh', size: 13 }), h('span', null, t('action.refresh'))),
+          h('button', { type: 'button', className: 'fm-btn ghost fm-command-btn', onClick: () => setHubView('settings'), title: t('action.settings'), 'aria-label': t('action.settings') }, h(Icon, { name: 'settings', size: 13 }), h('span', null, t('action.settings'))),
+        ),
+      )
+    }
     function MemoryView(props) {
       useAutoUpdateCheck()
       const sessionId = props?.sessionId
@@ -21066,6 +22684,9 @@ function MemoryRecyclePanel(props) {
       mutedTitlesRef.current = mutedTitles
       const [mutingTitle, setMutingTitle] = useState('')
       const [recallNote, setRecallNote] = useState('')
+      const [feedbackBusy, setFeedbackBusy] = useState('')
+      const [feedbackState, setFeedbackState] = useState({})
+      const [scoreOpen, setScoreOpen] = useState({})
       const [sessionRecallPaused, setSessionRecallPaused] = useState(false)
       const [sessionRecallBusy, setSessionRecallBusy] = useState(false)
       const recallSeq = useRef(0)
@@ -21667,6 +23288,30 @@ function MemoryRecyclePanel(props) {
         }
       }
 
+      const sendRecallFeedback = async (title, outcome) => {
+        const name = typeof title === 'string' ? title.trim() : ''
+        if (name === '' || feedbackBusy !== '') return
+        if (outcome !== 'adopted' && outcome !== 'rejected') return
+        setFeedbackBusy(`${name}:${outcome}`)
+        setRecallNote('')
+        try {
+          const params = new URLSearchParams({ session: sessionId })
+          if (activeWorkspace !== '') params.set('workspace', activeWorkspace)
+          const data = await request(`${API}/usage-feedback?${params.toString()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ title: name, outcome }),
+          })
+          if (data?.ok === false) throw new Error(data.message || '')
+          setFeedbackState((prev) => ({ ...prev, [name]: outcome }))
+          setRecallNote(tr(outcome === 'adopted' ? 'menu.feedbackAdopted' : 'menu.feedbackRejected'))
+        } catch {
+          setRecallNote(tr('menu.feedbackFailed'))
+        } finally {
+          setFeedbackBusy('')
+        }
+      }
+
       const toggleSessionRecall = async () => {
         if (sessionRecallBusy || sessionId === '') return
         setSessionRecallBusy(true)
@@ -21719,6 +23364,12 @@ function MemoryRecyclePanel(props) {
       const recallSkips = recallTrace?.skips && typeof recallTrace.skips === 'object' ? recallTrace.skips : {}
       const recallSkipEntries = Object.entries(recallSkips).filter(([, count]) => Number(count) > 0)
       const recallSkipDetail = recallSkipEntries.map(([key, count]) => tr(`menu.recallSkip.${key}`, { count: Number(count) })).join(' · ')
+      // 本轮真实召回通道（来自 engine/search.js 的 retrieval 摘要）；缺省按词面处理。
+      const recallRetrieval = recallTrace?.retrieval !== null && typeof recallTrace?.retrieval === 'object' ? recallTrace.retrieval : null
+      const recallMode = ['lexical', 'hybrid', 'lexical+rerank'].includes(recallRetrieval?.mode) ? recallRetrieval.mode : 'lexical'
+      const recallModeKey = recallMode === 'hybrid' ? 'menu.scoreModeHybrid' : (recallMode === 'lexical+rerank' ? 'menu.scoreModeRerank' : 'menu.scoreModeLexical')
+      const recallRrfK = Number.isFinite(recallRetrieval?.rrfK) ? recallRetrieval.rrfK : 60
+      const scoreNum = (value) => (Number.isFinite(value) ? (Math.round(Number(value) * 100) / 100).toFixed(2).replace(/\.?0+$/, '') : '')
       const writes = Array.isArray(turnWrites) ? turnWrites : []
       const lastWriteIndex = writes.length - 1
       const menuNode = menuPhase === 'closed'
@@ -21765,7 +23416,24 @@ function MemoryRecyclePanel(props) {
                 const matched = Array.isArray(item.matched) ? item.matched.filter(Boolean).map(String) : []
                 const mutedNow = mutedTitles.includes(title)
                 const excerpt = typeof item.excerpt === 'string' ? item.excerpt : ''
-                return h('div', { key: `recall-${index}-${title}`, className: 'fm-hmenu-recall-item' },
+                const scoreKey = `recall-${index}-${title}`
+                const scoreExpanded = scoreOpen[scoreKey] === true
+                const scorePanelId = `fm-recall-score-${index}`
+                const itemMode = ['lexical', 'both', 'semantic'].includes(item.retrieval) ? item.retrieval : ''
+                const itemTotal = Number.isFinite(item.score) ? scoreNum(item.score) : ''
+                const itemLexical = Number.isFinite(item.lexicalScore)
+                  ? scoreNum(item.lexicalScore)
+                  : ((recallMode === 'lexical' || recallMode === 'lexical+rerank') && itemMode !== 'semantic' && Number.isFinite(item.score) ? scoreNum(item.score) : '')
+                const itemSemantic = Number.isFinite(item.semanticScore) ? scoreNum(item.semanticScore) : ''
+                const itemRerank = Number.isFinite(item.rerankScore) ? scoreNum(item.rerankScore) : ''
+                const semanticOff = recallRetrieval !== null && typeof recallRetrieval.semantic === 'string' && recallRetrieval.semantic !== 'used'
+                const scoreRows = [
+                  itemTotal !== '' ? [tr('menu.scoreTotal'), recallMode === 'hybrid' ? itemTotal : tr('menu.scoreTotalValue', { score: itemTotal })] : null,
+                  itemLexical !== '' ? [tr('menu.scoreLexical'), itemLexical] : null,
+                  itemSemantic !== '' ? [tr('menu.scoreSemantic'), itemSemantic] : null,
+                  itemRerank !== '' ? [tr('menu.scoreRerank'), itemRerank] : null,
+                ].filter(Boolean)
+                return h('div', { key: `recall-${index}-${title}`, className: `fm-hmenu-recall-item${scoreExpanded ? ' is-score-open' : ''}` },
                   h('button', {
                     type: 'button',
                     role: 'menuitem',
@@ -21778,15 +23446,68 @@ function MemoryRecyclePanel(props) {
                     matched.length > 0 ? h('span', { className: 'fm-hmenu-recall-why' }, tr('menu.recallWhy', { terms: matched.join(' · ') })) : null,
                     typeof item.reason === 'string' && item.reason !== '' ? h('span', { className: 'fm-hmenu-recall-reason' }, item.reason) : null,
                   ),
-                  mutedNow
-                    ? h('span', { className: 'fm-hmenu-recall-muted' }, tr('menu.recallMuted'))
-                    : h('button', {
+                  h('div', { className: 'fm-hmenu-recall-side' },
+                    h('button', {
                       type: 'button',
-                      className: 'fm-hmenu-recall-mute',
-                      disabled: mutingTitle !== '',
-                      title: tr('menu.recallMute'),
-                      onClick: (event) => { event?.stopPropagation?.(); muteRecallTitle(title) },
-                    }, mutingTitle === title ? tr('menu.recallMuting') : tr('menu.recallMute')),
+                      className: `fm-hmenu-recall-score-toggle${scoreExpanded ? ' is-on' : ''}`,
+                      'aria-expanded': scoreExpanded ? 'true' : 'false',
+                      'aria-controls': scorePanelId,
+                      title: tr('menu.scoreToggle'),
+                      onClick: (event) => {
+                        event?.stopPropagation?.()
+                        setScoreOpen((prev) => ({ ...(prev !== null && typeof prev === 'object' ? prev : {}), [scoreKey]: !(prev?.[scoreKey] === true) }))
+                      },
+                    }, tr('menu.scoreToggle')),
+                    h('div', { className: 'fm-hmenu-recall-feedback' },
+                      h('button', {
+                        type: 'button',
+                        className: `fm-hmenu-recall-fb${feedbackState[title] === 'adopted' ? ' is-on' : ''}`,
+                        disabled: feedbackBusy !== '',
+                        'aria-pressed': feedbackState[title] === 'adopted' ? 'true' : 'false',
+                        title: tr('menu.feedbackAdoptHint'),
+                        onClick: (event) => { event?.stopPropagation?.(); sendRecallFeedback(title, 'adopted') },
+                      }, tr('menu.feedbackAdopt')),
+                      h('button', {
+                        type: 'button',
+                        className: `fm-hmenu-recall-fb${feedbackState[title] === 'rejected' ? ' is-on' : ''}`,
+                        disabled: feedbackBusy !== '',
+                        'aria-pressed': feedbackState[title] === 'rejected' ? 'true' : 'false',
+                        title: tr('menu.feedbackRejectHint'),
+                        onClick: (event) => { event?.stopPropagation?.(); sendRecallFeedback(title, 'rejected') },
+                      }, tr('menu.feedbackReject')),
+                    ),
+                    mutedNow
+                      ? h('span', { className: 'fm-hmenu-recall-muted' }, tr('menu.recallMuted'))
+                      : h('button', {
+                        type: 'button',
+                        className: 'fm-hmenu-recall-mute',
+                        disabled: mutingTitle !== '',
+                        title: tr('menu.recallMute'),
+                        onClick: (event) => { event?.stopPropagation?.(); muteRecallTitle(title) },
+                      }, mutingTitle === title ? tr('menu.recallMuting') : tr('menu.recallMute')),
+                  ),
+                  scoreExpanded
+                    ? h('div', { className: 'fm-hmenu-recall-scores', id: scorePanelId, role: 'group', 'aria-label': tr('menu.scorePanelLabel') },
+                      h('div', { className: 'fm-score-path' }, tr('menu.scorePath', { mode: tr(recallModeKey) })),
+                      ...scoreRows.map(([label, value]) => h('div', { key: label, className: 'fm-score-row' },
+                        h('span', { className: 'fm-score-label' }, label),
+                        h('span', { className: 'fm-score-value' }, value),
+                      )),
+                      itemSemantic === '' ? h('div', { className: 'fm-score-row is-muted' },
+                        h('span', { className: 'fm-score-label' }, tr('menu.scoreSemantic')),
+                        h('span', { className: 'fm-score-value' }, semanticOff ? tr('menu.scoreSemanticOff') : tr('menu.scoreNone')),
+                      ) : null,
+                      h('div', { className: 'fm-score-row is-muted' },
+                        h('span', { className: 'fm-score-label' }, tr('menu.scoreFreshnessLabel')),
+                        h('span', { className: 'fm-score-value' }, tr('menu.scoreFreshness')),
+                      ),
+                      h('div', { className: 'fm-score-row is-muted' },
+                        h('span', { className: 'fm-score-label' }, tr('menu.scoreLinkLabel')),
+                        h('span', { className: 'fm-score-value' }, tr('menu.scoreLink')),
+                      ),
+                      h('div', { className: 'fm-score-note' }, recallMode === 'hybrid' ? tr('menu.scoreRrfNote', { k: recallRrfK }) : tr('menu.scoreRrfOff')),
+                    )
+                    : null,
                 )
               }),
             ),

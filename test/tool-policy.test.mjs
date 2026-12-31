@@ -12,7 +12,7 @@ import { readLearning } from '../engine/learning-state.js'
 import { learningAction } from '../engine/learning.js'
 import { updateProjectSettings } from '../engine/project-settings.js'
 import { parseSettingsArgs } from '../engine/settings.js'
-import { effectiveTools } from '../plugins/tool-policy.js'
+import { effectiveTools, TOOL_NAMES } from '../plugins/tool-policy.js'
 
 const user = text => ({ source: { kind: 'user' }, role: 'user', content: [{ type: 'text', text }] })
 const names = view => effectiveTools(view.agent).map(n => n.replace('meta_memory_', '')).sort()
@@ -419,7 +419,7 @@ test('设置授权仅对应当前请求，避免重复弹窗、拒绝后重问�
 test('可见工具清单在整个会话保持稳定，不随轮次、步骤或写入成功重新 restrict', async t => {
   const { main, open, show, call } = await setup(t, { settingsTool: true, xiaoyuanTool: true })
   const frozen = main.visible()
-  assert.deepEqual(frozen.map(n => n.replace('meta_memory_', '')).sort(), ['habit', 'list', 'read', 'search', 'settings', 'update', 'xiaoyuan'])
+  assert.deepEqual([...frozen].sort(), [...TOOL_NAMES].sort())
   assert.equal(main.restrictCalls.length, 0, '全部能力开启时无需安装屏蔽')
   for (const [turn, text] of [[1, '你好！'], [2, '谢谢'], [3, '修复导出错误'], [4, '请记住：运行时：Node.js'], [5, '早上好'], [6, '列出记忆目录']]) {
     await show(main, text, turn)

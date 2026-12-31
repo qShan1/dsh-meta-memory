@@ -2,7 +2,7 @@
 // 手动隔离时把条目原文备份到 .projectmemory/quarantine.json 后从活动记忆删除，之后可恢复。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { atomicWrite, withLockSync } from './fsutil.js'
+import { atomicWrite, assertNoSymlinkPath, hasSymlinkPath, withLockSync } from './fsutil.js'
 import { SHARD_DIR, MAX_BODY_CHARS, MAX_TITLE_CHARS, isHandoffTitle, scanSecrets, sha1 } from './format.js'
 import { parseBoundaryMeta } from './boundaries.js'
 import { riskyContext } from './context-safety.js'
@@ -50,6 +50,7 @@ export function detectBadEntries(memory) {
 
 export function readQuarantine(root) {
   const path = quarantinePath(root)
+  if (hasSymlinkPath(root, path)) return []
   if (!existsSync(path)) return []
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8'))
@@ -70,7 +71,9 @@ export function readQuarantine(root) {
 }
 
 function writeQuarantine(root, items) {
-  atomicWrite(quarantinePath(root), `${JSON.stringify(items.slice(-QUARANTINE_LIMIT), null, 2)}\n`)
+  const path = quarantinePath(root)
+  assertNoSymlinkPath(root, path)
+  atomicWrite(path, `${JSON.stringify(items.slice(-QUARANTINE_LIMIT), null, 2)}\n`)
 }
 
 /** 锁内读改写 quarantine.json：多个窗口同时隔离/恢复时不会互相覆盖。 */

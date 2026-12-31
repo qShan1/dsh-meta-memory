@@ -28,7 +28,9 @@ function MemoryRecyclePanel(props) {
       const next = Array.isArray(data?.items) ? data.items : []
       setItems(next)
       setRevision(typeof data?.revision === 'string' ? data.revision : '')
-      setServerWarning(data?.warning === true || typeof data?.warning === 'string' ? t('recycle.warning') : '')
+      setServerWarning(data?.recovered === true
+        ? t('recycle.recovered')
+        : (data?.warning === true || typeof data?.warning === 'string' ? t('recycle.warning') : ''))
     } catch (failure) {
       if (mine === seqRef.current) {
         setError(errorTextFor(t, failure))

@@ -9,21 +9,26 @@ import { toolSearch, restoreRecycleEntry, purgeRecycleEntry } from '../engine/ac
 import { restoreHistory, restoreHistoryEntry, readMemory } from '../engine/store.js'
 import { readRecycle, recycleItemView, RECYCLE_LIMIT } from '../engine/recycle.js'
 import { scanLegacyMemory } from '../engine/import-scan.js'
+import { flagSkippable, listOrigins, registerOrigins, revokeOrigin } from '../engine/import-origin.js'
 import { importMemory } from '../engine/portable.js'
 import { recheckEntryWrite } from '../engine/entry-guard.js'
 import { forgetMemory, readForgotten } from '../engine/forget.js'
 import { getSessionOverride, setSessionOverride } from '../engine/session-overrides.js'
 import { detectBadEntries, quarantineEntry, readQuarantine, restoreQuarantined } from '../engine/quarantine.js'
 import { resolveConflict } from '../engine/conflicts.js'
+import { applyMergePreview } from '../engine/merge-apply.js'
 import { subscribeMemoryEvents } from '../engine/events.js'
 import { configSnapshot } from '../engine/config.js'
 import { habitsRoot, readHabits, saveHabits, readProjectHabits, saveProjectHabits, USER_HABITS_LIMIT } from '../engine/habits.js'
 import { pruneHistory, clearHistory } from '../engine/history.js'
 import { markTidyBaseline, clearTidyBaseline, tidyReport } from '../engine/maintenance.js'
+import { dismissPostWriteCheck } from '../engine/post-write-check.js'
+import { recordFeedback } from '../engine/usage-feedback.js'
 import { parseSettingsPatch, updateSettings } from '../engine/settings.js'
 import { deleteProjectMemory, initializeProjectMemory, readProjectSettings, updateProjectSettings } from '../engine/project-settings.js'
 import { saveAgentRules } from '../engine/rules.js'
 import { restoreHiddenWorkspaces, setWorkspaceHidden } from '../engine/hidden-workspaces.js'
+import { isWorkspaceTrusted, setWorkspaceTrusted } from '../engine/workspace-trust.js'
 import { currentVersion, readBundledAnnouncements, checkForUpdate, fetchRemoteAnnouncements } from '../engine/updates.js'
 import { installLatestUpdate } from '../engine/update-install.js'
 import { installUpdateInHost } from '../engine/host-update.js'
@@ -36,7 +41,7 @@ import {
   failedSave, sameWorkspace, habitsInfo,
 } from './http-shared.js'
 
-export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/section-meta', '/graph', '/recall-latest', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/maintenance-report', '/rules', '/memory-delete', '/memory-forget', '/memory-quarantine', '/session-override', '/memory-recycle', '/memory-import', '/workspace-hide', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models'])
+export const ROUTES = Object.freeze(['/overview', '/search', '/section', '/section-meta', '/graph', '/recall-latest', '/settings', '/project-settings', '/initialize', '/events', '/announcements', '/update', '/update-install', '/habits', '/history', '/history-restore', '/history-clear', '/maintenance-report', '/post-write-check', '/rules', '/memory-delete', '/memory-forget', '/memory-quarantine', '/session-override', '/memory-recycle', '/memory-import', '/workspace-hide', '/workspace-trust', '/injection-preview', '/learning', '/conflict-resolve', '/bubble-models', '/bubble-line', '/retrieval-models', '/usage-feedback', '/merge-preview', '/merge-preview/apply'])
 
 /** 每个路由的 method 约束与处理函数；handler 返回 [status, payload]，SSE 返回 null。 */
 const MAX_EVENT_STREAMS = 32
@@ -63,6 +68,9 @@ function endpoints(ctx, config, queries) {
         // Keep interactive panel searches local, even with a remote embedding provider.
         const input = objectPayload(body.value)
         if (input.previewRecall === true) {
+          if (!isWorkspaceTrusted(workspace.root)) {
+            return [200, { ok: true, active: false, reason: 'untrusted', used: 0, items: [], text: '', chars: 0 }]
+          }
           const settings = readProjectSettings(workspace.root)
           const active = !!(config.enabled && config.inject && settings.enabled && settings.autoRecall)
           return [200, { ok: true, active, ...recallForTurn(workspace.root, input.query, config.maxInjectChars, settings.recallAliases, { mutedTitles: settings.autoRecallMutedTitles }) }]
@@ -108,6 +116,23 @@ function endpoints(ctx, config, queries) {
         return [200, { ok: true, trace, writes }]
       },
     },
+    '/usage-feedback': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        const title = typeof payload.title === 'string' ? payload.title.trim() : ''
+        const outcome = payload.outcome
+        if (title === '') return failure(400, 'INVALID_ARGUMENT', '缺少条目标题。')
+        if (outcome !== 'adopted' && outcome !== 'rejected') return failure(400, 'INVALID_ARGUMENT', 'outcome 只能是 adopted 或 rejected。')
+        const record = recordFeedback(workspace.root, title, outcome)
+        if (record === null) return failure(400, 'INVALID_ARGUMENT', '条目标题过长或无效。')
+        return [200, { ok: true, workspace: workspace.root, feedback: record }]
+      },
+    },
     '/history': {
       methods: ['GET'],
       run: ({ query }) => {
@@ -122,6 +147,30 @@ function endpoints(ctx, config, queries) {
         const workspace = workspaceOrFailure(ctx, query)
         if (workspace.reply) return workspace.reply
         return queries['/injection-preview']({ root: workspace.root, query })
+      },
+    },
+    '/merge-preview': {
+      methods: ['GET'],
+      run: ({ query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        return queries['/merge-preview']({ root: workspace.root, query })
+      },
+    },
+    '/merge-preview/apply': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const outcome = await applyMergePreview(workspace.root, objectPayload(body.value))
+        if (!outcome.ok) {
+          const status = outcome.code === 'STALE_PREVIEW' || outcome.code === 'REVISION_CONFLICT' ? 409
+            : outcome.code === 'NOT_FOUND' ? 404 : 400
+          return [status, outcome]
+        }
+        return [200, { ...outcome, workspace: workspace.root }]
       },
     },
     '/conflict-resolve': {
@@ -405,6 +454,21 @@ function endpoints(ctx, config, queries) {
         return [200, { ok: true, workspace, hidden, hiddenCount: hidden.length }]
       },
     },
+    '/workspace-trust': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        if (typeof payload.trusted !== 'boolean') return failure(400, 'INVALID_ARGUMENT', 'trusted 必须是布尔值。')
+        const saved = setWorkspaceTrusted(workspace.root, payload.trusted)
+        if (!saved.ok) return failedSave(saved, { INVALID_ARGUMENT: 400, SYMLINK_REFUSED: 409 }, 409)
+        if (!payload.trusted) learningFor(ctx)?.cancel(workspace.root)
+        return [200, { ok: true, workspace: workspace.root, trusted: isWorkspaceTrusted(workspace.root) }]
+      },
+    },
     '/learning': {
       methods: ['POST'],
       run: async ({ req, query }) => {
@@ -520,6 +584,7 @@ function endpoints(ctx, config, queries) {
             items: recycle.items.map(recycleItemView),
             limit: RECYCLE_LIMIT,
             revision: memory.revision,
+            recovered: recycle.recovered === true,
             warning: recycle.ok ? undefined : '回收站文件损坏，当前按空列表显示。',
             workspace: workspace.root,
           }]
@@ -547,14 +612,27 @@ function endpoints(ctx, config, queries) {
         const body = await jsonBodyOrFailure(req)
         if (body.reply) return body.reply
         const payload = objectPayload(body.value)
+        if (payload.action === 'origins') {
+          return [200, { ok: true, origins: listOrigins(workspace.root, { includeRevoked: payload.includeRevoked === true }) }]
+        }
+        if (payload.action === 'revoke-origin') {
+          const sourceId = typeof payload.sourceId === 'string' ? payload.sourceId.trim() : ''
+          if (sourceId === '') return failure(400, 'INVALID_ARGUMENT', '缺少要撤销的来源。')
+          const revoked = revokeOrigin(workspace.root, sourceId)
+          if (!revoked.ok) return failure(404, 'NOT_FOUND', '没有找到这个导入来源。')
+          return [200, { ok: true, origin: { sourceId, revoked: true } }]
+        }
+        const sourceName = typeof payload.sourceName === 'string' ? payload.sourceName.trim().slice(0, 120) : ''
         if (payload.action === 'scan') {
-          const scanned = scanLegacyMemory(typeof payload.text === 'string' ? payload.text : '')
+          const scanned = scanLegacyMemory(typeof payload.text === 'string' ? payload.text : '', sourceName === '' ? {} : { sourceName })
           if (!scanned.ok) return failure(400, 'INVALID_ARGUMENT', scanned.message)
           const memory = readMemory(workspace.root)
           const existing = new Set(memory.sections.map((section) => section.title))
+          const flagged = flagSkippable(scanned.sections, [...existing])
           return [200, {
             ok: true,
-            candidates: scanned.sections.map((section, index) => ({
+            sourceName,
+            candidates: flagged.map((section, index) => ({
               index,
               title: section.title,
               body: section.body,
@@ -562,12 +640,14 @@ function endpoints(ctx, config, queries) {
               lines: section.body === '' ? 0 : section.body.split('\n').length,
               excerpt: section.body.replace(/\s+/g, ' ').trim().slice(0, 120),
               exists: existing.has(section.title),
+              skip: section.skip === true,
+              duplicate: section.duplicate === true,
             })),
             count: scanned.count,
             revision: memory.revision,
           }]
         }
-        if (payload.action !== 'import') return failure(400, 'INVALID_ARGUMENT', 'action 只能是 scan 或 import。')
+        if (payload.action !== 'import') return failure(400, 'INVALID_ARGUMENT', 'action 只能是 scan、import、origins 或 revoke-origin。')
         const sections = Array.isArray(payload.sections) ? payload.sections : null
         if (sections === null || sections.length === 0 || sections.length > 200) {
           return failure(400, 'INVALID_ARGUMENT', 'sections 需要是 1–200 条要导入的条目。')
@@ -584,7 +664,13 @@ function endpoints(ctx, config, queries) {
         }
         const outcome = await importMemory(workspace.root, { format: 'meta-memory/v2', sections: clean }, { replace: false })
         if (!outcome.ok) return [400, outcome]
-        return [200, { ...outcome, workspace: workspace.root }]
+        let origin = null
+        try {
+          const originName = sourceName === '' ? '粘贴导入' : sourceName
+          const registered = registerOrigins(workspace.root, [{ sourceName: originName, sections: clean }])
+          origin = { sourceName: originName, registered: registered.registered }
+        } catch { /* 来源登记失败不影响已完成的导入 */ }
+        return [200, { ...outcome, workspace: workspace.root, origin }]
       },
     },
     '/history-restore': {
@@ -629,6 +715,19 @@ function endpoints(ctx, config, queries) {
           return [200, { ok: true, report: null }]
         }
         return failure(400, 'INVALID_ARGUMENT', 'action 只能是 mark 或 clear。')
+      },
+    },
+    '/post-write-check': {
+      methods: ['POST'],
+      run: async ({ req, query }) => {
+        const workspace = workspaceOrFailure(ctx, query)
+        if (workspace.reply) return workspace.reply
+        const body = await jsonBodyOrFailure(req)
+        if (body.reply) return body.reply
+        const payload = objectPayload(body.value)
+        if (payload.action !== 'dismiss') return failure(400, 'INVALID_ARGUMENT', 'action 只能是 dismiss。')
+        const dismissed = dismissPostWriteCheck(workspace.root)
+        return [200, { ok: true, dismissed }]
       },
     },
     '/settings': {

@@ -7,6 +7,7 @@ import { getSessionOverride } from '../engine/session-overrides.js'
 import { recallForTurn } from '../engine/recall.js'
 import { noteRecallTrace, noteTurnStart } from '../engine/recall-trace.js'
 import { emitMemoryEvent } from '../engine/events.js'
+import { isWorkspaceTrusted } from '../engine/workspace-trust.js'
 
 // DSH 0.3 UserMessage. Keep source separate from the human message and freeze every level.
 function contextMessage(text) {
@@ -69,11 +70,15 @@ export function apply({ ctx, config, log, privacy }) {
       if (!query) return decision
       const root = workspaceOfSession(ctx, session)
       if (!root || isDshProfileDir(root)) return decision
-      const settings = readProjectSettings(root)
       const publishTrace = (recallResult) => {
         const trace = noteRecallTrace(session.id, root, recallResult)
         if (trace !== null) emitMemoryEvent({ type: 'recall', workspace: root, sessionId: session.id, trace })
       }
+      if (!isWorkspaceTrusted(root)) {
+        publishTrace({ reason: 'untrusted', used: 0, items: [] })
+        return decision
+      }
+      const settings = readProjectSettings(root)
       const sessionOverride = getSessionOverride(root, session.id)
       if (!settings.enabled || !settings.autoRecall || sessionOverride?.autoRecall === false) {
         publishTrace({ reason: settings.enabled ? (sessionOverride?.autoRecall === false ? 'session_off' : 'disabled') : 'off', used: 0, items: [] })

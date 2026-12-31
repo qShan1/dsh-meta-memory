@@ -1,4 +1,4 @@
-// 浏览器侧测试：官方模块格式加载、词条与 locale/*.json 逐键一致、座位参数、状态动效、长记忆目录与对话页入口。
+// 客户端契约与交互测试：模块/槽位注册、双语词条、快捷键、总控台命令栏、设置和会话菜单；使用模拟宿主与轻量 Hook 运行时。
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -108,6 +108,55 @@ test('客户端：id 与包名一致，inject 声明 slots/locale/layout，facto
   assert.ok(source.includes(`const PLUGIN_VERSION = '${pkg.version}'`), '客户端内置版本号与 package.json 保持一致，公告接口不可用时也能显示当前版本')
 })
 
+test('客户端：项目目录与总控台提供 Ctrl/Cmd+K 搜索快捷键并避开可编辑元素', () => {
+  const panel = readFileSync(join(root, 'src', 'client', '60-panel.js'), 'utf8')
+  const hub = readFileSync(join(root, 'src', 'client', '65-hub.js'), 'utf8')
+  for (const [name, text, id] of [['目录', panel, 'fm-dir-search'], ['总控台', hub, 'fm-hub-search']]) {
+    assert.match(text, /key === 'k'/, `${name}快捷键应识别 K`)
+    assert.match(text, /ctrlKey \|\| event\?\.metaKey/, `${name}快捷键应支持 Ctrl 与 Cmd`)
+    assert.match(text, new RegExp(`getElementById\\('${id}'\\)`), `${name}快捷键应聚焦对应搜索框`)
+    assert.match(text, /isContentEditable === true/, `${name}快捷键不应抢占可编辑元素输入`)
+  }
+})
+
+test('总控台命令栏：加载态不误报空项目，未初始化摘要与操作入口可读', () => {
+  const enhance = readFileSync(join(root, 'src', 'client', '67-hub-enhance.js'), 'utf8')
+  assert.ok(enhance.includes("hubView !== 'projects' || catalog === null"), '命令栏在首屏加载时应等待概览数据')
+  assert.ok(enhance.includes('hub.commandMissing'), '命令栏应区分未初始化项目')
+  assert.ok(enhance.includes("aria-keyshortcuts': 'Control+K Meta+K"), '搜索入口应声明键盘快捷键')
+  assert.ok(enhance.includes("'aria-label': `${t('hub.statReady')}: ${readyCount}`"), '状态指标应提供逐项读屏名称')
+
+  const catalog = {
+    ok: true,
+    scope: 'hub',
+    projects: [{ workspace: 'E:/demo/missing', state: 'missing', exists: false, entries: 0, chars: 0, issues: [] }],
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600 },
+  }
+  const renderHub = (hub) => mountClientView({
+    t: (key, params) => params ? `${key}:${params.count}` : key,
+    overrides: { HubPanel: { catalog, loading: false, ...hub } },
+  }).tree
+  const walk = (node, out = []) => {
+    if (Array.isArray(node)) { node.forEach((item) => walk(item, out)); return out }
+    if (!node || typeof node !== 'object') return out
+    out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((item) => walk(item, out))
+    return out
+  }
+  const nodes = walk(renderHub({}))
+  const bar = nodes.find((node) => node.props?.className === 'fm-command-bar fm-anim')
+  assert.ok(bar, '已加载总控台显示命令栏')
+  assert.ok(JSON.stringify(bar).includes('hub.commandMissing:1'), '未初始化项目显示对应摘要')
+  assert.ok(nodes.some((node) => node.props?.['aria-label'] === 'hub.commandSearch' && node.props?.['aria-controls'] === 'fm-hub-search'), '命令栏搜索按钮关联总控台搜索框')
+  assert.ok(nodes.some((node) => node.props?.['aria-label'] === 'hub.statMissing: 1'), '未初始化指标包含可读 aria-label')
+
+  const loadingNodes = walk(mountClientView({
+    t: (key) => key,
+    overrides: { HubPanel: { catalog: null, loading: true, hubView: 'projects' } },
+  }).tree)
+  assert.equal(loadingNodes.some((node) => node.props?.className === 'fm-command-bar fm-anim'), false, '首屏加载不显示空项目命令栏')
+})
+
 test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一致，展示元信息符合 DSH 约定', () => {
   const mod = loadClient()
   const plugin = mod.factory(() => fakeReact())
@@ -167,7 +216,7 @@ test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一�
   assert.ok(iconSvg.includes('linearGradient') && iconSvg.includes('rx="4.5"') && !iconSvg.includes('M18 16h20'), '插件图标使用无嘴圆角小脸，替换旧文档线稿')
 })
 
-test('座位：插件页 / 侧栏 / 主页面 / 会话标签 / 会话头部按钮各注册一次，参数与入口正确', () => {
+test('槽位：插件页 / 侧栏 / 主页面 / 会话标签 / 会话头部按钮各注册一次，参数与入口正确', () => {
   const mod = loadClient()
   const plugin = mod.factory(() => fakeReact())
   const { ctx, registrations, counts } = makeCtx()
@@ -1465,7 +1514,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.equal(switchOf('face')?.props['aria-checked'], 'false', '默认关闭动态小元开关')
   assert.equal(switchOf('linked')?.props['aria-checked'], 'false', '默认关闭状态联动开关')
   switchOf('face').props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '文字与小元可同时开启，保存为 both')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2, bot: defaultBot }, '文字与小元可同时开启，保存为 both')
   assert.ok(source.includes("'both'") && source.includes('function statusFromToggles') === false && source.includes('const statusFromToggles'), '状态开关按 both/text/kaomoji/none 映射')
   const radios = []
   const walkRadios = (node) => {
@@ -1478,7 +1527,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const darkRadio = radios.find((node) => JSON.stringify(node.children).includes('settings.themeDark'))
   assert.ok(darkRadio, '全局设置提供深色外观模式')
   darkRadio.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'dark', glow: true, sound: false, soundRev: 2, bot: defaultBot }, '外观模式保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'dark', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2, bot: defaultBot }, '外观模式保存到全局偏好')
   const switches = []
   const collectSwitches = (node) => {
     if (Array.isArray(node)) { node.forEach(collectSwitches); return }
@@ -1490,7 +1539,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const glowSwitch = switches[0]
   assert.ok(glowSwitch, '全局设置提供背景光晕开关')
   glowSwitch.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'dark', glow: false, sound: false, soundRev: 2, bot: defaultBot }, '背景光晕保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'dark', glow: false, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2, bot: defaultBot }, '背景光晕保存到全局偏好')
   assert.ok(source.includes("const GLOBAL_UI_KEY = 'dsh-meta-memory:ui-global'"))
   assert.ok(source.includes('function normalizeStatusDisplay'))
   assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('function BotFace(') && source.includes('BbotFaceLib.createFace'))
@@ -1642,7 +1691,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   clickAttr('fm-switch', 'aria-label', 'settings.botNap')
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
-    statusDisplay: 'text', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, sound: false, soundRev: 2,
+    statusDisplay: 'text', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2,
     bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, fxEnabled: false, fxVolume: 30, fxTimbre: 'glass', liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
@@ -2094,7 +2143,7 @@ test('右上角菜单与状态圆点：状态派生、SSE 写入中/成功、主
   assert.ok(source.includes("tr('menu.tidy')") && source.includes("menu.copiedSediment"), '菜单复制反馈使用本地化文案')
 })
 
-test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理清单折叠与设置命名区分', () => {
+test('更新公告与总控台设置：首次弹窗、公告折叠、待整理清单折叠与设置命名区分', () => {
   assert.equal(zh['tab.settings'], '项目设置', '项目内标签改名为项目设置')
   assert.equal(zh['action.settings'], '全局设置', '总控按钮改名为全局设置')
   assert.equal(zh['settings.projectSettings'], '项目记忆', '设置卡片改名为项目记忆')
@@ -2287,7 +2336,7 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.ok(JSON.stringify(settingsExpandedTree).includes('settings.announcementsHide'))
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className === 'fm-announce-list').length, 1, '展开时公告列表可滚动')
 
-  // 全局设置：1.2.26 风格单页分区 + 锚点导航，仅小元定制内部保留标签栏
+  // 全局设置使用单页分区与锚点导航，仅小元定制内部保留标签栏
   const settingsMain = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-col fm-settings-col-main')
   const settingsSide = find(settingsExpandedTree, (node) => node.props?.className === 'fm-settings-col fm-settings-col-side')
   assert.equal(settingsMain.length, 0, '全局设置不用左右双栏承载外观与语言')
@@ -2348,7 +2397,7 @@ test('1.2.3 界面：更新公告首次弹窗、公告内容折叠、待整理�
   assert.ok(source.includes('.fm-projects-grid>.fm-project:active{transform:translateY(1px) scaleX(1.022) scaleY(.965)'), '项目卡片按下带果冻压扁反馈')
   assert.ok(source.includes('.fm-tab-ind{') && source.includes('transition:transform .32s cubic-bezier(.22,.86,.28,1.04),width .22s ease'), '标签页指示条恢复明显的弹性滑动过渡')
 
-  // 1.3.0 反馈修复：布局、状态联动与设置交互不能回归
+  // 布局、状态联动与设置交互不能回归
   assert.ok(source.includes('function BalancedSettingsMasonry'), '项目设置按实测卡片高度贪心平衡双栏，不再留大块空白')
   assert.ok(source.includes("window.addEventListener('scroll', onScroll, true)"), '全局设置滚动时按实际滚动容器联动高亮分区导航')
   assert.ok(source.includes("const ragEnabled = typeof status.ragEnabled === 'boolean'") && source.includes('saveSettings({ ragEnabled: false })'), '检索增强总开关独立持久化，关闭语义来源不连带总开关')
@@ -3135,24 +3184,23 @@ test('回收站：首次展开立即显示加载态，不会先抽搐成空白',
   assert.ok(JSON.stringify(body[0]).includes('recycle.loading'), '打开第一帧直接显示加载态，不出现已展开但内容为空')
 })
 
-test('P0 批：回收站、旧记忆导入、配置备份与外观方案已接入界面并有中英文案', () => {
+test('回收站、旧记忆导入与配置备份已接入界面并有中英文案', () => {
   for (const marker of [
     'function MemoryRecyclePanel',
     'function MemoryImportWizard',
     'function ConfigBackupCard',
-    'function AppearancePresetsCard',
     'CONFIG_BACKUP_KEYS',
-    'APPEARANCE_SCHEME_LIMIT',
     'action: \'scan\'',
     'action: \'import\'',
     'memory-recycle',
     'memory-import',
   ]) assert.ok(source.includes(marker), `缺少 ${marker}`)
   assert.ok(!source.includes("'embeddingApiKey'") || source.includes('!/ApiKey$/i.test(key)'), '配置备份排除 API Key')
-  for (const key of ['recycle.title', 'import.title', 'config.title', 'preset.title', 'preset.full']) {
+  for (const key of ['recycle.title', 'import.title', 'config.title']) {
     assert.ok(typeof zh[key] === 'string' && zh[key].length > 0, `中文缺少 ${key}`)
     assert.ok(typeof en[key] === 'string' && en[key].length > 0, `英文缺少 ${key}`)
   }
+  assert.ok(source.includes("setError(''); setNote('')"), '导入框被手动编辑后清除旧文件提示，避免文件名与当前文本脱节')
 })
 
 test('设置页外观方案板块已移除，小元定制卡片可折叠收起', () => {
@@ -3187,11 +3235,21 @@ test('设置页外观方案板块已移除，小元定制卡片可折叠收起',
   assert.equal(collapsed?.props?.['data-collapsed'], 'true', '点击后可收起小元定制内容')
 })
 
+test('可访问性：强调色显示当前主题对比度实测读数，深色主题保留高对比度令牌', () => {
+  assert.ok(source.includes('function contrastRatio(foreground, background ='), '客户端包含可复用的 WCAG 对比度计算')
+  assert.ok(source.includes('currentContrastTheme(globalUi.theme)') && source.includes('accentContrastColor'), '读数根据当前明暗主题与强调色计算')
+  assert.ok(source.includes("settings.accentContrast") && source.includes('fm-contrast-readout'), '强调色设置旁展示对比度读数')
+  assert.ok(source.includes('.fm-root[data-theme="dark"]{--fm-accent:#7c93ff') && source.includes('.fm-root[data-theme="dark"][data-accent="teal"]{--fm-accent:#3ec8b4'), '深色主题强调色不会被克制配色覆盖成低对比度颜色')
+  assert.equal(typeof zh['settings.accentContrast'], 'string')
+  assert.equal(typeof en['settings.accentContrast'], 'string')
+})
+
 test('同类修复：关系图点击节点进入详情、中心缩放、双击重置与窄栏适配', () => {
   assert.ok(source.includes("openEntry: (title) => { openSection(title) }") && source.includes('embedded: true'), '关系图节点点击后在右侧直接打开详情，不再跳回目录')
   assert.ok(source.includes("const openEntry = typeof c.openEntry === 'function' ? c.openEntry : openSection") && source.includes("if (!isProject && typeof openEntry === 'function') openEntry(node.title)"), '关系图点击记忆节点进入详情，PROJECT 根节点不跳转')
   assert.ok(source.includes('function withProjectGraph(graph)') && source.includes("type: 'project'"), '关系图补充居中的 PROJECT 根节点并连接记忆节点')
   assert.ok(source.includes('graphEdgePath(a, b, graphNodeRadius(sourceNode)') && source.includes('graphNodeRadius(targetNode)'), '关系图连线按节点半径裁剪到圆边，箭头落在节点外沿')
+  assert.ok(source.includes('degree * 2'), '关系图节点半径应随连接度增长，避免高连接节点与普通节点一样大')
   assert.ok(source.includes('if (!event.ctrlKey && !event.metaKey) return'), '关系图嵌入页面时普通滚轮用于页面滚动，Ctrl+滚轮才缩放')
   assert.ok(source.includes("target?.classList?.contains?.('fm-graph-backdrop')"), '双击画布背景可以重置视图')
   assert.ok(source.includes('const anchorX = Number.isFinite(clientX)') && source.includes('rect.left + rect.width / 2'), '按钮缩放以画布中心为锚点')
@@ -3275,4 +3333,77 @@ test('小元轮廓造型：复用参考站十二种现成剪影与眼位并持�
   const remountNodes = collect(remounted.tree)
   const cloudSanta = remountNodes.find((n) => typeof n.props?.className === 'string' && n.props.className.includes('fm-bot-outfit-option') && collect(n).some((child) => child.props?.['data-bot-outfit'] === 'santa'))
   assert.ok(cloudSanta && collect(cloudSanta).some((child) => child.props?.['data-bot-outfit'] === 'santa') && collect(cloudSanta).some((child) => child.props?.['data-bot-shape'] === 'cloud'), '重新挂载后装扮角色卡预览跟随已保存的云朵轮廓')
+})
+
+test('外观设置：背景层开关与三角色字体保存到全局偏好，根节点输出对应属性与字体变量，宿主字体优先', () => {
+  const store = new Map()
+  const localStorage = {
+    getItem(key) { return store.has(key) ? store.get(key) : null },
+    setItem(key, value) { store.set(key, String(value)) },
+    removeItem(key) { store.delete(key) },
+  }
+  const mountSettings = () => mountClientView({
+    clientOptions: { AbortController, localStorage },
+    t: (key) => key,
+    overrides: {
+      HubPanel: {
+        catalog: null,
+        loading: false,
+        hubView: 'settings',
+        viewPrefs: { query: '', filter: 'all', sort: 'default', statusDisplay: 'text' },
+      },
+    },
+  }).tree
+  const flatten = (node, out = []) => {
+    if (Array.isArray(node)) { node.forEach((child) => flatten(child, out)); return out }
+    if (!node || typeof node !== 'object') return out
+    out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((child) => flatten(child, out))
+    return out
+  }
+  const tree = mountSettings()
+  const nodes = flatten(tree)
+  const bgSwitch = nodes.find((node) => node.props?.className === 'fm-switch' && node.props?.['aria-label'] === 'settings.bgLayer')
+  assert.ok(bgSwitch, '全局外观卡片提供背景层开关')
+  assert.equal(bgSwitch.props['aria-checked'], 'true', '背景层默认开启，保持现有观感')
+  assert.equal(tree.props['data-bg-layer'], 'on', '根节点默认输出背景层开启')
+
+  bgSwitch.props.onClick()
+  let saved = JSON.parse(store.get('dsh-meta-memory:ui-global'))
+  assert.equal(saved.bgLayer, false, '关闭背景层写入全局偏好')
+  assert.equal(saved.glow, true, '关闭背景层不影响光晕开关')
+  assert.equal(saved.theme, 'auto', '关闭背景层不影响主题')
+
+  const segOf = (label) => nodes.find((node) => node.props?.className === 'fm-seg' && node.props?.['aria-label'] === label)
+  const uiGroup = segOf('settings.fontUi')
+  assert.ok(uiGroup, '全局外观提供界面字体选择')
+  const uiOptions = uiGroup.children.filter((child) => child?.props?.role === 'radio')
+  assert.equal(uiOptions.length, 4, '界面字体提供跟随默认与黑体/宋体/楷体')
+  assert.deepEqual(uiOptions.map((node) => node.props['aria-checked']), ['true', 'false', 'false', 'false'], '默认选中“默认”')
+  uiOptions[2].props.onClick()
+  saved = JSON.parse(store.get('dsh-meta-memory:ui-global'))
+  assert.deepEqual(saved.fonts, { ui: 'serif', body: 'default', code: 'default' }, '界面字体选择写入全局偏好，其他角色保持默认')
+
+  const bodyGroup = segOf('settings.fontBody')
+  const codeGroup = segOf('settings.fontCode')
+  assert.ok(bodyGroup, '全局外观提供正文字体选择')
+  assert.ok(codeGroup, '全局外观提供代码字体选择')
+  codeGroup.children.filter((child) => child?.props?.role === 'radio')[1].props.onClick()
+  saved = JSON.parse(store.get('dsh-meta-memory:ui-global'))
+  assert.deepEqual(saved.fonts, { ui: 'serif', body: 'default', code: 'mono' }, '代码字体单独保存，不影响其他角色')
+
+  const next = mountSettings()
+  assert.equal(next.props['data-bg-layer'], 'off', '重新挂载后根节点输出背景层关闭')
+  assert.equal(next.props['data-glow'], 'on')
+  assert.ok(next.props.style['--fm-font-ui-user'].includes('Songti SC') && next.props.style['--fm-font-ui-user'].includes('SimSun'), '界面字体带中文兜底')
+  assert.equal(next.props.style['--fm-font-code-user'], 'ui-monospace,SFMono-Regular,Menlo,Consolas,"Cascadia Mono","PingFang SC","Microsoft YaHei",monospace', '代码字体带中文兜底')
+  assert.equal(next.props.style['--fm-font-body-user'], undefined, '未选择的正文字体不输出变量')
+
+  // 样式表：宿主显式字体变量优先于用户字体，关闭背景层去掉渐变，中文兜底栈在各预设里
+  assert.ok(source.includes('--fm-font-ui:var(--dsh-font-family-ui,var(--fm-font-ui-user,inherit))'), '宿主界面字体变量优先')
+  assert.ok(source.includes('--fm-font-body:var(--dsh-font-family-body,var(--dsh-font-family-ui,var(--fm-font-body-user,inherit)))'), '宿主正文字体变量优先')
+  assert.ok(source.includes('--fm-font-code:var(--dsh-font-family-code,var(--dsh-font-family-mono,var(--fm-font-code-user,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)))'), '宿主等宽字体变量优先')
+  assert.ok(source.includes('.fm-root[data-bg-layer="off"]{background:var(--dsw-alias-bg-base,#fff)}'), '关闭背景层去掉页面渐变')
+  assert.ok(source.includes('.fm-root .fm-pre{font-family:var(--fm-font-body)}'), '正文阅读区使用正文字体')
+  assert.equal(source.includes('font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'), false, '代码区域已统一改用代码字体变量')
 })

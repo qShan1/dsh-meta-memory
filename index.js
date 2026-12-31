@@ -37,7 +37,10 @@ export function apply(ctx, rawConfig) {
   const context = { ctx, config, log, privacy: recall.turnPrivacy() }
   /** @type {Array<() => void>} */
   const disposers = []
-  for (const [label, plugin] of [['inject', promptInject], ['recall', recall], ['learning', learning], ['tools', tools], ['http', http]]) {
+  // Register the learning session observer before injection's compaction observer.
+  // Some older test/host adapters use the first session/event listener as the
+  // canonical learning hook, while injection only needs the event later.
+  for (const [label, plugin] of [['learning', learning], ['inject', promptInject], ['recall', recall], ['tools', tools], ['http', http]]) {
     try {
       const result = plugin.apply(context)
       if (Array.isArray(result)) disposers.push(...result.filter((fn) => typeof fn === 'function'))

@@ -42,6 +42,9 @@
       mutedTitlesRef.current = mutedTitles
       const [mutingTitle, setMutingTitle] = useState('')
       const [recallNote, setRecallNote] = useState('')
+      const [feedbackBusy, setFeedbackBusy] = useState('')
+      const [feedbackState, setFeedbackState] = useState({})
+      const [scoreOpen, setScoreOpen] = useState({})
       const [sessionRecallPaused, setSessionRecallPaused] = useState(false)
       const [sessionRecallBusy, setSessionRecallBusy] = useState(false)
       const recallSeq = useRef(0)
@@ -643,6 +646,30 @@
         }
       }
 
+      const sendRecallFeedback = async (title, outcome) => {
+        const name = typeof title === 'string' ? title.trim() : ''
+        if (name === '' || feedbackBusy !== '') return
+        if (outcome !== 'adopted' && outcome !== 'rejected') return
+        setFeedbackBusy(`${name}:${outcome}`)
+        setRecallNote('')
+        try {
+          const params = new URLSearchParams({ session: sessionId })
+          if (activeWorkspace !== '') params.set('workspace', activeWorkspace)
+          const data = await request(`${API}/usage-feedback?${params.toString()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ title: name, outcome }),
+          })
+          if (data?.ok === false) throw new Error(data.message || '')
+          setFeedbackState((prev) => ({ ...prev, [name]: outcome }))
+          setRecallNote(tr(outcome === 'adopted' ? 'menu.feedbackAdopted' : 'menu.feedbackRejected'))
+        } catch {
+          setRecallNote(tr('menu.feedbackFailed'))
+        } finally {
+          setFeedbackBusy('')
+        }
+      }
+
       const toggleSessionRecall = async () => {
         if (sessionRecallBusy || sessionId === '') return
         setSessionRecallBusy(true)
@@ -695,6 +722,12 @@
       const recallSkips = recallTrace?.skips && typeof recallTrace.skips === 'object' ? recallTrace.skips : {}
       const recallSkipEntries = Object.entries(recallSkips).filter(([, count]) => Number(count) > 0)
       const recallSkipDetail = recallSkipEntries.map(([key, count]) => tr(`menu.recallSkip.${key}`, { count: Number(count) })).join(' · ')
+      // 本轮真实召回通道（来自 engine/search.js 的 retrieval 摘要）；缺省按词面处理。
+      const recallRetrieval = recallTrace?.retrieval !== null && typeof recallTrace?.retrieval === 'object' ? recallTrace.retrieval : null
+      const recallMode = ['lexical', 'hybrid', 'lexical+rerank'].includes(recallRetrieval?.mode) ? recallRetrieval.mode : 'lexical'
+      const recallModeKey = recallMode === 'hybrid' ? 'menu.scoreModeHybrid' : (recallMode === 'lexical+rerank' ? 'menu.scoreModeRerank' : 'menu.scoreModeLexical')
+      const recallRrfK = Number.isFinite(recallRetrieval?.rrfK) ? recallRetrieval.rrfK : 60
+      const scoreNum = (value) => (Number.isFinite(value) ? (Math.round(Number(value) * 100) / 100).toFixed(2).replace(/\.?0+$/, '') : '')
       const writes = Array.isArray(turnWrites) ? turnWrites : []
       const lastWriteIndex = writes.length - 1
       const menuNode = menuPhase === 'closed'
@@ -741,7 +774,24 @@
                 const matched = Array.isArray(item.matched) ? item.matched.filter(Boolean).map(String) : []
                 const mutedNow = mutedTitles.includes(title)
                 const excerpt = typeof item.excerpt === 'string' ? item.excerpt : ''
-                return h('div', { key: `recall-${index}-${title}`, className: 'fm-hmenu-recall-item' },
+                const scoreKey = `recall-${index}-${title}`
+                const scoreExpanded = scoreOpen[scoreKey] === true
+                const scorePanelId = `fm-recall-score-${index}`
+                const itemMode = ['lexical', 'both', 'semantic'].includes(item.retrieval) ? item.retrieval : ''
+                const itemTotal = Number.isFinite(item.score) ? scoreNum(item.score) : ''
+                const itemLexical = Number.isFinite(item.lexicalScore)
+                  ? scoreNum(item.lexicalScore)
+                  : ((recallMode === 'lexical' || recallMode === 'lexical+rerank') && itemMode !== 'semantic' && Number.isFinite(item.score) ? scoreNum(item.score) : '')
+                const itemSemantic = Number.isFinite(item.semanticScore) ? scoreNum(item.semanticScore) : ''
+                const itemRerank = Number.isFinite(item.rerankScore) ? scoreNum(item.rerankScore) : ''
+                const semanticOff = recallRetrieval !== null && typeof recallRetrieval.semantic === 'string' && recallRetrieval.semantic !== 'used'
+                const scoreRows = [
+                  itemTotal !== '' ? [tr('menu.scoreTotal'), recallMode === 'hybrid' ? itemTotal : tr('menu.scoreTotalValue', { score: itemTotal })] : null,
+                  itemLexical !== '' ? [tr('menu.scoreLexical'), itemLexical] : null,
+                  itemSemantic !== '' ? [tr('menu.scoreSemantic'), itemSemantic] : null,
+                  itemRerank !== '' ? [tr('menu.scoreRerank'), itemRerank] : null,
+                ].filter(Boolean)
+                return h('div', { key: `recall-${index}-${title}`, className: `fm-hmenu-recall-item${scoreExpanded ? ' is-score-open' : ''}` },
                   h('button', {
                     type: 'button',
                     role: 'menuitem',
@@ -754,15 +804,68 @@
                     matched.length > 0 ? h('span', { className: 'fm-hmenu-recall-why' }, tr('menu.recallWhy', { terms: matched.join(' · ') })) : null,
                     typeof item.reason === 'string' && item.reason !== '' ? h('span', { className: 'fm-hmenu-recall-reason' }, item.reason) : null,
                   ),
-                  mutedNow
-                    ? h('span', { className: 'fm-hmenu-recall-muted' }, tr('menu.recallMuted'))
-                    : h('button', {
+                  h('div', { className: 'fm-hmenu-recall-side' },
+                    h('button', {
                       type: 'button',
-                      className: 'fm-hmenu-recall-mute',
-                      disabled: mutingTitle !== '',
-                      title: tr('menu.recallMute'),
-                      onClick: (event) => { event?.stopPropagation?.(); muteRecallTitle(title) },
-                    }, mutingTitle === title ? tr('menu.recallMuting') : tr('menu.recallMute')),
+                      className: `fm-hmenu-recall-score-toggle${scoreExpanded ? ' is-on' : ''}`,
+                      'aria-expanded': scoreExpanded ? 'true' : 'false',
+                      'aria-controls': scorePanelId,
+                      title: tr('menu.scoreToggle'),
+                      onClick: (event) => {
+                        event?.stopPropagation?.()
+                        setScoreOpen((prev) => ({ ...(prev !== null && typeof prev === 'object' ? prev : {}), [scoreKey]: !(prev?.[scoreKey] === true) }))
+                      },
+                    }, tr('menu.scoreToggle')),
+                    h('div', { className: 'fm-hmenu-recall-feedback' },
+                      h('button', {
+                        type: 'button',
+                        className: `fm-hmenu-recall-fb${feedbackState[title] === 'adopted' ? ' is-on' : ''}`,
+                        disabled: feedbackBusy !== '',
+                        'aria-pressed': feedbackState[title] === 'adopted' ? 'true' : 'false',
+                        title: tr('menu.feedbackAdoptHint'),
+                        onClick: (event) => { event?.stopPropagation?.(); sendRecallFeedback(title, 'adopted') },
+                      }, tr('menu.feedbackAdopt')),
+                      h('button', {
+                        type: 'button',
+                        className: `fm-hmenu-recall-fb${feedbackState[title] === 'rejected' ? ' is-on' : ''}`,
+                        disabled: feedbackBusy !== '',
+                        'aria-pressed': feedbackState[title] === 'rejected' ? 'true' : 'false',
+                        title: tr('menu.feedbackRejectHint'),
+                        onClick: (event) => { event?.stopPropagation?.(); sendRecallFeedback(title, 'rejected') },
+                      }, tr('menu.feedbackReject')),
+                    ),
+                    mutedNow
+                      ? h('span', { className: 'fm-hmenu-recall-muted' }, tr('menu.recallMuted'))
+                      : h('button', {
+                        type: 'button',
+                        className: 'fm-hmenu-recall-mute',
+                        disabled: mutingTitle !== '',
+                        title: tr('menu.recallMute'),
+                        onClick: (event) => { event?.stopPropagation?.(); muteRecallTitle(title) },
+                      }, mutingTitle === title ? tr('menu.recallMuting') : tr('menu.recallMute')),
+                  ),
+                  scoreExpanded
+                    ? h('div', { className: 'fm-hmenu-recall-scores', id: scorePanelId, role: 'group', 'aria-label': tr('menu.scorePanelLabel') },
+                      h('div', { className: 'fm-score-path' }, tr('menu.scorePath', { mode: tr(recallModeKey) })),
+                      ...scoreRows.map(([label, value]) => h('div', { key: label, className: 'fm-score-row' },
+                        h('span', { className: 'fm-score-label' }, label),
+                        h('span', { className: 'fm-score-value' }, value),
+                      )),
+                      itemSemantic === '' ? h('div', { className: 'fm-score-row is-muted' },
+                        h('span', { className: 'fm-score-label' }, tr('menu.scoreSemantic')),
+                        h('span', { className: 'fm-score-value' }, semanticOff ? tr('menu.scoreSemanticOff') : tr('menu.scoreNone')),
+                      ) : null,
+                      h('div', { className: 'fm-score-row is-muted' },
+                        h('span', { className: 'fm-score-label' }, tr('menu.scoreFreshnessLabel')),
+                        h('span', { className: 'fm-score-value' }, tr('menu.scoreFreshness')),
+                      ),
+                      h('div', { className: 'fm-score-row is-muted' },
+                        h('span', { className: 'fm-score-label' }, tr('menu.scoreLinkLabel')),
+                        h('span', { className: 'fm-score-value' }, tr('menu.scoreLink')),
+                      ),
+                      h('div', { className: 'fm-score-note' }, recallMode === 'hybrid' ? tr('menu.scoreRrfNote', { k: recallRrfK }) : tr('menu.scoreRrfOff')),
+                    )
+                    : null,
                 )
               }),
             ),

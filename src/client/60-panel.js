@@ -71,6 +71,7 @@
       const [globalUi] = useGlobalUiPrefs()
       const [scrollMode, setScrollMode] = useState('self')
       const [botFlash, setBotFlash] = useState('')
+      const [trustBusy, setTrustBusy] = useState(false)
       const [metaBusy, setMetaBusy] = useState(false)
       const [treeView, setTreeView] = useState('list')
       const lastTabRef = useRef(readPrefs(workspace).defaultTab)
@@ -286,6 +287,26 @@
         }
       }, [initializeBusy, load, showToast, t, withParams])
 
+      const setWorkspaceTrust = useCallback(async (trusted) => {
+        if (trustBusy) return false
+        setTrustBusy(true)
+        try {
+          await request(`${API}/workspace-trust${withParams()}`, 15000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ trusted }),
+          })
+          showToast(trusted ? t('trust.enabled') : t('trust.disabled'))
+          await load(true, false)
+          return true
+        } catch (failure) {
+          showToast(errorTextFor(t, failure), true)
+          return false
+        } finally {
+          setTrustBusy(false)
+        }
+      }, [trustBusy, withParams, showToast, t, load])
+
       const deleteProjectMemory = useCallback(async () => {
         if (deleteBusyRef.current) return false
         deleteBusyRef.current = true
@@ -390,10 +411,19 @@
       useEffect(() => {
         if (tab !== 'tree' || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
         const onKeyDown = (event) => {
-          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey) return
           const target = event?.target
           const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
-          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          const editable = tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true
+          const key = String(event?.key ?? '').toLowerCase()
+          if (key === 'k' && (event?.ctrlKey || event?.metaKey) && !event?.altKey && !editable) {
+            const node = typeof document.getElementById === 'function' ? document.getElementById('fm-dir-search') : null
+            if (!node || typeof node.focus !== 'function') return
+            event.preventDefault()
+            node.focus()
+            if (typeof node.select === 'function') node.select()
+            return
+          }
+          if (event?.key !== '/' || event?.ctrlKey || event?.metaKey || event?.altKey || editable) return
           const node = typeof document.getElementById === 'function' ? document.getElementById('fm-dir-search') : null
           if (!node || typeof node.focus !== 'function') return
           event.preventDefault()
@@ -575,6 +605,7 @@
         firstLoad, groups, sections, healthCodes, reviewIssues,
         fullText, setFullText, scopes, scope, setScopeFilter, searching, page,
         saveProjectSettings, projectSettingsBusy, metaBusy, saveDetailMeta, setDetailAutoRecall,
+        setWorkspaceTrust, trustBusy,
         activeCat, dirQuery, filteredGroups, detail, collapsedMap, setCollapsed, hasDirFilter, matchedCount,
       }
       const hasDetail = detail !== null || detailLoading !== null
@@ -735,9 +766,10 @@
         'data-accent': prefs.accent,
         'data-theme': globalUi.theme,
         'data-glow': globalUi.glow === false ? 'off' : 'on',
+        'data-bg-layer': globalUi.bgLayer === false ? 'off' : 'on',
         'data-bot-watermark': globalUi.bot?.inWatermark === false ? 'off' : 'on',
         'data-bot-empty': globalUi.bot?.inEmpty === false ? 'off' : 'on',
-        style: accentStyleFor(prefs) || undefined,
+        style: { ...(accentStyleFor(prefs) || {}), ...(globalUiFontStyle(globalUi) || {}) },
       },
       h('div', { className: 'fm-wrap' },
         h('div', { className: 'fm-hero' },

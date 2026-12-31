@@ -14,6 +14,7 @@ import { activeSettings } from '../engine/project-settings.js'
 import { redactLocalPaths } from '../engine/store.js'
 import { toolSearch, toolList, toolRead, toolUpdate } from '../engine/actions.js'
 import { recheckEntryWrite } from '../engine/entry-guard.js'
+import { isWorkspaceTrusted, setWorkspaceTrusted } from '../engine/workspace-trust.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const pkg = JSON.parse(readFileSync(resolve(here, '..', 'package.json'), 'utf8'))
@@ -27,6 +28,9 @@ const allowWriteArg = args.find((arg) => arg === '--allow-write' || arg.startsWi
 const allowWrite = allowWriteArg !== undefined && !/^false$/i.test(allowWriteArg.split('=')[1] ?? '')
 const readOnlyArg = args.find((arg) => arg === '--read-only' || arg.startsWith('--read-only='))
 const readOnly = !allowWrite || (readOnlyArg !== undefined && !/^false$/i.test(readOnlyArg.split('=')[1] ?? ''))
+const trustWorkspace = args.includes('--trust-workspace')
+
+if (trustWorkspace) setWorkspaceTrusted(workspace, true)
 
 function assertWorkspace() {
   try {
@@ -43,6 +47,7 @@ const tools = Object.entries(projectTools).filter(([kind]) => !readOnly || kind 
 
 async function callTool(name, input) {
   assertWorkspace()
+  if (!isWorkspaceTrusted(workspace)) return { isError: true, content: text('此工作区尚未信任，请在项目面板确认，或用 --trust-workspace 明确启用。') }
   if (!activeSettings(workspace)) return { isError: true, content: text('项目记忆已关闭或配置不可读。') }
   const a = input && typeof input === 'object' ? input : {}
   if (name === 'meta_memory_search') {
@@ -93,7 +98,7 @@ async function handle(message) {
     if (!isNotification) send({ jsonrpc: '2.0', id, result: {} })
     return
   }
-  if (method === 'tools/list') { send({ jsonrpc: '2.0', id, result: { tools: activeSettings(workspace) ? tools : [] } }); return }
+  if (method === 'tools/list') { send({ jsonrpc: '2.0', id, result: { tools: isWorkspaceTrusted(workspace) && activeSettings(workspace) ? tools : [] } }); return }
   if (method === 'tools/call') {
     try {
       const result = await callTool(params?.name, params?.arguments)

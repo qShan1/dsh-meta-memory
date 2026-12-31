@@ -283,7 +283,8 @@ function findExistingSection(root, title) {
 function writePreviewCandidates(memory, title, body) {
   const plain = (text) => parseBoundaryMeta(String(text ?? '')).content.replace(/\s+/gu, '').toLowerCase()
   const nextPlain = plain(body)
-  const nextParts = plain(body).split(/[\n。；;]+/u).filter((part) => part.length >= 8)
+  // 先按原文的行与句子切分，再去掉空白。先归一化会把换行抹掉，导致多条独立结论合成一段，查重预览容易漏掉部分重复内容。
+  const nextParts = String(body ?? '').split(/[\n。；;，,]+/u).map((part) => plain(part)).filter((part) => part.length >= 8)
   const titleNorm = String(title ?? '').replace(/\s+/gu, '').toLowerCase()
   const out = []
   for (const row of memory.sections ?? []) {
@@ -355,8 +356,11 @@ export async function toolUpdate(root, args, options = {}) {
       const candidates = writePreviewCandidates(memory, title, typeof body === 'string' ? body : '')
       const nextLen = typeof body === 'string' ? parseBoundaryMeta(body).content.trim().length : 0
       const currentLen = memory.sections.reduce((sum, row) => sum + String(row.body ?? '').trim().length, 0)
+      const existing = typeof body === 'string' ? findExistingSection(root, title) : null
+      const existingLen = existing === null ? 0 : String(existing.body ?? '').trim().length
+      const projected = typeof body === 'string' ? currentLen - existingLen + nextLen : currentLen
       const budget = settings.memoryLimitChars > 0
-        ? { used: currentLen, limit: settings.memoryLimitChars, remaining: Math.max(0, settings.memoryLimitChars - currentLen), wouldExceed: currentLen + nextLen > settings.memoryLimitChars }
+        ? { used: currentLen, projected, limit: settings.memoryLimitChars, remaining: Math.max(0, settings.memoryLimitChars - currentLen), wouldExceed: projected > settings.memoryLimitChars }
         : null
       const exact = candidates.some((item) => item.reason === 'exact')
       return {
@@ -576,7 +580,10 @@ export async function restoreRecycleEntry(root, input = {}) {
 export function purgeRecycleEntry(root, id) {
   const clean = typeof id === 'string' ? id.trim() : ''
   if (clean === '') return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少要彻底删除的条目。' }
-  const removed = removeRecycleItem(root, clean)
+  let removed
+  try { removed = removeRecycleItem(root, clean) } catch (error) {
+    return { ok: false, code: error?.code === 'SYMLINK_REFUSED' ? 'SYMLINK_REFUSED' : 'WRITE_FAILED', message: error instanceof Error ? error.message : String(error) }
+  }
   if (!removed) return { ok: false, code: 'NOT_FOUND', message: '回收站里没有这条记忆。' }
   return { ok: true, purged: { id: removed.id, title: removed.title }, message: `已彻底删除回收站中的「${removed.title}」。` }
 }

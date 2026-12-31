@@ -12,6 +12,9 @@ import { MEMORY_FILE, getSection, readMemory } from '../engine/store.js'
 import { updateProjectSettings } from '../engine/project-settings.js'
 import { projectHabitsPath } from '../engine/habits.js'
 import { subscribeMemoryEvents } from '../engine/events.js'
+import { getSessionWrites, noteRecallTrace, noteSessionAccess, noteSessionWrite } from '../engine/recall-trace.js'
+import { TOOL_NAMES } from '../plugins/tool-policy.js'
+import { API_PREFIX, ROUTES } from '../plugins/http.js'
 
 const MEM = [
   '# 项目记忆',
@@ -70,20 +73,15 @@ test('激活声明：inject 声明全部宿主服务，避免 apply 早于服务
   }
 })
 
-test('注册：一段注入 + 七个工具 + 三十一条路由，不注册直写守卫；清理函数全部撤掉', () => {
+test('注册：工具与路由和当前契约一致，不注册直写守卫；清理函数全部撤掉', () => {
   const s = setup()
   try {
     const dispose = plugin.apply(s.host.ctx, {})
     assert.equal(typeof dispose, 'function', 'apply 返回清理函数')
-    assert.deepEqual([...s.host.tools.keys()].sort(), [
-      'meta_memory_habit', 'meta_memory_list', 'meta_memory_read',
-      'meta_memory_search', 'meta_memory_settings', 'meta_memory_update', 'meta_memory_xiaoyuan',
-    ])
+    assert.deepEqual([...s.host.tools.keys()].sort(), [...TOOL_NAMES].sort())
     assert.equal(s.host.tools.has('meta_memory_health'), false, '不再提供健康检查工具')
     assert.deepEqual(s.host.sections.map((x) => x.name), ['dsh-meta-memory:memory'])
-    assert.deepEqual([...s.host.routes.keys()].sort(), [
-      '/dsh-meta-memory/api/announcements', '/dsh-meta-memory/api/bubble-line', '/dsh-meta-memory/api/bubble-models', '/dsh-meta-memory/api/conflict-resolve', '/dsh-meta-memory/api/events', '/dsh-meta-memory/api/graph', '/dsh-meta-memory/api/habits', '/dsh-meta-memory/api/history', '/dsh-meta-memory/api/history-clear', '/dsh-meta-memory/api/history-restore', '/dsh-meta-memory/api/initialize', '/dsh-meta-memory/api/injection-preview', '/dsh-meta-memory/api/learning', '/dsh-meta-memory/api/maintenance-report', '/dsh-meta-memory/api/memory-delete', '/dsh-meta-memory/api/memory-forget', '/dsh-meta-memory/api/memory-import', '/dsh-meta-memory/api/memory-quarantine', '/dsh-meta-memory/api/memory-recycle', '/dsh-meta-memory/api/overview', '/dsh-meta-memory/api/project-settings', '/dsh-meta-memory/api/recall-latest', '/dsh-meta-memory/api/retrieval-models', '/dsh-meta-memory/api/rules', '/dsh-meta-memory/api/search', '/dsh-meta-memory/api/section', '/dsh-meta-memory/api/section-meta', '/dsh-meta-memory/api/session-override', '/dsh-meta-memory/api/settings', '/dsh-meta-memory/api/update', '/dsh-meta-memory/api/update-install', '/dsh-meta-memory/api/workspace-hide',
-    ])
+    assert.deepEqual([...s.host.routes.keys()].sort(), ROUTES.map((route) => `${API_PREFIX}${route}`).sort())
     assert.equal(s.host.guards.length, 0, '不再拦截直接编辑文件，避免与时间线等插件冲突')
     for (const route of s.host.routes.values()) {
       assert.equal(route.kind, 'exact')
@@ -95,6 +93,42 @@ test('注册：一段注入 + 七个工具 + 三十一条路由，不注册直�
     assert.equal(s.host.tools.size, 0)
     assert.equal(s.host.sections.length, 0)
   } finally { s.cleanup() }
+})
+
+test('原生上下文压缩完成后，下一次注入恢复长期快照与本会话条目', () => {
+  const s = setup()
+  try {
+    const dispose = plugin.apply(s.host.ctx, {})
+    const session = { id: 'compaction-session', header: { cwd: s.workspace } }
+    const section = s.host.sections[0]
+    const before = section.text({ session })
+    assert.match(before, /完成导出模块/)
+    noteRecallTrace(session.id, s.workspace, {
+      reason: 'matched',
+      used: 1,
+      items: [{ title: '决定', excerpt: '用 SQLite，不引 ORM。' }],
+    })
+    noteSessionAccess(session.id, s.workspace, ['决定'])
+    noteSessionWrite(session.id, s.workspace, { title: '决定', action: 'update' })
+    // learning owns the first compatibility listener. Injection's compaction
+    // observer is registered immediately after it.
+    const listener = s.host.listeners.get('session/event')?.[1]
+    assert.equal(typeof listener, 'function')
+    listener(session, { type: 'compaction/end', data: { compactionId: 'compact-1' } })
+    const after = section.text({ session })
+    assert.match(after, /压缩后恢复/)
+    assert.match(after, /决定/)
+    assert.equal(section.text({ session }), after, '恢复片段只在压缩后的下一次注入出现一次')
+    dispose()
+  } finally { s.cleanup() }
+})
+
+test('README 工具清单与当前注册表一致', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  const line = readme.split(/\r?\n/).find((row) => row.startsWith('- **工具**：'))
+  assert.ok(line, 'README 应保留用户可见的工具清单')
+  const listed = [...line.matchAll(/`(meta_memory_[a-z_]+)`/g)].map((match) => match[1]).sort()
+  assert.deepEqual(listed, [...TOOL_NAMES].sort())
 })
 
 test('工具定义符合官方契约：name/description/parameters/output.schema/render/execute，schema 在受支持子集内', () => {
@@ -116,6 +150,7 @@ test('工具定义符合官方契约：name/description/parameters/output.schema
     const update = s.host.tools.get('meta_memory_update').description
     assert.ok(update.includes('先') && update.includes('查重'), '写入工具应提示先查重')
     assert.ok(update.includes('临时约束'), '写入工具应说明临时约束与长期决策的区别')
+    assert.deepEqual(s.host.tools.get('meta_memory_update').parameters.properties.mode.enum, ['upsert', 'append', 'delete', 'preview'])
   } finally { s.cleanup() }
 })
 
@@ -207,6 +242,14 @@ test('工具：list → search → read → update/append → delete 全链路�
     assert.equal(appended.mode, 'append')
     assert.ok(getSection(s.workspace, '决定')?.body.includes('repo.ts'), '更新应落入主题分片并可读回')
     assert.ok(getSection(s.workspace, '决定')?.body.includes('仅进程内派生'), '追加应保留原正文并写入主题分片')
+
+    const writesBeforePreview = getSessionWrites('s', s.workspace).length
+    const preview = await update.execute({ title: '决定', body: '- 仍使用 SQLite。', mode: 'preview' }, exec)
+    assert.equal(preview.ok, true, preview.message)
+    assert.equal(preview.mode, 'preview')
+    assert.match(preview.message, /仅预览，未写入/)
+    assert.equal(getSessionWrites('s', s.workspace).length, writesBeforePreview, 'preview 不应记录写入回执')
+    assert.ok(getSection(s.workspace, '决定')?.body.includes('仅进程内派生'), 'preview 不应改动正文')
 
     const removed = await update.execute({ title: '长清单', mode: 'delete' }, exec)
     assert.equal(removed.ok, true)

@@ -42,6 +42,36 @@ test('存储：解析两级标题外的内容忽略，条目行数准确', () =>
   assert.equal(sections[0].lines, 2)
 })
 
+test('存储：代码围栏里的二级标题不会拆分条目，更新和删除边界正确', () => {
+  const text = [
+    '# 项目记忆',
+    '',
+    '## 决定',
+    '',
+    '```md',
+    '## 这不是条目',
+    '```',
+    '- 正文仍属于决定。',
+    '',
+    '~~~text',
+    '## 波浪号里的标题',
+    '~~~',
+    '',
+    '## 下一步',
+    '- 继续验收。',
+  ].join('\n')
+  const parsed = parseSections(text)
+  assert.deepEqual(parsed.map((section) => section.title), ['决定', '下一步'])
+  assert.match(parsed[0].body, /## 这不是条目/)
+  assert.match(parsed[0].body, /## 波浪号里的标题/)
+
+  const updated = upsertSection(text, '决定', '- 已更新。')
+  assert.deepEqual(parseSections(updated).map((section) => section.title), ['决定', '下一步'])
+  assert.equal(parseSections(updated)[0].body, '- 已更新。')
+  const deleted = deleteSection(text, '决定')
+  assert.deepEqual(parseSections(deleted).map((section) => section.title), ['下一步'])
+})
+
 test('写入：新建文件、追加条目、替换条目都保留其他内容', () => {
   let text = upsertSection('', '接手', '- 目标　跑通导出')
   text = upsertSection(text, '决定', '- 用 SQLite')
@@ -78,6 +108,11 @@ test('saveMemory：新建 → 更新 → 删除，全程只写 PROJECT_MEMORY.md
     assert.equal(del.ok, true)
     assert.equal(del.removed, true)
     assert.deepEqual(readMemory(s.workspace).sections.map((x) => x.title), ['决定'])
+    const handoffAlias = await saveMemory(s.workspace, { title: 'Handoff', body: '- 目标　恢复入口' })
+    assert.equal(handoffAlias.ok, true)
+    const deleteAlias = await saveMemory(s.workspace, { title: 'Handoff', mode: 'delete' })
+    assert.equal(deleteAlias.ok, true)
+    assert.equal(readMemory(s.workspace).sections.some((x) => x.title === '接手' || x.title === 'Handoff'), false)
     const miss = await saveMemory(s.workspace, { title: '没有', mode: 'delete' })
     assert.equal(miss.ok, false)
   } finally { s.cleanup() }

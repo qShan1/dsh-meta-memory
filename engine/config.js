@@ -27,6 +27,25 @@ export const DEFAULTS = Object.freeze({
   rerankTopN: 10,
 })
 
+// 仅官方 DashScope 域名才允许自动使用 DASHSCOPE_API_KEY；防止相似后缀域名窃取环境密钥。
+export const DASHSCOPE_OFFICIAL_HOSTS = Object.freeze(['dashscope.aliyuncs.com', 'dashscope-intl.aliyuncs.com'])
+
+/** 严格校验 DashScope 官方地址：https、无内嵌凭据、无自定义端口、hostname 完全匹配。 */
+export function isOfficialDashScopeUrl(value) {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  if (raw === '') return false
+  try {
+    const parsed = new URL(raw)
+    return parsed.protocol === 'https:'
+      && parsed.username === ''
+      && parsed.password === ''
+      && parsed.port === ''
+      && DASHSCOPE_OFFICIAL_HOSTS.includes(parsed.hostname.toLowerCase())
+  } catch {
+    return false
+  }
+}
+
 const TYPES = {
   enabled: 'boolean', inject: 'boolean', maxInjectChars: 'number', tools: 'boolean',
   readOnlyTools: 'boolean', settingsTool: 'boolean', xiaoyuanTool: 'boolean', xiaoyuanOutfit: 'boolean',
@@ -136,10 +155,11 @@ export function configSnapshot(config) {
   const rerankBase = typeof config.rerankBaseUrl === 'string' ? config.rerankBaseUrl : ''
   const embeddingKeySet = (typeof config.embeddingApiKey === 'string' && config.embeddingApiKey !== '')
     || envKeyPresent('META_MEMORY_EMBED_KEY')
-    || (/aliyuncs\.com/i.test(embeddingBase) && envKeyPresent('DASHSCOPE_API_KEY'))
+    || (isOfficialDashScopeUrl(embeddingBase) && envKeyPresent('DASHSCOPE_API_KEY'))
+  const rerankOfficialBase = config.rerankMode === 'dashscope' ? (rerankBase === '' || isOfficialDashScopeUrl(rerankBase)) : false
   const rerankKeySet = (typeof config.rerankApiKey === 'string' && config.rerankApiKey !== '')
     || envKeyPresent('META_MEMORY_RERANK_KEY')
-    || ((config.rerankMode === 'dashscope' || /aliyuncs\.com/i.test(rerankBase)) && envKeyPresent('DASHSCOPE_API_KEY'))
+    || ((rerankOfficialBase || isOfficialDashScopeUrl(rerankBase)) && envKeyPresent('DASHSCOPE_API_KEY'))
   return {
     enabled: config.enabled !== false,
     inject: config.inject === true,

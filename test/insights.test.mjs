@@ -97,6 +97,20 @@ test('相关条目：只用本地 BM25 返回相关条目并排除自身', () =>
   }
 })
 
+test('相关条目：长正文末尾的关键术语也参与关联计算', () => {
+  const dir = setupMemory([
+    `## 长部署记录\n- ${'通用流水说明 '.repeat(90)}最终回滚命令 deploy-revert --safe。`,
+    '## 回滚命令\n- 发布失败时执行 deploy-revert --safe 并确认服务恢复。',
+    '## 其他约定\n- 周会固定在周四下午。',
+  ])
+  try {
+    const related = relatedEntries(readMemory(dir), '长部署记录', 3)
+    assert.equal(related[0]?.title, '回滚命令', '正文末尾的独特术语应召回相关条目')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('自动召回：跳过被排除、已替代与到期待复查条目，手动检索不受影响', async () => {
   const dir = setupMemory([
     '## 缓存策略\n- Redis 缓存过期时间设为 300 秒，写入后刷新。',

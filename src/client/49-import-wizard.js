@@ -11,6 +11,57 @@ function MemoryImportWizard(props) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
+  const [dragging, setDragging] = useState(false)
+  const [sourceName, setSourceName] = useState('')
+  const [origins, setOrigins] = useState(null)
+  const [confirmOrigin, setConfirmOrigin] = useState('')
+  const [originBusy, setOriginBusy] = useState('')
+
+  const loadOrigins = async () => {
+    try {
+      const data = await request(`${API}/memory-import${buildParams()}`, 15000, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'origins' }),
+      })
+      const list = Array.isArray(data?.origins) ? data.origins : []
+      setOrigins(list
+        .filter((item) => item !== null && typeof item === 'object' && typeof item.sourceId === 'string' && item.sourceId !== '')
+        .map((item) => ({
+          sourceId: item.sourceId,
+          sourceName: typeof item.sourceName === 'string' && item.sourceName.trim() !== '' ? item.sourceName.trim() : item.sourceId,
+          count: Array.isArray(item.entries) ? item.entries.length : 0,
+          createdAt: Number(item.createdAt) || 0,
+          revoked: item.revoked === true,
+        })))
+    } catch {
+      setOrigins([])
+    }
+  }
+
+  useEffect(() => { loadOrigins() }, [])
+
+  const revokeOrigin = async (sourceId) => {
+    if (originBusy !== '' || sourceId === '') return
+    setOriginBusy(sourceId)
+    setError('')
+    setNote('')
+    try {
+      await request(`${API}/memory-import${buildParams()}`, 15000, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'revoke-origin', sourceId }),
+      })
+      setConfirmOrigin('')
+      setNote(t('import.originRevoked'))
+      await loadOrigins()
+      if (typeof props.onImported === 'function') props.onImported()
+    } catch (failure) {
+      setError(errorTextFor(t, failure))
+    } finally {
+      setOriginBusy('')
+    }
+  }
 
   useEffect(() => () => { seqRef.current += 1 }, [])
 
@@ -21,6 +72,8 @@ function MemoryImportWizard(props) {
     setPicked({})
     setBusy('')
     setError('')
+    setNote('')
+    setSourceName('')
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -37,6 +90,7 @@ function MemoryImportWizard(props) {
         reader.readAsText(file)
       })
       setText(content)
+      setSourceName((prev) => (prev.trim() === '' ? String(file.name ?? '').trim().slice(0, 120) : prev))
       setCandidates(null)
       setPicked({})
       setNote(t('import.loaded', { name: file.name }))
@@ -56,13 +110,13 @@ function MemoryImportWizard(props) {
       const data = await request(`${API}/memory-import${buildParams()}`, 20000, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'scan', text }),
+        body: JSON.stringify({ action: 'scan', text, sourceName: sourceName.trim() }),
       })
       if (mine !== seqRef.current) return
       const list = Array.isArray(data?.candidates) ? data.candidates : []
       setCandidates(list)
       const nextPicked = {}
-      for (const item of list) nextPicked[item.index] = item.exists !== true
+      for (const item of list) nextPicked[item.index] = item.exists !== true && item.skip !== true
       setPicked(nextPicked)
       if (list.length === 0) setError(t('import.none'))
     } catch (failure) {
@@ -94,6 +148,7 @@ function MemoryImportWizard(props) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           action: 'import',
+          sourceName: sourceName.trim(),
           sections: pickedList.map((item) => ({ title: item.title, body: item.body })),
         }),
       })
@@ -104,6 +159,7 @@ function MemoryImportWizard(props) {
       setPicked({})
       setBusy('')
       setNote(t('import.done', { count }))
+      loadOrigins()
       if (typeof props.onImported === 'function') props.onImported()
     } catch (failure) {
       if (mine === seqRef.current) setError(errorTextFor(t, failure))
@@ -138,6 +194,7 @@ function MemoryImportWizard(props) {
             h('span', { className: 'fm-import-item-head' },
               h('strong', { className: 'fm-import-item-title' }, item.title),
               item.exists ? h('span', { className: 'fm-badge fm-import-exists' }, t('import.exists')) : null,
+              item.skip === true && item.exists !== true ? h('span', { className: 'fm-badge fm-import-exists' }, t('import.duplicate')) : null,
               h('span', { className: 'fm-import-meta' }, t('import.charsLines', { lines: item.lines ?? 0, chars: item.chars ?? 0 })),
             ),
             item.excerpt ? h('span', { className: 'fm-import-excerpt' }, item.excerpt) : null,
@@ -164,16 +221,72 @@ function MemoryImportWizard(props) {
         ? h('button', { type: 'button', className: 'fm-btn ghost fm-import-close', onClick: props.onClose }, h(Icon, { name: 'close', size: 12 }), t('import.close'))
         : null,
     ),
+    h('div', { className: 'fm-import-origins', role: 'region', 'aria-label': t('import.originsTitle') },
+      h('div', { className: 'fm-import-origins-head' },
+        h('strong', { className: 'fm-import-origins-title' }, h(Icon, { name: 'layers', size: 12 }), t('import.originsTitle')),
+        fmHelpTip(t('import.originsHint')),
+      ),
+      origins === null
+        ? null
+        : origins.length === 0
+          ? h('div', { className: 'fm-health-hint fm-import-origins-empty' }, t('import.originsEmpty'))
+          : h('div', { className: 'fm-import-origin-list' },
+            ...origins.map((source) => {
+              const confirming = confirmOrigin === source.sourceId
+              const busyNow = originBusy === source.sourceId
+              return h('div', { className: `fm-import-origin${confirming ? ' is-confirming' : ''}`, key: source.sourceId, 'data-source-id': source.sourceId },
+                h('span', { className: 'fm-import-origin-name' }, source.sourceName),
+                h('span', { className: 'fm-import-origin-meta' }, t('import.originMeta', { count: source.count, time: formatTime(source.createdAt) || '—' })),
+                confirming
+                  ? [
+                    h('button', {
+                      type: 'button',
+                      className: 'fm-btn ghost fm-import-origin-confirm',
+                      disabled: originBusy !== '',
+                      onClick: () => revokeOrigin(source.sourceId),
+                    }, busyNow ? t('import.originRevoking') : t('import.originRevokeConfirm')),
+                    h('button', { type: 'button', className: 'fm-btn ghost', disabled: originBusy !== '', onClick: () => setConfirmOrigin('') }, t('action.cancel')),
+                  ]
+                  : h('button', {
+                    type: 'button',
+                    className: 'fm-btn ghost fm-import-origin-revoke',
+                    disabled: originBusy !== '',
+                    title: t('import.originRevokeHint'),
+                    onClick: () => { setConfirmOrigin(source.sourceId); setError(''); setNote('') },
+                  }, t('import.originRevoke')),
+              )
+            }),
+          ),
+    ),
     h('div', { className: 'fm-import-input-wrap' },
+      h('input', {
+        type: 'text',
+        className: 'fm-input fm-import-source',
+        value: sourceName,
+        maxLength: 120,
+        placeholder: t('import.sourcePlaceholder'),
+        'aria-label': t('import.sourcePlaceholder'),
+        disabled: busy !== '',
+        onChange: (event) => setSourceName(String(event?.target?.value ?? '')),
+      }),
       h('textarea', {
-        className: 'fm-input fm-textarea fm-import-text',
+        className: `fm-input fm-textarea fm-import-text${dragging ? ' is-dragging' : ''}`,
         rows: 5,
         value: text,
         maxLength: 200000,
         placeholder: t('import.textPlaceholder'),
         'aria-label': t('import.textPlaceholder'),
         disabled: busy !== '',
-        onChange: (event) => { setText(String(event?.target?.value ?? '')); setCandidates(null); setPicked({}); setError('') },
+        onDragEnter: (event) => { event.preventDefault?.(); if (busy === '') setDragging(true) },
+        onDragOver: (event) => { event.preventDefault?.(); if (busy === '') setDragging(true) },
+        onDragLeave: (event) => { if (!event.currentTarget?.contains?.(event.relatedTarget)) setDragging(false) },
+        onDrop: (event) => {
+          event.preventDefault?.()
+          setDragging(false)
+          const file = event?.dataTransfer?.files?.[0]
+          if (file && busy === '') loadFile({ target: { files: [file] } })
+        },
+        onChange: (event) => { setText(String(event?.target?.value ?? '')); setCandidates(null); setPicked({}); setError(''); setNote('') },
       }),
       h('div', { className: 'fm-import-tools' },
         h('div', { className: 'fm-import-buttons' },

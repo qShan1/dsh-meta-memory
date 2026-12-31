@@ -2,12 +2,13 @@
 // 快照保存在项目 .projectmemory/history/ 下，只做本地恢复用途，不影响记忆正文读取与注入。
 
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, readdirSync, unlinkSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, readdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { SHARD_DIR } from './format.js'
-import { atomicWrite } from './fsutil.js'
+import { atomicWrite, assertNoSymlinkPath, hasSymlinkPath } from './fsutil.js'
 
 export const HISTORY_LIMIT = 20
+const HISTORY_FILE_MAX_BYTES = 8 * 1024 * 1024
 
 function historyDir(root) {
   return join(root, SHARD_DIR, 'history')
@@ -91,8 +92,9 @@ function applyDelta(beforeSections, changes, order) {
 
 function snapshotFileNames(root) {
   try {
+    if (hasSymlinkPath(root, historyDir(root))) return []
     return readdirSync(historyDir(root), { withFileTypes: true })
-      .filter((entry) => entry.isFile() && /^[a-z0-9][a-z0-9-]*\.json$/.test(entry.name))
+      .filter((entry) => entry.isFile() && !entry.isSymbolicLink() && /^[a-z0-9][a-z0-9-]*\.json$/.test(entry.name))
       .map((entry) => entry.name)
   } catch {
     return []
@@ -116,7 +118,11 @@ function sortedSnapshotNames(root) {
 
 function readSnapshotFile(root, name) {
   try {
-    return JSON.parse(readFileSync(join(historyDir(root), name), 'utf8'))
+    const path = join(historyDir(root), name)
+    if (hasSymlinkPath(root, path)) return null
+    const stat = lstatSync(path)
+    if (!stat.isFile() || stat.size > HISTORY_FILE_MAX_BYTES) return null
+    return JSON.parse(readFileSync(path, 'utf8'))
   } catch {
     return null
   }
@@ -147,6 +153,7 @@ function latestSnapshotFile(root) {
 export function recordHistory(root, memory, meta = {}) {
   try {
     if (!memory || memory.exists !== true || !Array.isArray(memory.sections)) return null
+    if (hasSymlinkPath(root, historyDir(root))) return null
     const revision = String(memory.revision ?? '')
     const latestRow = latestSnapshotFile(root)
     const latest = latestRow === undefined ? undefined : cleanMeta(latestRow.snapshot)
@@ -187,8 +194,10 @@ export function recordHistory(root, memory, meta = {}) {
     } else {
       snapshot = { ...base, sections }
     }
+    const targetPath = snapshotPath(root, id)
+    assertNoSymlinkPath(root, targetPath)
     mkdirSync(historyDir(root), { recursive: true })
-    atomicWrite(snapshotPath(root, id), JSON.stringify(snapshot))
+    atomicWrite(targetPath, JSON.stringify(snapshot))
     const names = sortedSnapshotNames(root)
     const staleNames = names.slice(HISTORY_LIMIT)
     if (staleNames.length > 0) {
@@ -226,7 +235,9 @@ function materializeSnapshot(root, name) {
       formatVersion: 2,
       sections: resolved.sections,
     }
-    atomicWrite(join(historyDir(root), name), JSON.stringify(full))
+    const targetPath = join(historyDir(root), name)
+    assertNoSymlinkPath(root, targetPath)
+    atomicWrite(targetPath, JSON.stringify(full))
     return true
   } catch {
     return false

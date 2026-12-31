@@ -10,7 +10,7 @@ import {
 } from './format.js'
 import { emitMemoryEvent } from './events.js'
 import { invalidateMemory, readMemory, refreshAfterWrite, revisionAfterWrite } from './snapshot.js'
-import { atomicWrite, rollbackFiles, withLock } from './fsutil.js'
+import { atomicWrite, hasSymlinkPath, rollbackFiles, withLock } from './fsutil.js'
 import { recordHistory, readHistorySnapshot } from './history.js'
 import { cleanTempArtifacts, migrateUnderLock } from './migrate.js'
 import { clearJournal, recoverJournal, writeJournal } from './journal.js'
@@ -30,6 +30,12 @@ function statOf(path) {
   }
 }
 
+function symlinkRefusal(root, ...paths) {
+  const targets = paths.length > 0 ? paths : [join(root, MEMORY_FILE), join(root, SHARD_DIR)]
+  if (!targets.some((target) => hasSymlinkPath(root, target))) return null
+  return { ok: false, code: 'SYMLINK_REFUSED', message: '项目记忆路径包含符号链接，已拒绝读写。' }
+}
+
 function beforeChange(root, memory, reason, detail, strict = false, onBackup) {
   if (memory.unreadable) return { ok: false, code: 'UNREADABLE', message: '记忆未能完整读取，已取消写入。' }
   if (!memory.exists) return null
@@ -41,6 +47,8 @@ function beforeChange(root, memory, reason, detail, strict = false, onBackup) {
 }
 
 async function saveUnderLock(root, title, mode, inputBody, expectedRevision = '', { restoring = false, beforeToolWrite, guard, requireBackup = false, onBackup } = {}) {
+  const unsafe = symlinkRefusal(root)
+  if (unsafe) return { ...unsafe, title, mode }
   // 先处理上次崩溃留下的 journal（可能需要 .stale 文件回滚），再清理临时残留。
   const recovered = recoverJournal(root)
   if (recovered.recovered) invalidateMemory(root)
@@ -100,7 +108,10 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     if (existingHandoff !== undefined) title = existingHandoff.title
   }
   if (mode === 'delete') {
-    const targets = memory.sections.filter((section) => section.title === title)
+    // 接手区同时兼容「接手」与「Handoff」，删除时必须沿用前面的别名匹配规则。
+    const targets = memory.sections.filter((section) => isHandoffTitle(title)
+      ? isHandoffTitle(section.title)
+      : section.title === title)
     if (targets.length === 0) return { ok: false, message: `没有找到「${title}」这一条。`, title, mode }
     const backups = []
     let nextRoot = memory.rootText
@@ -115,6 +126,10 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
       }
       for (const name of names) {
         const path = join(root, SHARD_DIR, name)
+        if (hasSymlinkPath(root, path)) {
+          rollbackFiles(backups)
+          return { ok: false, code: 'SYMLINK_REFUSED', message: '分片路径包含符号链接，已拒绝删除。', title, mode }
+        }
         try {
           const old = readFileSync(path, 'utf8')
           backups.push({ path, text: old })
@@ -169,11 +184,19 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
 
   const rootMissing = statOf(rootPath) === undefined
   const shardPath = join(root, SHARD_DIR, shardName)
-  const nextShard = renderShard(title, body)
+  if (hasSymlinkPath(root, shardPath)) {
+    return { ok: false, code: 'SYMLINK_REFUSED', message: '分片路径包含符号链接，已拒绝读写。', title, mode }
+  }
   const duplicateNames = [...new Set(matches
     .filter((section) => section.source.startsWith(`${SHARD_DIR}/`))
     .map((section) => section.source.slice(SHARD_DIR.length + 1))
     .filter((name) => name !== shardName))]
+  for (const name of duplicateNames) {
+    if (hasSymlinkPath(root, join(root, SHARD_DIR, name))) {
+      return { ok: false, code: 'SYMLINK_REFUSED', message: '重复分片路径包含符号链接，已拒绝读写。', title, mode }
+    }
+  }
+  const nextShard = renderShard(title, body)
   let existing = null
   try { existing = readFileSync(shardPath, 'utf8') } catch { /* 新建 */ }
   const backups = []
@@ -283,11 +306,13 @@ export async function replaceAllMemory(root, sections, options = {}) {
   }
   try {
     return await withLock(root, async () => {
+      const unsafe = symlinkRefusal(root)
+      if (unsafe) return unsafe
+      const rootPath = join(root, MEMORY_FILE)
+      const dirPath = join(root, SHARD_DIR)
       const recovered = recoverJournal(root)
       if (recovered.recovered) invalidateMemory(root)
       cleanTempArtifacts(root)
-      const rootPath = join(root, MEMORY_FILE)
-      const dirPath = join(root, SHARD_DIR)
       const current = readMemory(root)
       const expectedRevision = typeof options?.expectedRevision === 'string' ? options.expectedRevision.trim() : ''
       if (expectedRevision !== '' && current.revision !== expectedRevision) {
@@ -314,17 +339,30 @@ export async function replaceAllMemory(root, sections, options = {}) {
       const nextRoot = handoff === undefined ? '# 项目记忆\n' : `# 项目记忆\n\n## ${handoff.title}\n\n${handoff.body}\n`
       const plan = new Map()
       for (const item of clean) {
-        if (!isHandoffTitle(item.title)) plan.set(shardNameOf(item.title), renderShard(item.title, item.body))
+        if (!isHandoffTitle(item.title)) {
+          const name = shardNameOf(item.title)
+          if (hasSymlinkPath(root, join(dirPath, name))) {
+            return { ok: false, code: 'SYMLINK_REFUSED', message: '分片路径包含符号链接，已拒绝替换。' }
+          }
+          plan.set(name, renderShard(item.title, item.body))
+        }
       }
       let existingNames = []
       try {
-        existingNames = readdirSync(dirPath, { withFileTypes: true })
-          .filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !entry.name.startsWith('.')).map((entry) => entry.name)
+        const entries = readdirSync(dirPath, { withFileTypes: true })
+          .filter((entry) => entry.name.endsWith('.md') && !entry.name.startsWith('.'))
+        if (entries.some((entry) => entry.isSymbolicLink())) {
+          return { ok: false, code: 'SYMLINK_REFUSED', message: '分片目录包含符号链接，已拒绝替换。' }
+        }
+        existingNames = entries.filter((entry) => entry.isFile()).map((entry) => entry.name)
       } catch { /* 目录尚未创建 */ }
       const backups = []
       const createdNames = []
       for (const [name, content] of plan) {
         const path = join(dirPath, name)
+        if (hasSymlinkPath(root, path)) {
+          return { ok: false, code: 'SYMLINK_REFUSED', message: '分片路径包含符号链接，已拒绝替换。' }
+        }
         let before = null
         try { before = readFileSync(path, 'utf8') } catch { /* 新建 */ }
         if (before === content) continue

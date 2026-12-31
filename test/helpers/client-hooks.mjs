@@ -7,7 +7,7 @@ export const STATE_SLOTS = {
     detail: 6, detailLoading: 7, toast: 8, copiedKey: 9, refreshNote: 10,
     prefs: 11, catFilter: 12, dirQuery: 13, fullText: 14, scopeFilter: 15, searchPage: 16, collapsed: 17,
     settingsBusy: 18, projectSettingsBusy: 19, initializeBusy: 20,
-    globalUi: 21, scrollMode: 22, botFlash: 23,
+    globalUi: 21, scrollMode: 22, botFlash: 23, trustBusy: 24,
   },
   HubPanel: {
     locale: 0, catalog: 1, loading: 2, refreshing: 3, error: 4, selected: 5,
@@ -20,17 +20,32 @@ export const STATE_SLOTS = {
   SelectMenu: { open: 0, activeIndex: 1 },
   HabitsManager: {
     open: 0, loading: 1, loaded: 2, body: 3, savedBody: 4, revision: 5,
-    busy: 6, error: 7, note: 8, confirmClear: 9,
+    busy: 6, error: 7, note: 8, confirmClear: 9, confirmClose: 10,
   },
   HistoryPanel: {
     entries: 0, loading: 1, error: 2, selectedId: 3, detail: 4, detailLoading: 5,
     detailError: 6, confirmId: 7, busy: 8, note: 9, refreshTick: 10,
     retention: 11, retentionBusy: 12, clearConfirm: 13, clearing: 14,
     query: 15, onlyChanges: 16, visibleCount: 17, timeline: 18,
+    dayFilter: 19, calendarOpen: 20, calMonth: 21,
+  },
+  MemoryImportLauncher: { open: 0 },
+  MemoryImportWizard: {
+    text: 0, candidates: 1, picked: 2, busy: 3, error: 4, note: 5, dragging: 6,
+    sourceName: 7, origins: 8, confirmOrigin: 9, originBusy: 10,
+  },
+  MergePreviewLauncher: {
+    open: 0, loading: 1, error: 2, report: 3, selected: 4, confirmApply: 5,
+    applying: 6, applyError: 7, applyNote: 8,
+  },
+  DetailMetaEditor: {
+    forgetConfirm: 0, forgetBusy: 1, forgetError: 2, leaveConfirm: 3,
+    reviewAt: 4, occurredAt: 5, supersededBy: 6, status: 7, mastery: 8,
   },
   DeleteMemoryRow: { confirm: 0, busy: 1 },
   DecayBar: { open: 0 },
   ConflictPanel: { editing: 0, draft: 1, busy: 2, note: 3, error: 4 },
+  PostWriteCheckCard: { busy: 0, error: 1 },
   InjectionPreviewCard: { open: 0, loading: 1, data: 2, error: 3, copied: 4 },
   AnnouncementPopup: { locale: 0, popup: 1, activeRail: 2, visibleCount: 3 },
 }

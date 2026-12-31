@@ -3,7 +3,7 @@
 // 「都保留」只写一条外部注记（.projectmemory/.conflict-notes.json），不改记忆正文；撤销只清除注记。
 
 import { mkdirSync, readFileSync } from 'node:fs'
-import { atomicWrite, withLockSync } from './fsutil.js'
+import { atomicWrite, hasSymlinkPath, withLockSync } from './fsutil.js'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { isBoundaryMetaLine, parseBoundaryMeta } from './boundaries.js'
@@ -33,6 +33,7 @@ function notesPathOf(root) {
 /** 读取「都保留」注记；读取失败按空处理，不影响记忆主体。 */
 export function readConflictNotes(root) {
   try {
+    if (hasSymlinkPath(root, notesPathOf(root))) return []
     const data = JSON.parse(readFileSync(notesPathOf(root), 'utf8'))
     const list = Array.isArray(data?.notes) ? data.notes : []
     const now = Date.now()
@@ -61,6 +62,7 @@ function updateConflictNotes(root, mutate) {
 
 function writeConflictNotes(root, notes) {
   try {
+    if (hasSymlinkPath(root, notesPathOf(root))) return false
     mkdirSync(join(root, SHARD_DIR), { recursive: true })
     const trimmed = notes.slice(-NOTES_LIMIT)
     atomicWrite(notesPathOf(root), JSON.stringify({ version: 1, notes: trimmed }, null, 2) + '\n')

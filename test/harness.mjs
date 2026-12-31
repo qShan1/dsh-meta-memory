@@ -1,7 +1,20 @@
 // 最小宿主桩：按 DSH 官方公开契约（tools / systemPrompt / webServer / workingDirectory / agents）
 // 给一套假服务并记录注册内容。不依赖宿主、不碰真实 DSH profile。
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setWorkspaceTrusted } from '../engine/workspace-trust.js'
+import { habitsRoot } from '../engine/habits.js'
 
-export function fakeHost({ cwd = '', defaultDirectory = '', workspaces = [] } = {}) {
+const TEST_META_HOME = process.env.DSH_META_MEMORY_HOME || mkdtempSync(join(tmpdir(), 'dsh-test-home-'))
+if (!process.env.DSH_META_MEMORY_HOME) process.env.DSH_META_MEMORY_HOME = TEST_META_HOME
+
+export function fakeHost({ cwd = '', defaultDirectory = '', workspaces = [], trusted = true } = {}) {
+  if (trusted) {
+    for (const path of [cwd, defaultDirectory, ...workspaces.map((item) => typeof item === 'string' ? item : item?.path)]) {
+      if (typeof path === 'string' && path !== '') setWorkspaceTrusted(path, true, habitsRoot())
+    }
+  }
   const tools = new Map()
   const guards = []
   const sections = []

@@ -1,6 +1,6 @@
 {
   "name": "dsh-meta-memory",
-  "version": "1.3.10",
+  "version": "1.4.0",
   "private": false,
   "type": "module",
   "description": "DeepSeek Harness 项目记忆插件。本地 Markdown、按需工具和可选的记忆提取、后台蒸馏与长期评估。",
@@ -48,6 +48,7 @@
     "install.bat",
     "install.ps1",
     "README.md",
+    "README.en.md",
     "LICENSE",
     "CHANGELOG.md",
     "SECURITY.md",
@@ -62,7 +63,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
     "doctor": "node scripts/doctor.mjs",
     "evaluate": "node scripts/evaluate.mjs",
     "evaluate:learning": "node scripts/evaluate-learning.mjs",

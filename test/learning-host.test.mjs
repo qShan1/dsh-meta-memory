@@ -412,15 +412,15 @@ test('工具试算使用实际权限与精确匹配的参考值，预览不会�
   }
   assert.deepEqual((await simulate('查看代码')).names, [])
   assert.equal((await simulate('你好')).tokens, 0)
-  assert.equal((await simulate('请记住：规则：本地运行')).tokens, 198)
+  assert.equal((await simulate('请记住：规则：本地运行')).tokens, 215)
   assert.equal(existsSync(learningPath(root)), false)
   await saveMemory(root, { title: '接手', body: '验证工具调用' })
   const old = readMemory(root).revision
   const normal = await simulate('检查模块')
   assert.deepEqual(normal.names, ['search', 'list', 'read', 'update'])
-  assert.equal(normal.tokens, 422)
+  assert.equal(normal.tokens, 439)
   assert.equal(normal.capture, false)
-  assert.equal((await simulate('请记住：规则：本地运行')).tokens, 422)
+  assert.equal((await simulate('请记住：规则：本地运行')).tokens, 439)
   const english = (await post('preview', { text: 'Remember: Primary color: teal' })).json
   assert.equal(english.tools.reason, 'requested')
   assert.match(english.preview[0].body, /^> Kind:/)

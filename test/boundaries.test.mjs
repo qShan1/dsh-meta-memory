@@ -165,6 +165,39 @@ test('记忆边界：共享类型元信息不算重复内容，写入重复/汇�
   }
 })
 
+test('记忆边界：写入预览会拆分多行结论并发现部分重复', async () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'dfm-boundary-preview-'))
+  try {
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), '# 项目记忆\n\n## 接手\n\n- 目标：验证查重预览。\n\n## 登录规则\n\n- 登录服务必须使用 OAuth 2.0。\n', 'utf8')
+    const preview = await toolUpdate(workspace, {
+      title: '新规则',
+      body: '- 其他说明。\n- 登录服务必须使用 OAuth 2.0。',
+      mode: 'preview',
+    })
+    assert.equal(preview.ok, true, preview.message)
+    assert.ok(preview.candidates.some((item) => item.title === '登录规则' && item.reason === 'content'))
+    assert.equal(readMemory(workspace).sections.some((section) => section.title === '新规则'), false, '预览不能写入记忆')
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+  }
+})
+
+test('记忆边界：写入预览替换现有条目时按净变化计算预算', async () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'dfm-boundary-preview-budget-'))
+  try {
+    writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), '# 项目记忆\n\n## 接手\n\n- 目标：验证预算。\n\n## 旧规则\n\n- 旧内容很长很长很长。\n', 'utf8')
+    const { updateProjectSettings } = await import('../engine/project-settings.js')
+    const settings = await updateProjectSettings(workspace, { memoryLimitChars: 30 })
+    assert.equal(settings.ok, true, settings.message)
+    const preview = await toolUpdate(workspace, { title: '旧规则', body: '- 新内容。', mode: 'preview' })
+    assert.equal(preview.ok, true, preview.message)
+    assert.equal(preview.budget.wouldExceed, false, '替换短正文应按净变化判断，不应把旧正文重复计入')
+    assert.ok(preview.budget.projected < preview.budget.used)
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+  }
+})
+
 test('记忆边界：明确且不同的适用条件不算重复内容', async () => {
   const workspace = mkdtempSync(join(tmpdir(), 'dfm-boundary-applies-'))
   try {

@@ -8,7 +8,8 @@
     const GRAPH_PROJECT_ID = '__project__'
 
     function graphNodeRadius(node) {
-      return 12 + Math.min(8, Number(node?.degree) || 0 * 2)
+      const degree = Math.max(0, Number(node?.degree) || 0)
+      return 12 + Math.min(8, degree * 2)
     }
 
     function withProjectGraph(graph) {
@@ -303,6 +304,24 @@
         el.addEventListener('wheel', handler, { passive: false })
         return () => el.removeEventListener('wheel', handler)
       }, [open, graph, loading, error, zoomAt])
+      useEffect(() => {
+        if (!open || graph === null) return undefined
+        const onKey = (event) => {
+          const target = event?.target
+          const tag = String(target?.tagName ?? '').toLowerCase()
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable === true) return
+          if (event?.key === '+' || event?.key === '=') { event.preventDefault(); zoomAt(1.16, NaN, NaN) }
+          else if (event?.key === '-' || event?.key === '_') { event.preventDefault(); zoomAt(.86, NaN, NaN) }
+          else if (event?.key === '0') { event.preventDefault(); resetView() }
+          else if (event?.key === '/') {
+            const input = event.currentTarget?.querySelector?.('.fm-graph-search-input')
+            if (input && typeof input.focus === 'function') { event.preventDefault(); input.focus() }
+          }
+        }
+        const root = svgRef.current?.closest?.('.fm-graph-card')
+        root?.addEventListener?.('keydown', onKey)
+        return () => root?.removeEventListener?.('keydown', onKey)
+      }, [open, graph, resetView, zoomAt])
 
       const renderGraph = () => {
         if (loading && graph === null) {

@@ -3,7 +3,7 @@
 // 重启后不丢；该文件是派生统计，删除后会自动重新累积，不影响 Markdown 事实源。
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { atomicWrite, withLockSync } from './fsutil.js'
+import { atomicWrite, hasSymlinkPath, withLockSync } from './fsutil.js'
 import { join } from 'node:path'
 import { SHARD_DIR } from './format.js'
 
@@ -31,7 +31,25 @@ function cleanItem(item) {
     ...(typeof item.kind === 'string' && item.kind !== '' ? { kind: item.kind } : {}),
     ...(Number.isFinite(item.score) ? { score: item.score } : {}),
     ...(typeof item.reason === 'string' && item.reason !== '' ? { reason: item.reason.slice(0, 200) } : {}),
+    // 各路打分与通道（供状态菜单“本轮参考”展开说明；缺省表示该路未命中或未启用）。
+    ...(typeof item.retrieval === 'string' && ['lexical', 'both', 'semantic'].includes(item.retrieval) ? { retrieval: item.retrieval } : {}),
+    ...(Number.isFinite(item.lexicalScore) ? { lexicalScore: item.lexicalScore } : {}),
+    ...(Number.isFinite(item.semanticScore) ? { semanticScore: item.semanticScore } : {}),
+    ...(Number.isFinite(item.rerankScore) ? { rerankScore: item.rerankScore } : {}),
+    ...(item.titleMatched === true ? { titleMatched: true } : {}),
+    ...(item.identifierMatched === true ? { identifierMatched: true } : {}),
     matched: Array.isArray(item.matched) ? item.matched.filter((term) => typeof term === 'string').slice(0, 6) : [],
+  }
+}
+
+function cleanRetrieval(retrieval) {
+  if (!retrieval || typeof retrieval !== 'object') return null
+  const mode = ['lexical', 'hybrid', 'lexical+rerank'].includes(retrieval.mode) ? retrieval.mode : 'lexical'
+  return {
+    mode,
+    ...(Number.isFinite(retrieval.rrfK) ? { rrfK: retrieval.rrfK } : {}),
+    semantic: typeof retrieval.semantic === 'string' ? retrieval.semantic.slice(0, 40) : 'disabled',
+    ...(typeof retrieval.rerank === 'string' ? { rerank: retrieval.rerank.slice(0, 40) } : {}),
   }
 }
 
@@ -56,6 +74,7 @@ function hasWorkspace(workspace) {
 function readStats(workspace) {
   if (!hasWorkspace(workspace)) return emptyStats()
   try {
+    if (hasSymlinkPath(workspace, statsPath(workspace))) return emptyStats()
     const data = JSON.parse(readFileSync(statsPath(workspace), 'utf8'))
     if (data === null || typeof data !== 'object') return emptyStats()
     const titles = {}
@@ -88,6 +107,7 @@ function readStats(workspace) {
 
 function writeStats(workspace, stats) {
   try {
+    if (hasSymlinkPath(workspace, statsPath(workspace))) return
     mkdirSync(join(String(workspace), SHARD_DIR), { recursive: true })
     const entries = Object.entries(stats.titles).sort((a, b) => b[1].count - a[1].count).slice(0, STATS_TITLE_LIMIT)
     const days = Object.entries(stats.days).sort((a, b) => a[0].localeCompare(b[0])).slice(-STATS_DAY_LIMIT)
@@ -153,7 +173,7 @@ function turnLogOf(sessionId, workspace) {
   if (id === '') return null
   let entry = turnLogs.get(id)
   if (!entry) {
-    entry = { workspace: typeof workspace === 'string' ? workspace : '', turn: undefined, writes: [] }
+    entry = { workspace: typeof workspace === 'string' ? workspace : '', turn: undefined, writes: [], accessed: [] }
     turnLogs.set(id, entry)
   } else if (typeof workspace === 'string' && workspace !== '' && entry.workspace !== '' && workspaceKey(entry.workspace) !== workspaceKey(workspace)) {
     entry.workspace = workspace
@@ -197,6 +217,29 @@ export function noteSessionWrite(sessionId, workspace, entry) {
   log.writes.push({ ...clean })
   while (log.writes.length > MAX_TURN_WRITES) log.writes.shift()
   return { ...clean }
+}
+
+/** 记录本会话通过 search/list/read 查阅过的条目标题，供压缩后恢复使用。 */
+export function noteSessionAccess(sessionId, workspace, titles) {
+  const log = turnLogOf(sessionId, workspace)
+  if (!log) return []
+  const incoming = (Array.isArray(titles) ? titles : [titles])
+    .filter(title => typeof title === 'string' && title.trim() !== '')
+    .map(title => title.trim())
+  for (const title of incoming) {
+    if (!log.accessed.includes(title)) log.accessed.push(title)
+  }
+  while (log.accessed.length > 40) log.accessed.shift()
+  return [...log.accessed]
+}
+
+/** 读取本会话累计查阅过的条目标题。 */
+export function getSessionAccess(sessionId, workspace = '') {
+  const id = typeof sessionId === 'string' ? sessionId : ''
+  const log = id !== '' ? turnLogs.get(id) : null
+  if (!log) return []
+  if (typeof workspace === 'string' && workspace !== '' && log.workspace !== '' && workspaceKey(log.workspace) !== workspaceKey(workspace)) return []
+  return [...(log.accessed ?? [])]
 }
 
 /** 读取某会话本轮写入回执（旧到新）。 */
@@ -244,11 +287,13 @@ export function noteRecallTrace(sessionId, workspace, result) {
     used: Number.isFinite(result?.used) ? result.used : 0,
     items,
     aliases: Array.isArray(result?.aliases) ? result.aliases.slice(0, 6) : [],
+    ...(cleanRetrieval(result?.retrieval) !== null ? { retrieval: cleanRetrieval(result.retrieval) } : {}),
     skipped: Number.isFinite(result?.skipped) ? result.skipped : 0,
     skips: result?.skips && typeof result.skips === 'object'
       ? Object.fromEntries(Object.entries(result.skips).filter(([, count]) => Number.isFinite(count) && count > 0).slice(0, 8))
       : {},
   }
+  noteSessionAccess(id, workspace, items.map(item => item.title))
   if (traces.has(id)) traces.delete(id)
   traces.set(id, trace)
   while (traces.size > MAX_SESSIONS) {
@@ -336,6 +381,7 @@ export function getRecallTrace(sessionId) {
   if (!trace) return null
   return {
     ...trace,
+    ...(trace.retrieval ? { retrieval: { ...trace.retrieval } } : {}),
     items: trace.items.map((item) => ({ ...item, matched: [...item.matched] })),
     aliases: [...trace.aliases],
     skips: { ...(trace.skips ?? {}) },

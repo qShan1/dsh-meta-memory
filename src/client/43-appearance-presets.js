@@ -1,16 +1,42 @@
 // 外观方案：内置三档 + 本地命名方案（保存当前、改名、复制、删除，最多 8 套）。
 // 只保存全局外观偏好（主题/光晕/音效/状态按钮/神经流/小脸），不涉及项目记忆。
 
-/** 相对亮度与对比度估算：色板小圆点对深/浅两种卡片背景里较差的那个读数。 */
-function swatchContrast(hex) {
+/** WCAG 相对亮度与对比度。读数使用当前主题的实际卡片背景，并保留无效值的安全回退。 */
+function colorLuminance(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? ''))
-  if (!m) return 4.5
+  if (!m) return null
   const rgb = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255)
   const lin = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-  const lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
-  const dark = 0.017, light = 0.92
-  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-  return Math.min(ratio(lum, dark), ratio(lum, light))
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+}
+
+function contrastRatio(foreground, background = '#ffffff') {
+  const fg = colorLuminance(foreground)
+  const bg = colorLuminance(background)
+  if (fg === null || bg === null) return 1
+  return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
+}
+
+/** 预设卡同时展示深浅背景下的保守值。 */
+function swatchContrast(hex) {
+  return Math.min(contrastRatio(hex, '#151922'), contrastRatio(hex, '#ffffff'))
+}
+
+const ACCENT_HEX = Object.freeze({
+  light: { theme: '#53657d', mist: '#3b82f6', violet: '#5d6476', amber: '#826c4c', teal: '#0f8f80', rose: '#d4466f' },
+  dark: { theme: '#7c93ff', mist: '#7fb3ff', violet: '#a79bff', amber: '#e4b25c', teal: '#3ec8b4', rose: '#f27fa3' },
+})
+
+function currentContrastTheme(theme) {
+  if (theme === 'dark' || theme === 'light') return theme
+  try {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  } catch { return 'light' }
+}
+
+function accentHexForContrast(accent, custom, theme) {
+  if (accent === 'custom' && /^#[0-9a-f]{6}$/i.test(String(custom ?? ''))) return String(custom).toLowerCase()
+  return ACCENT_HEX[theme]?.[accent] ?? ACCENT_HEX[theme]?.theme ?? '#53657d'
 }
 
 const APPEARANCE_SCHEMES_KEY = 'dsh-meta-memory:appearance-schemes'
@@ -26,6 +52,8 @@ function appearanceSchemeSnapshot() {
   return {
     theme: prefs.theme,
     glow: prefs.glow,
+    bgLayer: prefs.bgLayer,
+    fonts: prefs.fonts,
     sound: prefs.sound,
     statusDisplay: prefs.statusDisplay,
     statusButtonWidth: prefs.statusButtonWidth,
@@ -96,6 +124,7 @@ function AppearancePresetsCard(props) {
   const isCustomActive = (item) => {
     const s = item.settings || {}
     return prefs.theme === (s.theme ?? prefs.theme) && prefs.glow === (s.glow ?? prefs.glow)
+      && prefs.bgLayer === (s.bgLayer ?? prefs.bgLayer) && JSON.stringify(prefs.fonts ?? {}) === JSON.stringify(s.fonts ?? prefs.fonts ?? {})
       && prefs.sound === (s.sound ?? prefs.sound) && prefs.statusDisplay === (s.statusDisplay ?? prefs.statusDisplay)
       && prefs.statusButtonWidth === (s.statusButtonWidth ?? prefs.statusButtonWidth)
       && prefs.neuralFlow === (s.neuralFlow ?? prefs.neuralFlow)

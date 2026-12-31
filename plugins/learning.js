@@ -5,6 +5,7 @@ import { activeSettings, capturePolicy, learningAction } from '../engine/learnin
 import { noteLearningFailure, readLearning } from '../engine/learning-state.js'
 import { isDshProfileDir, isSubagentSession, workspaceOfSession } from '../engine/host.js'
 import { emitMemoryEvent } from '../engine/events.js'
+import { isWorkspaceTrusted } from '../engine/workspace-trust.js'
 import { previewTools } from './tool-preview.js'
 import { learningModel, judgeBatch } from './learning-model.js'
 
@@ -38,7 +39,7 @@ function mainWorkspace(ctx, session) {
   if (!session?.id || isSubagentSession(session) || session.header?.origin || session.header?.parentSession
     || session.header?.delegationDepth || session.header?.channel || session.channel || session.origin === 'channel') return ''
   const root = workspaceOfSession(ctx, session)
-  if (!root || !isAbsolute(root) || isDshProfileDir(root)) return ''
+  if (!root || !isAbsolute(root) || isDshProfileDir(root) || !isWorkspaceTrusted(root)) return ''
   return resolve(root)
 }
 
@@ -58,7 +59,7 @@ function controllerFor(ctx, config, log) {
   }
 
   async function execute(q, turns) {
-    if (closed || !config.enabled) return
+    if (closed || !config.enabled || !isWorkspaceTrusted(q.root)) return
     const current = capturePolicy(q.root)
     if (!current) return
     const state = readLearning(q.root)
@@ -70,7 +71,7 @@ function controllerFor(ctx, config, log) {
       const route = learningModel(ctx)
       if (route?.provider === current.model.provider && route.model === current.model.model) {
         q.abort = new AbortController()
-        const allowed = () => !closed && config.enabled && !Atomics.load(q.flag, 0)
+        const allowed = () => !closed && config.enabled && isWorkspaceTrusted(q.root) && !Atomics.load(q.flag, 0)
           && matches(capturePolicy(q.root), turns[0]) && !q.abort.signal.aborted
         try {
           await judgeBatch(ctx, q.root, turns, state, settings, route, q.abort, allowed)
@@ -176,6 +177,7 @@ function controllerFor(ctx, config, log) {
 
 export async function handleLearning(ctx, config, root, input) {
   if (isDshProfileDir(root)) return { ok: false, code: 'DISABLED' }
+  if (!isWorkspaceTrusted(root)) return { ok: false, code: 'WORKSPACE_UNTRUSTED', message: '请先在项目面板确认信任此工作区。' }
   const route = learningModel(ctx)
   const controller = learningFor(ctx)
   try {

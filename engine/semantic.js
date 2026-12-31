@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { readMemory } from './store.js'
 import { riskyContext } from './context-safety.js'
 import { parseBoundaryMeta } from './boundaries.js'
-import { normalizeEmbeddingMode } from './config.js'
+import { isOfficialDashScopeUrl, normalizeEmbeddingMode } from './config.js'
 
 const PROBE_TTL_MS = 60_000
 const EMBED_CACHE_LIMIT = 4
@@ -88,10 +88,11 @@ export function semanticConfigOf(config = {}) {
   const rerankBaseUrl = baseUrlOf(config?.rerankBaseUrl)
   const embeddingApiKey = textOf(config?.embeddingApiKey, 500)
     || envKey('META_MEMORY_EMBED_KEY')
-    || (/aliyuncs\.com/i.test(embeddingBaseUrl) ? envKey('DASHSCOPE_API_KEY') : '')
+    || (isOfficialDashScopeUrl(embeddingBaseUrl) ? envKey('DASHSCOPE_API_KEY') : '')
+  const rerankOfficialBase = rerankMode === 'dashscope' ? (rerankBaseUrl === '' || isOfficialDashScopeUrl(rerankBaseUrl)) : false
   const rerankApiKey = textOf(config?.rerankApiKey, 500)
     || envKey('META_MEMORY_RERANK_KEY')
-    || (rerankMode === 'dashscope' || /aliyuncs\.com/i.test(rerankBaseUrl) ? envKey('DASHSCOPE_API_KEY') : '')
+    || ((rerankOfficialBase || isOfficialDashScopeUrl(rerankBaseUrl)) ? envKey('DASHSCOPE_API_KEY') : '')
   return {
     provider,
     ollamaUrl,
@@ -453,7 +454,7 @@ export async function rerankOrder(query, documents, rawConfig = {}, scope = '') 
 }
 
 function knownEmbeddingModels(base) {
-  return /aliyuncs\.com|dashscope/i.test(base) ? ['text-embedding-v4', 'text-embedding-v3', 'text-embedding-v2'] : []
+  return isOfficialDashScopeUrl(base) ? ['text-embedding-v4', 'text-embedding-v3', 'text-embedding-v2'] : []
 }
 
 function rankEmbeddingModels(models) {

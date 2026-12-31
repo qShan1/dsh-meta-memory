@@ -5,6 +5,7 @@
 
 export const MEMORY_KINDS = Object.freeze(['fact', 'decision', 'preference', 'constraint', 'task'])
 export const MEMORY_STATUSES = Object.freeze(['active', 'resolved', 'superseded'])
+export const MEMORY_MASTERY = Object.freeze(['new', 'learning', 'mastered'])
 export const APPLIES_TO_LIMIT = 60
 export const SUPERSEDED_BY_LIMIT = 120
 
@@ -28,6 +29,18 @@ const STATUS_ALIASES = new Map([
   ['superseded', 'superseded'], ['replaced', 'superseded'], ['已替代', 'superseded'], ['已废弃', 'superseded'], ['废弃', 'superseded'],
 ])
 
+const MASTERY_LABELS = Object.freeze({
+  new: Object.freeze({ zh: '待理解', en: 'Unfamiliar' }),
+  learning: Object.freeze({ zh: '复习中', en: 'Reviewing' }),
+  mastered: Object.freeze({ zh: '已掌握', en: 'Mastered' }),
+})
+
+const MASTERY_ALIASES = new Map([
+  ['new', 'new'], ['unfamiliar', 'new'], ['待理解', 'new'], ['陌生', 'new'],
+  ['learning', 'learning'], ['reviewing', 'learning'], ['review', 'learning'], ['in progress', 'learning'], ['复习中', 'learning'], ['学习中', 'learning'],
+  ['mastered', 'mastered'], ['master', 'mastered'], ['已掌握', 'mastered'], ['掌握', 'mastered'],
+])
+
 const KIND_ALIASES = new Map([
   ['fact', 'fact'], ['事实', 'fact'], ['facts', 'fact'],
   ['decision', 'decision'], ['决策', 'decision'], ['决定', 'decision'], ['decisions', 'decision'],
@@ -48,6 +61,21 @@ export function normalizeMemoryStatus(value) {
 export function memoryStatusLabel(value, language = 'zh') {
   const status = normalizeMemoryStatus(value) || 'active'
   return STATUS_LABELS[status][language === 'en' ? 'en' : 'zh']
+}
+
+/** 归一化掌握状态；空串、未知值返回空字符串。 */
+export function normalizeMemoryMastery(value) {
+  if (typeof value !== 'string') return ''
+  const key = value.trim().toLowerCase()
+  if (key === '') return ''
+  return MASTERY_ALIASES.get(key) ?? ''
+}
+
+/** 掌握状态标签；mastery 无效时返回空字符串。 */
+export function memoryMasteryLabel(value, language = 'zh') {
+  const mastery = normalizeMemoryMastery(value)
+  if (mastery === '') return ''
+  return MASTERY_LABELS[mastery][language === 'en' ? 'en' : 'zh']
 }
 
 /** 条目有效状态：写了替代目标即视为已替代，其次看显式 status。 */
@@ -145,6 +173,7 @@ function parseMetaLine(rawLine) {
   let status = ''
   let occurredAt = ''
   let writtenAt = ''
+  let mastery = ''
   for (const part of parts) {
     let m = part.match(/^(?:状态|status)\s*[:：]\s*(.*)$/i)
     if (m !== null) {
@@ -167,6 +196,12 @@ function parseMetaLine(rawLine) {
       if (reviewAt === '') reviewAt = cleanReviewAt(m[1])
       continue
     }
+    m = part.match(/^(?:掌握状态|掌握|mastery)\s*[:：]\s*(.*)$/i)
+    if (m !== null) {
+      const parsedMastery = normalizeMemoryMastery(m[1])
+      if (parsedMastery !== '' && mastery === '') mastery = parsedMastery
+      continue
+    }
     m = part.match(/^(?:已被替代|替代|代替|superseded(?:\s*by)?|replaced\s*by)\s*(?:[:：]\s*|\s+)(.*)$/i)
     if (m !== null) {
       if (supersededBy === '') supersededBy = cleanSupersededBy(m[1])
@@ -180,7 +215,7 @@ function parseMetaLine(rawLine) {
     if (appliesTo === '') appliesTo = cleanAppliesTo(part)
   }
   const effective = supersededBy !== '' ? 'superseded' : (status || 'active')
-  return { kind, appliesTo, reviewAt, supersededBy, status: effective, occurredAt, writtenAt }
+  return { kind, appliesTo, reviewAt, supersededBy, status: effective, occurredAt, writtenAt, mastery }
 }
 
 /** 判断单行是否是条目首行的类型/适用条件元信息行。 */
@@ -194,15 +229,15 @@ export function parseBoundaryMeta(body) {
   const lines = text.split('\n')
   let index = 0
   while (index < lines.length && lines[index].trim() === '') index += 1
-  if (index >= lines.length) return { kind: '', appliesTo: '', reviewAt: '', supersededBy: '', status: 'active', occurredAt: '', writtenAt: '', hasMeta: false, metaLine: '', content: text }
+  if (index >= lines.length) return { kind: '', appliesTo: '', reviewAt: '', supersededBy: '', status: 'active', occurredAt: '', writtenAt: '', mastery: '', hasMeta: false, metaLine: '', content: text }
   const parsed = parseMetaLine(lines[index])
-  if (parsed === null) return { kind: '', appliesTo: '', reviewAt: '', supersededBy: '', status: 'active', occurredAt: '', writtenAt: '', hasMeta: false, metaLine: '', content: text }
+  if (parsed === null) return { kind: '', appliesTo: '', reviewAt: '', supersededBy: '', status: 'active', occurredAt: '', writtenAt: '', mastery: '', hasMeta: false, metaLine: '', content: text }
   const content = lines.slice(index + 1).join('\n').replace(/^\n+/, '')
   return { ...parsed, hasMeta: true, metaLine: lines[index].trim(), content }
 }
 
 /** 生成条目首行的类型/适用条件元信息。 */
-export function formatBoundaryMeta({ kind, appliesTo = '', reviewAt = '', supersededBy = '', status = 'active', occurredAt = '', writtenAt = '', language = 'zh' }) {
+export function formatBoundaryMeta({ kind, appliesTo = '', reviewAt = '', supersededBy = '', status = 'active', occurredAt = '', writtenAt = '', mastery = '', language = 'zh' }) {
   const normalized = normalizeMemoryKind(kind)
   if (normalized === '') return ''
   const applies = cleanAppliesTo(appliesTo)
@@ -211,21 +246,22 @@ export function formatBoundaryMeta({ kind, appliesTo = '', reviewAt = '', supers
   const written = cleanReviewAt(writtenAt)
   const superseded = cleanSupersededBy(supersededBy)
   const normalizedStatus = normalizeMemoryStatus(status) || 'active'
+  const normalizedMastery = normalizeMemoryMastery(mastery)
   // 已写替代目标时已有「替代」字段，不再重复写「已替代」；仅单独标记状态时写出。
   const visibleStatus = normalizedStatus === 'resolved' || (normalizedStatus === 'superseded' && superseded === '')
   const statusZh = normalizedStatus === 'resolved' ? '已解决' : '已替代'
   const statusEn = normalizedStatus === 'resolved' ? 'resolved' : 'superseded'
   if (language === 'en') {
-    return `> Kind: ${KIND_LABELS[normalized].en}${applies === '' ? '' : ` | Applies: ${applies}`}${occurred === '' ? '' : ` | Occurred: ${occurred}`}${written === '' ? '' : ` | Written: ${written}`}${review === '' ? '' : ` | Review: ${review}`}${superseded === '' ? '' : ` | Superseded by: ${superseded}`}${visibleStatus ? ` | Status: ${statusEn}` : ''}`
+    return `> Kind: ${KIND_LABELS[normalized].en}${applies === '' ? '' : ` | Applies: ${applies}`}${occurred === '' ? '' : ` | Occurred: ${occurred}`}${written === '' ? '' : ` | Written: ${written}`}${review === '' ? '' : ` | Review: ${review}`}${normalizedMastery === '' ? '' : ` | Mastery: ${MASTERY_LABELS[normalizedMastery].en}`}${superseded === '' ? '' : ` | Superseded by: ${superseded}`}${visibleStatus ? ` | Status: ${statusEn}` : ''}`
   }
-  return `> 类型：${KIND_LABELS[normalized].zh}${applies === '' ? '' : `｜适用：${applies}`}${occurred === '' ? '' : `｜发生：${occurred}`}${written === '' ? '' : `｜写入：${written}`}${review === '' ? '' : `｜复查：${review}`}${superseded === '' ? '' : `｜替代：${superseded}`}${visibleStatus ? `｜状态：${statusZh}` : ''}`
+  return `> 类型：${KIND_LABELS[normalized].zh}${applies === '' ? '' : `｜适用：${applies}`}${occurred === '' ? '' : `｜发生：${occurred}`}${written === '' ? '' : `｜写入：${written}`}${review === '' ? '' : `｜复查：${review}`}${normalizedMastery === '' ? '' : `｜掌握：${MASTERY_LABELS[normalizedMastery].zh}`}${superseded === '' ? '' : `｜替代：${superseded}`}${visibleStatus ? `｜状态：${statusZh}` : ''}`
 }
 
 /**
  * 按 kind/appliesTo 给正文补上或更新首行元信息。
  * 没有传 kind 且正文也没有元信息时原样返回；已有元信息且未传新值时保持原样。
  */
-export function applyBoundaryMeta(body, { kind, appliesTo, reviewAt, supersededBy, status, occurredAt, writtenAt, language = 'zh' } = {}) {
+export function applyBoundaryMeta(body, { kind, appliesTo, reviewAt, supersededBy, status, occurredAt, writtenAt, mastery, language = 'zh' } = {}) {
   const text = String(body ?? '')
   const existing = parseBoundaryMeta(text)
   const hasKindInput = kind !== undefined && kind !== null && String(kind).trim() !== ''
@@ -236,8 +272,9 @@ export function applyBoundaryMeta(body, { kind, appliesTo, reviewAt, supersededB
   const hasStatusInput = status !== undefined && status !== null
   const hasOccurredInput = occurredAt !== undefined && occurredAt !== null
   const hasWrittenInput = writtenAt !== undefined && writtenAt !== null
-  if (!hasKindInput && !hasAppliesInput && !hasReviewInput && !hasSupersededInput && !hasStatusInput && !hasOccurredInput && !hasWrittenInput) {
-    return { ok: true, body: text, kind: existing.kind, appliesTo: existing.appliesTo, reviewAt: existing.reviewAt, supersededBy: existing.supersededBy, occurredAt: existing.occurredAt, writtenAt: existing.writtenAt, status: effectiveMemoryStatus(existing) }
+  const hasMasteryInput = mastery !== undefined && mastery !== null
+  if (!hasKindInput && !hasAppliesInput && !hasReviewInput && !hasSupersededInput && !hasStatusInput && !hasOccurredInput && !hasWrittenInput && !hasMasteryInput) {
+    return { ok: true, body: text, kind: existing.kind, appliesTo: existing.appliesTo, reviewAt: existing.reviewAt, supersededBy: existing.supersededBy, occurredAt: existing.occurredAt, writtenAt: existing.writtenAt, mastery: existing.mastery, status: effectiveMemoryStatus(existing) }
   }
   const nextKind = hasKindInput ? normalizeMemoryKind(kind) : existing.kind
   if (nextKind === '') {
@@ -249,39 +286,49 @@ export function applyBoundaryMeta(body, { kind, appliesTo, reviewAt, supersededB
       appliesTo: existing.appliesTo,
       reviewAt: existing.reviewAt,
       supersededBy: existing.supersededBy,
+      mastery: existing.mastery,
       status: effectiveMemoryStatus(existing),
     }
   }
   const rawApplies = hasAppliesInput ? String(appliesTo) : existing.appliesTo
   if (hasAppliesInput && Array.from(rawApplies.replace(/\s+/g, ' ').trim()).length > APPLIES_TO_LIMIT) {
-    return { ok: false, message: `appliesTo 不能超过 ${APPLIES_TO_LIMIT} 个字符。`, body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: existing.reviewAt, supersededBy: existing.supersededBy, status: effectiveMemoryStatus(existing) }
+    return { ok: false, message: `appliesTo 不能超过 ${APPLIES_TO_LIMIT} 个字符。`, body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: existing.reviewAt, supersededBy: existing.supersededBy, mastery: existing.mastery, status: effectiveMemoryStatus(existing) }
   }
   const rawReview = hasReviewInput ? String(reviewAt).trim() : existing.reviewAt
   const nextReview = hasReviewInput ? cleanReviewAt(rawReview) : existing.reviewAt
   if (hasReviewInput && rawReview !== '' && nextReview === '') {
-    return { ok: false, message: 'reviewAt 必须是 YYYY-MM-DD 格式的有效日期，或留空清除。', body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: existing.reviewAt, supersededBy: existing.supersededBy, status: effectiveMemoryStatus(existing) }
+    return { ok: false, message: 'reviewAt 必须是 YYYY-MM-DD 格式的有效日期，或留空清除。', body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: existing.reviewAt, supersededBy: existing.supersededBy, mastery: existing.mastery, status: effectiveMemoryStatus(existing) }
   }
   const rawOccurred = hasOccurredInput ? String(occurredAt).trim() : existing.occurredAt
   const nextOccurred = hasOccurredInput ? cleanReviewAt(rawOccurred) : existing.occurredAt
   if (hasOccurredInput && rawOccurred !== '' && nextOccurred === '') {
-    return { ok: false, message: 'occurredAt（发生时间）必须是 YYYY-MM-DD 格式的有效日期，或留空清除。', body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: nextReview, supersededBy: existing.supersededBy, status: effectiveMemoryStatus(existing) }
+    return { ok: false, message: 'occurredAt（发生时间）必须是 YYYY-MM-DD 格式的有效日期，或留空清除。', body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: nextReview, supersededBy: existing.supersededBy, mastery: existing.mastery, status: effectiveMemoryStatus(existing) }
   }
   const rawWritten = hasWrittenInput ? String(writtenAt).trim() : existing.writtenAt
   const nextWritten = hasWrittenInput ? cleanReviewAt(rawWritten) : existing.writtenAt
   if (hasWrittenInput && rawWritten !== '' && nextWritten === '') {
-    return { ok: false, message: 'writtenAt（写入时间）必须是 YYYY-MM-DD 格式的有效日期，或留空清除。', body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: nextReview, supersededBy: existing.supersededBy, status: effectiveMemoryStatus(existing) }
+    return { ok: false, message: 'writtenAt（写入时间）必须是 YYYY-MM-DD 格式的有效日期，或留空清除。', body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: nextReview, supersededBy: existing.supersededBy, mastery: existing.mastery, status: effectiveMemoryStatus(existing) }
   }
   const rawSuperseded = hasSupersededInput ? String(supersededBy).trim() : existing.supersededBy
   const nextSuperseded = hasSupersededInput ? cleanSupersededBy(rawSuperseded) : existing.supersededBy
   if (hasSupersededInput && rawSuperseded !== '' && Array.from(rawSuperseded).length > SUPERSEDED_BY_LIMIT) {
-    return { ok: false, message: `supersededBy 不能超过 ${SUPERSEDED_BY_LIMIT} 个字符。`, body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: nextReview, supersededBy: existing.supersededBy, status: effectiveMemoryStatus(existing) }
+    return { ok: false, message: `supersededBy 不能超过 ${SUPERSEDED_BY_LIMIT} 个字符。`, body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: nextReview, supersededBy: existing.supersededBy, mastery: existing.mastery, status: effectiveMemoryStatus(existing) }
+  }
+  let nextMastery = existing.mastery
+  if (hasMasteryInput) {
+    const rawMastery = String(mastery).trim()
+    const normalizedMastery = rawMastery === '' ? '' : normalizeMemoryMastery(rawMastery)
+    if (rawMastery !== '' && normalizedMastery === '') {
+      return { ok: false, message: `mastery 只能是 ${MEMORY_MASTERY.join(' / ')}，或留空清除。`, body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: nextReview, supersededBy: existing.supersededBy, mastery: existing.mastery, status: effectiveMemoryStatus(existing) }
+    }
+    nextMastery = normalizedMastery
   }
   let nextStatus = 'active'
   if (hasStatusInput) {
     const rawStatus = String(status).trim()
     const normalizedStatus = rawStatus === '' ? 'active' : normalizeMemoryStatus(rawStatus)
     if (normalizedStatus === '') {
-      return { ok: false, message: `status 只能是 ${MEMORY_STATUSES.join(' / ')}，或留空恢复 active。`, body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: nextReview, supersededBy: existing.supersededBy, status: effectiveMemoryStatus(existing) }
+      return { ok: false, message: `status 只能是 ${MEMORY_STATUSES.join(' / ')}，或留空恢复 active。`, body: text, kind: nextKind, appliesTo: existing.appliesTo, reviewAt: nextReview, supersededBy: existing.supersededBy, mastery: existing.mastery, status: effectiveMemoryStatus(existing) }
     }
     nextStatus = normalizedStatus
   } else if (existing.status === 'superseded' && existing.supersededBy !== '' && nextSuperseded === '') {
@@ -292,12 +339,12 @@ export function applyBoundaryMeta(body, { kind, appliesTo, reviewAt, supersededB
   }
   if (nextSuperseded !== '') nextStatus = 'superseded'
   const nextApplies = hasAppliesInput ? cleanAppliesTo(rawApplies) : existing.appliesTo
-  if (existing.hasMeta && existing.kind === nextKind && existing.appliesTo === nextApplies && existing.reviewAt === nextReview && existing.supersededBy === nextSuperseded && existing.occurredAt === nextOccurred && existing.writtenAt === nextWritten && effectiveMemoryStatus(existing) === nextStatus) {
-    return { ok: true, body: text, kind: nextKind, appliesTo: nextApplies, reviewAt: nextReview, supersededBy: nextSuperseded, occurredAt: nextOccurred, writtenAt: nextWritten, status: nextStatus }
+  if (existing.hasMeta && existing.kind === nextKind && existing.appliesTo === nextApplies && existing.reviewAt === nextReview && existing.supersededBy === nextSuperseded && existing.occurredAt === nextOccurred && existing.writtenAt === nextWritten && existing.mastery === nextMastery && effectiveMemoryStatus(existing) === nextStatus) {
+    return { ok: true, body: text, kind: nextKind, appliesTo: nextApplies, reviewAt: nextReview, supersededBy: nextSuperseded, occurredAt: nextOccurred, writtenAt: nextWritten, mastery: nextMastery, status: nextStatus }
   }
-  const metaLine = formatBoundaryMeta({ kind: nextKind, appliesTo: nextApplies, reviewAt: nextReview, supersededBy: nextSuperseded, status: nextStatus, occurredAt: nextOccurred, writtenAt: nextWritten, language })
+  const metaLine = formatBoundaryMeta({ kind: nextKind, appliesTo: nextApplies, reviewAt: nextReview, supersededBy: nextSuperseded, status: nextStatus, occurredAt: nextOccurred, writtenAt: nextWritten, mastery: nextMastery, language })
   const content = (existing.hasMeta ? existing.content : text.trim()).replace(/^\n+/, '')
-  return { ok: true, body: content === '' ? metaLine : `${metaLine}\n${content}`, kind: nextKind, appliesTo: nextApplies, reviewAt: nextReview, supersededBy: nextSuperseded, occurredAt: nextOccurred, writtenAt: nextWritten, status: nextStatus }
+  return { ok: true, body: content === '' ? metaLine : `${metaLine}\n${content}`, kind: nextKind, appliesTo: nextApplies, reviewAt: nextReview, supersededBy: nextSuperseded, occurredAt: nextOccurred, writtenAt: nextWritten, mastery: nextMastery, status: nextStatus }
 }
 
 const HANDOFF_INACTIVE_MARK = /^(?:[-*+]\s+|\d+[.)]\s+)?(?:(?:\[|【)\s*(?:已解决|已替代|已完成|resolved|done|superseded|replaced)\s*(?:\]|】)|(?:status|状态)\s*[:：=]\s*(?:resolved|superseded|done|replaced|已解决|已替代|已完成))\s*(?:[:：\-—|｜]\s*)?/i

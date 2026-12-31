@@ -60,26 +60,52 @@
           'data-pulse': pulse > 0 ? 'true' : 'false',
         },
         h('div', { className: 'fm-cat-rail', role: 'list' },
-          ...groups.map((group, index) => h('button', {
-            key: group.id,
-            type: 'button',
-            role: 'listitem',
-            className: 'fm-cat fm-cat-node',
-            'data-cat': group.id,
-            'data-tone': String(index % 6),
-            style: { '--fm-cat-i': String(index % 6) },
-            onClick: () => onOpenCategory(group.id),
-          },
-          h('span', { className: 'fm-cat-top' },
-            h('span', { className: 'fm-cat-icon' }, h(Icon, { name: group.icon, size: 15 })),
-            h('span', { className: 'fm-cat-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
-          ),
-          h('span', { className: 'fm-cat-body' },
-            h('span', { className: 'fm-cat-name' }, t(group.key)),
-            h('span', { className: 'fm-cat-count' }, t('dir.groupCount', { count: group.sections.length })),
-            h('span', { className: 'fm-cat-titles' }, group.sections.slice(0, 3).map((section) => section.title).join(' · ')),
-          ),
-          )),
+          ...groups.map((group, index) => {
+            // 分类模板包：按组内条目的实际分类（kind）统计出主色调与符号分布，未知类型归入 other。
+            const kindCounts = new Map()
+            for (const section of Array.isArray(group.sections) ? group.sections : []) {
+              const kind = String(section?.kind ?? '').trim().toLowerCase()
+              const id = MEMORY_KIND_ORDER.includes(kind) ? kind : 'other'
+              kindCounts.set(id, (kindCounts.get(id) ?? 0) + 1)
+            }
+            const dominant = MEMORY_KIND_ORDER.slice().sort((a, b) => (kindCounts.get(b) ?? 0) - (kindCounts.get(a) ?? 0))[0]
+            const toneKind = (kindCounts.get(dominant) ?? 0) > 0 ? dominant : 'other'
+            const toneMeta = memoryKindMeta(toneKind === 'other' ? '' : toneKind)
+            const kindChips = [...MEMORY_KIND_ORDER, 'other']
+              .filter((id) => (kindCounts.get(id) ?? 0) > 0)
+              .map((id) => {
+                const meta = memoryKindMeta(id === 'other' ? '' : id)
+                return h('span', {
+                  key: `kind-${id}`,
+                  className: 'fm-cat-kind',
+                  'data-kind': id,
+                  title: `${t(meta.key)} · ${kindCounts.get(id)}`,
+                  style: { '--fm-kind-tone': meta.tone },
+                }, h('span', { className: 'fm-kind-symbol', 'aria-hidden': 'true' }, meta.symbol), h('span', { className: 'fm-cat-kind-count' }, String(kindCounts.get(id))))
+              })
+            return h('button', {
+              key: group.id,
+              type: 'button',
+              role: 'listitem',
+              className: 'fm-cat fm-cat-node',
+              'data-cat': group.id,
+              'data-tone': String(index % 6),
+              'data-kind': toneKind,
+              style: { '--fm-cat-i': String(index % 6), '--fm-kind-tone': toneMeta.tone },
+              onClick: () => onOpenCategory(group.id),
+            },
+            h('span', { className: 'fm-cat-top' },
+              h('span', { className: 'fm-cat-icon' }, h(Icon, { name: group.icon, size: 15 })),
+              h('span', { className: 'fm-cat-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
+            ),
+            h('span', { className: 'fm-cat-body' },
+              h('span', { className: 'fm-cat-name' }, t(group.key)),
+              h('span', { className: 'fm-cat-count' }, t('dir.groupCount', { count: group.sections.length })),
+              kindChips.length > 0 ? h('span', { className: 'fm-cat-kinds' }, ...kindChips) : null,
+              h('span', { className: 'fm-cat-titles' }, group.sections.slice(0, 3).map((section) => section.title).join(' · ')),
+            ),
+            )
+          }),
         ),
         ),
       )

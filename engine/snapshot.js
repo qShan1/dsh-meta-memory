@@ -2,11 +2,16 @@
 // 快照与派生数据不落盘，可随时清空重建；Markdown 始终是唯一事实源。
 
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { MEMORY_FILE, SHARD_DIR, isHandoffTitle, sha1, parseSections, parseShard, shardNameOf, makeSection } from './format.js'
-import { isLockHeld, withLockSync } from './fsutil.js'
+import {
+  MEMORY_FILE, SHARD_DIR, isHandoffTitle, sha1, parseSections, parseShard, shardNameOf, makeSection,
+  MAX_MEMORY_FILE_BYTES, MAX_MEMORY_TOTAL_BYTES, MAX_MEMORY_SHARDS,
+} from './format.js'
+import { hasSymlinkPath, isLockHeld, withLockSync } from './fsutil.js'
 import { journalPathOf, recoverJournal } from './journal.js'
+
+export { MAX_MEMORY_FILE_BYTES, MAX_MEMORY_TOTAL_BYTES, MAX_MEMORY_SHARDS } from './format.js'
 
 // rootEntryPath → { rootMeta, dirMeta, memory, fileStats, hadDir, rootText, shards }。
 const memoryCache = new Map()
@@ -44,10 +49,53 @@ const sameMeta = (stat, meta) => (stat === undefined
 
 function statOf(path) {
   try {
-    return statSync(path, { throwIfNoEntry: false })
+    return lstatSync(path, { throwIfNoEntry: false })
   } catch {
     return undefined
   }
+}
+
+/** 有界读取普通文件：先看大小再分配缓冲，避免超大文件/半改文件把进程读爆。 */
+function readTextFile(path, limitBytes) {
+  let fd
+  try {
+    fd = openSync(path, 'r')
+    const stat = fstatSync(fd)
+    if (!stat.isFile()) return { text: '', bytes: 0, tooLarge: true }
+    if (stat.size > limitBytes) return { text: '', bytes: stat.size, tooLarge: true }
+    const buffer = Buffer.allocUnsafe(Math.max(0, stat.size))
+    let offset = 0
+    while (offset < buffer.length) {
+      const read = readSync(fd, buffer, offset, buffer.length - offset, null)
+      if (read <= 0) break
+      offset += read
+    }
+    return { text: buffer.subarray(0, offset).toString('utf8'), bytes: offset, tooLarge: false }
+  } catch {
+    return { text: '', bytes: 0, error: true }
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd) } catch { /* 忽略 */ }
+    }
+  }
+}
+
+function blockedMemory(root, reason = 'symlink') {
+  const rootPath = join(root, MEMORY_FILE)
+  return Object.freeze({
+    exists: false,
+    path: rootPath,
+    text: '',
+    sections: [],
+    chars: 0,
+    totalLines: 0,
+    updatedAt: 0,
+    revision: sha1(''),
+    unreadable: true,
+    blocked: reason,
+    layout: 'blocked',
+    rootText: '',
+  })
 }
 
 function verifyShardStats(dirPath, fileStats) {
@@ -96,34 +144,56 @@ function assembleMemory(rootPath, rootText, shardFiles, skipFiles, rootStat, dir
 }
 
 function buildMemory(root, rootPath, dirPath, rootStat, dirStat) {
+  let unreadable = false
+  if (rootStat !== undefined && rootStat.isSymbolicLink()) { unreadable = true; rootStat = undefined }
+  if (dirStat !== undefined && dirStat.isSymbolicLink()) { unreadable = true; dirStat = undefined }
   const dirExists = dirStat !== undefined && dirStat.isDirectory()
   let rootText = ''
-  let unreadable = false
-  if (rootStat !== undefined) {
-    try {
-      rootText = readFileSync(rootPath, 'utf8')
-    } catch {
+  if (rootStat !== undefined && rootStat.isFile()) {
+    if (rootStat.size > MAX_MEMORY_FILE_BYTES) {
       unreadable = true
+    } else {
+      const read = readTextFile(rootPath, MAX_MEMORY_FILE_BYTES)
+      if (read.error || read.tooLarge) unreadable = true
+      else rootText = read.text
     }
+  } else if (rootStat !== undefined) {
+    unreadable = true
   }
   let shardNames = []
   if (dirExists) {
     try {
-      shardNames = readdirSync(dirPath, { withFileTypes: true })
+      const entries = readdirSync(dirPath, { withFileTypes: true })
+      if (entries.some((entry) => entry.isSymbolicLink() && entry.name.endsWith('.md') && !entry.name.startsWith('.'))) unreadable = true
+      shardNames = entries
         .filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !entry.name.startsWith('.'))
         .map((entry) => entry.name)
         .sort(byShardName)
+      if (shardNames.length > MAX_MEMORY_SHARDS) {
+        unreadable = true
+        shardNames = shardNames.slice(0, MAX_MEMORY_SHARDS)
+      }
     } catch {
       unreadable = true
     }
   }
+  let totalBytes = Buffer.byteLength(rootText, 'utf8')
   const shardFiles = []
   for (const name of shardNames) {
     const path = join(dirPath, name)
     try {
-      const stat = statOf(path)
-      if (stat === undefined) continue
-      shardFiles.push({ name, text: readFileSync(path, 'utf8'), stat })
+      const stat = lstatSync(path)
+      if (stat.isSymbolicLink()) { unreadable = true; continue }
+      if (!stat.isFile()) continue
+      if (stat.size > MAX_MEMORY_FILE_BYTES || totalBytes + stat.size > MAX_MEMORY_TOTAL_BYTES) {
+        unreadable = true
+        continue
+      }
+      const read = readTextFile(path, MAX_MEMORY_FILE_BYTES)
+      if (read.error || read.tooLarge) { unreadable = true; continue }
+      if (totalBytes + read.bytes > MAX_MEMORY_TOTAL_BYTES) { unreadable = true; continue }
+      totalBytes += read.bytes
+      shardFiles.push({ name, text: read.text, stat })
     } catch {
       unreadable = true
     }
@@ -132,8 +202,15 @@ function buildMemory(root, rootPath, dirPath, rootStat, dirStat) {
   let skipFiles = null
   if (dirExists && shardFiles.length > 0) {
     try {
-      const journal = JSON.parse(readFileSync(join(dirPath, JOURNAL), 'utf8'))
-      if (journal?.op === 'migrate' && journal.legacyRevision === sha1(rootText) && Array.isArray(journal.files)) skipFiles = new Set(journal.files)
+      const journalPath = join(dirPath, JOURNAL)
+      const journalStat = lstatSync(journalPath)
+      if (journalStat.isFile() && !journalStat.isSymbolicLink() && journalStat.size <= MAX_MEMORY_FILE_BYTES) {
+        const journalRead = readTextFile(journalPath, MAX_MEMORY_FILE_BYTES)
+        if (!journalRead.error && !journalRead.tooLarge) {
+          const journal = JSON.parse(journalRead.text)
+          if (journal?.op === 'migrate' && journal.legacyRevision === sha1(rootText) && Array.isArray(journal.files)) skipFiles = new Set(journal.files)
+        }
+      }
     } catch { /* 无 journal 或已清理 */ }
   }
   return assembleMemory(rootPath, rootText, shardFiles, skipFiles, rootStat, dirStat, unreadable)
@@ -155,6 +232,14 @@ export function refreshAfterWrite(root, change) {
     }
   }
   const files = [...shards.entries()].map(([name, value]) => ({ name, text: value.text, stat: value.stat })).sort((a, b) => byShardName(a.name, b.name))
+  if (files.length > MAX_MEMORY_SHARDS) return null
+  let totalBytes = Buffer.byteLength(rootText, 'utf8')
+  if (totalBytes > MAX_MEMORY_TOTAL_BYTES) return null
+  for (const file of files) {
+    const bytes = Buffer.byteLength(file.text, 'utf8')
+    if (bytes > MAX_MEMORY_FILE_BYTES || totalBytes + bytes > MAX_MEMORY_TOTAL_BYTES) return null
+    totalBytes += bytes
+  }
   const rootStat = statOf(rootPath)
   const dirStat = statOf(dirPath)
   try {
@@ -205,9 +290,11 @@ function recoverPendingJournal(root) {
 
 /** 读项目记忆（多文件聚合；不存在返回 exists:false；进程内快照按入口+目录元数据失效）。 */
 export function readMemory(root) {
-  if (existsSync(journalPathOf(root))) recoverPendingJournal(root)
   const rootPath = join(root, MEMORY_FILE)
   const dirPath = join(root, SHARD_DIR)
+  // 入口文件、目录或其下路径是符号链接时一律不跟随，按不可读处理；避免借项目记忆读取项目外文件。
+  if (hasSymlinkPath(root, rootPath) || hasSymlinkPath(root, dirPath)) return blockedMemory(root, 'symlink')
+  if (existsSync(journalPathOf(root)) && hasSymlinkPath(root, journalPathOf(root)) === false) recoverPendingJournal(root)
   const memory = currentSnapshot(rootPath, dirPath)
   if (memory !== null) return memory
   return buildMemory(root, rootPath, dirPath, statOf(rootPath), statOf(dirPath))
@@ -217,17 +304,35 @@ export function readMemory(root) {
 export function getSection(root, title) {
   const rootPath = join(root, MEMORY_FILE)
   const dirPath = join(root, SHARD_DIR)
+  if (hasSymlinkPath(root, rootPath) || hasSymlinkPath(root, dirPath)) return null
   const memory = currentSnapshot(rootPath, dirPath)
   const match = (section) => section.title === title || (isHandoffTitle(title) && isHandoffTitle(section.title))
   if (memory !== null) return memory.sections.find(match) ?? null
-  try {
-    const fromRoot = parseSections(readFileSync(rootPath, 'utf8')).find(match)
-    if (fromRoot !== undefined) return makeSection(fromRoot.title, fromRoot.body, MEMORY_FILE)
-  } catch { /* 入口不存在或不可读，继续找分片 */ }
+  if (hasSymlinkPath(root, rootPath) === false) {
+    try {
+      const rootStat = lstatSync(rootPath)
+      if (rootStat.isFile() && rootStat.size <= MAX_MEMORY_FILE_BYTES) {
+        const read = readTextFile(rootPath, MAX_MEMORY_FILE_BYTES)
+        if (!read.error && !read.tooLarge) {
+          const fromRoot = parseSections(read.text).find(match)
+          if (fromRoot !== undefined) return makeSection(fromRoot.title, fromRoot.body, MEMORY_FILE)
+        }
+      }
+    } catch { /* 入口不存在或不可读，继续找分片 */ }
+  }
   const name = shardNameOf(title)
-  try {
-    const parsed = parseShard(readFileSync(join(dirPath, name), 'utf8'), name)
-    if (match({ title: parsed.title })) return makeSection(parsed.title, parsed.body, `${SHARD_DIR}/${name}`)
-  } catch { /* 目标分片不存在，回退全量扫描 */ }
+  const targetPath = join(dirPath, name)
+  if (hasSymlinkPath(root, targetPath) === false) {
+    try {
+      const stat = lstatSync(targetPath)
+      if (stat.isFile() && stat.size <= MAX_MEMORY_FILE_BYTES) {
+        const read = readTextFile(targetPath, MAX_MEMORY_FILE_BYTES)
+        if (!read.error && !read.tooLarge) {
+          const parsed = parseShard(read.text, name)
+          if (match({ title: parsed.title })) return makeSection(parsed.title, parsed.body, `${SHARD_DIR}/${name}`)
+        }
+      }
+    } catch { /* 目标分片不存在，回退全量扫描 */ }
+  }
   return readMemory(root).sections.find(match) ?? null
 }

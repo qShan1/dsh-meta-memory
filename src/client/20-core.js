@@ -166,6 +166,16 @@
       }
     }
 
+    /** 全局字体偏好的内联 CSS 变量：未选默认时留空；是否生效由样式表按“宿主显式设置优先”决定。 */
+    function globalUiFontStyle(globalUi) {
+      const fonts = normalizeFontPrefs(globalUi !== null && typeof globalUi === 'object' ? globalUi.fonts : null)
+      const style = {}
+      if (FONT_STACKS.ui[fonts.ui]) style['--fm-font-ui-user'] = FONT_STACKS.ui[fonts.ui]
+      if (FONT_STACKS.body[fonts.body]) style['--fm-font-body-user'] = FONT_STACKS.body[fonts.body]
+      if (FONT_STACKS.code[fonts.code]) style['--fm-font-code-user'] = FONT_STACKS.code[fonts.code]
+      return Object.keys(style).length > 0 ? style : null
+    }
+
     function normalizePrefs(raw) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
       const defaultTab = ['overview', 'tree'].includes(value.defaultTab) ? value.defaultTab : UI_DEFAULTS.defaultTab
@@ -372,3 +382,24 @@
     }
 
     // 样式只用 --dsw-alias-* / --dsh-* 主题令牌（带主题回退值）；强调色可在设置里切换。
+
+    // 分类模板包：五类记忆各自的符号与色调（用于目录、详情与分类卡的统一识别），未知类型回退中性样式。
+    const MEMORY_KIND_META = Object.freeze({
+      fact: { symbol: '●', key: 'kind.fact', tone: '#3b82f6' },
+      decision: { symbol: '◆', key: 'kind.decision', tone: '#8b5cf6' },
+      preference: { symbol: '★', key: 'kind.preference', tone: '#eab308' },
+      constraint: { symbol: '▲', key: 'kind.constraint', tone: '#ef4444' },
+      task: { symbol: '✓', key: 'kind.task', tone: '#10b981' },
+    })
+    const MEMORY_KIND_ORDER = Object.freeze(['fact', 'decision', 'preference', 'constraint', 'task'])
+    function memoryKindMeta(kind) {
+      const key = String(kind ?? '').trim().toLowerCase()
+      return MEMORY_KIND_META[key] ?? { symbol: '○', key: 'kind.other', tone: '#94a3b8', other: true }
+    }
+    const MEMORY_MASTERY_TONES = Object.freeze({ new: '#f59e0b', learning: '#3b82f6', mastered: '#10b981' })
+    function memoryMasteryMeta(value) {
+      const key = ['new', 'learning', 'mastered'].includes(value) ? value : ''
+      if (key === '') return { key: '', labelKey: 'detail.masteryNone', symbol: '○', tone: '#94a3b8' }
+      const symbol = key === 'new' ? '◌' : (key === 'learning' ? '◐' : '✔')
+      return { key, labelKey: `detail.mastery.${key}`, symbol, tone: MEMORY_MASTERY_TONES[key] }
+    }

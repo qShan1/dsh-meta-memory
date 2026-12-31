@@ -1,4 +1,6 @@
     // 单项目面板的标签页与详情渲染：通过 c 读取 Panel 当前状态与回调，避免嵌套大函数。
+    // 条目元信息编辑器的未保存状态登记处：详情卡关闭按钮据此先触发“继续编辑 / 放弃”。
+    let detailLeaveGuard = null
 
     function panelMissingGuide(c) {
       const { overview, t, initializeBusy, initializeMemory, copiedKey, handleCopy } = c
@@ -37,7 +39,7 @@
     }
 
     function panelHealthCard(c, extras = {}) {
-      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey, withParams, load, selectTab } = c
+      const { overview, healthCodes, reviewIssues, t, workspace, handleCopy, copiedKey, withParams, load, selectTab, setWorkspaceTrust, trustBusy } = c
       const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
       if (overview === null) return null
       const conflicts = Array.isArray(overview.review?.conflicts) ? overview.review.conflicts : []
@@ -89,6 +91,28 @@
         ...risks,
       ].slice(0, 3)
       return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
+        overview.workspaceTrusted === false
+          ? h('div', { className: 'fm-trust-notice', role: 'status' },
+            h('div', { className: 'fm-trust-copy' },
+              h('strong', null, t('trust.untrustedTitle')),
+              h('span', null, t('trust.untrustedHint')),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn primary',
+              disabled: trustBusy,
+              onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(true) },
+            }, trustBusy ? t('trust.working') : t('trust.enable')),
+          )
+          : h('div', { className: 'fm-trust-notice is-trusted', role: 'status' },
+            h('span', null, h(Icon, { name: 'shield', size: 13 }), t('trust.trustedHint')),
+            h('button', {
+              type: 'button',
+              className: 'fm-btn ghost',
+              disabled: trustBusy,
+              onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(false) },
+            }, trustBusy ? t('trust.working') : t('trust.disable')),
+          ),
         h('div', { className: 'fm-card-head fm-hf-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('overview.healthTitle'), fmHelpTip(t('overview.healthSub'))),
@@ -147,6 +171,15 @@
                 )),
               )
               : null,
+            overview.postWriteCheck !== null && typeof overview.postWriteCheck === 'object'
+              ? h(PostWriteCheckCard, {
+                key: 'postWriteCheck',
+                t,
+                data: overview.postWriteCheck,
+                buildParams: typeof withParams === 'function' ? withParams : () => '',
+                onChanged: () => { if (typeof load === 'function') load(true, false) },
+              })
+              : null,
             ledgerTotal > 0
               ? h('div', { className: 'fm-health-risks fm-recall-ledger' },
                 h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('ledger.title')),
@@ -159,6 +192,20 @@
                 ) : null,
               )
               : null,
+            overview.ledger !== null && typeof overview.ledger === 'object'
+              ? h(LedgerStatsCard, { key: 'ledgerStats', t, ledger: overview.ledger })
+              : null,
+            overview.usageFeedback !== null && typeof overview.usageFeedback === 'object'
+              ? h(FeedbackHeatmapCard, { key: 'usageFeedback', t, data: overview.usageFeedback })
+              : null,
+            h(MergePreviewLauncher, {
+              key: 'mergePreview',
+              t,
+              buildParams: typeof withParams === 'function' ? withParams : () => '',
+              revision: overview.revision,
+              onApplied: () => { if (typeof load === 'function') load(true, false) },
+              onRefresh: () => { if (typeof load === 'function') load(true, false) },
+            }),
             conflicts.length > 0 || conflictNotes.length > 0
               ? h(ConflictPanel, {
                 key: 'conflicts',
@@ -576,10 +623,20 @@
                     },
                     h('span', { className: 'fm-item-row' },
                       h('span', { className: 'fm-item-main' },
+                        (() => {
+                          const kindMeta = memoryKindMeta(section.kind)
+                          return h('span', { className: 'fm-item-kind', 'data-kind': kindMeta.other ? 'other' : String(section.kind || '').toLowerCase(), title: t(kindMeta.key), style: { '--fm-kind-tone': kindMeta.tone } },
+                            h('span', { className: 'fm-kind-symbol', 'aria-hidden': 'true' }, kindMeta.symbol))
+                        })(),
                         h('span', { className: 'fm-item-title' }, highlightText(section.title, dirQuery)),
                       ),
                       h('span', { className: 'fm-item-side' },
                         hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
+                        section.mastery ? (() => {
+                          const masteryMeta = memoryMasteryMeta(section.mastery)
+                          return h('span', { className: `fm-item-chip fm-item-mastery is-${masteryMeta.key}`, 'data-mastery': masteryMeta.key, title: t('detail.mastery'), style: { '--fm-mastery-tone': masteryMeta.tone } },
+                            h('span', { className: 'fm-mastery-symbol', 'aria-hidden': 'true' }, masteryMeta.symbol), t(masteryMeta.labelKey))
+                        })() : null,
                         status === 'superseded'
                           ? h('span', { className: 'fm-item-chip is-superseded', title: section.supersededBy ? `${t('detail.supersededBy')}: ${section.supersededBy}` : t('detail.supersededHint') }, t('detail.superseded'))
                           : (status === 'resolved'
@@ -658,6 +715,7 @@
       const [forgetConfirm, setForgetConfirm] = useState(false)
       const [forgetBusy, setForgetBusy] = useState(false)
       const [forgetError, setForgetError] = useState('')
+      const [leaveConfirm, setLeaveConfirm] = useState(false)
       const forgetEntry = async () => {
         if (forgetBusy) return
         setForgetBusy(true)
@@ -685,23 +743,49 @@
       const savedStatus = detail.status === 'resolved' || detail.status === 'superseded'
         ? detail.status
         : (savedSupersededBy !== '' ? 'superseded' : 'active')
+      const savedMastery = ['new', 'learning', 'mastered'].includes(detail.mastery) ? detail.mastery : ''
       const [reviewAt, setReviewAt] = useState(savedReviewAt)
       const [occurredAt, setOccurredAt] = useState(savedOccurredAt)
       const [supersededBy, setSupersededBy] = useState(savedSupersededBy)
       const [status, setStatus] = useState(savedStatus)
+      const [mastery, setMastery] = useState(savedMastery)
       useEffect(() => {
         setReviewAt(savedReviewAt)
         setOccurredAt(savedOccurredAt)
         setSupersededBy(savedSupersededBy)
         setStatus(savedStatus)
-      }, [detail.title, detail.revision, savedReviewAt, savedOccurredAt, savedSupersededBy, savedStatus])
+        setMastery(savedMastery)
+        setLeaveConfirm(false)
+      }, [detail.title, detail.revision, savedReviewAt, savedOccurredAt, savedSupersededBy, savedStatus, savedMastery])
       const mutedTitles = Array.isArray(overview?.projectSettings?.autoRecallMutedTitles) ? overview.projectSettings.autoRecallMutedTitles : []
       const muted = mutedTitles.includes(detail.title)
-      const dirty = reviewAt !== savedReviewAt || occurredAt !== savedOccurredAt || supersededBy !== savedSupersededBy || status !== savedStatus
+      const dirty = reviewAt !== savedReviewAt || occurredAt !== savedOccurredAt || supersededBy !== savedSupersededBy || status !== savedStatus || mastery !== savedMastery
+      detailLeaveGuard = dirty ? { confirm: () => setLeaveConfirm(true) } : null
+      useEffect(() => {
+        if (!dirty) return undefined
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const warn = (event) => {
+          if (typeof event?.preventDefault === 'function') event.preventDefault()
+          event.returnValue = ''
+        }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+      }, [dirty])
+      useEffect(() => () => { detailLeaveGuard = null }, [])
       const choices = (Array.isArray(sections) ? sections : [])
         .filter((item) => item && item.title !== detail.title && !/^(接手|handoff)$/i.test(item.title))
       const related = Array.isArray(detail.related) ? detail.related : []
       const tags = []
+      if (detail.kind) {
+        const kindMeta = memoryKindMeta(detail.kind)
+        tags.push(h('span', { key: 'tag-kind', className: 'fm-badge fm-kind-badge', 'data-kind': kindMeta.other ? 'other' : String(detail.kind).toLowerCase(), style: { '--fm-kind-tone': kindMeta.tone } },
+          h('span', { className: 'fm-kind-symbol', 'aria-hidden': 'true' }, kindMeta.symbol), t(kindMeta.key)))
+      }
+      if (savedMastery !== '') {
+        const masteryMeta = memoryMasteryMeta(savedMastery)
+        tags.push(h('span', { key: 'tag-mastery', className: `fm-badge fm-mastery-badge is-${masteryMeta.key}`, 'data-mastery': masteryMeta.key, style: { '--fm-mastery-tone': masteryMeta.tone } },
+          h('span', { className: 'fm-mastery-symbol', 'aria-hidden': 'true' }, masteryMeta.symbol), t(masteryMeta.labelKey)))
+      }
       if (detail.appliesTo) tags.push(h('span', { key: 'tag-applies', className: 'fm-badge' }, detail.appliesTo))
       if (detail.reviewAt) tags.push(h('span', { key: 'tag-review', className: `fm-badge${detail.reviewDue ? ' is-warn' : ''}` }, `${t('detail.reviewAt')} ${detail.reviewAt}`))
       if (detail.occurredAt) tags.push(h('span', { key: 'tag-occurred', className: 'fm-badge' }, `${t('detail.occurredAt')} ${detail.occurredAt}`))
@@ -734,6 +818,21 @@
               h('option', { value: 'superseded' }, t('detail.statusSuperseded')),
             ),
             fmHelpTip(t('detail.statusHint')),
+          ),
+          h('label', { className: 'fm-detail-field' },
+            h('span', { className: 'fm-set-label' }, t('detail.mastery'), fmHelpTip(t('detail.masteryHint'))),
+            h('select', {
+              className: 'fm-select fm-detail-mastery',
+              value: mastery,
+              disabled: metaBusy,
+              'aria-label': t('detail.mastery'),
+              onChange: (event) => setMastery(['new', 'learning', 'mastered'].includes(event.target.value) ? event.target.value : ''),
+            },
+              h('option', { value: '' }, t('detail.masteryNone')),
+              h('option', { value: 'new' }, t('detail.mastery.new')),
+              h('option', { value: 'learning' }, t('detail.mastery.learning')),
+              h('option', { value: 'mastered' }, t('detail.mastery.mastered')),
+            ),
           ),
           h('label', { className: 'fm-detail-field' },
             h('span', { className: 'fm-set-label' }, t('detail.occurredAt'), fmHelpTip(t('detail.occurredHint'))),
@@ -796,11 +895,28 @@
         ),
         !detail.kind ? h('div', { className: 'fm-set-hint' }, t('detail.metaKindHint')) : null,
         h('div', { className: 'fm-detail-meta-actions' },
+          leaveConfirm
+            ? h('div', { className: 'fm-unsaved-confirm', role: 'alertdialog', 'aria-label': t('unsaved.title') },
+              h('span', { className: 'fm-unsaved-confirm-text' }, t('unsaved.title')),
+              h('div', { className: 'fm-unsaved-confirm-actions' },
+                h('button', { type: 'button', className: 'fm-btn ghost fm-unsaved-keep', onClick: () => setLeaveConfirm(false) }, t('unsaved.keep')),
+                h('button', {
+                  type: 'button',
+                  className: 'fm-btn danger fm-unsaved-discard',
+                  onClick: () => {
+                    setLeaveConfirm(false)
+                    detailLeaveGuard = null
+                    if (typeof closeDetail === 'function') closeDetail()
+                  },
+                }, t('unsaved.discard')),
+              ),
+            )
+            : null,
           h('button', {
             type: 'button',
             className: 'fm-btn',
             disabled: metaBusy || !dirty,
-            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, occurredAt, supersededBy, status }) },
+            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, occurredAt, supersededBy, status, mastery }) },
           }, metaBusy ? t('detail.saving') : t('detail.saveMeta')),
           forgetConfirm
             ? h('button', { type: 'button', className: 'fm-btn danger', disabled: forgetBusy, onClick: forgetEntry }, forgetBusy ? t('detail.forgetting') : t('detail.forgetConfirm'))
@@ -858,6 +974,11 @@
       if (detail === null) {
         return h('div', { className: 'fm-card' }, emptyState('list', t('tab.tree'), t('outline.hint')))
       }
+      // 有未保存的元信息修改时，关闭详情不直接丢掉草稿，先由编辑器弹出“继续编辑 / 放弃”。
+      const requestCloseDetail = () => {
+        if (detailLeaveGuard !== null && typeof detailLeaveGuard.confirm === 'function') { detailLeaveGuard.confirm(); return }
+        if (typeof closeDetail === 'function') closeDetail()
+      }
       const handoff = /^(接手|handoff)$/i.test(detail.title)
       const locked = (overview?.projectSettings?.protectedTitles ?? []).some(name => name === detail.title ||
         (/^(接手|handoff)$/i.test(name) && /^(接手|handoff)$/i.test(detail.title)))
@@ -871,7 +992,7 @@
               type: 'button',
               className: 'fm-btn ghost fm-detail-back',
               title: t('detail.close'),
-              onClick: closeDetail,
+              onClick: requestCloseDetail,
             }, h(Icon, { name: 'back', size: 13 }), t('tab.tree')),
             copyButton(`detail-${detail.title}`, t('detail.copy'), '', () => handleCopy(detail.content, `detail-${detail.title}`, 'toast.detailCopied'), 'ghost'),
             h('button', {
@@ -879,7 +1000,7 @@
               className: 'fm-btn ghost',
               title: t('detail.close'),
               'aria-label': t('detail.close'),
-              onClick: closeDetail,
+              onClick: requestCloseDetail,
             }, h(Icon, { name: 'close', size: 13 })),
           ),
         ),

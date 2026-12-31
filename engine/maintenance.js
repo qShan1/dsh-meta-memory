@@ -4,7 +4,7 @@
 import { copyFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SHARD_DIR } from './format.js'
-import { atomicWrite, withLockSync } from './fsutil.js'
+import { atomicWrite, hasSymlinkPath, withLockSync } from './fsutil.js'
 import { readMemory } from './snapshot.js'
 import { recordHistory, readHistorySnapshot, diffMemorySections } from './history.js'
 
@@ -88,7 +88,7 @@ function parseMaintenanceState(text) {
 export function readMaintenanceState(root) {
   const fallback = defaultMaintenanceState()
   const path = maintenancePath(root)
-  if (path === '') return fallback
+  if (path === '' || hasSymlinkPath(root, path) || hasSymlinkPath(root, `${path}.bak`)) return fallback
   try {
     const parsed = parseMaintenanceState(readFileSync(path, 'utf8'))
     if (parsed !== null) return parsed
@@ -102,7 +102,7 @@ export function readMaintenanceState(root) {
 
 function writeMaintenanceState(root, state) {
   const path = maintenancePath(root)
-  if (path === '') return false
+  if (path === '' || hasSymlinkPath(root, path) || hasSymlinkPath(root, `${path}.bak`)) return false
   try {
     try {
       if (parseMaintenanceState(readFileSync(path, 'utf8')) !== null) copyFileSync(path, `${path}.bak`)

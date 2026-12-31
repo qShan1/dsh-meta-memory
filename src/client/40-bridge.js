@@ -238,6 +238,9 @@
         case 'trash':
           body = [h('path', { key: 'a', d: 'M5 7h14M9.5 7V4.8h5V7M7 7l.8 12.2h8.4L17 7M10 11v5M14 11v5' })]
           break
+        case 'calendar':
+          body = [h('rect', { key: 'a', x: 4, y: 5.5, width: 16, height: 14.5, rx: 2 }), h('path', { key: 'b', d: 'M4 10h16M8.5 3.5v4M15.5 3.5v4' })]
+          break
         case 'book':
         case 'file':
         default:

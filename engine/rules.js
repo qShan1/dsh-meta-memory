@@ -4,10 +4,10 @@
 //   - 全局：$DSH_HOME/AGENTS.md（默认 ~/.dsh/AGENTS.md）
 //   - 项目级：<workspace>/AGENTS.md
 
-import { readFileSync, statSync } from 'node:fs'
+import { lstatSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { atomicWrite, withLockSync } from './fsutil.js'
+import { withLockSync, atomicWrite, hasSymlinkPath } from './fsutil.js'
 
 export const RULES_FILE = 'AGENTS.md'
 export const RULES_MAX_CHARS = 40000
@@ -29,6 +29,7 @@ export function rulesPaths(workspace, options = {}) {
 function readRule(path, scope) {
   if (path === '') return { scope, path: '', exists: false, chars: 0, lines: 0, updatedAt: 0, content: '' }
   try {
+    if (lstatSync(path).isSymbolicLink()) return { scope, path, exists: false, chars: 0, lines: 0, updatedAt: 0, content: '' }
     const raw = readFileSync(path, 'utf8')
     const content = raw.replace(/^\uFEFF/, '')
     const body = content.replace(/(?:\r\n?|\n)+$/, '')
@@ -66,6 +67,9 @@ export function saveAgentRules(workspace, scope, content, options = {}) {
     return { ok: false, code: 'INVALID_ARGUMENT', message: '缺少项目目录，无法保存项目级规则。' }
   }
   try {
+    if (hasSymlinkPath(dirname(path), path)) {
+      return { ok: false, code: 'SYMLINK_REFUSED', message: 'AGENTS.md 路径包含符号链接，已拒绝读写。' }
+    }
     // 同一目录的 AGENTS.md 保存串行化，避免两个窗口整文件覆盖时交错。
     withLockSync(dirname(path), () => atomicWrite(path, text))
     return { ok: true, rules: readAgentRules(workspace, options) }

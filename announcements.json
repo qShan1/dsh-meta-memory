@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.4.0",
+      "date": "2026-12-31",
+      "version": "1.4.0",
+      "title": {
+        "zh": "元记忆 1.4.0 已发布",
+        "en": "Meta Memory 1.4.0 released"
+      },
+      "body": {
+        "zh": "本版是一次跨模块能力升级：新增项目工作区信任门，未信任项目不注入、不召回、不开放工具与后台学习；新增写后检查开关，写入后自动提醒重复、元数据缺失、敏感信息与体积问题；状态菜单「本轮参考」支持采用/未采用反馈（影响遗忘曲线强度）并可展开查看每条召回的打分说明；合并预览可勾选重复/相近分组，二次确认后写回记忆（写前留快照、可在历史整体回滚，冲突组需人工处理）；旧记忆导入向导可查看并二次确认撤销已导入来源。面板新增 7 列历史月历与热力图按天筛选、记忆账本卡（注入/整理/召回/采用四类统计）、分类模板包（事实/决策/偏好/约束/任务符号与色调）和掌握状态（待理解/复习中/已掌握）；条目与习惯编辑器关闭前会确认未保存修改；全局外观新增背景层开关与界面/正文/代码字体选择。",
+        "en": "This release upgrades several modules at once: a workspace trust gate now blocks memory injection, recall, project tools and background learning in untrusted workspaces until you trust them; an optional post-write check reports duplicates, missing metadata, sensitive information and size issues after writes; the status menu's current-turn references accept adopted / not-used feedback (affecting retention strength) and can expand a score breakdown for each recall. Merge preview lets you tick duplicate / similar groups and apply them after a second confirmation — with a pre-write snapshot that can be rolled back as a whole, while conflict groups still require manual handling. The legacy import wizard lists imported origins and revokes them only after confirmation (soft revoke). The panel adds a month calendar and click-to-filter day heatmap in history, a memory ledger card (injection, maintenance, recall and adoption stats), kind templates (fact / decision / preference / constraint / task glyphs and colors) with mastery states (unfamiliar / reviewing / mastered), and unsaved-edit confirmation for entry and habit editors; global appearance gains a background-layer toggle and separate interface / body / code fonts."
+      }
+    },
+    {
       "id": "1.3.10",
       "date": "2026-12-30",
       "version": "1.3.10",

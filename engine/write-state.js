@@ -5,7 +5,7 @@
 import { copyFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SHARD_DIR } from './format.js'
-import { atomicWrite } from './fsutil.js'
+import { atomicWrite, hasSymlinkPath } from './fsutil.js'
 
 export const WRITE_STATE_FILE = 'write-state.json'
 export const WRITE_STATE_VERSION = 1
@@ -34,6 +34,9 @@ function parseState(path) {
  */
 export function readWriteState(root) {
   const path = writeStatePath(root)
+  if (hasSymlinkPath(root, path) || hasSymlinkPath(root, `${path}.bak`)) {
+    return { version: WRITE_STATE_VERSION, revision: '', updatedAt: 0, corrupt: true }
+  }
   let sawFile = false
   for (const candidate of [path, `${path}.bak`]) {
     try {
@@ -58,6 +61,7 @@ export function recordKnownRevision(root, revision, now = Date.now()) {
     // 只有项目已经采用 .projectmemory 多文件目录时才写护栏状态，避免单文件项目凭空多出隐藏目录。
     if (!existsSync(join(String(root ?? ''), SHARD_DIR))) return
     const path = writeStatePath(root)
+    if (hasSymlinkPath(root, path) || hasSymlinkPath(root, `${path}.bak`)) return
     try { if (existsSync(path)) copyFileSync(path, `${path}.bak`) } catch { /* 备份失败不阻断本次写入 */ }
     atomicWrite(path, `${JSON.stringify({ version: WRITE_STATE_VERSION, revision: value, updatedAt: now }, null, 2)}\n`)
   } catch { /* 护栏状态写失败时不阻断正常保存 */ }
@@ -89,5 +93,6 @@ export function externalModificationGuard(root, currentRevision) {
 }
 
 export function hasWriteState(root) {
-  return existsSync(writeStatePath(root))
+  const path = writeStatePath(root)
+  return existsSync(path) && !hasSymlinkPath(root, path)
 }

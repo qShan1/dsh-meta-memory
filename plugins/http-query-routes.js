@@ -2,7 +2,7 @@
 
 import { existsSync } from 'node:fs'
 import { readMemory, MEMORY_FILE, HANDOFF_TITLE, SHARD_DIR, isHandoffTitle } from '../engine/store.js'
-import { parseBoundaryMeta, isReviewDue } from '../engine/boundaries.js'
+import { parseBoundaryMeta, isReviewDue, memoryMasteryLabel } from '../engine/boundaries.js'
 import { relatedEntries } from '../engine/search.js'
 import { buildMemoryGraph } from '../engine/graph.js'
 import { reviewMemory } from '../engine/review.js'
@@ -13,10 +13,15 @@ import { listWorkspaces } from '../engine/host.js'
 import { previewProjectInjection } from './inject.js'
 import { previewOf, statusOf, habitsInfo, projectHabitsInfo } from './http-shared.js'
 import { detectBadEntries, readQuarantine } from '../engine/quarantine.js'
-import { retentionPercent, halfLifeDays } from '../engine/forgetting.js'
+import { retentionWithFeedback, halfLifeDays } from '../engine/forgetting.js'
+import { listFeedback, summarizeFeedback } from '../engine/usage-feedback.js'
+import { buildMergePreview } from '../engine/merge-preview.js'
 import { recallLedger } from '../engine/recall-trace.js'
-import { tidyReport } from '../engine/maintenance.js'
+import { tidyReport, readMaintenanceState } from '../engine/maintenance.js'
+import { buildLedgerStats } from '../engine/ledger-stats.js'
+import { describePostWriteCheck } from '../engine/post-write-check.js'
 import { splitAnnotatedConflicts } from '../engine/conflicts.js'
+import { isWorkspaceTrusted } from '../engine/workspace-trust.js'
 
 function dateOfMs(ms) {
   const n = Number(ms)
@@ -44,19 +49,36 @@ export function queryRoutes(ctx, config) {
       const handoffSection = memory.sections.find((section) => isHandoffTitle(section.title))
       const handoff = handoffSection?.body ?? ''
       const projectSettings = readProjectSettings(root)
+      const feedbackEntries = listFeedback(root)
+      const feedbackByTitle = new Map(feedbackEntries.map((item) => [item.title, item]))
       const quarantineDetected = detectBadEntries(memory)
       const quarantineItems = readQuarantine(root)
+      const masterLang = projectSettings.memoryLanguage === 'en' ? 'en' : 'zh'
+      const recall = recallLedger(root)
+      // 记账统计纯只读：复用上面已读出的记忆、反馈、轨道数据，再读一次历史与维护状态。
+      const ledger = buildLedgerStats({
+        memory,
+        injection: previewProjectInjection(root, { ...config, workspaceTrusted: isWorkspaceTrusted(root) }),
+        feedbackEntries,
+        recall,
+        history: listHistory(root),
+        maintenance: readMaintenanceState(root),
+      })
       return [200, {
         ok: true,
         revision: memory.revision,
         workspace: root,
+        workspaceTrusted: isWorkspaceTrusted(root),
         quarantine: {
           count: quarantineDetected.length,
           items: quarantineDetected,
           stored: quarantineItems.map((item) => ({ id: item.id, title: item.title, reason: item.reason, label: item.label, quarantinedAt: item.quarantinedAt })),
         },
-        recallLedger: recallLedger(root),
+        recallLedger: recall,
         tidyReport: tidyReport(root),
+        ledger,
+        postWriteCheck: describePostWriteCheck(root),
+        usageFeedback: summarizeFeedback(feedbackEntries),
         projects: listWorkspaces(ctx).filter((item) => existsSync(item)),
         file: MEMORY_FILE,
         layout: memory.layout,
@@ -83,10 +105,18 @@ export function queryRoutes(ctx, config) {
           updatedAt: memory.updatedAt,
           sections: memory.sections.map((section) => {
             const boundary = parseBoundaryMeta(section.body)
+            const feedback = feedbackByTitle.get(section.title) ?? null
             return {
               kind: boundary.kind,
               halfLifeDays: halfLifeDays(boundary.kind),
-              retention: retentionPercent(section.updatedAt, boundary.kind),
+              retention: retentionWithFeedback(section.updatedAt, boundary.kind, feedback),
+              feedback: feedback === null ? null : {
+                outcome: feedback.outcome,
+                adoptedCount: feedback.adoptedCount,
+                rejectedCount: feedback.rejectedCount,
+                adoptedAt: feedback.adoptedAt,
+                lastAt: feedback.lastAt,
+              },
               appliesTo: boundary.appliesTo,
               reviewAt: boundary.reviewAt,
               reviewDue: isReviewDue(boundary.reviewAt),
@@ -96,6 +126,8 @@ export function queryRoutes(ctx, config) {
               resolved: boundary.status === 'resolved',
               occurredAt: boundary.occurredAt || '',
               writtenAt: boundary.writtenAt || dateOfMs(section.updatedAt),
+              mastery: boundary.mastery || '',
+              masteryLabel: memoryMasteryLabel(boundary.mastery || '', masterLang),
               autoRecallMuted: projectSettings.autoRecallMutedTitles.includes(section.title),
               pinned: projectSettings.pinnedTitles.includes(section.title),
               title: section.title,
@@ -146,6 +178,8 @@ export function queryRoutes(ctx, config) {
         status: handoff ? 'active' : boundary.status,
         occurredAt: handoff ? '' : (boundary.occurredAt || ''),
         writtenAt: handoff ? '' : (boundary.writtenAt || dateOfMs(found.updatedAt)),
+        mastery: handoff ? '' : (boundary.mastery || ''),
+        masteryLabel: handoff ? '' : memoryMasteryLabel(boundary.mastery || '', readProjectSettings(root).memoryLanguage === 'en' ? 'en' : 'zh'),
         related: handoff ? [] : relatedEntries(memory, found.title, 3),
       }]
     },
@@ -185,7 +219,12 @@ export function queryRoutes(ctx, config) {
     },
 
     '/injection-preview': ({ root }) => {
-      return [200, { ok: true, ...previewProjectInjection(root, config) }]
+      return [200, { ok: true, ...previewProjectInjection(root, { ...config, workspaceTrusted: isWorkspaceTrusted(root) }) }]
+    },
+
+    '/merge-preview': ({ root }) => {
+      const memory = readMemory(root)
+      return [200, { ok: true, ...buildMergePreview(memory) }]
     },
   }
 }

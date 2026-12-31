@@ -70,3 +70,23 @@ test('回收站：损坏文件按空列表处理；重复删除相同内容不�
     assert.deepEqual(broken.items, [])
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('回收站：主文件损坏时回退到最近有效备份', async () => {
+  const dir = setupMemory(['## 可恢复条目\n- 这条记录需要保留。', '## 另一个条目\n- 用于生成回收站备份。'])
+  try {
+    await saveMemory(dir, { title: '可恢复条目', mode: 'delete' })
+    const first = readRecycle(dir)
+    assert.equal(first.ok, true)
+    await saveMemory(dir, { title: '另一个条目', mode: 'delete' })
+    const current = readRecycle(dir)
+    assert.equal(current.ok, true)
+    assert.equal(current.items.length, 2)
+
+    writeFileSync(join(dir, '.projectmemory', 'recycle.json'), '{ broken primary', 'utf8')
+    const recovered = readRecycle(dir)
+    assert.equal(recovered.ok, true)
+    assert.equal(recovered.recovered, true)
+    assert.equal(recovered.items.length, 1)
+    assert.equal(recovered.items[0].title, '可恢复条目')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

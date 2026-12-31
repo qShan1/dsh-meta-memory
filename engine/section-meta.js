@@ -2,7 +2,7 @@
 // 只改 Markdown 首行元信息并走 saveMemory，保留历史与 revision 冲突保护；不改正文事实。
 
 import { isHandoffTitle, readMemory, saveMemory } from './store.js'
-import { applyBoundaryMeta, cleanSupersededBy, effectiveMemoryStatus, isReviewDue, normalizeMemoryStatus, parseBoundaryMeta } from './boundaries.js'
+import { applyBoundaryMeta, cleanSupersededBy, effectiveMemoryStatus, isReviewDue, normalizeMemoryMastery, normalizeMemoryStatus, memoryMasteryLabel, parseBoundaryMeta } from './boundaries.js'
 import { readProjectSettings } from './project-settings.js'
 
 function languageFor(root, text) {
@@ -20,9 +20,11 @@ function dateOfTimestamp(ms) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-function sectionView(title, body, updatedAt = 0) {
+function sectionView(title, body, updatedAt = 0, root = '') {
   const boundary = parseBoundaryMeta(body)
   const status = effectiveMemoryStatus(boundary)
+  const mastery = boundary.mastery || ''
+  const language = root !== '' ? languageFor(root, body) : 'zh'
   return {
     title,
     kind: boundary.kind,
@@ -34,6 +36,8 @@ function sectionView(title, body, updatedAt = 0) {
     status,
     occurredAt: boundary.occurredAt || '',
     writtenAt: boundary.writtenAt || dateOfTimestamp(updatedAt),
+    mastery,
+    masteryLabel: memoryMasteryLabel(mastery, language),
   }
 }
 
@@ -66,7 +70,15 @@ export async function updateSectionMeta(root, input) {
       return { ok: false, code: 'INVALID_ARGUMENT', message: 'status 只能是 active / resolved / superseded。' }
     }
   }
-  if (data.reviewAt === undefined && data.supersededBy === undefined && data.status === undefined && data.occurredAt === undefined && data.writtenAt === undefined) {
+  if (data.mastery !== undefined) {
+    if (typeof data.mastery !== 'string') {
+      return { ok: false, code: 'INVALID_ARGUMENT', message: 'mastery 只能是 new / learning / mastered，或空字符串清除。' }
+    }
+    if (data.mastery.trim() !== '' && normalizeMemoryMastery(data.mastery) === '') {
+      return { ok: false, code: 'INVALID_ARGUMENT', message: 'mastery 只能是 new / learning / mastered，或空字符串清除。' }
+    }
+  }
+  if (data.reviewAt === undefined && data.supersededBy === undefined && data.status === undefined && data.occurredAt === undefined && data.writtenAt === undefined && data.mastery === undefined) {
     return { ok: false, code: 'INVALID_ARGUMENT', message: '没有要保存的条目信息。' }
   }
 
@@ -94,11 +106,12 @@ export async function updateSectionMeta(root, input) {
     status: data.status,
     occurredAt: data.occurredAt,
     writtenAt: data.writtenAt,
+    mastery: data.mastery,
     language: languageFor(root, section.body),
   })
   if (!applied.ok) return { ok: false, code: 'INVALID_ARGUMENT', message: applied.message }
   if (applied.body === section.body) {
-    return { ok: true, changed: false, revision: memory.revision, section: sectionView(title, section.body, section.updatedAt) }
+    return { ok: true, changed: false, revision: memory.revision, section: sectionView(title, section.body, section.updatedAt, root) }
   }
 
   const expectedRevision = typeof data.expectedRevision === 'string' ? data.expectedRevision.trim() : ''
@@ -122,6 +135,6 @@ export async function updateSectionMeta(root, input) {
     ok: true,
     changed: saved.changed === true,
     revision: saved.revision ?? fresh.revision,
-    section: sectionView(title, latest?.body ?? applied.body, latest?.updatedAt ?? section.updatedAt),
+    section: sectionView(title, latest?.body ?? applied.body, latest?.updatedAt ?? section.updatedAt, root),
   }
 }

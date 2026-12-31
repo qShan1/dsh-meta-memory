@@ -18,7 +18,7 @@ export const projectTools = {
   update: tool('update', '先查重，仅写长期结论。临时约束不覆盖决策。禁写隐私、密钥。删除须明确要求。', {
     title: { ...string, description: '接手区用「接手」或 Handoff' },
     body: { ...string, description: 'Markdown，新建或追加必填' },
-    mode: { type: 'string', enum: ['upsert', 'append', 'delete'], description: '默认替换，追加时不传类型和条件' },
+    mode: { type: 'string', enum: ['upsert', 'append', 'delete', 'preview'], description: '默认替换，preview 只查重和试算预算，不写入；追加时不传类型和条件' },
     kind,
     appliesTo: { ...string, description: '需有类型，最多60字，空串清除' },
     expectedRevision: { ...string, description: '读取所得 revision，覆盖长文必填' },

@@ -538,6 +538,58 @@
       )
     }
 
+    /** 写后检查：展示上一次工具写入后的延后检查结果，点「知道了」只清结果，不改动记忆。 */
+    function PostWriteCheckCard(props) {
+      const t = props.t
+      const data = props.data !== null && typeof props.data === 'object' ? props.data : null
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const [busyState, setBusy] = useState(false)
+      const [errorState, setError] = useState('')
+      const busy = busyState === true
+      const error = typeof errorState === 'string' ? errorState : ''
+      if (data === null) return null
+      const issues = Array.isArray(data.issues)
+        ? data.issues.filter((item) => item !== null && typeof item === 'object' && typeof item.message === 'string' && item.message !== '')
+        : []
+      if (issues.length === 0) return null
+      const titles = (Array.isArray(data.titles) ? data.titles : []).filter((item) => typeof item === 'string' && item.trim() !== '')
+      const timeText = Number(data.checkedAt) > 0 ? new Date(Number(data.checkedAt)).toLocaleString() : ''
+      const dismiss = async () => {
+        if (busy) return
+        setBusy(true)
+        setError('')
+        try {
+          const result = await request(`${API}/post-write-check${buildParams()}`, 12000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'dismiss' }),
+          })
+          if (result?.ok === false) throw new Error(result?.message || t('pwc.title'))
+          if (typeof props.onChanged === 'function') props.onChanged()
+        } catch (failure) {
+          setError(errorTextFor(t, failure))
+        } finally { setBusy(false) }
+      }
+      return h('div', { className: 'fm-health-risks fm-post-write-check' },
+        h('div', { className: 'fm-tidy-report-head' },
+          h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'check', size: 12 }), t('pwc.title'), fmHelpTip(t('pwc.hint'))),
+          h('span', { className: 'fm-badge is-warn' }, t('pwc.badge', { count: issues.length })),
+        ),
+        h('div', { className: 'fm-health-hint' }, t('pwc.summary', {
+          time: timeText || t('time.never'),
+          titles: titles.slice(0, 3).map((title) => `「${title}」`).join(' / '),
+          count: issues.length,
+        })),
+        h('ul', { className: 'fm-health-list' },
+          ...issues.slice(0, 4).map((item, index) => h('li', { key: `pwc-${index}` }, item.message)),
+        ),
+        error !== '' ? h('div', { className: 'fm-note fm-set-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error) : null,
+        h('div', { className: 'fm-tidy-report-actions' },
+          h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy, title: t('pwc.dismissHint'), onClick: dismiss }, t('pwc.dismiss')),
+        ),
+      )
+    }
+
     /** 整理记录：查看整理前后差异、一键恢复到整理前基线，或只结束这次记录。 */
     function TidyReportCard(props) {
       const t = props.t
@@ -673,3 +725,371 @@
       )
     }
 
+    /** 采用热力图：近 4 周按天展示采用/未采用反馈，只读展示，不写库、不影响检索与注入。 */
+    function FeedbackHeatmapCard(props) {
+      const t = props.t
+      const data = props.data !== null && typeof props.data === 'object' ? props.data : null
+      if (data === null) return null
+      const cells = Array.isArray(data.cells)
+        ? data.cells.filter((cell) => cell !== null && typeof cell === 'object' && typeof cell.date === 'string')
+        : []
+      if (cells.length === 0) return null
+      const activeDays = Number(data.activeDays) || 0
+      const levelOf = (cell) => {
+        const adopted = Number(cell.adopted) || 0
+        const rejected = Number(cell.rejected) || 0
+        if (adopted === 0 && rejected === 0) return 'none'
+        if (adopted > 0 && rejected > 0) return 'mixed'
+        return adopted > 0 ? 'adopted' : 'rejected'
+      }
+      const cellProps = (cell, index) => {
+        const label = t('feedbackHeat.cell', {
+          date: cell.date,
+          adopted: Number(cell.adopted) || 0,
+          rejected: Number(cell.rejected) || 0,
+        })
+        return {
+          key: `heat-${cell.date}-${index}`,
+          className: 'fm-heat-cell',
+          'data-level': levelOf(cell),
+          title: label,
+          'aria-label': label,
+        }
+      }
+      return h('div', { className: 'fm-health-risks fm-feedback-heat' },
+        h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('feedbackHeat.title'), fmHelpTip(t('feedbackHeat.hint'))),
+        h('div', { className: 'fm-health-hint' }, t('feedbackHeat.summary', {
+          days: Number(data.days) || cells.length,
+          adopted: Number(data.totalAdopted) || 0,
+          rejected: Number(data.totalRejected) || 0,
+          active: activeDays,
+        })),
+        h('div', { className: 'fm-heat-grid', role: 'img', 'aria-label': t('feedbackHeat.title') },
+          ...cells.map((cell, index) => h('span', cellProps(cell, index))),
+        ),
+        activeDays === 0 ? h('div', { className: 'fm-health-hint' }, t('feedbackHeat.empty')) : null,
+        h('div', { className: 'fm-heat-legend' },
+          h('span', { className: 'fm-heat-legend-item' }, h('span', { className: 'fm-heat-cell', 'data-level': 'adopted', 'aria-hidden': 'true' }), t('feedbackHeat.legendAdopted')),
+          h('span', { className: 'fm-heat-legend-item' }, h('span', { className: 'fm-heat-cell', 'data-level': 'rejected', 'aria-hidden': 'true' }), t('feedbackHeat.legendRejected')),
+        ),
+      )
+    }
+
+    /** 记账小卡：注入字符、整理成本、召回/采用漏斗，纯只读统计。 */
+    function LedgerStatsCard(props) {
+      const t = props.t
+      const ledger = props.ledger !== null && typeof props.ledger === 'object' ? props.ledger : null
+      if (ledger === null) return null
+      const inject = ledger.inject !== null && typeof ledger.inject === 'object' ? ledger.inject : {}
+      const maintenance = ledger.maintenance !== null && typeof ledger.maintenance === 'object' ? ledger.maintenance : {}
+      const recall = ledger.recall !== null && typeof ledger.recall === 'object' ? ledger.recall : {}
+      const adoption = ledger.adoption !== null && typeof ledger.adoption === 'object' ? ledger.adoption : {}
+      const pct = (value) => `${Math.round((Number(value) || 0) * 100)}%`
+      const num = (value) => (Number.isFinite(Number(value)) ? String(Math.round(Number(value))) : '0')
+      const d7 = recall.d7 !== null && typeof recall.d7 === 'object' ? recall.d7 : {}
+      const d30 = recall.d30 !== null && typeof recall.d30 === 'object' ? recall.d30 : {}
+      const fmtTime = (ms) => (Number.isFinite(ms) && ms > 0 ? formatTime(ms) : '—')
+      return h('div', { className: 'fm-health-risks fm-ledger-card' },
+        h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'layers', size: 12 }), t('ledgerStats.title'), fmHelpTip(t('ledgerStats.hint'))),
+        h('div', { className: 'fm-ledger-grid' },
+          h('div', { className: 'fm-ledger-cell' },
+            h('span', { className: 'fm-ledger-label' }, t('ledgerStats.injectLabel')),
+            h('span', { className: 'fm-ledger-value' }, t('ledgerStats.injectValue', { chars: num(inject.chars), budget: num(inject.budget) })),
+            h('span', { className: 'fm-ledger-sub' }, inject.truncated === true ? t('ledgerStats.injectTruncated') : t('ledgerStats.injectOk', { used: num(inject.memoryUsed) })),
+          ),
+          h('div', { className: 'fm-ledger-cell' },
+            h('span', { className: 'fm-ledger-label' }, t('ledgerStats.maintenanceLabel')),
+            h('span', { className: 'fm-ledger-value' }, t('ledgerStats.maintenanceValue', { count: num(maintenance.snapshotCount), chars: num(maintenance.latestSnapshotChars) })),
+            h('span', { className: 'fm-ledger-sub' }, t('ledgerStats.maintenanceSub', { dirty: num(maintenance.dirtyWrites), debt: num(maintenance.debtScore), time: fmtTime(maintenance.latestSnapshotAt) })),
+          ),
+          h('div', { className: 'fm-ledger-cell' },
+            h('span', { className: 'fm-ledger-label' }, t('ledgerStats.recallLabel')),
+            h('span', { className: 'fm-ledger-value' }, t('ledgerStats.recallValue', { total: num(recall.total), hit: num(recall.hit), rate: pct(recall.hitRate) })),
+            h('span', { className: 'fm-ledger-sub' }, t('ledgerStats.recallSub', { d7: num(d7.total), d7hit: num(d7.hit), d7hitRate: pct(d7.hitRate), d30: num(d30.total), d30hit: num(d30.hit) })),
+          ),
+          h('div', { className: 'fm-ledger-cell' },
+            h('span', { className: 'fm-ledger-label' }, t('ledgerStats.adoptionLabel')),
+            h('span', { className: 'fm-ledger-value' }, t('ledgerStats.adoptionValue', { adopted: num(adoption.totalAdopted), rejected: num(adoption.totalRejected), rate: pct(adoption.adoptionRate) })),
+            h('span', { className: 'fm-ledger-sub' }, t('ledgerStats.adoptionSub', { active: num(adoption.activeDays), days: num(adoption.days) })),
+          ),
+        ),
+      )
+    }
+
+    /** 合并预览入口：只读预览分组；勾选重复/相近分组后可二次确认应用，带 runId 与 expectedRevision 校验、写前快照可回滚。 */
+    function MergePreviewLauncher(props) {
+      const t = props.t
+      const buildParams = typeof props.buildParams === 'function' ? props.buildParams : () => ''
+      const expectedRevision = typeof props.revision === 'string' ? props.revision : ''
+      const [open, setOpen] = useState(false)
+      const [loading, setLoading] = useState(false)
+      const [error, setError] = useState('')
+      const [report, setReport] = useState(null)
+      const [selected, setSelected] = useState([])
+      const [confirmApply, setConfirmApply] = useState(false)
+      const [applying, setApplying] = useState(false)
+      const [applyError, setApplyError] = useState('')
+      const [applyNote, setApplyNote] = useState('')
+      const cardRef = useRef(null)
+      const openerRef = useRef(null)
+      const loadReport = async () => {
+        setLoading(true)
+        setError('')
+        try {
+          const data = await request(`${API}/merge-preview${buildParams()}`, 15000)
+          if (data !== null && typeof data === 'object' && data.ok === false) {
+            throw new Error(data.message || t('mergePreview.error'))
+          }
+          setReport(data !== null && typeof data === 'object' ? data : null)
+          setSelected([])
+        } catch (failure) {
+          setError(errorTextFor(t, failure))
+        } finally {
+          setLoading(false)
+        }
+      }
+      useEffect(() => {
+        if (!open) return undefined
+        const doc = typeof document !== 'undefined' ? document : null
+        if (cardRef.current && typeof cardRef.current.focus === 'function') {
+          try { cardRef.current.focus({ preventScroll: true }) } catch { /* 忽略 */ }
+        }
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const onKeyDown = (event) => {
+          if (event?.key === 'Escape') {
+            if (applying) return
+            setOpen(false)
+            return
+          }
+          if (event?.key !== 'Tab') return
+          const root = cardRef.current
+          if (!root || typeof root.querySelectorAll !== 'function') return
+          // 焦点陷阱：Tab / Shift+Tab 只在弹窗内可交互元素之间循环。
+          const nodes = Array.from(root.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'))
+            .filter((node) => node && typeof node.focus === 'function')
+          if (nodes.length === 0) {
+            event.preventDefault()
+            if (typeof root.focus === 'function') root.focus()
+            return
+          }
+          const first = nodes[0]
+          const last = nodes[nodes.length - 1]
+          const active = doc?.activeElement ?? null
+          if (event.shiftKey) {
+            if (active === first || !root.contains(active) || active === root) {
+              event.preventDefault()
+              last.focus()
+            }
+          } else if (active === last || !root.contains(active) || active === root) {
+            event.preventDefault()
+            first.focus()
+          }
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => {
+          window.removeEventListener('keydown', onKeyDown)
+          const opener = openerRef.current
+          if (opener && typeof opener.focus === 'function' && (!doc || doc.contains(opener))) {
+            try { opener.focus({ preventScroll: true }) } catch { /* 忽略 */ }
+          }
+          openerRef.current = null
+        }
+      }, [open, applying])
+      const openModal = (event) => {
+        openerRef.current = event?.currentTarget ?? openerRef.current
+        setReport(null)
+        setError('')
+        setApplyError('')
+        setApplyNote('')
+        setConfirmApply(false)
+        setSelected([])
+        setOpen(true)
+        loadReport()
+      }
+      const closeModal = () => {
+        if (applying) return
+        setOpen(false)
+      }
+      const groups = report !== null && Array.isArray(report.groups)
+        ? report.groups.filter((group) => group !== null && typeof group === 'object')
+        : []
+      const kinds = ['duplicate', 'similar', 'conflict']
+      const groupIdOf = (group, index) => (typeof group.id === 'string' && group.id !== '' ? group.id : String(index))
+      const applicableIds = groups
+        .map((group, index) => ({ group, id: groupIdOf(group, index) }))
+        .filter(({ group }) => group.type !== 'conflict')
+        .map(({ id }) => id)
+      const selectedIds = selected.filter((id) => applicableIds.includes(id))
+      const toggleGroup = (id) => {
+        if (applying) return
+        setConfirmApply(false)
+        setApplyError('')
+        setSelected((prev) => {
+          const list = Array.isArray(prev) ? prev : []
+          return list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
+        })
+      }
+      const applyMerge = async () => {
+        if (applying) return
+        const ids = selected.filter((id) => applicableIds.includes(id))
+        if (ids.length === 0) return
+        if (report === null || typeof report.runId !== 'string' || report.runId === '') {
+          setApplyError(t('mergePreview.stale'))
+          setConfirmApply(false)
+          return
+        }
+        setApplying(true)
+        setApplyError('')
+        try {
+          const data = await request(`${API}/merge-preview/apply${buildParams()}`, 20000, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ runId: report.runId, groupIds: ids, expectedRevision }),
+          })
+          if (data === null || typeof data !== 'object' || data.ok === false) {
+            throw new Error((data && data.message) || t('mergePreview.applyError'))
+          }
+          const kept = Array.isArray(data.keptTitles) ? data.keptTitles.filter((item) => typeof item === 'string') : []
+          const removed = Array.isArray(data.removedTitles) ? data.removedTitles.filter((item) => typeof item === 'string') : []
+          setConfirmApply(false)
+          setSelected([])
+          setApplyNote(t('mergePreview.applied', {
+            kept: kept.length > 0 ? kept.join('、') : '—',
+            removed: removed.length > 0 ? removed.join('、') : '—',
+          }))
+          if (typeof props.onApplied === 'function') props.onApplied(data)
+          await loadReport()
+        } catch (failure) {
+          const code = typeof failure?.code === 'string' ? failure.code : ''
+          setConfirmApply(false)
+          if (code === 'STALE_PREVIEW' || code === 'REVISION_CONFLICT') {
+            setApplyError(code === 'STALE_PREVIEW' ? t('mergePreview.stale') : t('mergePreview.revisionConflict'))
+            setSelected([])
+            if (typeof props.onRefresh === 'function') props.onRefresh()
+            await loadReport()
+          } else if (code === 'CONFLICT_REQUIRES_REVIEW') {
+            setApplyError(t('mergePreview.conflictBlocked'))
+          } else {
+            setApplyError(errorTextFor(t, failure) || t('mergePreview.applyError'))
+          }
+        } finally {
+          setApplying(false)
+        }
+      }
+      const summary = report !== null && report.summary !== null && typeof report.summary === 'object' ? report.summary : {}
+      const renderGroup = (group, index) => {
+        const type = kinds.includes(group.type) ? group.type : 'similar'
+        const gid = groupIdOf(group, index)
+        const selectable = type !== 'conflict'
+        const checked = selectable && selectedIds.includes(gid)
+        const titles = (Array.isArray(group.titles) ? group.titles : []).filter((item) => typeof item === 'string' && item !== '')
+        const entryIds = (Array.isArray(group.entryIds) ? group.entryIds : []).filter((item) => typeof item === 'string' && item !== '')
+        const overlap = Math.round((Number(group.overlap) || 0) * 100)
+        const keepTitle = group.suggestedKeep !== null && typeof group.suggestedKeep === 'object' && typeof group.suggestedKeep.title === 'string'
+          ? group.suggestedKeep.title
+          : ''
+        const draft = typeof group.mergedDraft === 'string' ? group.mergedDraft : ''
+        return h('div', { className: `fm-merge-group${checked ? ' is-selected' : ''}`, key: `merge-${gid}`, 'data-type': type, 'data-group': gid },
+          h('div', { className: 'fm-merge-group-head' },
+            selectable
+              ? h('label', { className: 'fm-merge-check' },
+                h('input', {
+                  type: 'checkbox',
+                  className: 'fm-merge-checkbox',
+                  checked,
+                  disabled: applying,
+                  'aria-label': t('mergePreview.selectGroup', { titles: titles.join(' / ') || gid }),
+                  onChange: () => toggleGroup(gid),
+                }),
+                h('span', null, t('mergePreview.select')),
+              )
+              : h('span', { className: 'fm-merge-conflict-note', title: t('mergePreview.conflictBlocked') }, t('mergePreview.conflictManual')),
+            h('span', { className: `fm-badge fm-merge-type is-${type}` }, t(`mergePreview.type.${type}`)),
+            h('span', { className: 'fm-merge-titles' }, titles.length > 0 ? titles.join(' ↔ ') : entryIds.join(' ↔ ')),
+            h('span', { className: 'fm-merge-overlap' }, t('mergePreview.overlap', { value: overlap })),
+          ),
+          keepTitle !== ''
+            ? h('div', { className: 'fm-health-hint' }, t('mergePreview.keep', { title: keepTitle }))
+            : null,
+          draft !== ''
+            ? h('div', { className: 'fm-merge-draft-wrap' },
+              h('div', { className: 'fm-health-subtitle' }, t('mergePreview.draft')),
+              h('pre', { className: 'fm-pre fm-merge-draft' }, draft),
+            )
+            : null,
+        )
+      }
+      const canApply = !loading && error === '' && report !== null && applicableIds.length > 0
+      return h('span', { className: 'fm-merge-launcher' },
+        h('button', {
+          type: 'button',
+          className: 'fm-btn ghost fm-merge-open',
+          onClick: openModal,
+        }, h(Icon, { name: 'layers', size: 12 }), t('mergePreview.open')),
+        open
+          ? h('div', {
+            className: 'fm-import-modal fm-merge-modal',
+            role: 'presentation',
+            onMouseDown: (event) => { if (event?.target === event?.currentTarget) closeModal() },
+          },
+            h('div', {
+              ref: cardRef,
+              tabIndex: -1,
+              className: 'fm-import-modal-card fm-merge-modal-card',
+              role: 'dialog',
+              'aria-modal': 'true',
+              'aria-label': t('mergePreview.title'),
+            },
+              h('div', { className: 'fm-card-head fm-merge-head' },
+                h('div', null,
+                  h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('mergePreview.title'), fmHelpTip(t('mergePreview.hint'))),
+                ),
+                h('button', { type: 'button', className: 'fm-btn ghost fm-merge-close', disabled: applying, onClick: closeModal }, t('mergePreview.close')),
+              ),
+              h('div', { className: 'fm-note fm-merge-readonly', role: 'note' }, h(Icon, { name: 'shield', size: 13 }), t('mergePreview.hint')),
+              loading ? h('div', { className: 'fm-health-hint' }, t('mergePreview.loading')) : null,
+              error !== '' ? h('div', { className: 'fm-note fm-set-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), error) : null,
+              applyNote !== '' ? h('div', { className: 'fm-note fm-merge-applied', role: 'status' }, h(Icon, { name: 'check', size: 13 }), applyNote) : null,
+              applyError !== '' ? h('div', { className: 'fm-note fm-set-warn fm-merge-apply-error', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), applyError) : null,
+              !loading && error === '' && report !== null
+                ? (groups.length === 0
+                  ? h('div', { className: 'fm-health-hint' }, t('mergePreview.empty'))
+                  : h('div', { className: 'fm-merge-body' },
+                    h('div', { className: 'fm-health-hint' }, t('mergePreview.summary', {
+                      total: Number(summary.total) || groups.length,
+                      duplicate: Number(summary.duplicate) || 0,
+                      similar: Number(summary.similar) || 0,
+                      conflict: Number(summary.conflict) || 0,
+                      entries: Number(report.entryCount) || 0,
+                    })),
+                    typeof report.runId === 'string' && report.runId !== ''
+                      ? h('div', { className: 'fm-merge-runid' }, h('span', null, t('mergePreview.runId')), h('code', null, report.runId))
+                      : null,
+                    ...groups.map(renderGroup),
+                  ))
+                : null,
+              canApply
+                ? h('div', { className: 'fm-merge-apply-bar' },
+                  confirmApply
+                    ? [
+                      h('div', { key: 'warn', className: 'fm-note fm-merge-confirm-warn', role: 'alert' }, h(Icon, { name: 'alert', size: 13 }), t('mergePreview.confirmApply', { count: selectedIds.length })),
+                      h('button', { key: 'cancel', type: 'button', className: 'fm-btn ghost fm-merge-apply-cancel', disabled: applying, onClick: () => { setConfirmApply(false); setApplyError('') } }, t('action.cancel')),
+                      h('button', { key: 'confirm', type: 'button', className: 'fm-btn danger fm-merge-apply-confirm', disabled: applying || selectedIds.length === 0, onClick: applyMerge }, applying ? t('mergePreview.applying') : t('mergePreview.confirmApplyBtn', { count: selectedIds.length })),
+                    ]
+                    : [
+                      h('div', { key: 'hint', className: 'fm-health-hint' }, t('mergePreview.applyHint', { count: applicableIds.length })),
+                      h('button', {
+                        key: 'apply',
+                        type: 'button',
+                        className: 'fm-btn fm-merge-apply',
+                        disabled: selectedIds.length === 0 || applying,
+                        onClick: () => { setApplyError(''); setConfirmApply(true) },
+                      }, t('mergePreview.apply', { count: selectedIds.length })),
+                    ],
+                )
+                : null,
+            ),
+          )
+          : null,
+      )
+    }

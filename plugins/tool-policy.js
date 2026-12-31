@@ -8,6 +8,7 @@ import { MEMORY_FILE } from '../engine/store.js'
 import { service, activeAgents, isSubagentAgent, workspaceKey, workspaceOfAgent } from '../engine/host.js'
 import { normalizeSubagentMode } from '../engine/config.js'
 import { activeSettings } from '../engine/project-settings.js'
+import { isWorkspaceTrusted } from '../engine/workspace-trust.js'
 import { readLearning } from '../engine/learning-state.js'
 import { riskyContext } from '../engine/context-safety.js'
 import { extractLocal, unsafeText, digest } from '../engine/extract.js'
@@ -83,7 +84,7 @@ export function requestFlags(messages, settings) {
 }
 
 function project(root) {
-  if (!root) return null
+  if (!root || !isWorkspaceTrusted(root)) return null
   return activeSettings(root)
 }
 
@@ -190,6 +191,7 @@ export function createToolPolicy(ctx, config, log, privacy) {
     const entry = entries.get(agent)
     if (blocked.has(agent) || (name === 'meta_memory_settings' && entry?.settingsClosed)) return false
     const root = workspaceOfAgent(ctx, agent)
+    if (root && !isWorkspaceTrusted(root)) return false
     if ((name === 'meta_memory_settings' && !config.settingsTool)
       || (name === 'meta_memory_xiaoyuan' && (!config.xiaoyuanTool || args?.action === 'outfit' && !config.xiaoyuanOutfit))
       || (config.readOnlyTools && !['meta_memory_search', 'meta_memory_list', 'meta_memory_read'].includes(name))) return false
@@ -244,7 +246,9 @@ export function createToolPolicy(ctx, config, log, privacy) {
         }
         return
       }
-      if (result?.ok !== true) return
+      // preview performs read-only duplicate/budget checks and must not consume
+      // the evidence or single-write grant for the current request.
+      if (result?.ok !== true || (name === 'meta_memory_update' && args?.mode === 'preview')) return
       const flags = entry.remaining ?? entry.flags
       if (name === 'meta_memory_update' || name === 'meta_memory_habit') {
         if (flags.stable) {

@@ -65,7 +65,7 @@ test('overview：返回单文件概览、接手区与待整理提示', async () 
     assert.equal(res.json.hasProjectFiles, false)
     assert.deepEqual(res.json.review, { count: 0, issues: [], conflicts: [], conflictCount: 0 })
     assert.deepEqual(res.json.status, { enabled: true, inject: true, tools: true, maxInjectChars: 1000, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly', ...retrievalDefaults })
-    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(res.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, postWriteCheck: false, exists: false })
     assert.deepEqual(res.json.projectHabits, { enabled: false, exists: false, chars: 0 })
     assert.equal(res.json.rules.global.scope, 'global')
     assert.ok(res.json.rules.global.path.endsWith('AGENTS.md'))
@@ -217,9 +217,30 @@ test('总控目录：活跃会话关闭后记住最近项目；默认目录只�
 })
 
 test('human panel API：提供本地全文检索；设置路由只接受 POST', () => {
-  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/bubble-line', '/bubble-models', '/conflict-resolve', '/events', '/graph', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/learning', '/maintenance-report', '/memory-delete', '/memory-forget', '/memory-import', '/memory-quarantine', '/memory-recycle', '/overview', '/project-settings', '/recall-latest', '/retrieval-models', '/rules', '/search', '/section', '/section-meta', '/session-override', '/settings', '/update', '/update-install', '/workspace-hide'])
+  assert.deepEqual([...ROUTES].sort(), ['/announcements', '/bubble-line', '/bubble-models', '/conflict-resolve', '/events', '/graph', '/habits', '/history', '/history-clear', '/history-restore', '/initialize', '/injection-preview', '/learning', '/maintenance-report', '/memory-delete', '/memory-forget', '/memory-import', '/memory-quarantine', '/memory-recycle', '/merge-preview', '/merge-preview/apply', '/overview', '/post-write-check', '/project-settings', '/recall-latest', '/retrieval-models', '/rules', '/search', '/section', '/section-meta', '/session-override', '/settings', '/update', '/update-install', '/usage-feedback', '/workspace-hide', '/workspace-trust'])
   assert.equal(ROUTES.includes('/search'), true)
   assert.equal(ROUTES.includes('/health'), false, '不再提供健康检查路由')
+})
+
+test('工作区信任路由：默认阻断未信任项目，确认后恢复并可撤销', async () => {
+  const s = setup()
+  try {
+    const host = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace, trusted: false })
+    plugin.apply(host.ctx, {})
+    const overview = host.routes.get(`${API_PREFIX}/overview`)
+    const trust = host.routes.get(`${API_PREFIX}/workspace-trust`)
+    const before = await callRoute(overview, { url: '/x' })
+    assert.equal(before.status, 200)
+    assert.equal(before.json.workspaceTrusted, false)
+    const enabled = await callRoute(trust, { method: 'POST', url: '/x', body: { trusted: true } })
+    assert.equal(enabled.status, 200)
+    assert.equal(enabled.json.trusted, true)
+    const after = await callRoute(overview, { url: '/x' })
+    assert.equal(after.json.workspaceTrusted, true)
+    const disabled = await callRoute(trust, { method: 'POST', url: '/x', body: { trusted: false } })
+    assert.equal(disabled.status, 200)
+    assert.equal(disabled.json.trusted, false)
+  } finally { s.cleanup() }
 })
 
 test('section：默认读接手区；指定 title 读命中段；不存在返回 ok:false', async () => {
@@ -403,14 +424,14 @@ test('项目设置接口：只接受 POST，按项目保存校验后的 scene/cu
     assert.equal((await callRoute(route, { method: 'POST', body: {} })).status, 400)
 
     const before = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
-    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: false })
+    assert.deepEqual(before.json.projectSettings, { version: 1, enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, postWriteCheck: false, exists: false })
 
     const ok = await callRoute(route, { method: 'POST', body: { scene: 'custom', customGuidance: '  只记 实验参数\n和结论  ' } })
     assert.equal(ok.status, 200)
     assert.equal(ok.json.ok, true)
-    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, exists: true })
+    assert.deepEqual(ok.json.projectSettings, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, postWriteCheck: false, exists: true })
     const stored = JSON.parse(readFileSync(join(s.workspace, '.projectmemory', 'settings.json'), 'utf8'))
-    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10 })
+    assert.deepEqual(stored, { version: 1, enabled: true, scene: 'custom', customGuidance: '只记 实验参数 和结论', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', memoryStyle: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, historyRetentionDays: 0, autoRecall: false, recallAliases: '', autoRecallMutedTitles: [], protectedTitles: [], pinnedTitles: [], decayEnabled: true, tidyReminderDays: 10, postWriteCheck: false })
 
     const personalized = await callRoute(route, { method: 'POST', body: { memoryLanguage: 'en', memoryStyle: 'caveman', extraGuidance: '  只记英文结论  ', captureMode: 'explicit' } })
     assert.equal(personalized.status, 200)
@@ -846,6 +867,16 @@ test('回收站接口：GET 列已删条目，POST 恢复带 revision，彻底�
     assert.equal(listed.json.items[0].title, '决定')
     assert.equal(listed.json.items[0].body, undefined, '列表不返回完整正文')
     assert.ok(listed.json.revision.length > 0)
+    assert.equal(listed.json.recovered, false)
+
+    await saveMemory(s.workspace, { title: '另一条', body: '- 备份测试。', mode: 'upsert' })
+    await saveMemory(s.workspace, { title: '另一条', mode: 'delete' })
+    writeFileSync(join(s.workspace, '.projectmemory', 'recycle.json'), '{ broken primary', 'utf8')
+    const recoveredList = await callRoute(recycleRoute, { url: `/x${q}` })
+    assert.equal(recoveredList.status, 200)
+    assert.equal(recoveredList.json.recovered, true)
+    assert.equal(recoveredList.json.items.length, 1)
+    assert.equal(recoveredList.json.items[0].title, '决定')
 
     const stale = await callRoute(recycleRoute, { method: 'POST', url: `/x${q}`, body: { action: 'restore', id: listed.json.items[0].id, expectedRevision: 'stale' } })
     assert.equal(stale.status, 409)
@@ -896,5 +927,241 @@ test('旧记忆导入接口：扫描标出同名候选，导入所选条目并�
     assert.equal(blank.status, 400)
     const none = await callRoute(route, { method: 'POST', url: `/x${q}`, body: { action: 'import', sections: [] } })
     assert.equal(none.status, 400)
+  } finally { s.cleanup() }
+})
+
+test('usage-feedback：记录采用/未采用，并在 overview 的条目上返回反馈', async () => {
+  const s = setup()
+  try {
+    const host = boot(s)
+    const route = host.routes.get(`${API_PREFIX}/usage-feedback`)
+    const bad = await callRoute(route, { method: 'POST', body: { title: '', outcome: 'adopted' } })
+    assert.equal(bad.status, 400)
+    const badOutcome = await callRoute(route, { method: 'POST', body: { title: '决定', outcome: 'maybe' } })
+    assert.equal(badOutcome.status, 400)
+
+    const before = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    assert.equal(before.json.tree.sections.find((item) => item.title === '决定').feedback, null)
+
+    const adopted = await callRoute(route, { method: 'POST', body: { title: '决定', outcome: 'adopted' } })
+    assert.equal(adopted.status, 200)
+    assert.equal(adopted.json.feedback.outcome, 'adopted')
+    assert.equal(adopted.json.feedback.adoptedCount, 1)
+
+    const after = await callRoute(host.routes.get(`${API_PREFIX}/overview`), { url: '/x' })
+    const decided = after.json.tree.sections.find((item) => item.title === '决定')
+    assert.equal(decided.feedback.outcome, 'adopted')
+    assert.equal(decided.feedback.adoptedCount, 1)
+    assert.ok(decided.retention >= before.json.tree.sections.find((item) => item.title === '决定').retention)
+    assert.equal(after.json.tree.sections.find((item) => item.title === '接手').feedback, null)
+  } finally { s.cleanup() }
+})
+
+test('memory-import：来源名进入扫描/导入，origins 可查可撤销', async () => {
+  const s = setup()
+  try {
+    const host = boot(s)
+    const route = host.routes.get(`${API_PREFIX}/memory-import`)
+    const text = '## 决定\n\n- 新的一条\n\n## 新主题\n\n- 内容\n'
+    const scanned = await callRoute(route, { method: 'POST', body: { action: 'scan', text, sourceName: '旧笔记.md' } })
+    assert.equal(scanned.status, 200)
+    assert.equal(scanned.json.sourceName, '旧笔记.md')
+    assert.equal(scanned.json.candidates.length, 2)
+    assert.equal(scanned.json.candidates[0].skip, true)
+    assert.equal(scanned.json.candidates[1].skip, false)
+
+    const imported = await callRoute(route, { method: 'POST', body: { action: 'import', sourceName: '旧笔记.md', sections: [{ title: '新主题', body: '- 内容' }] } })
+    assert.equal(imported.status, 200)
+    assert.equal(imported.json.origin?.sourceName, '旧笔记.md')
+    assert.equal(imported.json.origin?.registered, 1)
+
+    const listed = await callRoute(route, { method: 'POST', body: { action: 'origins' } })
+    assert.equal(listed.status, 200)
+    assert.equal(listed.json.origins.length, 1)
+    const sourceId = listed.json.origins[0].sourceId
+    assert.ok(sourceId)
+    assert.equal(listed.json.origins[0].entries[0].title, '新主题')
+
+    const revoked = await callRoute(route, { method: 'POST', body: { action: 'revoke-origin', sourceId } })
+    assert.equal(revoked.status, 200)
+    const after = await callRoute(route, { method: 'POST', body: { action: 'origins' } })
+    assert.equal(after.json.origins.length, 0)
+    const missing = await callRoute(route, { method: 'POST', body: { action: 'revoke-origin', sourceId: 'nope' } })
+    assert.equal(missing.status, 404)
+  } finally { s.cleanup() }
+})
+
+test('merge-preview：只读返回重复/相近分组预览，不改动记忆文件；未信任工作区与现有只读路由一致', async () => {
+  const s = setup()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), [
+      '# 项目记忆', '', '## 接手', '- 目标　验证合并预览。', '',
+      '## 端口方案 A', '- 服务默认监听端口是 8080，所有对外请求都经过本机回环地址转发到本地进程。', '',
+      '## 端口方案 B', '- 服务默认监听端口是 8080，所有对外请求都经过本机回环地址转发到本地进程。', '',
+    ].join('\n'), 'utf8')
+    const host = boot(s)
+    const route = host.routes.get(`${API_PREFIX}/merge-preview`)
+    assert.ok(route, '应注册 /merge-preview 路由')
+
+    const beforeBytes = readFileSync(join(s.workspace, MEMORY_FILE))
+    const res = await callRoute(route, { url: '/x' })
+    assert.equal(res.status, 200)
+    assert.equal(res.json.ok, true)
+    assert.equal(res.json.readOnly, true)
+    assert.equal(typeof res.json.runId, 'string')
+    assert.ok(res.json.runId.length > 0)
+    assert.equal(typeof res.json.fingerprint, 'string')
+    assert.ok(res.json.fingerprint.length > 0)
+    assert.ok(Array.isArray(res.json.groups))
+    assert.equal(res.json.entryCount, 2, '接手区不参与合并分组')
+    assert.deepEqual(res.json.summary, {
+      duplicate: res.json.groups.filter((g) => g.type === 'duplicate').length,
+      similar: res.json.groups.filter((g) => g.type === 'similar').length,
+      conflict: res.json.groups.filter((g) => g.type === 'conflict').length,
+      total: res.json.groups.length,
+    })
+    const dup = res.json.groups.find((g) => g.type === 'duplicate')
+    assert.ok(dup, '两条正文重合的条目应被分到重复组')
+    assert.deepEqual([...dup.titles].sort(), ['端口方案 A', '端口方案 B'])
+    assert.ok(dup.suggestedKeep.title)
+    assert.ok(Array.isArray(dup.members) && dup.members.length === 2)
+
+    const afterBytes = readFileSync(join(s.workspace, MEMORY_FILE))
+    assert.ok(beforeBytes.equals(afterBytes), '只读预览不能改动记忆文件')
+
+    // 未信任工作区：与 /overview 等现有只读 GET 路由一样放行，不在这里做信任阻断。
+    const untrusted = fakeHost({ cwd: s.workspace, defaultDirectory: s.workspace, trusted: false })
+    plugin.apply(untrusted.ctx, {})
+    const un = await callRoute(untrusted.routes.get(`${API_PREFIX}/merge-preview`), { url: '/x' })
+    assert.equal(un.status, 200)
+    assert.equal(un.json.ok, true)
+  } finally { s.cleanup() }
+})
+
+test('merge-preview/apply：POST 应用勾选分组，成功后预览分组消失；409/400 错误路径与现有写路由一致', async () => {
+  const s = setup()
+  try {
+    writeFileSync(join(s.workspace, MEMORY_FILE), [
+      '# 项目记忆', '', '## 接手', '- 目标　验证合并写回接口。', '',
+      '## 端口方案 A', '- 服务默认监听端口是 8080，所有对外请求都经过本机回环地址转发到本地进程。', '',
+      '## 端口方案 B', '- 服务默认监听端口是 8080，所有对外请求都经过本机回环地址转发到本地进程。', '',
+      '## 开发配置', '- 请求超时时间 30 秒，最多重试 3 次。', '',
+      '## 生产配置', '- 请求超时时间 60 秒，最多重试 3 次。', '',
+    ].join('\n'), 'utf8')
+    const host = boot(s)
+    const previewRoute = host.routes.get(`${API_PREFIX}/merge-preview`)
+    const applyRoute = host.routes.get(`${API_PREFIX}/merge-preview/apply`)
+    assert.ok(applyRoute, '应注册 /merge-preview/apply 路由')
+
+    const methodOnly = await callRoute(applyRoute, { url: '/x' })
+    assert.equal(methodOnly.status, 405)
+    assert.equal(methodOnly.headers.allow, 'POST')
+
+    const preview = await callRoute(previewRoute, { url: '/x' })
+    assert.equal(preview.status, 200)
+    const dup = preview.json.groups.find((group) => group.type === 'duplicate')
+    const conflict = preview.json.groups.find((group) => group.type === 'conflict')
+    assert.ok(dup && conflict)
+    const revision = readMemory(s.workspace).revision
+
+    // 冲突组必须人工确认：400
+    const conflictRes = await callRoute(applyRoute, {
+      method: 'POST',
+      body: { runId: preview.json.runId, groupIds: [conflict.id], expectedRevision: revision },
+    })
+    assert.equal(conflictRes.status, 400)
+    assert.equal(conflictRes.json.code, 'CONFLICT_REQUIRES_REVIEW')
+
+    // 预览过期：409
+    const stale = await callRoute(applyRoute, {
+      method: 'POST',
+      body: { runId: 'mp-stale-runid', groupIds: [dup.id], expectedRevision: revision },
+    })
+    assert.equal(stale.status, 409)
+    assert.equal(stale.json.code, 'STALE_PREVIEW')
+
+    // 版本不匹配：409，不落盘
+    const revConflict = await callRoute(applyRoute, {
+      method: 'POST',
+      body: { runId: preview.json.runId, groupIds: [dup.id], expectedRevision: 'stale-rev' },
+    })
+    assert.equal(revConflict.status, 409)
+    assert.equal(revConflict.json.code, 'REVISION_CONFLICT')
+
+    // 非法分组：400
+    const invalid = await callRoute(applyRoute, {
+      method: 'POST',
+      body: { runId: preview.json.runId, groupIds: ['not-a-group'], expectedRevision: revision },
+    })
+    assert.equal(invalid.status, 400)
+    assert.equal(invalid.json.code, 'INVALID_GROUP')
+
+    // 成功应用重复组
+    const ok = await callRoute(applyRoute, {
+      method: 'POST',
+      body: { runId: preview.json.runId, groupIds: [dup.id], expectedRevision: revision },
+    })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.json.ok, true)
+    assert.deepEqual(ok.json.appliedGroupIds, [dup.id])
+    assert.equal(ok.json.keptTitles.length, 1)
+    assert.ok(ok.json.removedTitles.includes('端口方案 B'))
+
+    const memory = readMemory(s.workspace)
+    const titles = memory.sections.map((section) => section.title)
+    assert.equal(titles.includes('端口方案 B'), false)
+    assert.ok(memory.sections.find((section) => section.title === dup.suggestedKeep.title).body.includes('8080'))
+
+    const after = await callRoute(previewRoute, { url: '/x' })
+    assert.equal(after.status, 200)
+    assert.equal(after.json.groups.find((group) => group.type === 'duplicate'), undefined, '合并后重复分组应消失')
+    assert.ok(after.json.groups.some((group) => group.type === 'conflict'), '冲突组仍保留待人工处理')
+  } finally { s.cleanup() }
+})
+
+test('overview：usageFeedback 返回近 28 天按天统计，记录采用后 totalAdopted 增加', async () => {
+  const s = setup()
+  try {
+    const host = boot(s)
+    const overview = host.routes.get(`${API_PREFIX}/overview`)
+    const feedback = host.routes.get(`${API_PREFIX}/usage-feedback`)
+
+    const before = await callRoute(overview, { url: '/x' })
+    assert.equal(before.status, 200)
+    const uf = before.json.usageFeedback
+    assert.ok(uf, '概览应返回 usageFeedback')
+    assert.equal(uf.days, 28)
+    assert.equal(uf.weeks, 4)
+    assert.equal(uf.cells.length, 28)
+    for (const cell of uf.cells) {
+      assert.ok(typeof cell.date === 'string' && cell.date.length === 10)
+      assert.equal(typeof cell.adopted, 'number')
+      assert.equal(typeof cell.rejected, 'number')
+      assert.equal(typeof cell.total, 'number')
+      assert.equal(cell.total, cell.adopted + cell.rejected)
+    }
+    assert.equal(uf.totalAdopted, 0)
+    assert.equal(uf.totalRejected, 0)
+    assert.equal(uf.activeDays, 0)
+    assert.ok(typeof uf.start === 'string' && uf.start.length === 10)
+    assert.ok(typeof uf.end === 'string' && uf.end.length === 10)
+
+    const adopted = await callRoute(feedback, { method: 'POST', body: { title: '决定', outcome: 'adopted' } })
+    assert.equal(adopted.status, 200)
+
+    const after = await callRoute(overview, { url: '/x' })
+    const uf2 = after.json.usageFeedback
+    assert.equal(uf2.totalAdopted, 1)
+    assert.equal(uf2.totalRejected, 0)
+    assert.equal(uf2.activeDays, 1)
+    const todayCell = uf2.cells.find((cell) => cell.date === uf2.end)
+    assert.equal(todayCell.adopted, 1)
+    assert.equal(todayCell.total, 1)
+
+    const rejected = await callRoute(feedback, { method: 'POST', body: { title: '接手', outcome: 'rejected' } })
+    assert.equal(rejected.status, 200)
+    const afterReject = await callRoute(overview, { url: '/x' })
+    assert.equal(afterReject.json.usageFeedback.totalRejected, 1)
+    assert.equal(afterReject.json.usageFeedback.totalAdopted, 1)
   } finally { s.cleanup() }
 })

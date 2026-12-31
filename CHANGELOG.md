@@ -2,6 +2,49 @@
 
 本项目采用里程碑式版本管理：只在有明确发布内容时更新版本号，不为每个小修复单独递增。
 
+## 1.4.0
+
+- **1.4.0 收尾批（合并应用、打分说明、分类模板包、日历、账本与真实浏览器验证）**：在下方条目基础上补齐剩余收尾——合并预览可勾选重复/相近分组并二次确认写回（`POST /merge-preview/apply`，写前历史快照可回滚，冲突组不自动合并，过期/版本冲突自动刷新重选）；状态菜单「本轮参考」每条可展开多臂打分说明（路径/总分/词面/语义/重排/新鲜度/关联/RRF 说明）；分类模板包（事实●/决策◆/偏好★/约束▲/任务✓）与掌握状态（待理解/复习中/已掌握）落地到元信息行、目录、分类卡与详情编辑器；历史页新增 7 列月历，35 天热力图格改为可点击按钮按天筛选历史；新增纯函数 `engine/ledger-stats.js` 与概览只读记忆账本卡（注入/整理/召回/采用四段统计）；条目元信息编辑器与习惯编辑器未保存关闭确认；导入向导已导入来源列表与二次确认软撤销；#47 新鲜度可选由现有 `decayEnabled` 覆盖未重复造开关；新增 `scripts/browser-status-menu.mjs` 与 `scripts/browser-round3.mjs` 两个真实浏览器验证脚本。完整分项见下方条目。
+- **导入来源管理**：导入向导新增「已导入来源」区块，展示来源名称、条目数与导入时间；每行提供「撤销导入」，二次确认后才调用 `POST /memory-import` 的 `revoke-origin`，成功后重新拉取来源列表并回执，空列表显示空态文案。
+- **未保存关闭确认**：条目元信息编辑器关闭/返回、习惯编辑器收起时，若有未保存修改会弹出「继续编辑 / 放弃修改」确认（`.fm-unsaved-confirm`）；按 Esc 取消确认回到编辑，继续编辑保留草稿，放弃修改才还原或关闭；有改动时浏览器离开提醒保持有效。
+- **新鲜度可选开关（#47 核对）**：由现有项目设置 `decayEnabled` 完整覆盖（设置页开关、概览新鲜度卡显隐与目录新鲜度强度），本轮未重复新增开关，仅补回归测试证明关闭后概览不渲染新鲜度卡与说明文案。
+- **合并预览可应用（#10 收尾）**：新增 `engine/merge-apply.js` 与 `POST /merge-preview/apply`（请求 `{ runId, groupIds, expectedRevision }`）：重算预览并校验 `runId`、拒绝冲突分组、`replaceAllMemory` 带 revision 单次写盘、写前历史快照可回滚、回收站记录被删成员；错误码 `STALE_PREVIEW`(409) / `INVALID_GROUP`(400) / `CONFLICT_REQUIRES_REVIEW`(400) / `REVISION_CONFLICT`(409，含 currentRevision) / `NOT_FOUND` / `UNREADABLE` / `WRITE_FAILED`。弹窗重写：仅重复/相近分组可勾选（冲突组提示人工处理）、Tab/Shift+Tab 焦点陷阱、Esc 关闭、应用到记忆需二次确认、成功显示合并回执并刷新概览与预览、过期/版本冲突自动刷新并清空选择。
+- **多臂召回打分说明（#39）**：`engine/recall.js` 的召回结果与 `engine/recall-trace.js` 轨迹新增顶层 `retrieval` 摘要（`mode`/`rrfK`/`semantic`/`rerank`）与每条 `retrieval`/`lexicalScore`/`semanticScore`/`rerankScore`/`titleMatched`/`identifierMatched`（纯词面召回自动补 `retrieval:'lexical'` 与 `lexicalScore=score`）；状态菜单「本轮参考」每条新增可展开的打分说明按钮，展示命中路径、总分、词面/语义/重排分、新鲜度、关联分与 RRF 说明/未走 RRF 说明，纯只读不发写请求。
+- **分类模板包与掌握状态（#41）**：引擎新增 `MEMORY_MASTERY = ['new','learning','mastered']`（待理解/复习中/已掌握，中英标签，别名归一 `normalizeMemoryMastery` / `memoryMasteryLabel`），元信息行新增 `掌握`/`mastery` 字段（位于复查之后、替代之前），`updateSectionMeta` 接受 `mastery`（`undefined` 保留、`''` 清除、非法值 `INVALID_ARGUMENT` 不落盘），`/overview` 的 `tree.sections[]` 与 `/section` 返回 `mastery`/`masteryLabel`。前端新增 5 类模板元数据 `MEMORY_KIND_META`（事实●/决策◆/偏好★/约束▲/任务✓ 及色调）；目录项显示类别符号与掌握标签，分类卡按组内主导 kind 着色并显示分布 chips，条目详情提供掌握状态下拉并随保存写回。
+- **历史页日历视图（#43）**：历史页新增 7 列月历（周一开头、有记录日期高亮与条数角标、今天/选中态、上/下月、今天、关闭按钮）；35 天热力图格子改为可点击按钮，点选热力图格或月历日期即按天筛选，筛选条可「查看全部」清除；无记录日期显示空态与清除入口。
+- **账本其余统计（#38）**：新增纯函数 `engine/ledger-stats.js`（`buildLedgerStats`）与 `GET /overview` 的 `ledger` 字段：注入（字符/预算/记忆占用/指令字符/是否截断/来源）、整理（快照数/最近快照时间/体量/条目数/原因/未整理写入/整理债/基线）、召回（总数/命中/空/命中率/平均用量/近 7 天与 30 天窗口）、采用（采用/未采用/采用率/活跃天数/近 28 天格子）。概览健康卡新增只读记忆账本卡（`LedgerStatsCard`，4 格展示），不额外发请求。
+- **真实浏览器验证脚本**：新增 `scripts/browser-status-menu.mjs`（无头 Chrome + 真实 React 18 UMD + 真实 `client.js` 加载状态菜单，验证展开菜单、本轮参考、采用/未采用反馈请求与按钮态、打分说明展开；React UMD 缓存在 `test/fixtures/browser-status-menu/vendor/`）与 `scripts/browser-round3.mjs`（验证概览账本卡与类别分布、合并预览初始焦点/Tab 与 Shift+Tab 焦点陷阱/二次确认/`POST /merge-preview/apply` 写回与回执/刷新/Esc 关闭、历史热力图按天筛选与月历翻月/今天/关闭、420px 与 1280px 无可见横向滚动）。
+- **合并 dry-run 预览**：新增只读 `GET /merge-preview`（复用 `engine/merge-preview.js` 的 `buildMergePreview`，不写盘、不改工具 schema）；概览健康卡新增「合并预览」入口，展示重复/相近/冲突分组的类型、标题、重叠度、建议保留目标、预览指纹 `runId` 与合并后正文草案。
+- **采用热力图**：`GET /overview` 新增 `usageFeedback`（基于 `.usage-feedback.json` 近 28 天按天统计的 `cells[{date, adopted, rejected, total}]`、`totalAdopted` / `totalRejected` / `activeDays`，按本机日期分桶；每条记录按最近一次采用/未采用时间各计一次）；概览健康卡新增轻量热力图卡，纯展示、不写库，不影响检索与注入。
+- **轻量背景与字体**：全局外观新增「背景层」独立开关（`bgLayer`，默认开启保持原观感；根节点 `data-bg-layer="off"` 时去掉页面与标题区渐变）与界面 / 正文 / 代码三个角色的字体选择（黑体/宋体/楷体/等宽/Consolas/Fira，各带中文字体兜底）。用户字体只写入 `--fm-font-*-user` 变量，样式表按宿主显式的 `--dsh-font-family-ui/body/code/mono` 优先；代码区域统一改用 `--fm-font-code`，正文阅读区（`.fm-pre`）使用 `--fm-font-body`；未选择的角色不覆盖默认字体。中英文文案与 locale JSON 同步。
+- **状态菜单采用反馈验证**：新增组件级渲染测试 `test/status-menu-feedback.test.mjs`，挂载右上角状态菜单的真实组件，验证点击「采用 / 未采用」→ `POST /usage-feedback`（带 `session`、`workspace` 与 `{ title, outcome }`）→ 按钮 `aria-pressed` / `is-on` 与回执文案更新。
+- **采用反馈与遗忘曲线强化**：右上角状态菜单「本轮参考」每条新增「采用 / 未采用」按钮，经 `POST /usage-feedback` 写入 `.projectmemory/.usage-feedback.json`（原子写、`.bak` 回退、跨进程锁、最多 500 条）；`/overview` 的条目强度改为结合采用记录计算：最后采用后重新起算并按采用次数延长半衰期（每次 +25%，最多 2 倍），未采用不扣减，不改检索与注入。
+- **旧记忆导入来源登记**：导入向导新增来源名称（选文件时自动带入文件名），扫描结果标出同名与批内重复并默认跳过；导入成功后登记来源指纹（`.projectmemory/import-origins.json`，`.bak` 回退），`POST /memory-import` 新增 `origins` / `revoke-origin` 动作用于查询和软撤销来源，不参与检索与导出。
+- **英文 README**：新增 `README.en.md`，按中文 README 章节对应功能、安装更新、配置表、MCP、脚本与隐私许可，并随包分发。
+- **工作区信任门**：新增保存在本机用户目录的工作区信任登记。新工作区默认不把仓库记忆注入模型，也不开放项目记忆工具、自动召回或后台学习；项目面板提供明确的“信任并启用”和“取消信任”操作。MCP 也默认不暴露工具，只有显式加 `--trust-workspace` 才登记信任。信任文件不在仓库内，仓库内容无法替自己开启权限。
+- **写后检查**：项目设置新增 `postWriteCheck` 开关（默认关闭，项目级设置）。开启后，`meta_memory_update` 写入成功会延后约 1.5 秒检查本次写入条目与整体的重复内容、类型标记等元数据、敏感信息、记忆体积与项目上限，问题只在下一次注入或动态写入提示里提醒一次；不阻止写入、不自动改记忆。概览健康卡新增「写后检查」卡，可点「知道了」清除（`POST /post-write-check`）；状态存于 `.projectmemory/post-write-check.json`，主文件损坏自动回退 `.bak`，不参与检索或注入内容。
+- **可访问性对比度**：强调色设置旁显示按当前明暗主题卡片背景计算的 WCAG 对比度读数；深色主题恢复高对比度强调色令牌，避免后置克制配色覆盖为低对比度颜色。
+- **写入预览**：`meta_memory_update` 的公开 schema 现在支持 `mode: "preview"`。它只读取当前记忆，返回重复候选和预算试算，不写入内容，也不消费本轮写入授权或回执。
+- **压缩后恢复**：监听宿主原生 `compaction/end`，下一次同会话注入会恢复长期接手快照，并补回本会话最近召回或写入过的条目摘要。恢复片段只读 Markdown、沿用敏感信息与可疑指令过滤，并计入注入预算。
+- **信任边界一致性**：未信任工作区即使携带旧学习参数，也不会出现回合后学习捕获提示；预览和正式注入都统一关闭学习模式。
+- **总控台命令栏**：项目总控台新增工作区脉搏命令栏，集中显示健康、待整理与未初始化项目数量，并提供搜索、筛选、刷新和设置入口；首屏加载时不再把暂时空数据误报为真实空项目，窄屏按钮和状态指标补齐无障碍名称。
+- **Markdown 边界解析**：项目记忆解析、单条更新/删除和旧记忆导入扫描现在会跳过反引号或波浪号代码围栏中的 `##` 行，示例代码不会被误拆成新条目，也不会改变后续写入的范围。
+- **可移植导入格式校验**：导入严格接受当前 `meta-memory/v2` 格式，未知版本会在写入前拒绝，避免把未来格式误按旧格式处理。
+- **合并导入回滚**：合并导入中途失败时恢复入口文件和全部 Markdown 分片的原始快照，兼容 `接手` / `Handoff` 别名与历史重复分片；检测到其他窗口已继续写入时跳过自动回滚并报告版本冲突，避免覆盖新内容。
+- **预览与预算**：写入预览会按换行和常见句末标点拆分多条结论，替换已有条目时按净变化计算记忆预算，减少重复提示和预算误报。
+- **前端效率**：项目目录与总控台支持 `Ctrl/Cmd+K` 聚焦搜索框，输入框和可编辑元素中的正常输入不受影响。
+- **安装诊断**：`doctor` 现在会检查运行时依赖 `engine/import-scan.js`，npm 包模式下缺失该文件会明确失败。
+- **评估基准**：使用官方 DeepSeek V4.1 Flash tokenizer 重新测量并补齐动态工具 schema，`npm run evaluate:tools -- --strict` 现在完整通过。
+- **检索关联**：长记忆的相关条目计算同时取正文头部和尾部，部署命令、回滚条件和最终结论也能参与关联召回。
+- **回收站恢复**：有效回收站文件自动保留 `.bak`，主文件损坏时自动回退最近有效备份并标记恢复状态；面板会区分“已从备份恢复”和“无可用备份”。
+- **命令行边界**：导入导出脚本缺少必填路径时立即显示用法并失败，不再把空路径误解析成当前目录或错误退回标准输出。
+- **关系图可读性**：节点半径现在会正确随连接度放大，高关联条目更容易识别。
+- **接手区别名**：删除操作现在和读取、更新一样兼容 `接手` 与 `Handoff`，不会因为语言别名留下删不掉的接手区。
+- **导入提示**：手动编辑或清空导入文本时会同步清理旧文件提示，避免当前文本与文件名状态脱节。
+- **验证**：新增回归测试覆盖上述改动，完整 `npm test` 387/387 通过（含采用反馈、导入来源登记、写后检查引擎/工具/注入/HTTP/渲染回归，`build-client --check` 最新 42 片段 / 1,653,331 字节，`npm pack --dry-run` 112 个文件，含新增 `README.en.md`、`usage-feedback.js`、`merge-preview.js`、`import-origin.js`），`evaluate`、`evaluate:learning` 与严格 token 评估通过（exit 0）；写后检查卡与项目设置开关经真实 UI harness 在 1280px/420px 验证可见、可点击「知道了」清除、无横向溢出、无页面错误；导入向导来源输入框与同名/批内重复默认跳过经真实 UI harness 在 1280px/420px 验证（弹窗打开、占位符正确、同名项默认不勾选、新条目默认勾选、无横向溢出、无页面错误）。当前源码通过临时 profile 的完整 `doctor` 自检，现有本机 profile 仍是未发布前的旧安装副本，doctor 会明确提示它缺少新增的 `engine/compaction-recovery.js`，未手动替换宿主文件。
+
+- **验证（收尾批）**：新增 `test/round3-ui.test.mjs`（9 例，组件渲染/交互）、`test/round3-http.test.mjs`（3 例，overview ledger、掌握状态往返、召回轨迹打分字段）、`test/merge-apply.test.mjs`（7 例）、`test/ledger-stats.test.mjs`（5 例）、`test/mastery.test.mjs`（掌握状态引擎与元信息行）；全量 `node --test --test-concurrency=1 test/*.test.mjs` 426/426 通过；`node scripts/build-client.mjs --check` 为最新（42 片段 / 1,731,356 字节）；`npm run evaluate:tools -- --strict` 通过（exit 0）；`npm pack --dry-run` 116 个文件（版本仍为 1.3.10）；真实浏览器 `node scripts/browser-status-menu.mjs` 20 项全过、`node scripts/browser-round3.mjs` 全部断言通过。`node scripts/doctor.mjs` 仅剩既有本机 profile 旧安装副本缺失 `engine/compaction-recovery.js` 一项（按协作约定不手动替换宿主文件）。
+
 ## 1.3.10
 
 - **数据安全与崩溃恢复**：记忆迁移与全量替换写入前先落 `.projectmemory/.journal.json`，进程中途崩溃后下次读取或写入会自动回滚半成品或清理暂存分片，不再留下孤儿分片或重复条目；合并导入中途失败会自动回滚本次已写入的条目；写入护栏状态文件损坏时不再静默放行覆盖，而是拦截并提示携带最新 revision 恢复；隔离区、召回统计、维护状态、项目规则、冲突注记等小状态文件补齐跨进程锁，多窗口同时操作不再互相覆盖。
@@ -445,3 +488,5 @@
 - 新增可移植导出/导入命令与 `meta-memory/v2` JSON 格式。
 - 加强写入安全：补充私钥、Bearer 令牌、npm/glpat 令牌检测；跨进程锁超时不再抢占活跃锁。
 - 精简公开文档，补充版本策略、MCP 用法与隐私说明。
+
+

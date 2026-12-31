@@ -35,6 +35,27 @@ function copyTree(source, target) {
   }
 }
 
+test('工具 token 评估：当前动态 schema 已有官方 tokenizer 基准，严格模式通过', () => {
+  const strict = runScript('evaluate-tools.mjs', ['--strict'])
+  assert.equal(strict.status, 0, strict.stdout + strict.stderr)
+  const report = JSON.parse(strict.stdout)
+  assert.ok(Object.keys(report).length > 0, '应生成当前工具组合的 token 报告')
+  for (const [sample, tokens] of Object.entries(report)) {
+    assert.ok(Number.isSafeInteger(tokens) && tokens > 0, `${sample} 应命中有效的官方 token 基准`)
+  }
+  assert.doesNotMatch(strict.stderr, /未测量的动态工具输入/)
+})
+
+test('命令行参数：导入导出缺少必填路径时直接显示用法并失败', () => {
+  const exportMissing = runScript('export.mjs', ['--out'])
+  assert.notEqual(exportMissing.status, 0)
+  assert.match(`${exportMissing.stdout}${exportMissing.stderr}`, /用法：node scripts\/export\.mjs/)
+
+  const importMissing = runScript('import.mjs')
+  assert.notEqual(importMissing.status, 0)
+  assert.match(`${importMissing.stdout}${importMissing.stderr}`, /用法：node scripts\/import\.mjs/)
+})
+
 test('安装/卸载/doctor：临时 profile 可安装、自检并卸载，保留其它配置与项目记忆', () => {
   const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-scripts-'))
   const profile = join(sandbox, 'profile')
@@ -122,6 +143,12 @@ test('doctor：npm 包安装模式应识别 profile 内的同版本真实包目�
     assert.notEqual(incomplete.status, 0, incomplete.stdout + incomplete.stderr)
     assert.ok(incomplete.stdout.includes('安装副本核心文件完整') && incomplete.stdout.includes('engine/maintenance.js'), incomplete.stdout)
     copyFileSync(join(root, 'engine', 'maintenance.js'), join(installedDir, 'engine', 'maintenance.js'))
+
+    rmSync(join(installedDir, 'engine', 'import-scan.js'))
+    const missingImportScanner = runScript('doctor.mjs', ['--profile', profile])
+    assert.notEqual(missingImportScanner.status, 0, missingImportScanner.stdout + missingImportScanner.stderr)
+    assert.ok(missingImportScanner.stdout.includes('安装副本核心文件完整') && missingImportScanner.stdout.includes('engine/import-scan.js'), missingImportScanner.stdout)
+    copyFileSync(join(root, 'engine', 'import-scan.js'), join(installedDir, 'engine', 'import-scan.js'))
 
     writeInstalledPkg('0.0.0-mismatch')
     const mismatch = runScript('doctor.mjs', ['--profile', profile])

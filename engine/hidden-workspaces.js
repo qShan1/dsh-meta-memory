@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { atomicWrite, withLockSync } from './fsutil.js'
+import { atomicWrite, hasSymlinkPath, withLockSync } from './fsutil.js'
 import { habitsRoot } from './habits.js'
 import { workspaceKey } from './host.js'
 
@@ -16,6 +16,7 @@ function hiddenPath(root = habitsRoot()) {
 /** 读取被隐藏的项目路径（保存原始路径，便于恢复后仍可读）。 */
 export function readHiddenWorkspaces(root = habitsRoot()) {
   try {
+    if (hasSymlinkPath(root, hiddenPath(root))) return []
     const raw = JSON.parse(readFileSync(hiddenPath(root), 'utf8'))
     const list = Array.isArray(raw?.workspaces) ? raw.workspaces : (Array.isArray(raw) ? raw : [])
     return [...new Set(list.filter((item) => typeof item === 'string' && item.trim() !== '').map((item) => item.trim()))]
@@ -35,6 +36,7 @@ export function setWorkspaceHidden(path, hidden, root = habitsRoot()) {
   const value = typeof path === 'string' ? path.trim() : ''
   if (value === '') return readHiddenWorkspaces(root)
   return withLockSync(root, () => {
+    if (hasSymlinkPath(root, hiddenPath(root))) return readHiddenWorkspaces(root)
     const current = readHiddenWorkspaces(root)
     const key = workspaceKey(value)
     const rest = current.filter((item) => workspaceKey(item) !== key)
@@ -47,6 +49,7 @@ export function setWorkspaceHidden(path, hidden, root = habitsRoot()) {
 /** 恢复全部隐藏项目（清空名单）。 */
 export function restoreHiddenWorkspaces(root = habitsRoot()) {
   return withLockSync(root, () => {
+    if (hasSymlinkPath(root, hiddenPath(root))) return []
     atomicWrite(hiddenPath(root), `${JSON.stringify({ version: 1, workspaces: [] }, null, 2)}\n`)
     return []
   })

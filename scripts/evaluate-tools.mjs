@@ -6,8 +6,12 @@
 // tokens. Save as { sampleName: count }. Then regenerate the digest table:
 //   node scripts/evaluate-tools.mjs --table counts.json > tool-tokens.new.js
 // Replace plugins/tool-tokens.js with the generated file after review.
+// Current reference source: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/tokenizer.json
+// Dynamic schemas without a measured reference remain null. Use --strict to
+// make missing measurements fail the command when refreshing the table.
 import { readFileSync } from 'node:fs'
 import { apply } from '../plugins/tools.js'
+import { TOOL_NAMES } from '../plugins/tool-policy.js'
 import { serializeInputs, inputId, estimateInputs } from '../plugins/tool-preview.js'
 import { resolveConfig } from '../engine/config.js'
 
@@ -19,12 +23,14 @@ const ctx = {
 }
 const stop = apply({ ctx, config, log: console })
 const samples = {}, cost = {}
+const coveredTools = new Set()
 function add(...requested) {
   const defs = rows.filter(r => requested.includes(r.name.slice('meta_memory_'.length)))
   if (defs.length !== requested.length) throw Error('Missing declaration: ' + requested.join(','))
   const id = requested.join('+') + (config.xiaoyuanOutfit ? '.dress' : '') + (config.autoHabits ? '.habits' : '')
   samples[id] = serializeInputs(defs)
   cost[id] = estimateInputs(defs).tokens
+  requested.forEach(name => coveredTools.add('meta_memory_' + name))
 }
 for (const readers of [[], ['search', 'read']]) {
   for (const list of [[], ['list']]) for (const edit of [[], ['update'], ['habit']]) {
@@ -38,6 +44,8 @@ for (const dress of [false, true]) for (const habits of [false, true]) {
   if (!dress) add('settings')
   add('settings', 'xiaoyuan')
 }
+const uncoveredTools = TOOL_NAMES.filter(name => !coveredTools.has(name))
+if (uncoveredTools.length) throw Error('Tool token samples are missing registered tools: ' + uncoveredTools.join(', '))
 for (const fn of stop.reverse()) fn?.()
 if (process.argv[2] === '--samples') console.log(JSON.stringify(samples, null, 2))
 else if (process.argv[2] === '--table') {
@@ -51,6 +59,10 @@ else if (process.argv[2] === '--table') {
   console.log('export const referenceTokens = Object.freeze(' + JSON.stringify(table, null, 2) + ')')
 } else {
   console.log(JSON.stringify(cost, null, 2))
-  if (Object.values(cost).includes(null)) process.exitCode = 1
+  const missing = Object.entries(cost).filter(([, value]) => value === null).map(([name]) => name)
+  if (missing.length > 0) {
+    console.error(`未测量的动态工具输入：${missing.join('、')}`)
+    if (process.argv.includes('--strict')) process.exitCode = 1
+  }
 }
 

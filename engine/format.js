@@ -12,9 +12,26 @@ export const HANDOFF_TITLE_EN = 'Handoff'
 export const HANDOFF_TITLES = Object.freeze([HANDOFF_TITLE, HANDOFF_TITLE_EN])
 export const MAX_BODY_CHARS = 8000
 export const MAX_TITLE_CHARS = 200
+// 读取记忆目录时统一资源上限：单文件、分片数量与总字节数。
+export const MAX_MEMORY_FILE_BYTES = 1024 * 1024
+export const MAX_MEMORY_TOTAL_BYTES = 4 * 1024 * 1024
+export const MAX_MEMORY_SHARDS = 200
 
 const H2 = /^##\s+(.+?)\s*$/
 const H1 = /^#\s+(.+?)\s*$/
+
+// Markdown 代码围栏里的 `##` 只是示例文本，不能被当成记忆条目的边界。
+// 同时支持常见的反引号和波浪号围栏，要求闭合围栏至少与开始围栏一样长。
+function fenceOf(line) {
+  const match = /^\s*(`{3,}|~{3,})/.exec(String(line ?? ''))
+  return match === null ? null : { char: match[1][0], length: match[1].length }
+}
+
+function closesFence(line, fence) {
+  if (fence === null) return false
+  const match = /^\s*(`{3,}|~{3,})\s*$/.exec(String(line ?? ''))
+  return match !== null && match[1][0] === fence.char && match[1].length >= fence.length
+}
 
 /** 接手区标题兼容中英文两种写法：`## 接手` 与 `## Handoff`。 */
 export function isHandoffTitle(title) {
@@ -76,6 +93,7 @@ export function redactSecrets(text) {
 export function parseSections(text) {
   const out = []
   let current = null
+  let fence = null
   const flush = () => {
     if (current === null) return
     const body = current.lines.join('\n').trim()
@@ -83,6 +101,17 @@ export function parseSections(text) {
     current = null
   }
   for (const line of nl(text).split('\n')) {
+    if (fence !== null) {
+      if (closesFence(line, fence)) fence = null
+      if (current !== null) current.lines.push(line)
+      continue
+    }
+    const opened = fenceOf(line)
+    if (opened !== null) {
+      fence = opened
+      if (current !== null) current.lines.push(line)
+      continue
+    }
     const m = H2.exec(line)
     if (m !== null) {
       flush()
@@ -134,13 +163,39 @@ export function makeSection(title, body, source, updatedAt = 0) {
 }
 
 function sectionRange(lines, title) {
-  const start = lines.findIndex((line) => {
+  let fence = null
+  let start = -1
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (fence !== null) {
+      if (closesFence(line, fence)) fence = null
+      continue
+    }
+    const opened = fenceOf(line)
+    if (opened !== null) {
+      fence = opened
+      continue
+    }
     const m = H2.exec(line)
-    return m !== null && m[1].trim() === title
-  })
+    if (m !== null && m[1].trim() === title) {
+      start = index
+      break
+    }
+  }
   if (start === -1) return null
+  fence = null
   for (let i = start + 1; i < lines.length; i += 1) {
-    if (H2.test(lines[i])) return { start, end: i }
+    const line = lines[i]
+    if (fence !== null) {
+      if (closesFence(line, fence)) fence = null
+      continue
+    }
+    const opened = fenceOf(line)
+    if (opened !== null) {
+      fence = opened
+      continue
+    }
+    if (H2.test(line)) return { start, end: i }
   }
   return { start, end: lines.length }
 }

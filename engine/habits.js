@@ -5,7 +5,7 @@ import { readFileSync, unlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { sha1, nl, parseSections, upsertSection, deleteSection, validateEntry, SHARD_DIR } from './format.js'
-import { atomicWrite, withLock } from './fsutil.js'
+import { atomicWrite, hasSymlinkPath, withLock } from './fsutil.js'
 
 export const USER_HABITS_FILE = 'USER_HABITS.md'
 export const USER_HABITS_TITLE = '用户习惯'
@@ -33,14 +33,17 @@ export function projectHabitsPath(projectRoot) {
 }
 
 /** 读取全局或指定目录的用户习惯条目；文件不存在时 exists:false。 */
-export function readHabits(root = habitsRoot()) {
+export function readHabits(root = habitsRoot(), options = {}) {
   const path = habitsPath(root)
+  const guardRoot = typeof options?.guardRoot === 'string' && options.guardRoot !== '' ? options.guardRoot : root
   let raw = ''
   let exists = false
-  try {
-    raw = readFileSync(path, 'utf8')
-    exists = true
-  } catch { /* 不存在或不可读按空处理 */ }
+  if (!hasSymlinkPath(guardRoot, path)) {
+    try {
+      raw = readFileSync(path, 'utf8')
+      exists = true
+    } catch { /* 不存在或不可读按空处理 */ }
+  }
   const found = parseSections(raw).find((section) => section.title === USER_HABITS_TITLE)
   const body = found?.body ?? ''
   return { exists, root, path, body, chars: body.length, revision: sha1(raw) }
@@ -50,7 +53,7 @@ export function readHabits(root = habitsRoot()) {
 export function readProjectHabits(projectRoot) {
   const root = projectHabitsRoot(projectRoot)
   if (root === '') return { exists: false, root: '', path: '', body: '', chars: 0, revision: sha1('') }
-  return readHabits(root)
+  return readHabits(root, { guardRoot: projectRoot })
 }
 
 /** 写入/追加/删除用户习惯；返回与项目记忆工具一致的 ok/message 形状。 */
@@ -59,11 +62,18 @@ export async function saveHabits(root, input, options = {}) {
   const bodyInput = nl(input?.body).trim()
   const expectedRevision = typeof input?.expectedRevision === 'string' ? input.expectedRevision.trim() : ''
   const lockRoot = typeof options?.lockRoot === 'string' && options.lockRoot.trim() !== '' ? options.lockRoot.trim() : root
+  const guardRoot = typeof options?.guardRoot === 'string' && options.guardRoot.trim() !== '' ? options.guardRoot.trim() : root
   if (mode !== 'delete' && bodyInput === '') return { ok: false, message: '正文不能为空；要清空请用 mode: "delete"。', mode }
+  if (mode === 'delete' && hasSymlinkPath(guardRoot, habitsPath(root))) {
+    return { ok: false, code: 'SYMLINK_REFUSED', message: '用户习惯路径包含符号链接，已拒绝读写。', mode }
+  }
   try {
     return await withLock(lockRoot, async () => {
       if (options.permitted && !options.permitted()) return { ok: false, message: '请求已失效，未写入。', mode }
       const path = habitsPath(root)
+      if (hasSymlinkPath(guardRoot, path)) {
+        return { ok: false, code: 'SYMLINK_REFUSED', message: '用户习惯路径包含符号链接，已拒绝读写。', mode }
+      }
       let raw = ''
       try { raw = readFileSync(path, 'utf8') } catch { raw = '' }
       const revision = sha1(raw)
@@ -112,7 +122,7 @@ export async function saveHabits(root, input, options = {}) {
 export async function saveProjectHabits(projectRoot, input, options = {}) {
   const root = projectHabitsRoot(projectRoot)
   if (root === '') return { ok: false, message: '缺少项目目录，无法保存项目级用户习惯。', mode: input?.mode ?? 'upsert' }
-  return saveHabits(root, input, { ...options, lockRoot: projectRoot })
+  return saveHabits(root, input, { ...options, lockRoot: projectRoot, guardRoot: projectRoot })
 }
 
 /** 截取注入用的用户习惯正文，不带文件路径。 */

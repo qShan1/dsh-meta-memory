@@ -267,7 +267,7 @@
       const habits = props.habits ?? {}
       const projectSettings = props.projectSettings && typeof props.projectSettings === 'object'
         ? props.projectSettings
-        : { enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, exists: false }
+        : { enabled: true, scene: 'standard', customGuidance: '', memoryLanguage: 'auto', memoryStyle: 'standard', extraGuidance: '', captureMode: 'standard', autoHabits: false, autoEvolve: false, memoryLimitChars: 0, decayEnabled: true, tidyReminderDays: 10, postWriteCheck: false, exists: false }
       const savedCustom = typeof projectSettings.customGuidance === 'string' ? projectSettings.customGuidance : ''
       const [customDraftState, setCustomDraft] = useState(savedCustom)
       useEffect(() => { setCustomDraft(savedCustom) }, [savedCustom, props.workspace])
@@ -493,6 +493,19 @@
         }),
       )
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
+      const bgLayerRow = () => globalToggleRow('bgLayer', t('settings.bgLayer'), t('settings.bgLayerHint'), globalUi.bgLayer !== false, (value) => updateGlobalUi({ bgLayer: value }))
+      const fontPrefsValue = normalizeFontPrefs(globalUi.fonts)
+      const fontRow = (role, labelKey, hintKey) => row(`font-${role}`, t(labelKey), t(hintKey),
+        h(SettingSegmented, {
+          label: t(labelKey),
+          value: fontPrefsValue[role],
+          options: FONT_ROLE_OPTIONS[role].map((id) => ({ value: id, label: t(`settings.fontOption.${id}`) })),
+          onChange: (value) => {
+            const latest = normalizeFontPrefs(readGlobalUiPrefs().fonts)
+            if (value !== latest[role]) updateGlobalUi({ fonts: { ...latest, [role]: value } })
+          },
+        }),
+      )
       const soundRow = () => globalToggleRow('sound', t('settings.sound'), t('settings.soundHint'), globalUi.sound === true, (value) => updateGlobalUi({ sound: value }))
       const storedBot = globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : null
       const botPrefs = { ...botFaceDefaultPrefs(), ...(storedBot || {}) }
@@ -782,6 +795,10 @@
         ['rose', 'settings.accentRose'],
       ]
       const accentCustomHex = normalizeAccentCustom(prefs.accentCustom) || '#4f6bed'
+      const contrastTheme = currentContrastTheme(globalUi.theme)
+      const accentContrastColor = accentHexForContrast(prefs.accent, accentCustomHex, contrastTheme)
+      const accentContrast = contrastRatio(accentContrastColor, contrastTheme === 'dark' ? '#151922' : '#ffffff')
+      const accentContrastPass = accentContrast >= 4.5
       const motionDetail = prefs.motion === 'full'
       const motionRows = [
         ['motionCards', 'settings.motionCards'],
@@ -1216,6 +1233,12 @@
                 }),
               )
               : null,
+            h('div', { className: 'fm-set-group', key: 'post-write-check' }, t('settings.postWriteGroup')),
+            toggleRow('postWriteCheck', t('settings.postWriteCheck'), t('settings.postWriteCheckHint'),
+              projectSettings.postWriteCheck === true,
+              (value) => saveProjectSettings({ postWriteCheck: value }),
+              projectBusy,
+            ),
             h('div', { className: 'fm-set-group', key: 'danger' }, t('settings.dangerZone')),
             h(DeleteMemoryRow, { key: 'deleteMemory', t, onDelete: deleteProjectMemory }),
             ),
@@ -1354,29 +1377,37 @@
               !motionDetail,
             )),
             row('accent', t('settings.accent'), '',
-              h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
-                ...accentOptions.map(([value, key]) => h('button', {
-                  key: value,
-                  type: 'button',
-                  role: 'radio',
-                  'aria-checked': prefs.accent === value ? 'true' : 'false',
-                  'data-swatch': value,
-                  className: `fm-swatch${prefs.accent === value ? ' on' : ''}`,
-                  onClick: () => update({ accent: value }),
-                }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
-                h('label', {
-                  className: `fm-swatch fm-swatch-custom${prefs.accent === 'custom' ? ' on' : ''}`,
-                  title: t('settings.accentCustom'),
-                },
-                  h('input', {
-                    type: 'color',
-                    value: accentCustomHex,
-                    'aria-label': t('settings.accentCustom'),
-                    onChange: (event) => update({ accent: 'custom', accentCustom: normalizeAccentCustom(event?.target?.value) || accentCustomHex }),
-                  }),
-                  h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true', style: { background: accentCustomHex } }),
-                  t('settings.accentCustom'),
+              h('div', { className: 'fm-accent-settings' },
+                h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
+                  ...accentOptions.map(([value, key]) => h('button', {
+                    key: value,
+                    type: 'button',
+                    role: 'radio',
+                    'aria-checked': prefs.accent === value ? 'true' : 'false',
+                    'data-swatch': value,
+                    className: `fm-swatch${prefs.accent === value ? ' on' : ''}`,
+                    onClick: () => update({ accent: value }),
+                  }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
+                  h('label', {
+                    className: `fm-swatch fm-swatch-custom${prefs.accent === 'custom' ? ' on' : ''}`,
+                    title: t('settings.accentCustom'),
+                  },
+                    h('input', {
+                      type: 'color',
+                      value: accentCustomHex,
+                      'aria-label': t('settings.accentCustom'),
+                      onChange: (event) => update({ accent: 'custom', accentCustom: normalizeAccentCustom(event?.target?.value) || accentCustomHex }),
+                    }),
+                    h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true', style: { background: accentCustomHex } }),
+                    t('settings.accentCustom'),
+                  ),
                 ),
+                h('div', {
+                  className: `fm-contrast-readout${accentContrastPass ? ' is-pass' : ' is-warn'}`,
+                  role: 'status',
+                  title: t('settings.accentContrastHint'),
+                }, h(Icon, { name: accentContrastPass ? 'check' : 'alert', size: 12 }),
+                t('settings.accentContrast', { ratio: accentContrast.toFixed(1), theme: t(contrastTheme === 'dark' ? 'settings.themeDark' : 'settings.themeLight') })),
               ),
             ),
             ),
@@ -1510,6 +1541,10 @@
             ),
             themeRow(),
             glowRow(),
+            bgLayerRow(),
+            fontRow('ui', 'settings.fontUi', 'settings.fontUiHint'),
+            fontRow('body', 'settings.fontBody', 'settings.fontBodyHint'),
+            fontRow('code', 'settings.fontCode', 'settings.fontCodeHint'),
             soundRow(),
             h('div', { className: 'fm-status-options', role: 'group', 'aria-label': t('settings.statusDisplay'), key: 'statusDisplay' },
               ...statusSwitchItems.map(([id, labelKey, hintKey, checked, disabled]) => h('button', {

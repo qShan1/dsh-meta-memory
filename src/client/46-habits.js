@@ -15,6 +15,7 @@
       const [error, setError] = useState('')
       const [note, setNote] = useState('')
       const [confirmClear, setConfirmClear] = useState(false)
+      const [confirmClose, setConfirmClose] = useState(false)
 
       const load = useCallback(async () => {
         setLoading(true)
@@ -34,19 +35,33 @@
         }
       }, [endpoint, t])
 
-      const openPanel = () => {
-        if (open) {
-          setOpen(false)
-          return
-        }
-        setOpen(true)
-        if (!loaded) load()
-      }
-
       const bodyText = typeof body === 'string' ? body : ''
       const savedText = typeof savedBody === 'string' ? savedBody : ''
       const errorText = typeof error === 'string' ? error : ''
       const noteText = typeof note === 'string' ? note : ''
+
+      const openPanel = () => {
+        if (open) {
+          // 有未保存修改时不直接收起：先确认继续编辑或放弃。
+          if (changed) { setConfirmClose(true); return }
+          setOpen(false)
+          return
+        }
+        setConfirmClose(false)
+        setOpen(true)
+        if (!loaded) load()
+      }
+
+      const keepEditing = () => setConfirmClose(false)
+      const discardAndClose = () => {
+        if (busy) return
+        setConfirmClose(false)
+        setBody(savedText)
+        setError('')
+        setNote('')
+        setConfirmClear(false)
+        setOpen(false)
+      }
 
       const save = async (mode = 'upsert') => {
         if (busy) return
@@ -86,6 +101,16 @@
 
       const charCount = Array.from(bodyText).length
       const changed = bodyText !== savedText
+      useEffect(() => {
+        if (!open || !changed) return undefined
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const warn = (event) => {
+          if (typeof event?.preventDefault === 'function') event.preventDefault()
+          event.returnValue = ''
+        }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+      }, [open, changed])
       const overLimit = charCount > limit
       const discard = () => {
         if (busy || !changed) return
@@ -95,6 +120,11 @@
         setConfirmClear(false)
       }
       const onEditorKeyDown = (event) => {
+        if (event?.key === 'Escape' && confirmClose) {
+          event.preventDefault()
+          setConfirmClose(false)
+          return
+        }
         if (event?.key === 'Escape' && confirmClear) {
           event.preventDefault()
           setConfirmClear(false)
@@ -122,6 +152,15 @@
             onClick: openPanel,
           }, h(Icon, { name: open ? 'down' : 'book', size: 13 }), h('span', { className: 'fm-btn-label' }, open ? t('habits.collapse') : t('habits.manage'))),
         ),
+        confirmClose
+          ? h('div', { className: 'fm-unsaved-confirm fm-habits-unsaved-confirm', role: 'alertdialog', 'aria-label': t('unsaved.title') },
+            h('span', { className: 'fm-unsaved-confirm-text' }, t('unsaved.title')),
+            h('div', { className: 'fm-unsaved-confirm-actions' },
+              h('button', { type: 'button', className: 'fm-btn ghost fm-unsaved-keep', onClick: keepEditing }, t('unsaved.keep')),
+              h('button', { type: 'button', className: 'fm-btn danger fm-unsaved-discard', disabled: busy, onClick: discardAndClose }, t('unsaved.discard')),
+            ),
+          )
+          : null,
         open
           ? h('div', { className: 'fm-habits-editor' },
             loading && !loaded

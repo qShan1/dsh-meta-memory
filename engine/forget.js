@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseBoundaryMeta } from './boundaries.js'
-import { atomicWrite, withLockSync } from './fsutil.js'
+import { atomicWrite, assertNoSymlinkPath, hasSymlinkPath, withLockSync } from './fsutil.js'
 import { SHARD_DIR } from './format.js'
 import { readMemory, saveMemory } from './store.js'
 
@@ -26,6 +26,7 @@ export function contentHash(title, body) {
 
 export function readForgotten(root) {
   const path = forgottenPath(root)
+  if (hasSymlinkPath(root, path)) return { version: FORGOTTEN_VERSION, items: [], broken: true }
   if (!existsSync(path)) return { version: FORGOTTEN_VERSION, items: [] }
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8'))
@@ -51,6 +52,7 @@ export function isForgotten(root, title, body) {
 }
 
 export function recordForgotten(root, title, body, now = Date.now()) {
+  assertNoSymlinkPath(root, forgottenPath(root))
   return withLockSync(root, () => {
     const list = readForgotten(root)
     const hash = contentHash(title, body)
@@ -70,6 +72,9 @@ export async function forgetMemory(root, title, expectedRevision) {
   if (!section) return { ok: false, code: 'NOT_FOUND', message: `没有找到「${name}」这一条。` }
   const removed = await saveMemory(root, { title: name, mode: 'delete', expectedRevision }, {})
   if (!removed.ok) return removed
-  const recorded = recordForgotten(root, name, section.body)
+  let recorded
+  try { recorded = recordForgotten(root, name, section.body) } catch (error) {
+    return { ok: false, code: error?.code === 'SYMLINK_REFUSED' ? 'SYMLINK_REFUSED' : 'WRITE_FAILED', message: `条目已删除，但遗忘记录写入失败：${error instanceof Error ? error.message : String(error)}` }
+  }
   return { ok: true, title: name, hash: recorded.hash, forgotten: recorded.count }
 }
