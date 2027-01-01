@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.4.2'
+    const PLUGIN_VERSION = '1.4.3'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -13774,7 +13774,7 @@ function ConfigBackupCard(props) {
       )
     }
 
-    /** 真·双栏自适应瀑布流：逐张按当前两栏高度把下一张放进较短的一栏，并监听容器与卡片尺寸变化。 */
+    /** 真·双栏自适应瀑布流：逐张按当前两栏高度把下一张放进较短的一栏，并按容器宽度重排。 */
     function BalancedSettingsMasonry({ cards, measureKey }) {
       const rootRef = useRef(null)
       const [sides, setSides] = useState(null)
@@ -13783,8 +13783,6 @@ function ConfigBackupCard(props) {
       itemsRef.current = items
       const sidesRef = useRef(sides)
       sidesRef.current = sides
-      const timerRef = useRef(null)
-      const pendingRef = useRef(false)
       const computeRef = useRef(() => {})
 
       computeRef.current = () => {

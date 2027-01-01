@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -29,6 +31,9 @@ jobs:
           test "v$VERSION" = "$GITHUB_REF_NAME"
       - name: Run tests
         run: npm test
+      - name: Finalize announcement titles for npm package
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node scripts/finalize-announcements.mjs
       - name: Check whether this version is already on npm
         id: npm-version
         run: |
@@ -56,6 +61,26 @@ jobs:
             sleep 5
           done
           echo "dsh-meta-memory@$VERSION is not visible on npm registry; refusing to create GitHub Release." >&2
+          exit 1
+      - name: Commit finalized announcement titles to main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if git diff --quiet -- announcements.json; then
+            echo "announcements.json does not need an update commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add announcements.json
+          git commit -m "${GITHUB_REF_NAME}: 公告标题标记已发布"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Failed to push finalized announcements to main" >&2
           exit 1
       - name: Extract release notes
         if: startsWith(github.ref, 'refs/tags/v')

@@ -1,4 +1,4 @@
-    /** 真·双栏自适应瀑布流：逐张按当前两栏高度把下一张放进较短的一栏，并监听容器与卡片尺寸变化。 */
+    /** 真·双栏自适应瀑布流：逐张按当前两栏高度把下一张放进较短的一栏，并按容器宽度重排。 */
     function BalancedSettingsMasonry({ cards, measureKey }) {
       const rootRef = useRef(null)
       const [sides, setSides] = useState(null)
@@ -7,8 +7,6 @@
       itemsRef.current = items
       const sidesRef = useRef(sides)
       sidesRef.current = sides
-      const timerRef = useRef(null)
-      const pendingRef = useRef(false)
       const computeRef = useRef(() => {})
 
       computeRef.current = () => {

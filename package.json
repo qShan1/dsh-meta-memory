@@ -1,6 +1,6 @@
 {
   "name": "dsh-meta-memory",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "private": false,
   "type": "module",
   "description": "给 AI 编程助手可审计、可纠正、本地优先的长期记忆系统：Markdown 事实源、预算注入、按需召回、记忆治理与 MCP 共享。",
