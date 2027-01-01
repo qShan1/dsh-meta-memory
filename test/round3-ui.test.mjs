@@ -351,6 +351,9 @@ test('历史页整月热力图：点击格子按天筛选，已移除重复月�
     },
   })
   let tree = harness.render()
+  const histRows = harness.find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-hist-row'))
+  assert.ok(histRows.length > 0 && histRows.every((node) => node.type === 'button'), '历史快照整块小卡片都是可点击按钮')
+  assert.ok(histRows.every((node) => node.props['aria-expanded'] === 'false' && typeof node.props.onClick === 'function'), '点击整块小卡片即可展开或收起差异')
   const heatCells = harness.find(tree, (node) => node.type === 'button' && node.props?.className?.includes('fm-hist-density-cell'))
   assert.equal(heatCells.length, 35, '35 天热力图格子支持点击')
   const todayCell = heatCells.find((node) => node.props?.['data-day'] === todayKey)
@@ -387,6 +390,18 @@ test('历史页整月热力图：点击格子按天筛选，已移除重复月�
   assert.ok(sliceHint, '列表超出单页上限时显示切片提示')
   assert.ok(manyHarness.text(sliceHint).includes('history.sliceHint'), '切片提示说明已显示与总条数')
   assert.ok(manyHarness.find(manyTree, (node) => node.props?.className === 'fm-hist-pager')[0], '底部提供加载更多与收起')
+})
+
+test('概览信任提示：默认信任不显示顶部条，显式取消信任后才显示重新启用入口', () => {
+  const trusted = setup({ overrides: { Panel: { tab: 'overview', overview: { ...OVERVIEW, workspaceTrusted: true }, loading: false } } })
+  const trustedTree = trusted.render()
+  assert.equal(trusted.find(trustedTree, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-trust-notice')).length, 0, '默认信任不在概览显示信任提示条')
+  const untrusted = setup({ overrides: { Panel: { tab: 'overview', overview: { ...OVERVIEW, workspaceTrusted: false }, loading: false } } })
+  const untrustedTree = untrusted.render()
+  const notice = untrusted.find(untrustedTree, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-trust-notice'))[0]
+  assert.ok(notice, '显式取消信任后概览显示信任提示条')
+  const action = untrusted.find(notice, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-trust-action'))[0]
+  assert.ok(action && untrusted.text(action).includes('trust.enable'), '提示条提供重新信任并启用入口')
 })
 
 test('账本统计卡：#38 概览只读渲染注入字符、整理成本、召回/采用漏斗', () => {

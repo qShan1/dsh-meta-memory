@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-meta-memory'
     const PANEL = 'meta-memory'
     const API = '/dsh-meta-memory/api'
-    const PLUGIN_VERSION = '1.4.1'
+    const PLUGIN_VERSION = '1.4.2'
     const GITHUB_REPO_URL = 'https://github.com/qShan1/dsh-meta-memory'
     // 手动刷新至少让转圈与状态文字完整显示一小段，避免本地请求过快导致一闪而过。
     const MIN_REFRESH_FEEDBACK_MS = 480
@@ -2977,7 +2977,7 @@ const BOT_FACE_RIGS = {
       'learn.details': '查看详情',
       'learn.reset': '清空学习记录',
       'learn.resetDone': '学习记录已清空，正在重新载入。',
-      'learn.error.WORKSPACE_UNTRUSTED': '此工作区尚未信任，请先在概览页信任并启用。',
+      'learn.error.WORKSPACE_UNTRUSTED': '此工作区已取消信任，请在项目设置或概览中重新信任。',
       'learn.error.BROKEN': '学习记录已损坏，请清空学习记录后重试。',
       'learn.error.UNREADABLE': '项目记忆未能完整读取，请刷新重试。',
       'learn.error.DISABLED': '项目记忆已停用，请先在项目设置中启用。',
@@ -3994,6 +3994,8 @@ const BOT_FACE_RIGS = {
       'settings.projectEnabled': '为此项目启用元记忆',
       'settings.projectEnabledHint': '关闭后，暂停本项目的记忆注入、按问题召回、记忆工具和自动学习。',
       'settings.projectDisabledHint': '当前已关闭：该项目不会注入记忆提示。',
+      'settings.workspaceTrust': '信任此工作区',
+      'settings.workspaceTrustHint': '默认信任；取消后本项目记忆不会进入模型、召回或后台学习，概览顶部会显示重新启用入口。',
       'settings.initialize': '初始化项目记忆',
       'settings.initializeHint': '创建 PROJECT_MEMORY.md 的最小接手模板；已有记忆时不会覆盖。',
       'settings.initializing': '初始化中…',
@@ -4057,7 +4059,7 @@ const BOT_FACE_RIGS = {
       'error.unknown': '未知错误',
       'error.auth': '登录状态已失效（{status}）：重新打开 DSH 或刷新页面。',
       'error.route': '接口未加载（404）：确认插件已启用并完全重启 DSH。',
-      'error.workspaceUntrusted': '此工作区尚未信任，请前往概览页点击「信任并启用」。',
+      'error.workspaceUntrusted': '此工作区已取消信任，请在项目设置或概览中重新信任。',
       'error.disabled': '元记忆插件已停用：在 DSH 插件设置里开启后重试。',
       'error.settingsUnavailable': '无法保存设置：当前 DSH 环境没有开放插件设置写入服务。',
       'error.forbidden': '没有权限访问这个项目的元记忆（仅限本人会话）。',
@@ -4778,7 +4780,7 @@ const BOT_FACE_RIGS = {
       'learn.details': 'Details',
       'learn.reset': 'Reset learning',
       'learn.resetDone': 'Learning records cleared. Reloading…',
-      'learn.error.WORKSPACE_UNTRUSTED': 'This workspace is not trusted yet. Trust and enable it in Overview first.',
+      'learn.error.WORKSPACE_UNTRUSTED': 'This workspace was untrusted. Restore trust in Project settings or Overview.',
       'learn.error.BROKEN': 'Learning records are corrupted. Reset learning records and try again.',
       'learn.error.UNREADABLE': 'Project memory could not be read completely. Refresh and retry.',
       'learn.error.DISABLED': 'Project memory is disabled. Enable it in project settings first.',
@@ -5795,6 +5797,8 @@ const BOT_FACE_RIGS = {
       'settings.projectEnabled': 'Enable Meta Memory for this project',
       'settings.projectEnabledHint': 'Turning this off pauses injection, recall, tools and automatic learning in this project.',
       'settings.projectDisabledHint': 'Currently off: this project will not inject its memory.',
+      'settings.workspaceTrust': 'Trust this workspace',
+      'settings.workspaceTrustHint': 'Trusted by default. Turn it off to keep this project’s memory out of model context, recall and background learning; Overview will then show a re-enable entry.',
       'settings.initialize': 'Initialize project memory',
       'settings.initializeHint': 'Creates a minimal PROJECT_MEMORY.md handoff template; never overwrites an existing memory file.',
       'settings.initializing': 'Initializing…',
@@ -5858,7 +5862,7 @@ const BOT_FACE_RIGS = {
       'error.unknown': 'Unknown error',
       'error.auth': 'Session expired ({status}): reopen DSH or refresh the page.',
       'error.route': 'API not loaded (404): make sure the plugin is enabled and DSH was fully restarted.',
-      'error.workspaceUntrusted': 'This workspace is not trusted yet. Go to Overview and choose Trust and enable.',
+      'error.workspaceUntrusted': 'This workspace was untrusted. Restore trust in Project settings or Overview.',
       'error.disabled': 'Meta Memory is disabled: enable the plugin in DSH settings and try again.',
       'error.settingsUnavailable': 'Cannot save settings: this DSH environment has no plugin settings write service.',
       'error.forbidden': 'You do not have access to this project\'s Meta Memory (owner session only).',
@@ -10808,6 +10812,169 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
   .fm-root .fm-cat-node{max-width:none}
 }
 
+/* ===== 1.4.1 后的界面收敛：统一折叠、稳定开关与设置/概览排版 ===== */
+/* 设置页单双栏：短卡片成对双栏、长配置单栏铺满；卡片高度变化不再触发换栏跳动。 */
+.fm-set-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;margin-bottom:14px}
+.fm-set-pair.is-single{grid-template-columns:minmax(0,1fr)}
+.fm-set-pair-col{min-width:0}
+.fm-set-pair-col>.fm-card{margin-bottom:0!important;height:auto}
+.fm-settings-stack>.fm-card{margin-bottom:0!important}
+.fm-settings-stack{margin-bottom:14px}
+@container fm (max-width:760px){.fm-set-pair{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.fm-set-pair{grid-template-columns:minmax(0,1fr)}}
+
+/* 卡片头统一垂直居中，标题和图标不再偏上。 */
+.fm-root .fm-card-head,.fm-root .fm-card-head.fm-fold-head{display:flex;align-items:center!important;min-height:30px}
+.fm-root .fm-card-head.fm-fold-head>*{align-self:center}
+.fm-root .fm-card-title{display:inline-flex;align-items:center;min-height:26px;line-height:1.25}
+.fm-root .fm-card-title>.fm-help-tip{flex:none}
+.fm-root .fm-card-head .fm-grow{min-width:0}
+.fm-root .fm-set-nav-link{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px;line-height:1}
+.fm-root .fm-set-nav-link .fm-icon{flex:none}
+
+/* 统一折叠交互：整行可点、只有小角标、无蓝色悬停条、展开收起同一动画。 */
+.fm-fold-collapse{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .28s cubic-bezier(.22,.8,.28,1),opacity .2s ease,visibility 0s linear .28s}
+.fm-fold-collapse[data-open="true"]{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .28s cubic-bezier(.22,.8,.28,1),opacity .2s ease,visibility 0s linear 0s}
+.fm-fold-collapse>.fm-fold-collapse-inner{min-height:0;overflow:hidden}
+.fm-fold-head{cursor:pointer;border-radius:10px;transition:background-color .16s ease,color .16s ease}
+.fm-fold-head:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#1f2328) 4%,transparent)!important}
+.fm-fold-head:focus-within{background:transparent!important}
+.fm-fold-head:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+.fm-settings .fm-card[data-collapsed="true"]>.fm-card-head{padding-bottom:0!important;margin-bottom:0!important;border-bottom-color:transparent!important}
+.fm-card[data-collapsed="true"]>.fm-card-head{margin-bottom:0!important}
+.fm-fold-toggle,.fm-card-fold-toggle,.fm-bot-collapse,.fm-bot-fold-toggle{display:inline-grid!important;place-items:center!important;width:24px!important;min-width:24px!important;height:24px!important;min-height:24px!important;padding:0!important;border:0!important;border-radius:7px!important;background:transparent!important;box-shadow:none!important;color:var(--dsw-alias-label-tertiary,#8b949e)!important;flex:none;cursor:pointer;transform:none!important;transition:color .16s ease,background-color .16s ease!important}
+.fm-fold-toggle:hover,.fm-card-fold-toggle:hover,.fm-bot-collapse:hover,.fm-bot-fold-toggle:hover,.fm-fold-toggle:focus-visible,.fm-card-fold-toggle:focus-visible,.fm-bot-collapse:focus-visible,.fm-bot-fold-toggle:focus-visible{background:transparent!important;border:0!important;color:var(--fm-accent)!important;transform:none!important;outline:none}
+.fm-fold-head:hover .fm-fold-toggle,.fm-fold-head:hover .fm-card-fold-toggle,.fm-fold-head:hover .fm-bot-collapse,.fm-fold-head:hover .fm-bot-fold-toggle{color:var(--fm-accent)!important}
+.fm-fold-toggle .fm-icon,.fm-card-fold-toggle .fm-icon,.fm-bot-collapse .fm-icon,.fm-bot-fold-toggle .fm-icon{display:block;transform:none;transition:transform .26s cubic-bezier(.3,1.25,.5,1)!important}
+.fm-fold-toggle[aria-expanded="true"] .fm-icon,.fm-card-fold-toggle[aria-expanded="true"] .fm-icon,.fm-bot-collapse[aria-expanded="true"] .fm-icon,.fm-bot-fold-toggle[aria-expanded="true"] .fm-icon{transform:rotate(90deg)!important}
+.fm-fold-toggle[aria-expanded="false"] .fm-icon,.fm-card-fold-toggle[aria-expanded="false"] .fm-icon,.fm-bot-collapse[aria-expanded="false"] .fm-icon,.fm-bot-fold-toggle[aria-expanded="false"] .fm-icon{transform:none!important}
+.fm-root[data-motion="reduced"] .fm-fold-toggle .fm-icon,.fm-root[data-motion-cards="off"] .fm-fold-toggle .fm-icon,.fm-root[data-motion-buttons="off"] .fm-fold-toggle .fm-icon,.fm-root[data-motion="reduced"] .fm-card-fold-toggle .fm-icon,.fm-root[data-motion="reduced"] .fm-bot-collapse .fm-icon,.fm-root[data-motion="reduced"] .fm-bot-fold-toggle .fm-icon{transition:none!important}
+.fm-bot-studio-card[data-collapsed="true"] .fm-bot-studio{display:flex!important}
+.fm-bot-fold-group .fm-bot-fold-body{display:grid!important;grid-template-rows:0fr}
+.fm-bot-fold-group .fm-bot-fold-body[data-open="true"]{grid-template-rows:1fr}
+.fm-bot-fold-group[data-collapsed="true"] .fm-bot-fold-body{display:grid!important}
+
+/* 开关点击不缩放不位移；焦点进入设置行不再改变内边距。 */
+.fm-root .fm-switch:hover:not(:disabled),.fm-root .fm-switch:active:not(:disabled){transform:none!important}
+.fm-root .fm-set-row:focus-within{padding-left:0!important;padding-right:0!important;border-radius:0!important;background:transparent!important}
+.fm-root .fm-switch:focus-visible{outline:2px solid var(--fm-accent);outline-offset:2px}
+
+/* 效率模式：为回执预留固定高度，按钮定宽，开关不引起抖动。 */
+.fm-theme-preset-box{align-items:flex-start!important;gap:8px 12px!important}
+.fm-theme-preset-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fm-efficiency-btn{min-width:116px;justify-content:center;white-space:nowrap}
+.fm-theme-preset-note{flex:0 0 100%;min-height:17px;line-height:17px;margin:0;font-size:11px;overflow-wrap:anywhere}
+
+/* 状态按钮显示：标题、模式、宽度与预览构成同一组，宽度行不再单独漂浮。 */
+.fm-status-block{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.07))}
+.fm-status-title{display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:650}
+.fm-status-block .fm-seg{display:flex;flex-wrap:wrap;width:100%}
+.fm-status-block .fm-seg button{flex:1 1 auto}
+.fm-status-width-row{display:flex;align-items:center;gap:10px;margin-top:0!important;padding-top:0!important;border-top:0!important}
+.fm-status-width-row .fm-set-label{flex:none;min-width:64px;margin:0;font-size:12px;font-weight:600}
+.fm-status-width-slider{flex:1;min-width:80px}
+.fm-status-showcase{margin-top:4px!important}
+
+/* 强调色：整行铺开，色块网格对齐，不再把自选挤到孤零零下一行。 */
+.fm-accent-row{gap:8px!important}
+.fm-accent-settings{display:flex!important;flex-direction:column;align-items:stretch!important;gap:8px!important;width:100%;min-width:0}
+.fm-accent-row .fm-swatches{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;width:100%;justify-content:stretch!important}
+.fm-accent-row .fm-swatch{width:100%;min-width:0;justify-content:center;padding:0 6px}
+.fm-accent-row .fm-contrast-readout{align-self:flex-start}
+
+/* 小元定制：全宽分组、统一折叠头、造型与状态预览严格居中。 */
+.fm-bot-section-pair{display:flex!important;flex-direction:column!important;gap:10px!important;align-items:stretch!important}
+.fm-bot-section-pair>.fm-bot-fold-group{width:100%!important;min-width:0}
+.fm-bot-fold-group{padding:0!important;border-radius:12px!important;overflow:hidden;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,#f6f8fa) 38%,var(--dsw-alias-bg-layer-1,#fff))!important;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))!important}
+.fm-bot-fold-group .fm-bot-group-head{padding:9px 12px!important;margin:0!important;min-height:42px;align-items:center!important;gap:8px!important}
+.fm-bot-fold-group .fm-bot-group-title{font-size:12px!important;line-height:1.25;min-width:0;flex-wrap:wrap;row-gap:3px}
+.fm-bot-fold-group .fm-bot-fold-body .fm-bot-group-body{padding:2px 12px 12px!important;gap:12px 16px!important}
+.fm-bot-fold-summary{background:var(--dsw-alias-bg-layer-2,#f6f8fa)!important;color:var(--dsw-alias-label-secondary,#57606a)!important;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.07))!important;max-width:min(60%,360px);line-height:1.45!important}
+.fm-bot-fold-summary:hover,.fm-bot-fold-summary:focus-visible{background:var(--fm-accent-soft)!important;color:var(--fm-accent)!important;border-color:var(--fm-accent-line)!important;outline:none}
+.fm-bot-toggle-master{background:var(--dsw-alias-bg-layer-2,#f6f8fa)!important;border-color:var(--fm-accent-line)!important}
+.fm-bot-section-pair .fm-bot-shapes{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:8px!important}
+.fm-bot-shape-option{display:flex;flex-direction:column;align-items:center!important;justify-content:center!important;min-height:64px;padding:8px 4px 7px!important;gap:4px!important}
+.fm-bot-shape-preview{display:flex!important;align-items:center!important;justify-content:center!important;width:38px!important;height:38px!important;margin:0 auto!important;padding:0!important;line-height:0!important;overflow:visible!important}
+.fm-bot-shape-preview .fm-bot-face{display:block!important;width:32px!important;height:32px!important;margin:0!important;flex:none;transform:none!important}
+.fm-bot-shape-name{line-height:1.3!important;text-align:center}
+.fm-bot-stage{align-items:center!important;justify-content:flex-start!important}
+.fm-bot-stage-state{display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0!important;line-height:0!important}
+.fm-bot-stage-state .fm-bot-face{display:block!important;width:19px!important;height:19px!important;margin:0!important;transform:none!important}
+.fm-bot-stage-face{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:0!important}
+.fm-bot-stage-face .fm-bot-wrap{width:100%!important;height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;line-height:0!important;overflow:visible!important}
+.fm-bot-stage-face .fm-bot-face{width:42px!important;height:42px!important;max-width:42px!important;max-height:42px!important;margin:0!important;flex:none!important}
+.fm-bot-stage-state .fm-bot-wrap{width:100%!important;height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;line-height:0!important;overflow:visible!important}
+.fm-bot-features-layout{gap:14px 20px!important}
+.fm-bot-features-right{gap:14px!important}
+.fm-bot-features-bottom{gap:14px 20px!important}
+.fm-bot-detail-modes{gap:8px!important}
+.fm-bubble-style-grid{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))!important;gap:8px!important}
+.fm-bot-group-body .fm-bot-toggle-row{padding:9px 11px!important}
+.fm-bot-model-box{gap:8px!important}
+.fm-bot-controls{gap:12px!important}
+.fm-bot-tabs-row{gap:8px!important;margin-bottom:2px}
+@media (max-width:700px){.fm-bot-section-pair .fm-bot-shapes{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+
+/* 概览：默认信任不再显示顶部条；只有显式取消信任后才显示，并保持图标/文案/按钮居中。 */
+.fm-hf-card .fm-trust-notice{margin:12px 14px 0!important;padding:10px 12px!important;display:flex;align-items:center!important;justify-content:space-between!important;gap:10px!important;border-radius:12px!important;border:1px solid var(--fm-accent-line)!important;background:var(--fm-accent-soft)!important;box-shadow:none!important}
+.fm-trust-icon{display:inline-grid!important;place-items:center!important;width:28px!important;height:28px!important;padding:0!important;line-height:0!important;border-radius:9px!important;flex:none!important;background:var(--dsw-alias-bg-layer-1,#fff)!important;color:var(--fm-accent)!important;box-shadow:none!important}
+.fm-trust-copy{display:flex!important;flex-direction:column;gap:2px!important;flex:1;min-width:0}
+.fm-trust-copy strong{font-size:12px;line-height:1.3}
+.fm-trust-copy span{font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-trust-action{flex:none;white-space:nowrap}
+
+/* 概览右侧：采用热力图铺满栏宽，不再左侧一小块右侧大片空白。 */
+.fm-root .fm-feedback-heat .fm-heat-grid{max-width:none!important;width:100%!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:6px!important;margin-top:8px!important}
+.fm-root .fm-heat-cell{aspect-ratio:auto!important;height:26px!important;border-radius:7px!important}
+.fm-root .fm-heat-legend{justify-content:flex-end;margin-top:8px!important}
+.fm-root .fm-hf-side{gap:12px!important;min-width:0}
+.fm-root .fm-hf-side>*{min-width:0}
+
+/* 概览底部：合并预览/整理记录等自适应双栏，只有一项时占满整行，卡片内容不再互相挤压。 */
+.fm-root .fm-hf-lower{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))!important;gap:12px!important;align-items:stretch!important;padding:0 15px 15px!important}
+.fm-root .fm-hf-lower>*{min-width:0;width:100%;box-sizing:border-box;margin-top:0!important}
+.fm-root .fm-hf-lower>*:only-child{grid-column:1/-1}
+.fm-root .fm-hf-lower .fm-health-risks,.fm-root .fm-hf-lower .fm-merge-card,.fm-root .fm-hf-lower .fm-tidy-report{margin-top:0!important;padding:12px 13px!important;border-radius:12px!important;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))!important;background:var(--dsw-alias-bg-layer-1,#fff)!important}
+.fm-root .fm-hf-lower .fm-merge-card{display:flex;flex-direction:column;gap:6px}
+.fm-root .fm-hf-lower .fm-merge-card .fm-tidy-report-actions{margin-top:2px}
+.fm-root .fm-hf-lower .fm-tidy-report-head{margin-bottom:4px}
+.fm-root .fm-hf-lower .fm-tidy-report-row{min-height:22px}
+.fm-root .fm-hf-lower .fm-tidy-report-actions .fm-btn{white-space:nowrap}
+
+/* 内容分类：改为横向长条，统一用强调色与中性表面，不再出现绿配紫、黄配深蓝。 */
+.fm-root .fm-flow-card .fm-cat-rail{display:flex!important;gap:10px!important;padding:4px 2px 8px!important;align-items:stretch!important;overflow-x:auto;overflow-y:hidden}
+.fm-root .fm-cat-node{--fm-cat-c:var(--fm-accent)!important;flex:1 1 176px!important;max-width:none!important;min-width:168px;display:grid!important;grid-template-columns:30px minmax(0,1fr) 18px!important;grid-template-areas:"icon body arrow"!important;align-items:center!important;gap:8px 10px!important;padding:10px 12px!important;min-height:62px;border-radius:12px!important;border:1px solid color-mix(in srgb,var(--fm-accent) 14%,var(--dsw-alias-border-l1,rgba(0,0,0,.1)))!important;background:var(--dsw-alias-bg-layer-1,#fff)!important;box-shadow:none!important;overflow:hidden!important;flex-direction:row!important}
+.fm-root .fm-cat-node::before,.fm-root .fm-cat-node::after{display:none!important}
+.fm-root .fm-cat-node:hover{background:var(--dsw-alias-bg-layer-2,#f6f8fa)!important;border-color:var(--fm-accent-line)!important;box-shadow:none!important;transform:translateY(-1px)!important}
+.fm-root .fm-cat-node:active{transform:translateY(0)!important}
+.fm-root .fm-cat-node .fm-cat-icon{grid-area:icon;width:30px!important;height:30px!important;border-radius:9px!important;background:var(--fm-accent-soft)!important;color:var(--fm-accent)!important;box-shadow:none!important}
+.fm-root .fm-cat-node .fm-cat-body{grid-area:body;display:flex!important;flex-direction:column;gap:1px!important;min-width:0;text-align:left}
+.fm-root .fm-cat-node .fm-cat-name{font-size:12.5px!important;font-weight:650!important;line-height:1.35!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-root .fm-cat-node .fm-cat-count{font-size:10.5px!important;text-align:left!important;line-height:1.3}
+.fm-root .fm-cat-node .fm-cat-titles{display:block!important;min-height:0!important;margin-top:1px!important;font-size:10.5px!important;line-height:1.35!important;color:var(--dsw-alias-label-tertiary,#8b949e)!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+.fm-root .fm-cat-node .fm-cat-arrow{grid-area:arrow;display:grid!important;place-items:center;width:18px!important;height:18px!important;border-radius:0!important;background:transparent!important;color:var(--dsw-alias-label-tertiary,#8b949e)!important;box-shadow:none!important;transition:transform .18s ease,color .18s ease}
+.fm-root .fm-cat-node:hover .fm-cat-arrow{transform:translateX(2px);color:var(--fm-accent)!important}
+.fm-root .fm-cat-node .fm-cat-kinds{margin-top:1px!important;gap:4px!important}
+.fm-root .fm-cat-node .fm-cat-kind{color:var(--dsw-alias-label-tertiary,#8b949e)!important}
+@media (max-width:520px){.fm-root .fm-cat-node{min-width:156px;flex-basis:156px!important}}
+
+/* 最近变化与规则文件：列表只纵向滚动，悬停不再触发横向滚动条。 */
+.fm-root .fm-cr-split{min-width:0}
+.fm-root .fm-recent-pane{min-width:0;overflow:hidden}
+.fm-root .fm-recent-list{overflow-x:hidden!important;overflow-y:auto!important;width:100%;box-sizing:border-box;padding-right:4px!important}
+.fm-root .fm-recent-item{width:100%!important;max-width:100%;min-width:0;box-sizing:border-box;transform:none!important}
+.fm-root .fm-recent-item:hover{transform:none!important;background:var(--dsw-alias-bg-layer-2,#f6f8fa)!important;border-color:var(--fm-accent-line)!important}
+.fm-root .fm-recent-item>*{min-width:0}
+
+/* 历史快照：整个小板块都是按钮，点任意位置都能展开/收起差异。 */
+.fm-root button.fm-hist-row{appearance:none;width:100%;box-sizing:border-box;font:inherit;color:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fm-root button.fm-hist-row:hover{background:color-mix(in srgb,var(--fm-accent-soft) 65%,var(--dsw-alias-bg-layer-1,#fff))!important;border-color:var(--fm-accent-line)!important}
+.fm-root button.fm-hist-row.on{background:var(--fm-accent-soft)!important;border-color:var(--fm-accent-line)!important}
+.fm-root button.fm-hist-row:disabled{opacity:.6;cursor:default}
+.fm-root .fm-hist-row-main{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;min-width:0;flex:1}
+.fm-root .fm-hist-row-action{pointer-events:none;flex:none;display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px;font-size:11.5px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-secondary,#57606a)}
+.fm-root button.fm-hist-row:hover .fm-hist-row-action,.fm-root button.fm-hist-row.on .fm-hist-row-action{border-color:var(--fm-accent-line);color:var(--fm-accent)}
+
 `
 
     async function request(url, timeout = 15000, init = {}) {
@@ -12257,12 +12424,23 @@ function ConfigBackupCard(props) {
     }
   }
 
-  return h('div', { className: 'fm-card fm-anim fm-config-card', id: 'fm-set-config', key: 'config' },
-    h('div', { className: 'fm-card-head' },
+  const open = props.open !== false
+  const onToggle = typeof props.onToggle === 'function' ? props.onToggle : () => {}
+  const toggleButton = typeof props.foldToggle === 'function'
+    ? props.foldToggle(t, 'fm-set-config-body', open, onToggle, 'fm-card-fold-toggle')
+    : null
+  return h('div', { className: 'fm-card fm-anim fm-config-card', id: 'fm-set-config', key: 'config', 'data-collapsed': open ? 'false' : 'true' },
+    h('div', { className: 'fm-card-head fm-fold-head', onClick: (event) => {
+      const target = event?.target
+      if (target && typeof target.closest === 'function' && target.closest('button,a,input,select,textarea,label')) return
+      onToggle()
+    } },
       h('div', null,
         h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), t('config.title'), fmHelpTip(`${t('config.subtitle')} ${t('config.scopeHint')}`)),
       ),
+      toggleButton,
     ),
+    h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-config-body', open, innerClass: 'fm-card-fold-inner' },
     h('div', { className: 'fm-config-actions' },
       h('button', { type: 'button', className: 'fm-btn', disabled: busy || working, onClick: exportConfig },
         h(Icon, { name: 'file', size: 12 }), working ? t('config.exporting') : t('config.export')),
@@ -12302,6 +12480,7 @@ function ConfigBackupCard(props) {
       : null,
     message !== '' ? h('div', { className: 'fm-note fm-hist-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), message) : null,
     error !== '' ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, error)) : null,
+    ),
   )
 }
     function SettingSegmented(props) {
@@ -13681,39 +13860,30 @@ function ConfigBackupCard(props) {
         if (sides === null) return undefined
         const root = rootRef.current
         if (!root) return undefined
-        const schedule = (delay = 160) => {
-          if (timerRef.current !== null) clearTimeout(timerRef.current)
-          timerRef.current = setTimeout(() => {
-            timerRef.current = null
-            const active = typeof document !== 'undefined' ? document.activeElement : null
-            const editing = active && root.contains(active) && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || active.isContentEditable === true)
-            const hasOpenDetails = typeof root.querySelector === 'function' && root.querySelector('details[open]') !== null
-            // 输入中或用户正展开 details 时不搬动卡片，避免失焦或收起；结束后再重排。
-            if (editing || hasOpenDetails) {
-              pendingRef.current = true
-              return
-            }
-            pendingRef.current = false
+        let lastWidth = 0
+        try { lastWidth = root.getBoundingClientRect().width || 0 } catch (_) { lastWidth = 0 }
+        let timer = null
+        // 只在容器宽度变化（真正需要分栏/单栏切换）时重排；展开折叠、切换效率模式导致的高度变化不换栏，避免卡片跳动。
+        const schedule = (delay = 120) => {
+          if (timer !== null) clearTimeout(timer)
+          timer = setTimeout(() => {
+            timer = null
+            const width = root.getBoundingClientRect().width || 0
+            if (width > 0 && Math.abs(width - lastWidth) <= 2) return
+            lastWidth = width
             computeRef.current()
           }, delay)
         }
-        const onFocusOut = () => { if (pendingRef.current) schedule(100) }
         let observer = null
         if (typeof ResizeObserver === 'function') {
           observer = new ResizeObserver(() => schedule())
           observer.observe(root)
-          for (const node of root.querySelectorAll('.fm-masonry-item')) observer.observe(node)
         }
         const onResize = () => schedule(100)
-        root.addEventListener('focusout', onFocusOut)
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('resize', onResize)
         return () => {
-          if (timerRef.current !== null) {
-            clearTimeout(timerRef.current)
-            timerRef.current = null
-          }
+          if (timer !== null) clearTimeout(timer)
           if (observer) observer.disconnect()
-          root.removeEventListener('focusout', onFocusOut)
           if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') window.removeEventListener('resize', onResize)
         }
       }, [sides, measureKey, items.length])
@@ -13777,10 +13947,33 @@ function ConfigBackupCard(props) {
       return h('nav', { className: 'fm-set-nav', 'aria-label': label, ref, 'data-scrollable': 'true' }, ...links)
     }
 
+    /** 卡片折叠按钮：只显示旋转小角标，文案放在 aria-label/title。 */
+    function foldToggleButton(t, id, open, onToggle, extraClass = '') {
+      const label = t(open ? 'settings.botCollapse' : 'settings.botExpand')
+      return h('button', {
+        type: 'button',
+        className: `fm-btn ghost fm-fold-toggle${extraClass ? ` ${extraClass}` : ''}`,
+        'aria-expanded': open ? 'true' : 'false',
+        'aria-controls': id,
+        'aria-label': label,
+        title: label,
+        onClick: (event) => { event?.stopPropagation?.(); onToggle() },
+      }, h(Icon, { name: 'chevron', size: 13 }))
+    }
+
+    /** 设置页成对双栏：只用于高度相近的短卡片；单张时自动占满整行。 */
+    function SettingsPair({ cards, className = '' }) {
+      const items = (Array.isArray(cards) ? cards : []).filter(Boolean)
+      if (items.length === 0) return null
+      return h('div', { className: `fm-set-pair${items.length === 1 ? ' is-single' : ''}${className ? ` ${className}` : ''}` },
+        ...items.map((card, index) => h('div', { key: `pair-${index}`, className: 'fm-set-pair-col' }, card)),
+      )
+    }
+
     /** 设置页：全局与项目各自以单页分区展示，仅小元定制内部使用标签栏。 */
     /** 折叠状态本地持久化：同一界面重进时保留上次展开/收起选择。 */
     function useStoredOpen(key, initial = false) {
-      const storageKey = `dsh-meta-memory:fm.fold.${key}`
+      const storageKey = `dsh-meta-memory:fm.fold.v2.${key}`
       const [open, setOpen] = useState(() => {
         try {
           if (typeof window === 'undefined' || !window.localStorage) return initial
@@ -13829,13 +14022,7 @@ function ConfigBackupCard(props) {
             }, summary) : null,
             hintKey ? helpTip(t(hintKey)) : null,
           ),
-          h('button', {
-            type: 'button',
-            className: 'fm-btn ghost fm-bot-fold-toggle',
-            'aria-expanded': open ? 'true' : 'false',
-            'aria-controls': id,
-            onClick: (event) => { event.stopPropagation(); setOpen(value => !value) },
-          }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand')),
+          foldToggleButton(t, id, open, () => setOpen(value => !value), 'fm-bot-fold-toggle'),
         ),
         h('div', { className: 'fm-fold-collapse fm-bot-fold-body', id, 'data-open': open ? 'true' : 'false' },
           h('div', { className: 'fm-fold-collapse-inner fm-bot-group-body', ref: bodyRef }, children),
@@ -13909,6 +14096,15 @@ function ConfigBackupCard(props) {
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
       const [botStudioOpen, setBotStudioOpen] = useState(true)
+      const [globalAppearanceOpen, setGlobalAppearanceOpen] = useStoredOpen('global:appearance', true)
+      const [languageOpen, setLanguageOpen] = useStoredOpen('card:language', true)
+      const [pluginOpen, setPluginOpen] = useStoredOpen('card:plugin', true)
+      const [configOpen, setConfigOpen] = useStoredOpen('card:config', true)
+      const [retrievalOpen, setRetrievalOpen] = useStoredOpen('card:retrieval', true)
+      const [globalHabitsOpen, setGlobalHabitsOpen] = useStoredOpen('card:globalHabits', true)
+      const trustBusy = props.trustBusy === true
+      const workspaceTrusted = props.workspaceTrusted !== false
+      const changeWorkspaceTrust = typeof props.onSetWorkspaceTrust === 'function' ? props.onSetWorkspaceTrust : () => {}
       const foldScope = typeof props.workspace === 'string' && props.workspace.trim() !== '' ? props.workspace.trim() : (globalMode ? 'global' : 'default')
       const [projectSettingsOpen, setProjectSettingsOpen] = useStoredOpen(`${foldScope}:project:settings`, true)
       const [projectHabitsOpen, setProjectHabitsOpen] = useStoredOpen(`${foldScope}:project:habits`, true)
@@ -14406,13 +14602,7 @@ function ConfigBackupCard(props) {
       },
       ...(Array.isArray(children) ? children : [children]),
       )
-      const cardFoldToggle = (id, open, setOpen) => h('button', {
-        type: 'button',
-        className: 'fm-btn ghost fm-card-fold-toggle',
-        'aria-expanded': open ? 'true' : 'false',
-        'aria-controls': id,
-        onClick: (event) => { event.stopPropagation(); setOpen(value => !value) },
-      }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand'))
+      const cardFoldToggle = (id, open, setOpen, extraClass = '') => foldToggleButton(t, id, open, () => setOpen(value => !value), `fm-card-fold-toggle${extraClass ? ` ${extraClass}` : ''}`)
       const foldHeadClick = (setOpen) => (event) => {
         const target = event?.target
         if (target && typeof target.closest === 'function' && target.closest('button,a,input,select,textarea,label,[role="switch"],[role="radio"],[role="checkbox"]')) return
@@ -14649,6 +14839,10 @@ function ConfigBackupCard(props) {
             }, initializeBusy ? t('settings.initializing') : t('settings.initialize')),
           )
         : null
+      const extensionTrustRow = hasWorkspace
+        ? toggleRow('workspaceTrusted', t('settings.workspaceTrust'), t('settings.workspaceTrustHint'), workspaceTrusted,
+          (value) => { if (!trustBusy) changeWorkspaceTrust(value) }, trustBusy)
+        : null
       const extraDraftClean = extraDraft.replace(/\s+/g, ' ').trim()
       const extraChanged = extraDraftClean !== savedExtra
       const hasUnsavedDraft = customChanged || extraChanged
@@ -14877,6 +15071,7 @@ function ConfigBackupCard(props) {
             h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-project-body', open: projectSettingsOpen, innerClass: 'fm-card-fold-inner' },
             enabledRow,
             initializeRow,
+            extensionTrustRow,
             sceneRow,
             customRow,
             typeof props.onLearning === 'function' && h('div', { className: 'fm-set-row' },
@@ -15057,7 +15252,11 @@ function ConfigBackupCard(props) {
               (value) => update({ [key]: value }),
               !motionDetail,
             )),
-            row('accent', t('settings.accent'), '',
+            ),
+            h('div', { className: 'fm-set-row fm-set-row-col fm-accent-row', key: 'accent' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.accent')),
+              ),
               h('div', { className: 'fm-accent-settings' },
                 h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
                   ...accentOptions.map(([value, key]) => h('button', {
@@ -15091,7 +15290,6 @@ function ConfigBackupCard(props) {
                 t('settings.accentContrast', { ratio: accentContrast.toFixed(1), theme: t(contrastTheme === 'dark' ? 'settings.themeDark' : 'settings.themeLight') })),
               ),
             ),
-            ),
             row('autoRefresh', t('settings.autoRefresh'), t('settings.autoRefreshHint'),
               h('button', {
                 type: 'button',
@@ -15123,12 +15321,14 @@ function ConfigBackupCard(props) {
             ),
             h('p', { className: 'fm-card-sub' }, t('settings.prefsNoProject')),
           )
-      const languageCard = h('div', { className: 'fm-card fm-anim fm-lang-card', id: 'fm-set-language' },
-        h('div', { className: 'fm-card-head' },
+      const languageCard = h('div', { className: 'fm-card fm-anim fm-lang-card', id: 'fm-set-language', 'data-collapsed': languageOpen ? 'false' : 'true' },
+        h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setLanguageOpen) },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'globe', size: 14 }), t('settings.language'), helpTip(t('settings.languageHint'))),
           ),
+          cardFoldToggle('fm-set-language-body', languageOpen, setLanguageOpen),
         ),
+        h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-language-body', open: languageOpen, innerClass: 'fm-card-fold-inner' },
         row('language', t('settings.languageLabel'), '',
           h(SettingSegmented, {
             label: t('settings.languageLabel'),
@@ -15140,6 +15340,7 @@ function ConfigBackupCard(props) {
             ],
             onChange: (value) => changeUiLocale(value),
           }),
+        ),
         ),
       )
       const lastStatusModeRef = useRef('text')
@@ -15305,16 +15506,18 @@ function ConfigBackupCard(props) {
           'aria-hidden': 'true',
           onChange: handleThemePresetImport,
         }),
-        themePresetNote ? h('div', { className: 'fm-theme-preset-note', role: 'status' }, themePresetNote) : null,
+        h('div', { className: 'fm-theme-preset-note', role: 'status' }, themePresetNote),
       )
       const globalAppearanceCard = props.globalMode === true
-        ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance' },
-            h('div', { className: 'fm-card-head' },
+        ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance', 'data-collapsed': globalAppearanceOpen ? 'false' : 'true' },
+            h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setGlobalAppearanceOpen) },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('settings.globalAppearance'), helpTip(`${t('settings.globalAppearanceHint')} ${t('settings.prefsNoProject')}`)),
               ),
               h('span', { className: 'fm-badge' }, t(statusDisplayKey)),
+              cardFoldToggle('fm-set-appearance-body', globalAppearanceOpen, setGlobalAppearanceOpen),
             ),
+            h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-appearance-body', open: globalAppearanceOpen, innerClass: 'fm-card-fold-inner' },
             themePresetBox,
             themeRow(),
             glowRow(),
@@ -15337,22 +15540,22 @@ function ConfigBackupCard(props) {
                 ],
                 onChange: (value) => changeGlobalStatusDisplay(value),
               }),
+              !statusMinimal ? h('div', { className: 'fm-status-width-row' },
+                h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
+                h('input', {
+                  id: 'fm-status-width',
+                  type: 'range',
+                  className: 'fm-status-width-slider',
+                  min: STATUS_BUTTON_WIDTH.min,
+                  max: STATUS_BUTTON_WIDTH.max,
+                  step: STATUS_BUTTON_WIDTH.step,
+                  value: statusButtonWidthValue,
+                  'aria-label': t('settings.statusButtonWidth'),
+                  onChange: (event) => updateGlobalUi({ statusButtonWidth: normalizeStatusButtonWidth(event.target.value) }),
+                }),
+                h('span', { className: 'fm-status-width-val' }, `${statusButtonWidthValue}px`),
+              ) : null,
             ),
-            !statusMinimal ? h('div', { className: 'fm-status-width-row' },
-              h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
-              h('input', {
-                id: 'fm-status-width',
-                type: 'range',
-                className: 'fm-status-width-slider',
-                min: STATUS_BUTTON_WIDTH.min,
-                max: STATUS_BUTTON_WIDTH.max,
-                step: STATUS_BUTTON_WIDTH.step,
-                value: statusButtonWidthValue,
-                'aria-label': t('settings.statusButtonWidth'),
-                onChange: (event) => updateGlobalUi({ statusButtonWidth: normalizeStatusButtonWidth(event.target.value) }),
-              }),
-              h('span', { className: 'fm-status-width-val' }, `${statusButtonWidthValue}px`),
-            ) : null,
             h('div', { className: 'fm-status-showcase', 'data-mode': statusMinimal ? 'minimal' : globalStatusDisplay },
               h('span', {
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
@@ -15416,6 +15619,7 @@ function ConfigBackupCard(props) {
                 t(labelKey),
               )),
             ),
+            ),
           )
         : null
       const botStudioCard = props.globalMode === true
@@ -15425,13 +15629,7 @@ function ConfigBackupCard(props) {
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio'), helpTip(t('settings.botStudioHint'))),
               ),
               h('div', { className: 'fm-bot-card-actions' },
-                h('button', {
-                  type: 'button',
-                  className: 'fm-btn ghost fm-bot-collapse',
-                  'aria-expanded': botStudioOpen ? 'true' : 'false',
-                  'aria-controls': 'fm-bot-studio-body',
-                  onClick: () => setBotStudioOpen(open => !open),
-                }, h(Icon, { name: 'chevron', size: 12 }), t(botStudioOpen ? 'settings.botCollapse' : 'settings.botExpand')),
+                foldToggleButton(t, 'fm-bot-studio-body', botStudioOpen, () => setBotStudioOpen(open => !open), 'fm-bot-collapse'),
                 h('button', {
                   type: 'button',
                   className: 'fm-btn ghost fm-bot-reset',
@@ -15456,7 +15654,7 @@ function ConfigBackupCard(props) {
                     if (event.target === target) target.querySelector?.('.fm-bot-face')?.click()
                   },
                 },
-                  h(BotFace, { state: stageState, size: 84, variant: 'preview' }),
+                  h(BotFace, { state: stageState, size: 42, variant: 'preview' }),
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
@@ -15471,7 +15669,7 @@ function ConfigBackupCard(props) {
                       'aria-label': t('settings.botStagePreviewState', { state: t(labelKey) }),
                       title: t(labelKey),
                       onClick: () => previewStageState(state),
-                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { animate: false } }))),
+                    }, h(BotFace, { state, size: 19, variant: 'inline', follow: false, appearance: { animate: false } }))),
                   ),
                 ),
               ),
@@ -15521,7 +15719,7 @@ function ConfigBackupCard(props) {
                         h('span', { className: 'fm-bot-shape-preview', 'data-shape': value },
                           h(BotFace, {
                             state: 'idle',
-                            size: 30,
+                            size: 32,
                             variant: 'inline',
                             follow: false,
                             smart: false,
@@ -15949,13 +16147,15 @@ function ConfigBackupCard(props) {
           )
       // 全局用户习惯独立成整块卡片；插件基础、检索增强与习惯分成各自完整、可继续扩展的区块。
       const globalHabitsCard = globalMode
-        ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits' },
-            h('div', { className: 'fm-card-head' },
+        ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits', 'data-collapsed': globalHabitsOpen ? 'false' : 'true' },
+            h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setGlobalHabitsOpen) },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits'), helpTip(t('settings.habitsHint'))),
               ),
               h('span', { className: 'fm-badge' }, habitState),
+              cardFoldToggle('fm-set-habits-body', globalHabitsOpen, setGlobalHabitsOpen),
             ),
+            h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-habits-body', open: globalHabitsOpen, innerClass: 'fm-card-fold-inner' },
             toggleRow('autoHabits', t('settings.autoHabits'), t('settings.autoHabitsHint'),
               on(status.autoHabits),
               (value) => saveSettings({ autoHabits: value }),
@@ -15965,6 +16165,7 @@ function ConfigBackupCard(props) {
               h('span', null, t('settings.habitsPathHint')),
             ),
             h(HabitsManager, { t, scope: 'global', onChanged: props.onHabitsChanged }),
+            ),
           )
         : null
       const rawEmbeddingMode = ['local', 'openai', 'off', 'auto', 'ollama'].includes(status.embeddingMode) ? status.embeddingMode : 'local'
@@ -16171,12 +16372,14 @@ function ConfigBackupCard(props) {
       const ragEnabled = typeof status.ragEnabled === 'boolean'
         ? status.ragEnabled
         : (embeddingMode !== 'off' || rerankMode !== 'off')
-      const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval' },
-        h('div', { className: 'fm-card-head' },
+      const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval', 'data-collapsed': retrievalOpen ? 'false' : 'true' },
+        h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setRetrievalOpen) },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.retrieval'), helpTip(t('settings.retrievalHint'))),
           ),
+          cardFoldToggle('fm-set-retrieval-body', retrievalOpen, setRetrievalOpen),
         ),
+        h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-retrieval-body', open: retrievalOpen, innerClass: 'fm-card-fold-inner' },
         toggleRow('ragEnabled', t('settings.ragEnabled'), t('settings.ragEnabledHint'), ragEnabled, (value) => {
           if (value) {
             const patch = { ragEnabled: true }
@@ -16309,13 +16512,16 @@ function ConfigBackupCard(props) {
               : null,
           ),
         ),
+        ),
       )
-      const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
-        h('div', { className: 'fm-card-head' },
+      const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin', 'data-collapsed': pluginOpen ? 'false' : 'true' },
+        h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setPluginOpen) },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.plugin'), helpTip(t('settings.pluginHint'))),
           ),
+          cardFoldToggle('fm-set-plugin-body', pluginOpen, setPluginOpen),
         ),
+        h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-plugin-body', open: pluginOpen, innerClass: 'fm-card-fold-inner' },
         toggleRow('inject', t('settings.inject'), t('settings.injectHint'),
           on(status.inject),
           (value) => saveSettings({ inject: value }),
@@ -16331,9 +16537,11 @@ function ConfigBackupCard(props) {
         budgetRow,
         subagentModeRow,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
+        ),
       )
       const configBackupCard = globalMode
-        ? h(ConfigBackupCard, { t, status, saveSettings, busy, notify: typeof props.onNotify === 'function' ? props.onNotify : null })
+        ? h(ConfigBackupCard, { t, status, saveSettings, busy, notify: typeof props.onNotify === 'function' ? props.onNotify : null,
+          open: configOpen, onToggle: () => setConfigOpen(value => !value), foldToggle: foldToggleButton })
         : null
       const scrollToSettingsSection = (id, event) => {
         event?.preventDefault?.()
@@ -16430,19 +16638,13 @@ function ConfigBackupCard(props) {
             botStudioCard,
             h('div', { className: 'fm-set-section', key: 'globalGeneral' },
               h('div', { className: 'fm-set-section-label' }, t('settings.groupGeneral')),
-              h(BalancedSettingsMasonry, {
-                key: 'globalGeneralMasonry',
-                cards: [languageCard, pluginCard, configBackupCard].filter(Boolean),
-                measureKey: `global-general:${uiLocale}`,
-              }),
+              h(SettingsPair, { cards: [languageCard, configBackupCard] }),
+              pluginCard,
             ),
             h('div', { className: 'fm-set-section', key: 'globalMemory' },
               h('div', { className: 'fm-set-section-label' }, t('settings.groupMemory')),
-              h(BalancedSettingsMasonry, {
-                key: 'globalMemoryMasonry',
-                cards: [retrievalCard, globalHabitsCard, tidyCopyCard].filter(Boolean),
-                measureKey: `global-memory:${uiLocale}`,
-              }),
+              retrievalCard,
+              h(SettingsPair, { cards: [globalHabitsCard, tidyCopyCard] }),
             ),
           ]
           : [
@@ -17273,20 +17475,23 @@ function MemoryImportLauncher(props) {
                   key: entryId || `hist-${index}`,
                   className: `fm-hist-entry${isOpen ? ' on' : ''}`,
                 },
-                h('div', { className: `fm-hist-row${isOpen ? ' on' : ''}` },
-                h('div', { className: 'fm-hist-row-main' },
+                h('button', {
+                  type: 'button',
+                  className: `fm-hist-row${isOpen ? ' on' : ''}`,
+                  'aria-expanded': isOpen ? 'true' : 'false',
+                  disabled: entryId === '',
+                  onClick: () => toggleDetail(entryId),
+                },
+                h('span', { className: 'fm-hist-row-main' },
                   h('span', { className: 'fm-hist-reason' }, t(reasonKeyOf(entry.reason))),
                   h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
                   entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, highlightText(entry.detail, query)) : null,
                   ...titleHits.map((title) => h('span', { key: title, className: 'fm-hist-title-hit' }, highlightText(title, query))),
                   h('span', { className: 'fm-hist-meta' }, t('history.meta', { entries: entry.entries, chars: entry.chars })),
                 ),
-                h('button', {
-                  type: 'button',
-                  className: `fm-btn ghost${isOpen ? ' on' : ''}`,
-                  'aria-expanded': isOpen ? 'true' : 'false',
-                  disabled: entryId === '',
-                  onClick: () => toggleDetail(entryId),
+                h('span', {
+                  className: `fm-btn ghost fm-hist-row-action${isOpen ? ' on' : ''}`,
+                  'aria-hidden': 'true',
                 }, h(Icon, { name: isOpen ? 'close' : 'clock', size: 12 }), h('span', { className: 'fm-btn-label' }, isOpen ? t('history.hideDiff') : t('history.viewDiff'))),
               ),
               isOpen
@@ -19366,12 +19571,16 @@ function MemoryImportLauncher(props) {
         )
       }
       const canApply = !loading && error === '' && report !== null && applicableIds.length > 0
-      return h('span', { className: 'fm-merge-launcher' },
-        h('button', {
-          type: 'button',
-          className: 'fm-btn ghost fm-merge-open',
-          onClick: openModal,
-        }, h(Icon, { name: 'layers', size: 12 }), t('mergePreview.open')),
+      return h('div', { className: 'fm-health-risks fm-merge-card fm-merge-launcher' },
+        h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'layers', size: 12 }), t('mergePreview.title'), fmHelpTip(t('mergePreview.hint'))),
+        h('div', { className: 'fm-health-hint' }, t('mergePreview.hint')),
+        h('div', { className: 'fm-tidy-report-actions' },
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost fm-merge-open',
+            onClick: openModal,
+          }, h(Icon, { name: 'layers', size: 12 }), t('mergePreview.open')),
+        ),
         open
           ? h('div', {
             className: 'fm-import-modal fm-merge-modal',
@@ -19624,21 +19833,18 @@ function MemoryImportLauncher(props) {
               role: 'listitem',
               className: 'fm-cat fm-cat-node',
               'data-cat': group.id,
-              'data-tone': String(index % 6),
               'data-kind': toneKind,
               style: { '--fm-cat-i': String(index % 6), '--fm-kind-tone': toneMeta.tone },
               onClick: () => onOpenCategory(group.id),
             },
-            h('span', { className: 'fm-cat-top' },
-              h('span', { className: 'fm-cat-icon' }, h(Icon, { name: group.icon, size: 15 })),
-              h('span', { className: 'fm-cat-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
-            ),
+            h('span', { className: 'fm-cat-icon' }, h(Icon, { name: group.icon, size: 15 })),
             h('span', { className: 'fm-cat-body' },
               h('span', { className: 'fm-cat-name' }, t(group.key)),
               h('span', { className: 'fm-cat-count' }, t('dir.groupCount', { count: group.sections.length })),
               kindChips.length > 0 ? h('span', { className: 'fm-cat-kinds' }, ...kindChips) : null,
               h('span', { className: 'fm-cat-titles' }, group.sections.slice(0, 3).map((section) => section.title).join(' · ')),
             ),
+            h('span', { className: 'fm-cat-arrow', 'aria-hidden': 'true' }, h(Icon, { name: 'chevron', size: 12 })),
             )
           }),
         ),
@@ -20351,6 +20557,9 @@ function MemoryImportLauncher(props) {
             status: overview?.status ?? {},
             habits: overview?.projectHabits ?? {},
             projectSettings: overview?.projectSettings ?? null,
+            workspaceTrusted: overview === null ? true : overview.workspaceTrusted !== false,
+            onSetWorkspaceTrust: setWorkspaceTrust,
+            trustBusy,
             hasMemory: overview === null ? true : overview.tree?.exists === true,
             settingsBusy,
             projectSettingsBusy,
@@ -20772,21 +20981,12 @@ function MemoryImportLauncher(props) {
           ),
           h('button', {
             type: 'button',
-            className: 'fm-btn primary',
+            className: 'fm-btn primary fm-trust-action',
             disabled: trustBusy,
             onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(true) },
           }, trustBusy ? t('trust.working') : t('trust.enable')),
         )
-        : h('div', { className: 'fm-trust-notice is-trusted', role: 'status' },
-          h('span', { className: 'fm-trust-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'shield', size: 13 })),
-          h('span', { className: 'fm-trust-copy' }, t('trust.trustedHint')),
-          h('button', {
-            type: 'button',
-            className: 'fm-btn ghost fm-trust-action',
-            disabled: trustBusy,
-            onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(false) },
-          }, trustBusy ? t('trust.working') : t('trust.disable')),
-        )
+        : null
       const feedbackNode = overview.usageFeedback !== null && typeof overview.usageFeedback === 'object'
         ? h(FeedbackHeatmapCard, { key: 'usageFeedback', t, data: overview.usageFeedback })
         : null

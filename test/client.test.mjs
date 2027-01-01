@@ -2592,6 +2592,7 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
   assert.ok(projectText.includes('settings.projectMemoryLimit') && projectText.includes('settings.projectMemoryLimitHint'))
   assert.ok(projectText.includes('settings.habitsStoreOn'), '项目习惯徽标读取项目习惯字数')
   const settingsText = JSON.stringify(tree)
+  assert.ok(settingsText.includes('settings.workspaceTrust') && settingsText.includes('settings.workspaceTrustHint'), '项目设置提供工作区信任开关与说明')
   assert.ok(settingsText.includes('settings.memoryStyle') && settingsText.includes('settings.memoryStyleMinimal') && settingsText.includes('settings.memoryStyleBrief') && settingsText.includes('settings.memoryStyleCaveman') && settingsText.includes('settings.memoryStyleDetailed'), '项目设置页展示五种记忆写法选项')
   assert.equal(settingsText.includes('settings.memoryStyleStructured'), false, '项目设置页不再展示旧结构化写法')
   assert.ok(settingsText.includes('fm-style-example-text') && settingsText.includes('settings.memoryStyleExampleCaveman'), '项目设置页显示当前记忆写法的写入示例')
@@ -2611,10 +2612,10 @@ test('项目级习惯与自进化面板：项目设置页读写项目开关，�
   assert.equal(find(tree, (node) => node.props?.id === 'fm-set-tidy').length, 1, '记忆维护卡片位于项目单页')
   assert.equal(find(tree, (node) => node.props?.id === 'fm-set-retrieval').length, 1, '检索增强卡片位于项目单页')
   assert.equal(find(tree, (node) => node.props?.id === 'fm-set-plugin').length, 1, '插件基础设置位于项目单页')
-  assert.equal(find(tree, (node) => node.props?.className === 'fm-settings-masonry').length, 1, '项目设置主区恢复双栏瀑布流，底部不预留空面板')
+  assert.equal(find(tree, (node) => node.props?.className === 'fm-settings-masonry').length, 1, '项目设置主区按卡片高度平衡双栏，底部不预留空面板')
   assert.equal(find(tree, (node) => node.props?.className?.includes('fm-star-card')).length, 1, '项目设置底部也提供求 Star 卡片')
   assert.equal(find(tree, (node) => node.props?.className === 'fm-support').length, 1, '项目设置底部保留赞赏支持')
-  assert.ok(source.includes('scrollToSettingsSection') && source.includes('fm-settings-masonry'), '项目设置使用锚点滚动定位与双栏布局')
+  assert.ok(source.includes('scrollToSettingsSection') && source.includes('function BalancedSettingsMasonry'), '项目设置使用锚点滚动定位与双栏布局')
   assert.equal(source.includes('const projectTabs = ['), false, '项目设置不再使用顶部分页配置数组')
 })
 
@@ -3211,13 +3212,22 @@ test('设置页外观方案板块已移除，小元定制卡片可折叠收起',
   assert.equal(presetCard, undefined, '全局设置不再挂载外观方案卡片')
   const botCard = find(mounted.tree, (node) => node.props?.id === 'fm-set-bot')[0]
   assert.ok(botCard, '小元定制卡片存在')
-  const collapse = find(botCard, (node) => node.props?.className === 'fm-btn ghost fm-bot-collapse')[0]
+  const collapse = find(botCard, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-bot-collapse'))[0]
   assert.ok(collapse, '小元定制卡片提供折叠按钮')
   assert.equal(collapse.props['aria-expanded'], 'true')
+  assert.equal(collapse.children.some((child) => typeof child === 'string'), false, '折叠按钮只显示小角标，不重复显示展开/收起文字')
   collapse.props.onClick()
   const next = mounted.render()
   const collapsed = find(next, (node) => node.props?.id === 'fm-set-bot')[0]
   assert.equal(collapsed?.props?.['data-collapsed'], 'true', '点击后可收起小元定制内容')
+  const appearanceCard = find(next, (node) => node.props?.id === 'fm-set-appearance')[0]
+  assert.ok(appearanceCard, '全局设置包含外观与动效卡片')
+  assert.equal(appearanceCard.props['data-collapsed'], 'false', '外观与动效默认展开')
+  const appearanceToggle = find(appearanceCard, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-fold-toggle'))[0]
+  assert.ok(appearanceToggle, '外观与动效提供折叠按钮')
+  appearanceToggle.props.onClick()
+  const foldedAppearance = find(mounted.render(), (node) => node.props?.id === 'fm-set-appearance')[0]
+  assert.equal(foldedAppearance?.props?.['data-collapsed'], 'true', '外观与动效可收起')
 })
 
 test('可访问性：强调色显示当前主题对比度实测读数，深色主题保留高对比度令牌', () => {

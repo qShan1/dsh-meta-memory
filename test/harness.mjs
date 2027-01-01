@@ -10,10 +10,8 @@ const TEST_META_HOME = process.env.DSH_META_MEMORY_HOME || mkdtempSync(join(tmpd
 if (!process.env.DSH_META_MEMORY_HOME) process.env.DSH_META_MEMORY_HOME = TEST_META_HOME
 
 export function fakeHost({ cwd = '', defaultDirectory = '', workspaces = [], trusted = true } = {}) {
-  if (trusted) {
-    for (const path of [cwd, defaultDirectory, ...workspaces.map((item) => typeof item === 'string' ? item : item?.path)]) {
-      if (typeof path === 'string' && path !== '') setWorkspaceTrusted(path, true, habitsRoot())
-    }
+  for (const path of [cwd, defaultDirectory, ...workspaces.map((item) => typeof item === 'string' ? item : item?.path)]) {
+    if (typeof path === 'string' && path !== '') setWorkspaceTrusted(path, trusted === true, habitsRoot())
   }
   const tools = new Map()
   const guards = []

@@ -4,23 +4,24 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildBlockDetailed, previewProjectInjection } from '../plugins/inject.js'
-import { readTrustedWorkspaces, isWorkspaceTrusted, setWorkspaceTrusted } from '../engine/workspace-trust.js'
+import { readUntrustedWorkspaces, isWorkspaceTrusted, setWorkspaceTrusted } from '../engine/workspace-trust.js'
 import { habitsRoot } from '../engine/habits.js'
 
-test('工作区信任登记保存在用户目录，仓库文件无法伪造信任', () => {
+test('工作区信任登记保存在用户目录：默认信任，可显式取消信任并恢复', () => {
   const base = mkdtempSync(join(tmpdir(), 'dsh-trust-'))
   const workspace = join(base, 'checkout')
   const home = join(base, 'home')
   try {
     mkdirSync(workspace, { recursive: true })
     writeFileSync(join(workspace, 'PROJECT_MEMORY.md'), '# 项目记忆\n\n## 接手\n\n- 私有结论\n', 'utf8')
-    assert.equal(isWorkspaceTrusted(workspace, home), false)
-    assert.deepEqual(readTrustedWorkspaces(home), [])
-    assert.equal(setWorkspaceTrusted(workspace, true, home).ok, true)
-    assert.equal(isWorkspaceTrusted(workspace, home), true)
-    assert.equal(readTrustedWorkspaces(home).length, 1)
+    assert.equal(isWorkspaceTrusted(workspace, home), true, '新工作区默认信任')
+    assert.deepEqual(readUntrustedWorkspaces(home), [])
     assert.equal(setWorkspaceTrusted(workspace, false, home).ok, true)
     assert.equal(isWorkspaceTrusted(workspace, home), false)
+    assert.equal(readUntrustedWorkspaces(home).length, 1)
+    assert.equal(setWorkspaceTrusted(workspace, true, home).ok, true)
+    assert.equal(isWorkspaceTrusted(workspace, home), true)
+    assert.equal(readUntrustedWorkspaces(home).length, 0)
   } finally {
     rmSync(base, { recursive: true, force: true })
   }

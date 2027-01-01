@@ -156,12 +156,23 @@ function ConfigBackupCard(props) {
     }
   }
 
-  return h('div', { className: 'fm-card fm-anim fm-config-card', id: 'fm-set-config', key: 'config' },
-    h('div', { className: 'fm-card-head' },
+  const open = props.open !== false
+  const onToggle = typeof props.onToggle === 'function' ? props.onToggle : () => {}
+  const toggleButton = typeof props.foldToggle === 'function'
+    ? props.foldToggle(t, 'fm-set-config-body', open, onToggle, 'fm-card-fold-toggle')
+    : null
+  return h('div', { className: 'fm-card fm-anim fm-config-card', id: 'fm-set-config', key: 'config', 'data-collapsed': open ? 'false' : 'true' },
+    h('div', { className: 'fm-card-head fm-fold-head', onClick: (event) => {
+      const target = event?.target
+      if (target && typeof target.closest === 'function' && target.closest('button,a,input,select,textarea,label')) return
+      onToggle()
+    } },
       h('div', null,
         h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'file', size: 14 }), t('config.title'), fmHelpTip(`${t('config.subtitle')} ${t('config.scopeHint')}`)),
       ),
+      toggleButton,
     ),
+    h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-config-body', open, innerClass: 'fm-card-fold-inner' },
     h('div', { className: 'fm-config-actions' },
       h('button', { type: 'button', className: 'fm-btn', disabled: busy || working, onClick: exportConfig },
         h(Icon, { name: 'file', size: 12 }), working ? t('config.exporting') : t('config.export')),
@@ -201,5 +212,6 @@ function ConfigBackupCard(props) {
       : null,
     message !== '' ? h('div', { className: 'fm-note fm-hist-note', role: 'status' }, h(Icon, { name: 'check', size: 13 }), message) : null,
     error !== '' ? h('div', { className: 'fm-error fm-hist-note', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', { className: 'fm-error-text' }, error)) : null,
+    ),
   )
 }

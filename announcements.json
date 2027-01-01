@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.4.2",
+      "date": "2027-01-01",
+      "version": "1.4.2",
+      "title": {
+        "zh": "元记忆 1.4.2 更新",
+        "en": "Meta Memory 1.4.2 update"
+      },
+      "body": {
+        "zh": "本版集中打磨界面与交互：全局/项目设置全部卡片统一折叠动画，只保留小角标且折叠头居中，短卡成对双栏、长配置单栏；外观与动效卡片可折叠，状态按钮区块合并，效率模式与开关切换不再抖动，强调色改为独立 4 列色块；小元定制改为纵向全宽分组并修复舞台小元异常放大，轮廓预览居中；工作区改为默认信任，在项目设置中可随时取消信任，只有取消后概览才显示提示条；概览分类改单强调色长条、热力图铺满、合并预览卡片化且底部卡片不再重叠，最近变化去掉横向滚动条，历史快照整行可点击展开差异。",
+        "en": "This release polishes the interface and interactions: all global and project settings cards share one fold animation with a single chevron and vertically centered headers, short cards pair into two columns while long cards span full width; the appearance card folds too, status-button controls are grouped together, Efficiency mode and switches no longer jitter, and accent swatches get their own 4-column row. Xiaoyuan studio uses full-width grouped sections and fixes the oversized stage bot. Workspaces are trusted by default with a switch in Project settings to untrust one, and the Overview trust notice only appears after trust is revoked. Overview categories become single-accent horizontal bars, the adoption heatmap fills its card, merge preview becomes a proper card without overlapping lower cards, the recent-changes list loses its horizontal scrollbar, and whole history snapshot rows toggle diffs."
+      }
+    },
+    {
       "id": "1.4.1",
       "date": "2027-01-01",
       "version": "1.4.1",

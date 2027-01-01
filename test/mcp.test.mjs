@@ -111,11 +111,14 @@ test('MCP：--read-only=true 也生效，不暴露写入工具', async () => {
   }
 })
 
-test('MCP：未信任工作区不暴露工具，显式启动参数才登记信任', async () => {
+test('MCP：显式取消信任的工作区不暴露工具，--trust-workspace 可恢复信任', async () => {
   const sandbox = mkdtempSync(join(tmpdir(), 'meta-memory-mcp-trust-'))
   const workspace = join(sandbox, 'ws')
+  const home = join(sandbox, '.meta-memory-home')
   mkdirSync(workspace, { recursive: true })
+  mkdirSync(home, { recursive: true })
   writeFileSync(join(workspace, MEMORY_FILE), '# 项目记忆\n\n## 接手\n- 目标\n', 'utf8')
+  writeFileSync(join(home, 'trusted-workspaces.json'), JSON.stringify({ version: 2, untrusted: [workspace] }), 'utf8')
   const { child, request } = startMcp(workspace, [], { trusted: false })
   try {
     const list = await request('tools/list', {})
@@ -125,6 +128,13 @@ test('MCP：未信任工作区不暴露工具，显式启动参数才登记信�
     assert.match(result.result.content[0].text, /尚未信任/)
   } finally {
     child.kill()
+  }
+  const revived = startMcp(workspace, [], { trusted: true })
+  try {
+    const list = await revived.request('tools/list', {})
+    assert.ok(list.result.tools.length > 0, '--trust-workspace 将显式不信任的工作区恢复为默认信任')
+  } finally {
+    revived.child.kill()
     rmSync(sandbox, { recursive: true, force: true })
   }
 })

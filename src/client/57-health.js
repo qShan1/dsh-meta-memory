@@ -1020,12 +1020,16 @@
         )
       }
       const canApply = !loading && error === '' && report !== null && applicableIds.length > 0
-      return h('span', { className: 'fm-merge-launcher' },
-        h('button', {
-          type: 'button',
-          className: 'fm-btn ghost fm-merge-open',
-          onClick: openModal,
-        }, h(Icon, { name: 'layers', size: 12 }), t('mergePreview.open')),
+      return h('div', { className: 'fm-health-risks fm-merge-card fm-merge-launcher' },
+        h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'layers', size: 12 }), t('mergePreview.title'), fmHelpTip(t('mergePreview.hint'))),
+        h('div', { className: 'fm-health-hint' }, t('mergePreview.hint')),
+        h('div', { className: 'fm-tidy-report-actions' },
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost fm-merge-open',
+            onClick: openModal,
+          }, h(Icon, { name: 'layers', size: 12 }), t('mergePreview.open')),
+        ),
         open
           ? h('div', {
             className: 'fm-import-modal fm-merge-modal',

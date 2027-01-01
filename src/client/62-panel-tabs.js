@@ -99,21 +99,12 @@
           ),
           h('button', {
             type: 'button',
-            className: 'fm-btn primary',
+            className: 'fm-btn primary fm-trust-action',
             disabled: trustBusy,
             onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(true) },
           }, trustBusy ? t('trust.working') : t('trust.enable')),
         )
-        : h('div', { className: 'fm-trust-notice is-trusted', role: 'status' },
-          h('span', { className: 'fm-trust-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'shield', size: 13 })),
-          h('span', { className: 'fm-trust-copy' }, t('trust.trustedHint')),
-          h('button', {
-            type: 'button',
-            className: 'fm-btn ghost fm-trust-action',
-            disabled: trustBusy,
-            onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(false) },
-          }, trustBusy ? t('trust.working') : t('trust.disable')),
-        )
+        : null
       const feedbackNode = overview.usageFeedback !== null && typeof overview.usageFeedback === 'object'
         ? h(FeedbackHeatmapCard, { key: 'usageFeedback', t, data: overview.usageFeedback })
         : null

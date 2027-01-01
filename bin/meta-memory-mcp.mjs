@@ -47,7 +47,7 @@ const tools = Object.entries(projectTools).filter(([kind]) => !readOnly || kind 
 
 async function callTool(name, input) {
   assertWorkspace()
-  if (!isWorkspaceTrusted(workspace)) return { isError: true, content: text('此工作区尚未信任，请在项目面板确认，或用 --trust-workspace 明确启用。') }
+  if (!isWorkspaceTrusted(workspace)) return { isError: true, content: text('此工作区尚未信任（已在项目设置取消信任），请在项目设置重新信任，或用 --trust-workspace 明确启用。') }
   if (!activeSettings(workspace)) return { isError: true, content: text('项目记忆已关闭或配置不可读。') }
   const a = input && typeof input === 'object' ? input : {}
   if (name === 'meta_memory_search') {

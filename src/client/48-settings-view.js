@@ -84,39 +84,30 @@
         if (sides === null) return undefined
         const root = rootRef.current
         if (!root) return undefined
-        const schedule = (delay = 160) => {
-          if (timerRef.current !== null) clearTimeout(timerRef.current)
-          timerRef.current = setTimeout(() => {
-            timerRef.current = null
-            const active = typeof document !== 'undefined' ? document.activeElement : null
-            const editing = active && root.contains(active) && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || active.isContentEditable === true)
-            const hasOpenDetails = typeof root.querySelector === 'function' && root.querySelector('details[open]') !== null
-            // 输入中或用户正展开 details 时不搬动卡片，避免失焦或收起；结束后再重排。
-            if (editing || hasOpenDetails) {
-              pendingRef.current = true
-              return
-            }
-            pendingRef.current = false
+        let lastWidth = 0
+        try { lastWidth = root.getBoundingClientRect().width || 0 } catch (_) { lastWidth = 0 }
+        let timer = null
+        // 只在容器宽度变化（真正需要分栏/单栏切换）时重排；展开折叠、切换效率模式导致的高度变化不换栏，避免卡片跳动。
+        const schedule = (delay = 120) => {
+          if (timer !== null) clearTimeout(timer)
+          timer = setTimeout(() => {
+            timer = null
+            const width = root.getBoundingClientRect().width || 0
+            if (width > 0 && Math.abs(width - lastWidth) <= 2) return
+            lastWidth = width
             computeRef.current()
           }, delay)
         }
-        const onFocusOut = () => { if (pendingRef.current) schedule(100) }
         let observer = null
         if (typeof ResizeObserver === 'function') {
           observer = new ResizeObserver(() => schedule())
           observer.observe(root)
-          for (const node of root.querySelectorAll('.fm-masonry-item')) observer.observe(node)
         }
         const onResize = () => schedule(100)
-        root.addEventListener('focusout', onFocusOut)
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('resize', onResize)
         return () => {
-          if (timerRef.current !== null) {
-            clearTimeout(timerRef.current)
-            timerRef.current = null
-          }
+          if (timer !== null) clearTimeout(timer)
           if (observer) observer.disconnect()
-          root.removeEventListener('focusout', onFocusOut)
           if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') window.removeEventListener('resize', onResize)
         }
       }, [sides, measureKey, items.length])
@@ -180,10 +171,33 @@
       return h('nav', { className: 'fm-set-nav', 'aria-label': label, ref, 'data-scrollable': 'true' }, ...links)
     }
 
+    /** 卡片折叠按钮：只显示旋转小角标，文案放在 aria-label/title。 */
+    function foldToggleButton(t, id, open, onToggle, extraClass = '') {
+      const label = t(open ? 'settings.botCollapse' : 'settings.botExpand')
+      return h('button', {
+        type: 'button',
+        className: `fm-btn ghost fm-fold-toggle${extraClass ? ` ${extraClass}` : ''}`,
+        'aria-expanded': open ? 'true' : 'false',
+        'aria-controls': id,
+        'aria-label': label,
+        title: label,
+        onClick: (event) => { event?.stopPropagation?.(); onToggle() },
+      }, h(Icon, { name: 'chevron', size: 13 }))
+    }
+
+    /** 设置页成对双栏：只用于高度相近的短卡片；单张时自动占满整行。 */
+    function SettingsPair({ cards, className = '' }) {
+      const items = (Array.isArray(cards) ? cards : []).filter(Boolean)
+      if (items.length === 0) return null
+      return h('div', { className: `fm-set-pair${items.length === 1 ? ' is-single' : ''}${className ? ` ${className}` : ''}` },
+        ...items.map((card, index) => h('div', { key: `pair-${index}`, className: 'fm-set-pair-col' }, card)),
+      )
+    }
+
     /** 设置页：全局与项目各自以单页分区展示，仅小元定制内部使用标签栏。 */
     /** 折叠状态本地持久化：同一界面重进时保留上次展开/收起选择。 */
     function useStoredOpen(key, initial = false) {
-      const storageKey = `dsh-meta-memory:fm.fold.${key}`
+      const storageKey = `dsh-meta-memory:fm.fold.v2.${key}`
       const [open, setOpen] = useState(() => {
         try {
           if (typeof window === 'undefined' || !window.localStorage) return initial
@@ -232,13 +246,7 @@
             }, summary) : null,
             hintKey ? helpTip(t(hintKey)) : null,
           ),
-          h('button', {
-            type: 'button',
-            className: 'fm-btn ghost fm-bot-fold-toggle',
-            'aria-expanded': open ? 'true' : 'false',
-            'aria-controls': id,
-            onClick: (event) => { event.stopPropagation(); setOpen(value => !value) },
-          }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand')),
+          foldToggleButton(t, id, open, () => setOpen(value => !value), 'fm-bot-fold-toggle'),
         ),
         h('div', { className: 'fm-fold-collapse fm-bot-fold-body', id, 'data-open': open ? 'true' : 'false' },
           h('div', { className: 'fm-fold-collapse-inner fm-bot-group-body', ref: bodyRef }, children),
@@ -312,6 +320,15 @@
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
       const [botStudioOpen, setBotStudioOpen] = useState(true)
+      const [globalAppearanceOpen, setGlobalAppearanceOpen] = useStoredOpen('global:appearance', true)
+      const [languageOpen, setLanguageOpen] = useStoredOpen('card:language', true)
+      const [pluginOpen, setPluginOpen] = useStoredOpen('card:plugin', true)
+      const [configOpen, setConfigOpen] = useStoredOpen('card:config', true)
+      const [retrievalOpen, setRetrievalOpen] = useStoredOpen('card:retrieval', true)
+      const [globalHabitsOpen, setGlobalHabitsOpen] = useStoredOpen('card:globalHabits', true)
+      const trustBusy = props.trustBusy === true
+      const workspaceTrusted = props.workspaceTrusted !== false
+      const changeWorkspaceTrust = typeof props.onSetWorkspaceTrust === 'function' ? props.onSetWorkspaceTrust : () => {}
       const foldScope = typeof props.workspace === 'string' && props.workspace.trim() !== '' ? props.workspace.trim() : (globalMode ? 'global' : 'default')
       const [projectSettingsOpen, setProjectSettingsOpen] = useStoredOpen(`${foldScope}:project:settings`, true)
       const [projectHabitsOpen, setProjectHabitsOpen] = useStoredOpen(`${foldScope}:project:habits`, true)
@@ -809,13 +826,7 @@
       },
       ...(Array.isArray(children) ? children : [children]),
       )
-      const cardFoldToggle = (id, open, setOpen) => h('button', {
-        type: 'button',
-        className: 'fm-btn ghost fm-card-fold-toggle',
-        'aria-expanded': open ? 'true' : 'false',
-        'aria-controls': id,
-        onClick: (event) => { event.stopPropagation(); setOpen(value => !value) },
-      }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand'))
+      const cardFoldToggle = (id, open, setOpen, extraClass = '') => foldToggleButton(t, id, open, () => setOpen(value => !value), `fm-card-fold-toggle${extraClass ? ` ${extraClass}` : ''}`)
       const foldHeadClick = (setOpen) => (event) => {
         const target = event?.target
         if (target && typeof target.closest === 'function' && target.closest('button,a,input,select,textarea,label,[role="switch"],[role="radio"],[role="checkbox"]')) return
@@ -1052,6 +1063,10 @@
             }, initializeBusy ? t('settings.initializing') : t('settings.initialize')),
           )
         : null
+      const extensionTrustRow = hasWorkspace
+        ? toggleRow('workspaceTrusted', t('settings.workspaceTrust'), t('settings.workspaceTrustHint'), workspaceTrusted,
+          (value) => { if (!trustBusy) changeWorkspaceTrust(value) }, trustBusy)
+        : null
       const extraDraftClean = extraDraft.replace(/\s+/g, ' ').trim()
       const extraChanged = extraDraftClean !== savedExtra
       const hasUnsavedDraft = customChanged || extraChanged
@@ -1280,6 +1295,7 @@
             h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-project-body', open: projectSettingsOpen, innerClass: 'fm-card-fold-inner' },
             enabledRow,
             initializeRow,
+            extensionTrustRow,
             sceneRow,
             customRow,
             typeof props.onLearning === 'function' && h('div', { className: 'fm-set-row' },
@@ -1460,7 +1476,11 @@
               (value) => update({ [key]: value }),
               !motionDetail,
             )),
-            row('accent', t('settings.accent'), '',
+            ),
+            h('div', { className: 'fm-set-row fm-set-row-col fm-accent-row', key: 'accent' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.accent')),
+              ),
               h('div', { className: 'fm-accent-settings' },
                 h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
                   ...accentOptions.map(([value, key]) => h('button', {
@@ -1494,7 +1514,6 @@
                 t('settings.accentContrast', { ratio: accentContrast.toFixed(1), theme: t(contrastTheme === 'dark' ? 'settings.themeDark' : 'settings.themeLight') })),
               ),
             ),
-            ),
             row('autoRefresh', t('settings.autoRefresh'), t('settings.autoRefreshHint'),
               h('button', {
                 type: 'button',
@@ -1526,12 +1545,14 @@
             ),
             h('p', { className: 'fm-card-sub' }, t('settings.prefsNoProject')),
           )
-      const languageCard = h('div', { className: 'fm-card fm-anim fm-lang-card', id: 'fm-set-language' },
-        h('div', { className: 'fm-card-head' },
+      const languageCard = h('div', { className: 'fm-card fm-anim fm-lang-card', id: 'fm-set-language', 'data-collapsed': languageOpen ? 'false' : 'true' },
+        h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setLanguageOpen) },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'globe', size: 14 }), t('settings.language'), helpTip(t('settings.languageHint'))),
           ),
+          cardFoldToggle('fm-set-language-body', languageOpen, setLanguageOpen),
         ),
+        h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-language-body', open: languageOpen, innerClass: 'fm-card-fold-inner' },
         row('language', t('settings.languageLabel'), '',
           h(SettingSegmented, {
             label: t('settings.languageLabel'),
@@ -1543,6 +1564,7 @@
             ],
             onChange: (value) => changeUiLocale(value),
           }),
+        ),
         ),
       )
       const lastStatusModeRef = useRef('text')
@@ -1708,16 +1730,18 @@
           'aria-hidden': 'true',
           onChange: handleThemePresetImport,
         }),
-        themePresetNote ? h('div', { className: 'fm-theme-preset-note', role: 'status' }, themePresetNote) : null,
+        h('div', { className: 'fm-theme-preset-note', role: 'status' }, themePresetNote),
       )
       const globalAppearanceCard = props.globalMode === true
-        ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance' },
-            h('div', { className: 'fm-card-head' },
+        ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance', 'data-collapsed': globalAppearanceOpen ? 'false' : 'true' },
+            h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setGlobalAppearanceOpen) },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'spark', size: 14 }), t('settings.globalAppearance'), helpTip(`${t('settings.globalAppearanceHint')} ${t('settings.prefsNoProject')}`)),
               ),
               h('span', { className: 'fm-badge' }, t(statusDisplayKey)),
+              cardFoldToggle('fm-set-appearance-body', globalAppearanceOpen, setGlobalAppearanceOpen),
             ),
+            h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-appearance-body', open: globalAppearanceOpen, innerClass: 'fm-card-fold-inner' },
             themePresetBox,
             themeRow(),
             glowRow(),
@@ -1740,22 +1764,22 @@
                 ],
                 onChange: (value) => changeGlobalStatusDisplay(value),
               }),
+              !statusMinimal ? h('div', { className: 'fm-status-width-row' },
+                h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
+                h('input', {
+                  id: 'fm-status-width',
+                  type: 'range',
+                  className: 'fm-status-width-slider',
+                  min: STATUS_BUTTON_WIDTH.min,
+                  max: STATUS_BUTTON_WIDTH.max,
+                  step: STATUS_BUTTON_WIDTH.step,
+                  value: statusButtonWidthValue,
+                  'aria-label': t('settings.statusButtonWidth'),
+                  onChange: (event) => updateGlobalUi({ statusButtonWidth: normalizeStatusButtonWidth(event.target.value) }),
+                }),
+                h('span', { className: 'fm-status-width-val' }, `${statusButtonWidthValue}px`),
+              ) : null,
             ),
-            !statusMinimal ? h('div', { className: 'fm-status-width-row' },
-              h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
-              h('input', {
-                id: 'fm-status-width',
-                type: 'range',
-                className: 'fm-status-width-slider',
-                min: STATUS_BUTTON_WIDTH.min,
-                max: STATUS_BUTTON_WIDTH.max,
-                step: STATUS_BUTTON_WIDTH.step,
-                value: statusButtonWidthValue,
-                'aria-label': t('settings.statusButtonWidth'),
-                onChange: (event) => updateGlobalUi({ statusButtonWidth: normalizeStatusButtonWidth(event.target.value) }),
-              }),
-              h('span', { className: 'fm-status-width-val' }, `${statusButtonWidthValue}px`),
-            ) : null,
             h('div', { className: 'fm-status-showcase', 'data-mode': statusMinimal ? 'minimal' : globalStatusDisplay },
               h('span', {
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
@@ -1819,6 +1843,7 @@
                 t(labelKey),
               )),
             ),
+            ),
           )
         : null
       const botStudioCard = props.globalMode === true
@@ -1828,13 +1853,7 @@
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio'), helpTip(t('settings.botStudioHint'))),
               ),
               h('div', { className: 'fm-bot-card-actions' },
-                h('button', {
-                  type: 'button',
-                  className: 'fm-btn ghost fm-bot-collapse',
-                  'aria-expanded': botStudioOpen ? 'true' : 'false',
-                  'aria-controls': 'fm-bot-studio-body',
-                  onClick: () => setBotStudioOpen(open => !open),
-                }, h(Icon, { name: 'chevron', size: 12 }), t(botStudioOpen ? 'settings.botCollapse' : 'settings.botExpand')),
+                foldToggleButton(t, 'fm-bot-studio-body', botStudioOpen, () => setBotStudioOpen(open => !open), 'fm-bot-collapse'),
                 h('button', {
                   type: 'button',
                   className: 'fm-btn ghost fm-bot-reset',
@@ -1859,7 +1878,7 @@
                     if (event.target === target) target.querySelector?.('.fm-bot-face')?.click()
                   },
                 },
-                  h(BotFace, { state: stageState, size: 84, variant: 'preview' }),
+                  h(BotFace, { state: stageState, size: 42, variant: 'preview' }),
                 ),
                 h('div', { className: 'fm-bot-stage-info' },
                   h('div', { className: 'fm-bot-stage-copy' },
@@ -1874,7 +1893,7 @@
                       'aria-label': t('settings.botStagePreviewState', { state: t(labelKey) }),
                       title: t(labelKey),
                       onClick: () => previewStageState(state),
-                    }, h(BotFace, { state, size: 22, variant: 'inline', follow: false, appearance: { animate: false } }))),
+                    }, h(BotFace, { state, size: 19, variant: 'inline', follow: false, appearance: { animate: false } }))),
                   ),
                 ),
               ),
@@ -1924,7 +1943,7 @@
                         h('span', { className: 'fm-bot-shape-preview', 'data-shape': value },
                           h(BotFace, {
                             state: 'idle',
-                            size: 30,
+                            size: 32,
                             variant: 'inline',
                             follow: false,
                             smart: false,
@@ -2352,13 +2371,15 @@
           )
       // 全局用户习惯独立成整块卡片；插件基础、检索增强与习惯分成各自完整、可继续扩展的区块。
       const globalHabitsCard = globalMode
-        ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits' },
-            h('div', { className: 'fm-card-head' },
+        ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits', 'data-collapsed': globalHabitsOpen ? 'false' : 'true' },
+            h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setGlobalHabitsOpen) },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.habits'), helpTip(t('settings.habitsHint'))),
               ),
               h('span', { className: 'fm-badge' }, habitState),
+              cardFoldToggle('fm-set-habits-body', globalHabitsOpen, setGlobalHabitsOpen),
             ),
+            h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-habits-body', open: globalHabitsOpen, innerClass: 'fm-card-fold-inner' },
             toggleRow('autoHabits', t('settings.autoHabits'), t('settings.autoHabitsHint'),
               on(status.autoHabits),
               (value) => saveSettings({ autoHabits: value }),
@@ -2368,6 +2389,7 @@
               h('span', null, t('settings.habitsPathHint')),
             ),
             h(HabitsManager, { t, scope: 'global', onChanged: props.onHabitsChanged }),
+            ),
           )
         : null
       const rawEmbeddingMode = ['local', 'openai', 'off', 'auto', 'ollama'].includes(status.embeddingMode) ? status.embeddingMode : 'local'
@@ -2574,12 +2596,14 @@
       const ragEnabled = typeof status.ragEnabled === 'boolean'
         ? status.ragEnabled
         : (embeddingMode !== 'off' || rerankMode !== 'off')
-      const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval' },
-        h('div', { className: 'fm-card-head' },
+      const retrievalCard = h('div', { className: 'fm-card fm-anim fm-retrieval-card', key: 'retrieval', id: 'fm-set-retrieval', 'data-collapsed': retrievalOpen ? 'false' : 'true' },
+        h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setRetrievalOpen) },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.retrieval'), helpTip(t('settings.retrievalHint'))),
           ),
+          cardFoldToggle('fm-set-retrieval-body', retrievalOpen, setRetrievalOpen),
         ),
+        h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-retrieval-body', open: retrievalOpen, innerClass: 'fm-card-fold-inner' },
         toggleRow('ragEnabled', t('settings.ragEnabled'), t('settings.ragEnabledHint'), ragEnabled, (value) => {
           if (value) {
             const patch = { ragEnabled: true }
@@ -2712,13 +2736,16 @@
               : null,
           ),
         ),
+        ),
       )
-      const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin' },
-        h('div', { className: 'fm-card-head' },
+      const pluginCard = h('div', { className: 'fm-card fm-anim', key: 'plugin', id: 'fm-set-plugin', 'data-collapsed': pluginOpen ? 'false' : 'true' },
+        h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setPluginOpen) },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('settings.plugin'), helpTip(t('settings.pluginHint'))),
           ),
+          cardFoldToggle('fm-set-plugin-body', pluginOpen, setPluginOpen),
         ),
+        h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-plugin-body', open: pluginOpen, innerClass: 'fm-card-fold-inner' },
         toggleRow('inject', t('settings.inject'), t('settings.injectHint'),
           on(status.inject),
           (value) => saveSettings({ inject: value }),
@@ -2734,9 +2761,11 @@
         budgetRow,
         subagentModeRow,
         h('div', { className: 'fm-setting-msg' }, t('settings.enabledHint')),
+        ),
       )
       const configBackupCard = globalMode
-        ? h(ConfigBackupCard, { t, status, saveSettings, busy, notify: typeof props.onNotify === 'function' ? props.onNotify : null })
+        ? h(ConfigBackupCard, { t, status, saveSettings, busy, notify: typeof props.onNotify === 'function' ? props.onNotify : null,
+          open: configOpen, onToggle: () => setConfigOpen(value => !value), foldToggle: foldToggleButton })
         : null
       const scrollToSettingsSection = (id, event) => {
         event?.preventDefault?.()
@@ -2833,19 +2862,13 @@
             botStudioCard,
             h('div', { className: 'fm-set-section', key: 'globalGeneral' },
               h('div', { className: 'fm-set-section-label' }, t('settings.groupGeneral')),
-              h(BalancedSettingsMasonry, {
-                key: 'globalGeneralMasonry',
-                cards: [languageCard, pluginCard, configBackupCard].filter(Boolean),
-                measureKey: `global-general:${uiLocale}`,
-              }),
+              h(SettingsPair, { cards: [languageCard, configBackupCard] }),
+              pluginCard,
             ),
             h('div', { className: 'fm-set-section', key: 'globalMemory' },
               h('div', { className: 'fm-set-section-label' }, t('settings.groupMemory')),
-              h(BalancedSettingsMasonry, {
-                key: 'globalMemoryMasonry',
-                cards: [retrievalCard, globalHabitsCard, tidyCopyCard].filter(Boolean),
-                measureKey: `global-memory:${uiLocale}`,
-              }),
+              retrievalCard,
+              h(SettingsPair, { cards: [globalHabitsCard, tidyCopyCard] }),
             ),
           ]
           : [
