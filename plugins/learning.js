@@ -82,8 +82,9 @@ function controllerFor(ctx, config, log) {
     if (closed || !config.enabled || Atomics.load(q.flag, 0)) return
     const outcome = await inWorker(q.root, { turns }, { budget: config.maxInjectChars }, q.flag)
     if (!outcome.ok && !['DISABLED', 'SKIPPED'].includes(outcome.code)) {
-      log.warn('本轮记忆学习未完成，请在学习面板检查。')
-      if (typeof q.root === 'string' && q.root !== '') await noteLearningFailure(q.root, outcome.code)
+      const code = typeof outcome.code === 'string' && outcome.code !== '' ? outcome.code : 'LOCAL_ERROR'
+      log.warn(`本轮记忆学习未完成（${code}），请在学习面板检查。`)
+      if (typeof q.root === 'string' && q.root !== '') await noteLearningFailure(q.root, code)
     }
     if (outcome.ok && !closed) {
       emitMemoryEvent({ type: 'learning-end', workspace: q.root, revision: outcome.revision, changed: outcome.written > 0 })
@@ -94,7 +95,11 @@ function controllerFor(ctx, config, log) {
     if (q.running) return q.running
     q.running = (async () => {
       while (!closed && q.turns.length) {
-        try { await execute(q, q.turns.splice(0, 12)) } catch { log.warn('本轮记忆学习已跳过。') }
+        try { await execute(q, q.turns.splice(0, 12)) } catch (err) {
+          const code = typeof err?.code === 'string' && err.code !== '' ? err.code : 'LOCAL_ERROR'
+          log.warn(`本轮记忆学习已跳过（${code}）。`)
+          if (typeof q.root === 'string' && q.root !== '') { try { await noteLearningFailure(q.root, code) } catch { /* 状态损坏时不阻断队列 */ } }
+        }
       }
     })().finally(() => {
       q.running = null

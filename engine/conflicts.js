@@ -220,6 +220,8 @@ export async function resolveConflict(root, input) {
     expectedRevision: expectedRevision === '' ? memory.revision : expectedRevision,
     reason: 'conflict-resolve',
     detail: `${action}: ${aTitle} / ${bTitle}`,
+    source: 'merge',
+    provenanceAction: 'update',
   })
   if (!outcome.ok) return outcome
   updateConflictNotes(root, (notes) => notes.filter((note) => note.sig !== noteSig))

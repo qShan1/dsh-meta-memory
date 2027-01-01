@@ -22,6 +22,7 @@ import { buildLedgerStats } from '../engine/ledger-stats.js'
 import { describePostWriteCheck } from '../engine/post-write-check.js'
 import { splitAnnotatedConflicts } from '../engine/conflicts.js'
 import { isWorkspaceTrusted } from '../engine/workspace-trust.js'
+import { readProvenance, provenanceView, legacyImportProvenance, buildLegacyImportSourceMap, legacySourceFromMap } from '../engine/provenance.js'
 
 function dateOfMs(ms) {
   const n = Number(ms)
@@ -54,6 +55,8 @@ export function queryRoutes(ctx, config) {
       const quarantineDetected = detectBadEntries(memory)
       const quarantineItems = readQuarantine(root)
       const masterLang = projectSettings.memoryLanguage === 'en' ? 'en' : 'zh'
+      const provenanceByTitle = readProvenance(root).entries
+      const legacySourceMap = buildLegacyImportSourceMap(root)
       const recall = recallLedger(root)
       // 记账统计纯只读：复用上面已读出的记忆、反馈、轨道数据，再读一次历史与维护状态。
       const ledger = buildLedgerStats({
@@ -130,6 +133,7 @@ export function queryRoutes(ctx, config) {
               masteryLabel: memoryMasteryLabel(boundary.mastery || '', masterLang),
               autoRecallMuted: projectSettings.autoRecallMutedTitles.includes(section.title),
               pinned: projectSettings.pinnedTitles.includes(section.title),
+              source: (Object.hasOwn(provenanceByTitle, section.title) ? provenanceByTitle[section.title]?.source : '') || (legacySourceFromMap(legacySourceMap, section.title, section.body) ? 'import' : ''),
               title: section.title,
               file: section.source,
               lines: section.lines,
@@ -180,6 +184,7 @@ export function queryRoutes(ctx, config) {
         writtenAt: handoff ? '' : (boundary.writtenAt || dateOfMs(found.updatedAt)),
         mastery: handoff ? '' : (boundary.mastery || ''),
         masteryLabel: handoff ? '' : memoryMasteryLabel(boundary.mastery || '', readProjectSettings(root).memoryLanguage === 'en' ? 'en' : 'zh'),
+        provenance: handoff ? null : (provenanceView(root, found.title) ?? legacyImportProvenance(root, found.title, found.body)),
         related: handoff ? [] : relatedEntries(memory, found.title, 3),
       }]
     },

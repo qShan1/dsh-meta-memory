@@ -213,7 +213,14 @@
         }, 30)
       }
       return h('div', { className: 'fm-bot-group fm-bot-fold-group', 'data-collapsed': open ? 'false' : 'true' },
-        h('div', { className: 'fm-bot-group-head' },
+        h('div', {
+          className: 'fm-bot-group-head fm-fold-head',
+          onClick: (event) => {
+            const target = event?.target
+            if (target && typeof target.closest === 'function' && target.closest('button,a,input,select,textarea,label,[role="switch"],[role="radio"],[role="checkbox"]')) return
+            setOpen(value => !value)
+          },
+        },
           h('span', { className: 'fm-bot-group-title' },
             t(titleKey),
             summary ? h('button', {
@@ -221,7 +228,7 @@
               className: 'fm-bot-fold-summary',
               title: t('settings.botFoldQuickEdit'),
               'aria-label': `${t(titleKey)} · ${summary} · ${t('settings.botFoldQuickEdit')}`,
-              onClick: quickEdit,
+              onClick: (event) => { event.stopPropagation(); quickEdit() },
             }, summary) : null,
             hintKey ? helpTip(t(hintKey)) : null,
           ),
@@ -230,10 +237,19 @@
             className: 'fm-btn ghost fm-bot-fold-toggle',
             'aria-expanded': open ? 'true' : 'false',
             'aria-controls': id,
-            onClick: () => setOpen(value => !value),
+            onClick: (event) => { event.stopPropagation(); setOpen(value => !value) },
           }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand')),
         ),
-        h('div', { className: 'fm-bot-group-body fm-bot-fold-body', id, ref: bodyRef, hidden: !open }, children),
+        h('div', { className: 'fm-fold-collapse fm-bot-fold-body', id, 'data-open': open ? 'true' : 'false' },
+          h('div', { className: 'fm-fold-collapse-inner fm-bot-group-body', ref: bodyRef }, children),
+        ),
+      )
+    }
+
+    /** 卡片折叠体：用 grid 行高过渡，关闭时同时设为不可见，避免Tab焦点跑进折叠区。 */
+    function FoldBody({ id, open, className = '', innerClass = '', children }) {
+      return h('div', { className: `fm-fold-collapse ${className}`, id, 'data-open': open ? 'true' : 'false' },
+        h('div', { className: `fm-fold-collapse-inner ${innerClass}` }, children),
       )
     }
 
@@ -282,21 +298,36 @@
         const timer = setTimeout(() => setTidyCopied(''), 1800)
         return () => clearTimeout(timer)
       }, [tidyCopied])
+      const [themePresetNote, setThemePresetNote] = useState('')
+      useEffect(() => {
+        if (!themePresetNote) return undefined
+        const timer = setTimeout(() => setThemePresetNote(''), 2600)
+        return () => clearTimeout(timer)
+      }, [themePresetNote])
       const flashTimerRef = useRef(null)
       const flashTargetRef = useRef(null)
       const suppressSpyUntilRef = useRef(0)
+      const themeImportInputRef = useRef(null)
       const settingsRef = useRef(null)
       const stageTimerRef = useRef(null)
       const [stageState, setStageState] = useState('idle')
       const [botStudioOpen, setBotStudioOpen] = useState(true)
       const foldScope = typeof props.workspace === 'string' && props.workspace.trim() !== '' ? props.workspace.trim() : (globalMode ? 'global' : 'default')
-      const [projectSettingsOpen, setProjectSettingsOpen] = useStoredOpen(`${foldScope}:project:settings`)
-      const [projectHabitsOpen, setProjectHabitsOpen] = useStoredOpen(`${foldScope}:project:habits`)
-      const [appearanceOpen, setAppearanceOpen] = useStoredOpen(`${foldScope}:project:appearance`)
-      const [tidyOpen, setTidyOpen] = useStoredOpen(`${foldScope}:tidy:prompt`)
+      const [projectSettingsOpen, setProjectSettingsOpen] = useStoredOpen(`${foldScope}:project:settings`, true)
+      const [projectHabitsOpen, setProjectHabitsOpen] = useStoredOpen(`${foldScope}:project:habits`, true)
+      const [appearanceOpen, setAppearanceOpen] = useStoredOpen(`${foldScope}:project:appearance`, true)
+      const [tidyOpen, setTidyOpen] = useStoredOpen(`${foldScope}:tidy:prompt`, true)
       // 全局/项目设置保持 1.2.26 的单页分区布局，只在「小元定制」内部使用标签栏。
-      const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-bot' : 'fm-set-project')
+      const [activeSection, setActiveSection] = useState(globalMode ? 'fm-set-appearance' : 'fm-set-project')
       const [botTab, setBotTab] = useState('appearance')
+      const [botTabDir, setBotTabDir] = useState('right')
+      const chooseBotTab = (nextId, order) => {
+        const ids = Array.isArray(order) ? order : []
+        const from = ids.indexOf(botTab)
+        const to = ids.indexOf(nextId)
+        setBotTabDir(to >= from ? 'right' : 'left')
+        setBotTab(nextId)
+      }
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
       const [bubbleModels, setBubbleModels] = useState({ providers: [], current: null, available: false, loading: true })
       const [retrievalModels, setRetrievalModels] = useState({
@@ -325,9 +356,38 @@
         return () => { cancelled = true }
       }, [globalMode, botTab, bubbleModels.loading])
       useEffect(() => {
-        setActiveSection(globalMode ? 'fm-set-bot' : 'fm-set-project')
+        setActiveSection(globalMode ? 'fm-set-appearance' : 'fm-set-project')
         setBotTab('appearance')
       }, [globalMode, props.workspace])
+      useEffect(() => {
+        const targetId = typeof props.initialSection === 'string' ? props.initialSection : ''
+        if (targetId === '') return undefined
+        setActiveSection(targetId)
+        let raf = 0
+        const scroll = () => {
+          const settings = settingsRef.current
+          const root = settings && typeof settings.closest === 'function' ? settings.closest('.fm-root') : null
+          const target = root && typeof root.querySelector === 'function' ? root.querySelector(`#${targetId}`) : null
+          if (target && typeof target.scrollIntoView === 'function') {
+            target.scrollIntoView({ behavior: 'auto', block: 'start' })
+            if (target.classList && typeof target.classList.add === 'function') {
+              target.classList.remove('fm-set-flash')
+              void target.offsetWidth
+              target.classList.add('fm-set-flash')
+              flashTargetRef.current = target
+              if (flashTimerRef.current !== null) clearTimeout(flashTimerRef.current)
+              flashTimerRef.current = setTimeout(() => {
+                flashTimerRef.current = null
+                target.classList.remove('fm-set-flash')
+                if (flashTargetRef.current === target) flashTargetRef.current = null
+              }, 1250)
+            }
+          }
+        }
+        if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(() => { raf = requestAnimationFrame(scroll) })
+        else scroll()
+        return () => { if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf) }
+      }, [props.initialSection, globalMode])
       useEffect(() => {
         const settings = settingsRef.current
         if (!settings || typeof settings.querySelector !== 'function') return undefined
@@ -495,20 +555,37 @@
       const glowRow = () => globalToggleRow('glow', t('settings.glow'), t('settings.glowHint'), globalUi.glow !== false, (value) => updateGlobalUi({ glow: value }))
       const bgLayerRow = () => globalToggleRow('bgLayer', t('settings.bgLayer'), t('settings.bgLayerHint'), globalUi.bgLayer !== false, (value) => updateGlobalUi({ bgLayer: value }))
       const fontPrefsValue = normalizeFontPrefs(globalUi.fonts)
+      const fontPreviewStack = (role, id) => {
+        const stack = FONT_STACKS[role] && FONT_STACKS[role][id]
+        return stack ? stack : undefined
+      }
       const fontRow = (role, labelKey, hintKey) => row(`font-${role}`, t(labelKey), t(hintKey),
-        h(SettingSegmented, {
-          label: t(labelKey),
-          value: fontPrefsValue[role],
-          options: FONT_ROLE_OPTIONS[role].map((id) => ({ value: id, label: t(`settings.fontOption.${id}`) })),
-          onChange: (value) => {
-            const latest = normalizeFontPrefs(readGlobalUiPrefs().fonts)
-            if (value !== latest[role]) updateGlobalUi({ fonts: { ...latest, [role]: value } })
+        h('div', { className: 'fm-font-control' },
+          h('span', {
+            className: `fm-font-preview is-${role}`,
+            'aria-hidden': 'true',
+            style: { fontFamily: fontPreviewStack(role, fontPrefsValue[role]) },
           },
-        }),
+          h('b', null, 'A'),
+          h('i', null, 'a'),
+          h('span', { className: 'fm-font-preview-num' }, '123'),
+          h('span', { className: 'fm-font-preview-sample' }, role === 'code' ? 'const' : t('tab.memory')),
+          ),
+          h(SettingSegmented, {
+            label: t(labelKey),
+            value: fontPrefsValue[role],
+            options: FONT_ROLE_OPTIONS[role].map((id) => ({ value: id, label: t(`settings.fontOption.${id}`) })),
+            onChange: (value) => {
+              const latest = normalizeFontPrefs(readGlobalUiPrefs().fonts)
+              if (value !== latest[role]) updateGlobalUi({ fonts: { ...latest, [role]: value } })
+            },
+          }),
+        ),
       )
       const soundRow = () => globalToggleRow('sound', t('settings.sound'), t('settings.soundHint'), globalUi.sound === true, (value) => updateGlobalUi({ sound: value }))
       const storedBot = globalUi.bot && typeof globalUi.bot === 'object' ? globalUi.bot : null
-      const botPrefs = { ...botFaceDefaultPrefs(), ...(storedBot || {}) }
+      const botSoundLegacy = storedBot !== null && storedBot.soundRev !== BOT_FACE_SOUND_REV
+      const botPrefs = { ...botFaceDefaultPrefs(), ...(storedBot || {}), ...(botSoundLegacy ? { fxEnabled: true } : {}) }
       const botDetailReady = storedBot === null || storedBot.detailRev === BOT_FACE_DETAIL_REV
       const botDetailOn = botDetailReady && botPrefs.detail === true
       const globalBotColor = typeof botPrefs?.color === 'string' && botPrefs.color !== '' ? botPrefs.color : 'auto'
@@ -519,7 +596,7 @@
         const legacy = stored && typeof stored === 'object' && stored.detailRev !== BOT_FACE_DETAIL_REV
           ? { detail: false, detailMode: 'none' }
           : {}
-        updateGlobalUi({ bot: { ...botFaceDefaultPrefs(), ...base, ...legacy, ...(patch ?? {}), detailRev: BOT_FACE_DETAIL_REV } })
+        updateGlobalUi({ bot: { ...botFaceDefaultPrefs(), ...base, ...legacy, ...(patch ?? {}), detailRev: BOT_FACE_DETAIL_REV, soundRev: BOT_FACE_SOUND_REV } })
       }
       const botAiOn = status.xiaoyuanTool === true && botPrefs.aiCall === true
       const botAiOutfitOn = botAiOn && status.xiaoyuanOutfit === true && botPrefs.aiOutfit === true
@@ -551,6 +628,7 @@
         ['react', 'settings.botReact', 'settings.botReactHint'],
         ['animate', 'settings.botAnimate', 'settings.botAnimateHint'],
         ['poke', 'settings.botPoke', 'settings.botPokeHint'],
+        ['drag', 'settings.botDrag', 'settings.botDragHint'],
         ['nap', 'settings.botNap', 'settings.botNapHint'],
       ]
       const botPlacementOptions = [
@@ -577,10 +655,11 @@
         ['none', 'settings.botDetailModeNone'],
       ]
       const botInkOptions = [
-        ['auto', 'settings.botInkAuto'],
         ['white', 'settings.botInkWhite'],
         ['ink', 'settings.botInkInk'],
-        ['cream', 'settings.botInkCream'],
+        ['navy', 'settings.botInkNavy'],
+        ['cocoa', 'settings.botInkCocoa'],
+        ['plum', 'settings.botInkPlum'],
       ]
       const botMorphOptions = [
         ['off', 'settings.botMorphOff'],
@@ -735,8 +814,13 @@
         className: 'fm-btn ghost fm-card-fold-toggle',
         'aria-expanded': open ? 'true' : 'false',
         'aria-controls': id,
-        onClick: () => setOpen(value => !value),
+        onClick: (event) => { event.stopPropagation(); setOpen(value => !value) },
       }, h(Icon, { name: 'chevron', size: 12 }), t(open ? 'settings.botCollapse' : 'settings.botExpand'))
+      const foldHeadClick = (setOpen) => (event) => {
+        const target = event?.target
+        if (target && typeof target.closest === 'function' && target.closest('button,a,input,select,textarea,label,[role="switch"],[role="radio"],[role="checkbox"]')) return
+        setOpen(value => !value)
+      }
       const botGroup = (titleKey, hintKey, children) => h('div', { className: 'fm-bot-group' },
         h('div', { className: 'fm-bot-group-head' },
           h('span', { className: 'fm-bot-group-title' }, t(titleKey), hintKey ? helpTip(t(hintKey)) : null),
@@ -1103,7 +1187,7 @@
       const tidyEnabled = globalMode ? status.autoEvolve === true : projectAutoEvolve
       const tidySwitchDisabled = globalMode ? false : (!hasWorkspace || projectBusy)
       const tidyCopyCard = h('div', { className: 'fm-card fm-anim fm-tidy-card', id: 'fm-set-tidy', 'data-collapsed': tidyOpen ? 'false' : 'true' },
-        h('div', { className: 'fm-card-head' },
+        h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setTidyOpen) },
           h('div', { className: 'fm-grow' },
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'wrench', size: 14 }), t('settings.tidyPrompt'), helpTip(t('settings.tidyPromptHint'))),
           ),
@@ -1113,7 +1197,7 @@
           }, tidyEnabled ? t('settings.tidyStateOn') : t('settings.tidyStateOff')),
           cardFoldToggle('fm-set-tidy-body', tidyOpen, setTidyOpen),
         ),
-        h('div', { className: 'fm-card-fold-body', id: 'fm-set-tidy-body', hidden: !tidyOpen },
+        h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-tidy-body', open: tidyOpen, innerClass: 'fm-card-fold-inner' },
         toggleRow('tidyAutoEvolve',
           globalMode ? t('settings.tidySwitchGlobal') : t('settings.tidySwitchProject'),
           globalMode ? t('settings.tidySwitchHintGlobal') : t('settings.tidySwitchHintProject'),
@@ -1187,13 +1271,13 @@
       )
       const projectSettingsCard = hasWorkspace
         ? h('div', { className: 'fm-card fm-anim fm-project-settings', id: 'fm-set-project', 'data-collapsed': projectSettingsOpen ? 'false' : 'true' },
-            h('div', { className: 'fm-card-head' },
+            h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setProjectSettingsOpen) },
               h('div', { className: 'fm-grow' },
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), t('settings.projectSettings'), helpTip(t('settings.projectSettingsHint')), h('span', { className: 'fm-card-fold-summary' }, t(projectSettings.enabled === false ? 'settings.off' : 'settings.on'))),
               ),
               cardFoldToggle('fm-set-project-body', projectSettingsOpen, setProjectSettingsOpen),
             ),
-            h('div', { className: 'fm-card-fold-body', id: 'fm-set-project-body', hidden: !projectSettingsOpen },
+            h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-project-body', open: projectSettingsOpen, innerClass: 'fm-card-fold-inner' },
             enabledRow,
             initializeRow,
             sceneRow,
@@ -1253,14 +1337,14 @@
           )
       const projectHabitsCard = hasWorkspace
         ? h('div', { className: 'fm-card fm-anim fm-project-habits', key: 'projectHabits', id: 'fm-set-project-habits', 'data-collapsed': projectHabitsOpen ? 'false' : 'true' },
-            h('div', { className: 'fm-card-head' },
+            h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setProjectHabitsOpen) },
               h('div', { className: 'fm-grow' },
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'flow', size: 14 }), t('settings.projectHabits'), helpTip(`${t('settings.projectHabitsHint')} ${t('settings.projectEvolveMovedHint')}`)),
               ),
               h('span', { className: 'fm-badge' }, projectHabitState),
               cardFoldToggle('fm-set-project-habits-body', projectHabitsOpen, setProjectHabitsOpen),
             ),
-            h('div', { className: 'fm-card-fold-body', id: 'fm-set-project-habits-body', hidden: !projectHabitsOpen },
+            h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-project-habits-body', open: projectHabitsOpen, innerClass: 'fm-card-fold-inner' },
             toggleRow('projectAutoHabits', t('settings.projectAutoHabits'), t('settings.projectAutoHabitsHint'),
               projectAutoHabits,
               (value) => saveProjectSettings({ autoHabits: value }),
@@ -1317,14 +1401,14 @@
         : null
       const appearanceCard = hasWorkspace
         ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-project-appearance', key: 'appearance', 'data-collapsed': appearanceOpen ? 'false' : 'true' },
-            h('div', { className: 'fm-card-head' },
+            h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setAppearanceOpen) },
               h('div', { className: 'fm-grow' },
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle')), h('span', { className: 'fm-card-fold-summary' }, `${t(prefs.theme === 'light' ? 'settings.themeLight' : prefs.theme === 'dark' ? 'settings.themeDark' : 'settings.themeAuto')} · ${t(prefs.density === 'compact' ? 'settings.densityCompact' : 'settings.densityComfortable')}`)),
                 h('div', { className: 'fm-prefs-scope', title: props.workspace }, t('settings.prefsScope'), h('span', { className: 'fm-prefs-path' }, props.workspace)),
               ),
               cardFoldToggle('fm-set-project-appearance-body', appearanceOpen, setAppearanceOpen),
             ),
-            h('div', { className: 'fm-card-fold-body', id: 'fm-set-project-appearance-body', hidden: !appearanceOpen },
+            h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-project-appearance-body', open: appearanceOpen, innerClass: 'fm-card-fold-inner' },
             themeRow(),
             glowRow(),
             row('defaultTab', t('settings.defaultTab'), t('settings.defaultTabHint'),
@@ -1421,6 +1505,17 @@
                 onClick: () => update({ autoRefresh: !prefs.autoRefresh }),
               }),
             ),
+            typeof props.onOpenGlobalAppearance === 'function' ? h('div', { className: 'fm-theme-jump-row' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.themeGlobalJump'), helpTip(t('settings.themeGlobalJumpHint'))),
+                h('div', { className: 'fm-set-hint' }, t('settings.themeGlobalJumpHint')),
+              ),
+              h('button', {
+                type: 'button',
+                className: 'fm-btn ghost fm-theme-jump-btn',
+                onClick: () => props.onOpenGlobalAppearance(),
+              }, h(Icon, { name: 'spark', size: 12 }), t('settings.themeGlobalJumpAction'), h(Icon, { name: 'chevron', size: 12 })),
+            ) : null,
             ),
           )
         : h('div', { className: 'fm-card fm-anim', id: 'fm-set-project-appearance', key: 'appearance' },
@@ -1531,6 +1626,90 @@
           ? { '--fm-face-color': globalBotColor, '--fm-hbtn-accent': globalBotColor }
           : {}),
       }
+      const efficiencyActive = isEfficiencyAppearance(globalUi, prefs)
+      const applyEfficiencyMode = () => {
+        saveEfficiencySnapshot(globalUi, prefs)
+        update(EFFICIENCY_PREFS_PATCH)
+        updateGlobalUi(EFFICIENCY_GLOBAL_PATCH)
+        setThemePresetNote(t('settings.efficiencyApplied'))
+      }
+      const exitEfficiencyMode = () => {
+        const snapshot = readEfficiencySnapshot()
+        clearEfficiencySnapshot()
+        if (snapshot !== null) {
+          if (Object.keys(snapshot.prefs).length > 0) update(snapshot.prefs)
+          if (Object.keys(snapshot.global).length > 0) updateGlobalUi(snapshot.global)
+          setThemePresetNote(t('settings.efficiencyRestored'))
+          return
+        }
+        update({ density: 'comfortable', motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true })
+        updateGlobalUi({ glow: true, bgLayer: true })
+        setThemePresetNote(t('settings.efficiencyExited'))
+      }
+      const handleThemePresetExport = () => {
+        const ok = downloadThemePreset(globalUi, prefs)
+        setThemePresetNote(t(ok ? 'settings.themeExportDone' : 'settings.themeExportFailed'))
+      }
+      const handleThemePresetImport = async (event) => {
+        const input = event?.target ?? null
+        const file = input?.files?.[0] ?? null
+        if (!file) return
+        if (Number(file.size) > 64 * 1024) {
+          setThemePresetNote(t('settings.themeImportTooLarge'))
+          if (input) input.value = ''
+          return
+        }
+        try {
+          const parsed = parseThemePreset(await file.text())
+          if (!parsed.ok) {
+            setThemePresetNote(t('settings.themeImportInvalid'))
+            return
+          }
+          const globalPatch = { ...parsed.globalPatch }
+          if (globalPatch.fonts !== undefined) globalPatch.fonts = normalizeFontPrefs({ ...normalizeFontPrefs(globalUi.fonts), ...globalPatch.fonts })
+          if (Object.keys(globalPatch).length > 0) updateGlobalUi(globalPatch)
+          if (Object.keys(parsed.prefsPatch).length > 0) update(parsed.prefsPatch)
+          setThemePresetNote(t('settings.themeImportDone'))
+        } catch {
+          setThemePresetNote(t('settings.themeImportInvalid'))
+        } finally {
+          if (input) input.value = ''
+        }
+      }
+      const themePresetBox = h('div', { className: 'fm-theme-preset-box', key: 'themePreset' },
+        h('div', { className: 'fm-set-info' },
+          h('div', { className: 'fm-set-label' }, t('settings.efficiencyMode'), helpTip(t('settings.efficiencyHint'))),
+        ),
+        h('div', { className: 'fm-theme-preset-actions' },
+          h('button', {
+            type: 'button',
+            className: `fm-btn ${efficiencyActive ? 'ghost' : 'primary'} fm-efficiency-btn`,
+            'aria-pressed': efficiencyActive ? 'true' : 'false',
+            onClick: efficiencyActive ? exitEfficiencyMode : applyEfficiencyMode,
+          }, h(Icon, { name: efficiencyActive ? 'spark' : 'check', size: 12 }), t(efficiencyActive ? 'settings.efficiencyOff' : 'settings.efficiencyOn')),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost fm-theme-export-btn',
+            onClick: handleThemePresetExport,
+          }, h(Icon, { name: 'file', size: 12 }), t('settings.themeExport')),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost fm-theme-import-btn',
+            title: t('settings.themePresetHint'),
+            onClick: () => { const input = themeImportInputRef.current; if (input && typeof input.click === 'function') input.click() },
+          }, h(Icon, { name: 'refresh', size: 12 }), h('span', null, t('settings.themeImport'))),
+        ),
+        h('input', {
+          ref: themeImportInputRef,
+          type: 'file',
+          accept: 'application/json,.json',
+          className: 'fm-theme-import-input',
+          tabIndex: -1,
+          'aria-hidden': 'true',
+          onChange: handleThemePresetImport,
+        }),
+        themePresetNote ? h('div', { className: 'fm-theme-preset-note', role: 'status' }, themePresetNote) : null,
+      )
       const globalAppearanceCard = props.globalMode === true
         ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance' },
             h('div', { className: 'fm-card-head' },
@@ -1539,6 +1718,7 @@
               ),
               h('span', { className: 'fm-badge' }, t(statusDisplayKey)),
             ),
+            themePresetBox,
             themeRow(),
             glowRow(),
             bgLayerRow(),
@@ -1546,18 +1726,20 @@
             fontRow('body', 'settings.fontBody', 'settings.fontBodyHint'),
             fontRow('code', 'settings.fontCode', 'settings.fontCodeHint'),
             soundRow(),
-            h('div', { className: 'fm-status-options', role: 'group', 'aria-label': t('settings.statusDisplay'), key: 'statusDisplay' },
-              ...statusSwitchItems.map(([id, labelKey, hintKey, checked, disabled]) => h('button', {
-                key: `status-switch-${id}`,
-                type: 'button',
-                role: 'switch',
-                className: `fm-status-option${checked ? ' is-on' : ''}`,
-                'data-status-switch': id,
-                'aria-checked': checked ? 'true' : 'false',
-                title: t(hintKey),
-                disabled,
-                onClick: () => toggleStatusSwitch(id),
-              }, h('span', { className: 'fm-status-option-dot', 'aria-hidden': 'true' }), t(labelKey))),
+            h('div', { className: 'fm-status-block', key: 'statusDisplay' },
+              h('div', { className: 'fm-set-label fm-status-title' }, t('settings.statusDisplay'), helpTip(t('settings.statusDisplayHint'))),
+              h(SettingSegmented, {
+                label: t('settings.statusDisplay'),
+                value: statusMinimal ? 'minimal' : globalStatusDisplay,
+                options: [
+                  { value: 'text', label: t('settings.statusDisplayText') },
+                  { value: 'kaomoji', label: t('settings.statusDisplayKaomoji') },
+                  { value: 'both', label: t('settings.statusDisplayBoth') },
+                  { value: 'status', label: t('settings.statusDisplayStatus') },
+                  { value: 'minimal', label: t('settings.statusDisplayMinimal') },
+                ],
+                onChange: (value) => changeGlobalStatusDisplay(value),
+              }),
             ),
             !statusMinimal ? h('div', { className: 'fm-status-width-row' },
               h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
@@ -1641,7 +1823,7 @@
         : null
       const botStudioCard = props.globalMode === true
         ? h('div', { className: 'fm-card fm-anim fm-bot-studio-card', id: 'fm-set-bot', key: 'botStudio', 'data-collapsed': botStudioOpen ? 'false' : 'true' },
-            h('div', { className: 'fm-card-head' },
+            h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setBotStudioOpen) },
               h('div', null,
                 h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'face', size: 14 }), t('settings.botStudio'), helpTip(t('settings.botStudioHint'))),
               ),
@@ -1665,7 +1847,7 @@
                 }, h(Icon, { name: 'refresh', size: 12 }), t('settings.botReset')),
               ),
             ),
-            h('div', { className: 'fm-bot-studio', id: 'fm-bot-studio-body' },
+            h(FoldBody, { className: 'fm-bot-studio-fold', id: 'fm-bot-studio-body', open: botStudioOpen, innerClass: 'fm-bot-studio' },
               h('div', { className: 'fm-bot-stage' },
                 h('button', {
                   type: 'button',
@@ -1718,8 +1900,8 @@
                       'aria-selected': currentBotTab === id ? 'true' : 'false',
                       'aria-controls': `fm-bot-panel-${id}`,
                       tabIndex: currentBotTab === id ? 0 : -1,
-                      onClick: () => setBotTab(id),
-                      onKeyDown: tabKeyDown(botTabs.map(([itemId]) => `bot:${itemId}`), `bot:${currentBotTab}`, (nextKey) => setBotTab(nextKey.slice(4))),
+                      onClick: () => chooseBotTab(id, botTabs.map(([itemId]) => itemId)),
+                      onKeyDown: tabKeyDown(botTabs.map(([itemId]) => `bot:${itemId}`), `bot:${currentBotTab}`, (nextKey) => chooseBotTab(nextKey.slice(4), botTabs.map(([itemId]) => itemId))),
                     }, h(Icon, { name: icon, size: 12 }), h('span', null, t(titleKey)))),
                   ),
                   helpTip(t((botTabs.find(([id]) => id === currentBotTab) || botTabs[0])[3])),
@@ -1848,84 +2030,89 @@
                   ),
                 ]),
                 h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-features', titleKey: 'settings.botGroupFeatures', summary: botDetailSummary, t, helpTip, Icon }, [
-                botField('settings.botDetailMode', 'settings.botDetailModeHint',
-                  h('div', { className: 'fm-bot-detail-modes', role: 'radiogroup', 'aria-label': t('settings.botDetailMode') },
-                    ...botDetailModeOptions.map(([value, labelKey]) => {
-                      const selected = botDetailModeValue === value
-                      const detailOn = value !== 'none'
-                      return h('button', {
-                        key: `detail-${value}`,
-                        type: 'button',
-                        role: 'radio',
-                        className: `fm-bot-detail-option${selected ? ' on' : ''}`,
-                        'aria-checked': selected ? 'true' : 'false',
-                        'aria-label': t(labelKey),
-                        title: t(labelKey),
-                        onClick: () => {
-                          if (!selected) setBotPrefs({ detailMode: botFaceNormalizeDetailMode(value, true), detail: detailOn, detailRev: BOT_FACE_DETAIL_REV })
-                        },
-                      },
-                        h('span', { className: 'fm-bot-detail-preview', 'aria-hidden': 'true' },
-                          h(BotFace, {
-                            state: 'idle',
-                            size: 34,
-                            variant: 'inline',
-                            follow: false,
-                            smart: false,
-                            bubble: false,
-                            appearance: { animate: false, bubble: false, detail: detailOn, detailMode: value, detailRev: BOT_FACE_DETAIL_REV },
-                          }),
-                        ),
-                        h('span', { className: 'fm-bot-detail-name' }, t(labelKey)),
-                      )
-                    }),
+                h('div', { className: 'fm-bot-features-layout' },
+                  h('div', { className: 'fm-bot-features-left' },
+                    botField('settings.botDetailMode', 'settings.botDetailModeHint',
+                      h('div', { className: 'fm-bot-detail-modes', role: 'radiogroup', 'aria-label': t('settings.botDetailMode') },
+                        ...botDetailModeOptions.map(([value, labelKey]) => {
+                          const selected = botDetailModeValue === value
+                          const detailOn = value !== 'none'
+                          return h('button', {
+                            key: `detail-${value}`,
+                            type: 'button',
+                            role: 'radio',
+                            className: `fm-bot-detail-option${selected ? ' on' : ''}`,
+                            'aria-checked': selected ? 'true' : 'false',
+                            'aria-label': t(labelKey),
+                            title: t(labelKey),
+                            onClick: () => {
+                              if (!selected) setBotPrefs({ detailMode: botFaceNormalizeDetailMode(value, true), detail: detailOn, detailRev: BOT_FACE_DETAIL_REV })
+                            },
+                          },
+                            h('span', { className: 'fm-bot-detail-preview', 'aria-hidden': 'true' },
+                              h(BotFace, {
+                                state: 'idle',
+                                size: 34,
+                                variant: 'inline',
+                                follow: false,
+                                smart: false,
+                                bubble: false,
+                                appearance: { animate: false, bubble: false, detail: detailOn, detailMode: value, detailRev: BOT_FACE_DETAIL_REV },
+                              }),
+                            ),
+                            h('span', { className: 'fm-bot-detail-name' }, t(labelKey)),
+                          )
+                        }),
+                      ),
+                    ),
                   ),
-                  true,
-                ),
-                botField('settings.botMorph', 'settings.botMorphHint',
-                  h(SettingSegmented, {
-                    label: t('settings.botMorph'),
-                    value: botMorphValue,
-                    options: botMorphOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
-                    onChange: (next) => setBotPrefs({ morph: botFaceNormalizeMorph(next) }),
-                  }),
-                  true,
-                ),
-                botField('settings.botFaceAct', 'settings.botFaceActHint',
-                  h(SettingSegmented, {
-                    label: t('settings.botFaceAct'),
-                    value: botFaceActValue,
-                    options: botFaceActOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
-                    onChange: (next) => setBotPrefs({ faceAct: botFaceNormalizeFaceAct(next) }),
-                  }),
-                  true,
-                ),
-                botField('settings.botPupil', 'settings.botPupilHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, { t,
-                      id: 'bot-pupil',
-                      label: t('settings.botPupil'),
-                      value: botPupilValue,
-                      options: selectInlineOptions(botPupilOptions),
-                      disabled: !pupilEnabled,
-                      onChange: (next) => setBotPrefs({ pupil: botFaceNormalizePupil(next) }),
-                    }),
+                  h('div', { className: 'fm-bot-features-right' },
+                    botField('settings.botMorph', 'settings.botMorphHint',
+                      h(SettingSegmented, {
+                        label: t('settings.botMorph'),
+                        value: botMorphValue,
+                        options: botMorphOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
+                        onChange: (next) => setBotPrefs({ morph: botFaceNormalizeMorph(next) }),
+                      }),
+                    ),
+                    botField('settings.botFaceAct', 'settings.botFaceActHint',
+                      h(SettingSegmented, {
+                        label: t('settings.botFaceAct'),
+                        value: botFaceActValue,
+                        options: botFaceActOptions.map(([value, labelKey]) => ({ value, label: t(labelKey) })),
+                        onChange: (next) => setBotPrefs({ faceAct: botFaceNormalizeFaceAct(next) }),
+                      }),
+                    ),
                   ),
-                ),
-                botField('settings.botPupilColor', 'settings.botPupilColorHint',
-                  h('div', { className: 'fm-bot-select-box' },
-                    h(SelectMenu, { t,
-                      id: 'bot-pupil-color',
-                      label: t('settings.botPupilColor'),
-                      value: botPupilColorValue,
-                      options: selectInlineOptions(botPupilColorOptions),
-                      disabled: !pupilEnabled,
-                      onChange: (next) => setBotPrefs({ pupilColor: botFaceNormalizePupilColor(next) }),
-                    }),
+                  h('div', { className: 'fm-bot-features-bottom' },
+                    botField('settings.botPupil', 'settings.botPupilHint',
+                      h('div', { className: 'fm-bot-select-box' },
+                        h(SelectMenu, { t,
+                          id: 'bot-pupil',
+                          label: t('settings.botPupil'),
+                          value: botPupilValue,
+                          options: selectInlineOptions(botPupilOptions),
+                          disabled: !pupilEnabled,
+                          onChange: (next) => setBotPrefs({ pupil: botFaceNormalizePupil(next) }),
+                        }),
+                      ),
+                    ),
+                    botField('settings.botPupilColor', 'settings.botPupilColorHint',
+                      h('div', { className: 'fm-bot-select-box' },
+                        h(SelectMenu, { t,
+                          id: 'bot-pupil-color',
+                          label: t('settings.botPupilColor'),
+                          value: botPupilColorValue,
+                          options: selectInlineOptions(botPupilColorOptions),
+                          disabled: !pupilEnabled,
+                          onChange: (next) => setBotPrefs({ pupilColor: botFaceNormalizePupilColor(next) }),
+                        }),
+                      ),
+                    ),
                   ),
                 ),
                 ]),
-                ], { hidden: currentBotTab !== 'appearance', id: 'fm-bot-panel-appearance', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-appearance' }),
+                ], { className: 'fm-bot-section fm-bot-section-pair', hidden: currentBotTab !== 'appearance', 'data-dir': botTabDir, id: 'fm-bot-panel-appearance', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-appearance' }),
                 botSection([
                 h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-behavior', titleKey: 'settings.botGroupBehavior', hintKey: 'settings.botBehaviorHint', summary: botBehaviorSummary, t, helpTip, Icon }, [
                   h('div', { className: 'fm-bot-behavior-grid' },
@@ -1977,7 +2164,7 @@
                   botToggleRow('settings.botAiCall', 'settings.botAiCallHint', botAiOn, () => allowBotAi(!botAiOn), busy || (!botAiOn && (!status.tools || status.readOnlyTools)), 'fm-bot-toggle-ai'),
                   botToggleRow('settings.botAiOutfit', 'settings.botAiOutfitHint', botAiOutfitOn, () => allowBotAi(true, !botAiOutfitOn), busy || !botAiOn || !status.tools || status.readOnlyTools),
                 ]),
-                ], { hidden: currentBotTab !== 'behavior', id: 'fm-bot-panel-behavior', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-behavior' }),
+                ], { hidden: currentBotTab !== 'behavior', 'data-dir': botTabDir, id: 'fm-bot-panel-behavior', role: 'tabpanel', 'aria-labelledby': 'fm-bot-tab-behavior' }),
                 botSection([
                 botToggleRow('settings.botBubble', 'settings.botBubbleHint', bubbleOn, () => setBotPrefs({ bubble: !bubbleOn }), false, 'fm-bot-toggle-master'),
                 h(BotFoldGroup, { scope: foldScope, id: 'fm-bot-fold-bubble-style', titleKey: 'settings.botGroupStyleLink', hintKey: 'settings.botBubbleStyleHint', summary: bubbleStyleSummary, t, helpTip, Icon }, [
@@ -2047,7 +2234,16 @@
                     ),
                   ),
                   botField('settings.botBubbleTempo', 'settings.botBubbleTempoHint',
-                    h('div', { className: 'fm-lit-options', role: 'radiogroup', 'aria-label': t('settings.botBubbleTempo') },
+                    h('div', {
+                      className: 'fm-lit-options',
+                      role: 'radiogroup',
+                      'aria-label': t('settings.botBubbleTempo'),
+                      style: {
+                        '--fm-lit-index': Math.max(0, botBubbleTempoOptions.findIndex(([value]) => value === bubbleTempoValue)),
+                        '--fm-lit-count': Math.max(1, botBubbleTempoOptions.length),
+                      },
+                    },
+                      h('span', { className: 'fm-lit-ind', 'aria-hidden': 'true' }),
                       ...botBubbleTempoOptions.map(([value, labelKey]) => h('button', {
                         key: `tempo-${value}`,
                         type: 'button',
@@ -2098,6 +2294,7 @@
                 ]),
                 ], {
                   hidden: currentBotTab !== 'bubble',
+                  'data-dir': botTabDir,
                   id: 'fm-bot-panel-bubble',
                   role: 'tabpanel',
                   'aria-labelledby': 'fm-bot-tab-bubble',
@@ -2587,8 +2784,8 @@
       })
       const globalSectionNav = globalMode
         ? renderSettingsNav([
-          ['fm-set-bot', 'face', 'settings.botStudio'],
           ['fm-set-appearance', 'spark', 'settings.globalAppearance'],
+          ['fm-set-bot', 'face', 'settings.botStudio'],
           ['fm-set-language', 'globe', 'settings.language'],
           ['fm-set-plugin', 'shield', 'settings.plugin'],
           ['fm-set-config', 'file', 'config.nav'],
@@ -2632,20 +2829,38 @@
         settingsNav,
         globalMode
           ? [
+            globalAppearanceCard,
             botStudioCard,
-            h(BalancedSettingsMasonry, {
-              key: 'globalMasonry',
-              cards: [globalAppearanceCard, languageCard, pluginCard, configBackupCard, retrievalCard, globalHabitsCard, tidyCopyCard].filter(Boolean),
-              measureKey: `global:${uiLocale}`,
-            }),
+            h('div', { className: 'fm-set-section', key: 'globalGeneral' },
+              h('div', { className: 'fm-set-section-label' }, t('settings.groupGeneral')),
+              h(BalancedSettingsMasonry, {
+                key: 'globalGeneralMasonry',
+                cards: [languageCard, pluginCard, configBackupCard].filter(Boolean),
+                measureKey: `global-general:${uiLocale}`,
+              }),
+            ),
+            h('div', { className: 'fm-set-section', key: 'globalMemory' },
+              h('div', { className: 'fm-set-section-label' }, t('settings.groupMemory')),
+              h(BalancedSettingsMasonry, {
+                key: 'globalMemoryMasonry',
+                cards: [retrievalCard, globalHabitsCard, tidyCopyCard].filter(Boolean),
+                measureKey: `global-memory:${uiLocale}`,
+              }),
+            ),
           ]
           : [
-            h(BalancedSettingsMasonry, {
-              key: 'projectMasonry',
-              cards: projectSettingsCards,
-              measureKey: `${props.workspace ?? ''}:${projectSettingsCards.length}`,
-            }),
-            h('div', { className: 'fm-settings-stack', key: 'projectPluginStack' }, pluginCard, retrievalCard),
+            h('div', { className: 'fm-set-section', key: 'projectCore' },
+              h('div', { className: 'fm-set-section-label' }, t('settings.groupProject')),
+              h(BalancedSettingsMasonry, {
+                key: 'projectMasonry',
+                cards: [projectSettingsCard, projectHabitsCard, appearanceCard, languageCard, tidyCopyCard, projectCard].filter(Boolean),
+                measureKey: `${props.workspace ?? ''}:${projectSettingsCards.length}`,
+              }),
+            ),
+            h('div', { className: 'fm-set-section', key: 'projectExtensions' },
+              h('div', { className: 'fm-set-section-label' }, t('settings.groupExtensions')),
+              h('div', { className: 'fm-settings-stack' }, pluginCard, retrievalCard),
+            ),
           ],
         settingsActions,
         starCard,

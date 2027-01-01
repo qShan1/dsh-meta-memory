@@ -135,7 +135,7 @@ export async function importMemory(root, data, options = {}) {
   let lastRevision = readMemory(root).revision
   let imported = 0
   for (const section of parsed.sections) {
-    const result = await saveMemory(root, { title: section.title, body: section.body })
+    const result = await saveMemory(root, { title: section.title, body: section.body }, { source: 'import', provenanceAction: 'import' })
     if (!result.ok) {
       // 合并导入中途失败：恢复入口文件与全部分片的原始快照。不能按标题逐条删除，
       // 因为「接手」/「Handoff」是同一条，且旧项目可能存在重复标题分片。

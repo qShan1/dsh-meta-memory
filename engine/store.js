@@ -16,6 +16,7 @@ import { cleanTempArtifacts, migrateUnderLock } from './migrate.js'
 import { clearJournal, recoverJournal, writeJournal } from './journal.js'
 import { externalModificationGuard, recordKnownRevision } from './write-state.js'
 import { recordRecycle } from './recycle.js'
+import { recordProvenance } from './provenance.js'
 import { isForgotten } from './forget.js'
 
 export * from './format.js'
@@ -46,7 +47,7 @@ function beforeChange(root, memory, reason, detail, strict = false, onBackup) {
   return null
 }
 
-async function saveUnderLock(root, title, mode, inputBody, expectedRevision = '', { restoring = false, beforeToolWrite, guard, requireBackup = false, onBackup } = {}) {
+async function saveUnderLock(root, title, mode, inputBody, expectedRevision = '', { restoring = false, beforeToolWrite, guard, requireBackup = false, onBackup, source = '', provenanceAction = '' } = {}) {
   const unsafe = symlinkRefusal(root)
   if (unsafe) return { ...unsafe, title, mode }
   // 先处理上次崩溃留下的 journal（可能需要 .stale 文件回滚），再清理临时残留。
@@ -70,6 +71,16 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     if (denied) return { ...denied, title, mode }
   }
   const previous = memory.sections.filter((item) => isHandoffTitle(title) ? isHandoffTitle(item.title) : item.title === title)
+  const noteProvenance = (action, text) => {
+    if (isHandoffTitle(title)) return
+    recordProvenance(root, {
+      title,
+      source,
+      action: provenanceAction || action,
+      chars: typeof text === 'string' ? text.length : 0,
+      lines: typeof text === 'string' && text !== '' ? text.split('\n').length : 0,
+    })
+  }
   if (mode !== 'delete' && typeof inputBody === 'string') {
     const candidateBody = mode === 'append' && previous.length > 0 ? `${previous[0].body.trim()}\n${inputBody.trim()}`.trim() : inputBody
     if (isForgotten(root, title, candidateBody)) {
@@ -152,6 +163,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
       recordRecycle(root, targets, 'delete')
       recycled = true
     } catch { /* 回收站写入失败不影响删除结果 */ }
+    noteProvenance('delete', '')
     return { ok: true, message: `已删除「${title}」。`, title, mode, lines: 0, created: false, removed: true, changed: true, revision, recycled }
   }
 
@@ -179,6 +191,7 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
     const revision = next === memory.rootText ? memory.revision : revisionAfterWrite(root, { rootText: next })
     recordKnownRevision(root, revision)
     const lines = body.split('\n').length
+    if (next !== memory.rootText) noteProvenance(mode === 'append' ? 'append' : (old === undefined ? 'create' : 'update'), body)
     return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, changed: next !== memory.rootText, revision }
   }
 
@@ -232,6 +245,9 @@ async function saveUnderLock(root, title, mode, inputBody, expectedRevision = ''
   })
   recordKnownRevision(root, revision)
   const lines = body === '' ? 0 : body.split('\n').length
+  if (existing !== nextShard || duplicateNames.length > 0 || rootMissing) {
+    noteProvenance(mode === 'append' ? 'append' : (old === undefined ? 'create' : 'update'), body)
+  }
   return { ok: true, message: `${action}「${title}」（${lines} 行）。`, title, mode, lines, created: old === undefined, removed: false, changed: existing !== nextShard || duplicateNames.length > 0 || rootMissing, revision }
 }
 
@@ -414,6 +430,23 @@ export async function replaceAllMemory(root, sections, options = {}) {
       invalidateMemory(root)
       const nextRevision = readMemory(root).revision
       recordKnownRevision(root, nextRevision)
+      const previousBodies = new Map(current.sections.map((item) => [item.title, item.body]))
+      const source = typeof options?.source === 'string' && options.source !== '' ? options.source : 'import'
+      const requestedAction = typeof options?.provenanceAction === 'string' && options.provenanceAction !== '' ? options.provenanceAction : ''
+      recordProvenance(root, clean.flatMap((item) => {
+        if (isHandoffTitle(item.title) || previousBodies.get(item.title) === item.body) return []
+        const exists = previousBodies.has(item.title)
+        const action = requestedAction === ''
+          ? (exists ? 'import' : 'create')
+          : (requestedAction === 'update' && !exists ? 'create' : requestedAction)
+        return [{
+          title: item.title,
+          source,
+          action,
+          chars: item.body.length,
+          lines: item.body === '' ? 0 : item.body.split('\n').length,
+        }]
+      }))
       return { ok: true, message: `已导入 ${clean.length} 条记忆。`, entries: clean.length, revision: nextRevision }
     })
   } catch (error) {
@@ -431,7 +464,7 @@ export async function restoreHistoryEntry(root, id, title, expectedRevision) {
   if (!snapshot) return { ok: false, code: 'HISTORY_NOT_FOUND', message: '历史快照不存在。' }
   const matches = snapshot.sections.filter((entry) => entry.title === title)
   if (matches.length !== 1) return { ok: false, code: 'INVALID_ARGUMENT', message: '快照中没有唯一对应的条目。' }
-  const result = await saveMemory(root, { title, body: matches[0].body, expectedRevision }, { restoring: true })
+  const result = await saveMemory(root, { title, body: matches[0].body, expectedRevision }, { restoring: true, source: 'restore', provenanceAction: 'restore' })
   if (!result.ok) return result
   return { ...result, restored: { id, title }, message: '已恢复所选条目，其他条目保持不变。' }
 }
@@ -446,6 +479,8 @@ export async function restoreHistory(root, id, expectedRevision = '') {
     reason: 'restore',
     detail: new Date(snapshot.time).toISOString(),
     expectedRevision,
+    source: 'restore',
+    provenanceAction: 'restore',
   })
   if (!outcome.ok) return outcome
   return {

@@ -160,7 +160,13 @@ export function createToolPolicy(ctx, config, log, privacy) {
         if (privacy?.observe(agent, turn, messages)) flags = quiet
         else if (settings && messages) {
           const fresh = requestFlags(messages, settings)
-          continuation = !!same && (!fresh || !!fresh.id && fresh.id === old.flags.id)
+          // 会话中途切换模型后宿主会用新 turn 重试，消息里只有 retry / model-selection / 折叠影子，没有新的用户文本；
+          // 此时延续上一轮尚未用完的授权，而不是当成全新空白请求把写工具降成只读。
+          const nextTurn = !!old && !same && old.key === workspaceKey(root) && Number.isSafeInteger(turn)
+            && Number.isSafeInteger(old.turn) && turn === old.turn + 1
+          const retryMessages = Array.isArray(messages) && messages.some(m => m?.source?.kind === 'retry' || m?.source?.kind === 'model-selection')
+          const retryContinue = nextTurn && fresh === null && retryMessages
+          continuation = (!!same && (!fresh || !!fresh.id && fresh.id === old.flags.id)) || retryContinue
           flags = continuation ? old.remaining ?? old.flags : fresh ?? idle
         } else flags = idle
         allowed = selection(root, config, settings, flags, isSubagentAgent(agent))

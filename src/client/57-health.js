@@ -434,7 +434,7 @@
       const budgetPanel = h('div', { className: `fm-inject-budget${budgetSummary?.meterWarn ? ' is-warn' : ''}` },
         h('div', { className: 'fm-inject-budget-head' },
           h('span', { className: 'fm-inject-budget-title' },
-            h(Icon, { name: 'send', size: 12 }),
+            h('span', { className: 'fm-inject-budget-dot', 'aria-hidden': 'true' }),
             t('overview.injectBudget'),
           ),
           budgetSummary !== null && budgetSummary.instructionChars > 0

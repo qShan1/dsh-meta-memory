@@ -26,16 +26,53 @@
       const [botFlash, setBotFlash] = useState('')
       const [projectMenu, setProjectMenu] = useState(null)
       const [projectBusy, setProjectBusy] = useState(false)
+      const [settingsInitial, setSettingsInitial] = useState('')
+      const [lastOpenedProject, setLastOpenedProject] = useState(() => {
+        try {
+          if (typeof localStorage === 'undefined') return ''
+          return String(localStorage.getItem('dsh-meta-memory:hub.last-project') || '')
+        } catch { return '' }
+      })
+      const [flashProject, setFlashProject] = useState('')
       const seq = useRef(0)
       const toastTimer = useRef(null)
       const copyTimer = useRef(null)
       const rootRef = useRef(null)
       const botFlashTimer = useRef(null)
+      const projectFlashTimer = useRef(null)
 
       useEffect(() => () => {
         if (toastTimer.current !== null) clearTimeout(toastTimer.current)
         if (copyTimer.current !== null) clearTimeout(copyTimer.current)
         if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
+        if (projectFlashTimer.current !== null) clearTimeout(projectFlashTimer.current)
+      }, [])
+      const openProject = useCallback((path) => {
+        if (typeof path !== 'string' || path === '') return
+        const current = path === lastOpenedProject || path === props?.workspace || path === catalogRef.current?.status?.workspace
+        try {
+          if (typeof localStorage !== 'undefined') localStorage.setItem('dsh-meta-memory:hub.last-project', path)
+        } catch { /* 本地记录失败不影响打开 */ }
+        setLastOpenedProject(path)
+        if (current) {
+          if (projectFlashTimer.current !== null) clearTimeout(projectFlashTimer.current)
+          setFlashProject('')
+          setFlashProject(path)
+          projectFlashTimer.current = setTimeout(() => {
+            projectFlashTimer.current = null
+            setFlashProject('')
+            setOpenIntent(null)
+            setSelected(path)
+          }, 280)
+          return
+        }
+        setOpenIntent(null)
+        setSelected(path)
+      }, [lastOpenedProject, props?.workspace])
+      const openGlobalAppearance = useCallback(() => {
+        setSelected('')
+        setHubView('settings')
+        setSettingsInitial('fm-set-appearance')
       }, [])
       useEffect(() => installUiSoundDelegation(), [])
       const errorText = useCallback((failure) => errorTextFor(t, failure), [t])
@@ -278,6 +315,7 @@
           initialTab: intentForSelected !== null ? intentForSelected.tab : '',
           initialCategory: intentForSelected !== null ? (intentForSelected.category || 'all') : 'all',
           navigationNonce: intentForSelected !== null ? intentForSelected.nonce : 0,
+          onOpenGlobalAppearance: openGlobalAppearance,
           onBack: () => {
             setSelected('')
             setOpenIntent(null)
@@ -298,6 +336,7 @@
         attentionOpen: hubPrefs.attentionOpen,
         attentionRest: hubPrefs.attentionRest,
         attentionSnoozeUntil: hubPrefs.attentionSnoozeUntil,
+        projectsOpen: hubPrefs.projectsOpen,
       }
       const updateViewPrefs = (patch) => setViewPrefs((prev) => {
         const base = prev !== null && typeof prev === 'object'
@@ -308,6 +347,7 @@
           attentionOpen: next.attentionOpen === true,
           attentionRest: normalizeAttentionRest(next.attentionRest),
           attentionSnoozeUntil: Number(next.attentionSnoozeUntil) > 0 ? Number(next.attentionSnoozeUntil) : 0,
+          projectsOpen: next.projectsOpen !== false,
         })
         return next
       })
@@ -401,6 +441,7 @@
       const hubContext = {
         t, prefsView, updateViewPrefs, hubView, catalog, projects, sortedProjects, queueProjects,
         hasActiveFilter, stateOf, issueCodesOf, restoreHidden, hideWorkspace, setOpenIntent, setSelected,
+        openProject, flashProject, lastOpenedProject,
         copiedKey, handleCopy, projectMenu, setProjectMenu, deleteWorkspace, projectBusy,
         attentionCount, readyCount, missingCount, setHubView, load, busy,
       }
@@ -471,7 +512,11 @@
               title: t('action.settings'),
               'aria-label': t('action.settings'),
               'aria-pressed': hubView === 'settings' ? 'true' : 'false',
-              onClick: () => setHubView(hubView === 'settings' ? 'projects' : 'settings'),
+              onClick: () => {
+                const next = hubView === 'settings' ? 'projects' : 'settings'
+                setSettingsInitial('')
+                setHubView(next)
+              },
             }, h(Icon, { name: 'settings', size: 14 }), h('span', { className: 'fm-btn-label' }, t('action.settings'))),
             h('button', {
               type: 'button',
@@ -523,7 +568,8 @@
               globalMode: true,
               onSaveSettings: saveSettings,
               onHabitsChanged: () => { load(true, false) },
-              onBack: () => setHubView('projects'),
+              initialSection: settingsInitial || undefined,
+              onBack: () => { setHubView('projects'); setSettingsInitial('') },
               backLabel: t('settings.backToProjects'),
               copiedKey,
               onReset: () => {
@@ -533,7 +579,6 @@
             }),
           )
           : h('div', { key: 'projects', className: 'fm-main fm-anim' },
-            hubCommandBar(hubContext),
             catalog !== null || firstLoad
               ? h('div', { className: 'fm-stats' },
                 statCard({
@@ -569,7 +614,6 @@
               ))
               : catalog !== null
                 ? h('div', null,
-                  hubAttentionQueue(hubContext),
                   hubProjectsCard(hubContext),
                   h(RulesCard, {
                     key: 'hubRules',

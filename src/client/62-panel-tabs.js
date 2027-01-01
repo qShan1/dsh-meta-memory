@@ -90,29 +90,88 @@
         ...(conflicts.length > 0 ? [t('health.actionConflict', { count: conflicts.length })] : []),
         ...risks,
       ].slice(0, 3)
-      return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
-        overview.workspaceTrusted === false
-          ? h('div', { className: 'fm-trust-notice', role: 'status' },
-            h('div', { className: 'fm-trust-copy' },
-              h('strong', null, t('trust.untrustedTitle')),
-              h('span', null, t('trust.untrustedHint')),
-            ),
-            h('button', {
-              type: 'button',
-              className: 'fm-btn primary',
-              disabled: trustBusy,
-              onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(true) },
-            }, trustBusy ? t('trust.working') : t('trust.enable')),
-          )
-          : h('div', { className: 'fm-trust-notice is-trusted', role: 'status' },
-            h('span', null, h(Icon, { name: 'shield', size: 13 }), t('trust.trustedHint')),
-            h('button', {
-              type: 'button',
-              className: 'fm-btn ghost',
-              disabled: trustBusy,
-              onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(false) },
-            }, trustBusy ? t('trust.working') : t('trust.disable')),
+      const trustNotice = overview.workspaceTrusted === false
+        ? h('div', { className: 'fm-trust-notice', role: 'status' },
+          h('span', { className: 'fm-trust-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'shield', size: 15 })),
+          h('div', { className: 'fm-trust-copy' },
+            h('strong', null, t('trust.untrustedTitle')),
+            h('span', null, t('trust.untrustedHint')),
           ),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn primary',
+            disabled: trustBusy,
+            onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(true) },
+          }, trustBusy ? t('trust.working') : t('trust.enable')),
+        )
+        : h('div', { className: 'fm-trust-notice is-trusted', role: 'status' },
+          h('span', { className: 'fm-trust-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'shield', size: 13 })),
+          h('span', { className: 'fm-trust-copy' }, t('trust.trustedHint')),
+          h('button', {
+            type: 'button',
+            className: 'fm-btn ghost fm-trust-action',
+            disabled: trustBusy,
+            onClick: () => { if (typeof setWorkspaceTrust === 'function') setWorkspaceTrust(false) },
+          }, trustBusy ? t('trust.working') : t('trust.disable')),
+        )
+      const feedbackNode = overview.usageFeedback !== null && typeof overview.usageFeedback === 'object'
+        ? h(FeedbackHeatmapCard, { key: 'usageFeedback', t, data: overview.usageFeedback })
+        : null
+      const ledgerNode = ledgerTotal > 0
+        ? h('div', { className: 'fm-health-risks fm-recall-ledger' },
+          h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('ledger.title')),
+          h('div', { className: 'fm-health-hint' }, t('ledger.summary', { total: ledgerTotal, hit: Number(ledger.hit) || 0, avg: Number(ledger.usedAvg) || 0 })),
+          ledger.trend && ledger.persisted === true
+            ? h('div', { className: 'fm-health-hint' }, t('ledger.trend', { d7: Number(ledger.trend?.d7?.total) || 0, d30: Number(ledger.trend?.d30?.total) || 0 }))
+            : null,
+          ledgerTop.length > 0 ? h('div', { className: 'fm-quarantine-row' },
+            ...ledgerTop.map((item, index) => h('span', { key: `ledger-${item.title}-${index}`, className: 'fm-badge' }, `${item.title} ×${item.count}`)),
+          ) : null,
+        )
+        : null
+      const ledgerStatsNode = overview.ledger !== null && typeof overview.ledger === 'object'
+        ? h(LedgerStatsCard, { key: 'ledgerStats', t, ledger: overview.ledger })
+        : null
+      const lowerNodes = []
+      lowerNodes.push(h(MergePreviewLauncher, {
+        key: 'mergePreview',
+        t,
+        buildParams: typeof withParams === 'function' ? withParams : () => '',
+        revision: overview.revision,
+        onApplied: () => { if (typeof load === 'function') load(true, false) },
+        onRefresh: () => { if (typeof load === 'function') load(true, false) },
+      }))
+      if (conflicts.length > 0 || conflictNotes.length > 0) {
+        lowerNodes.push(h(ConflictPanel, {
+          key: 'conflicts',
+          t,
+          conflicts,
+          conflictNotes,
+          revision: overview.revision,
+          buildParams: typeof withParams === 'function' ? withParams : () => '',
+          onResolved: () => { if (typeof load === 'function') load(true, false) },
+        }))
+      }
+      if (overview.tidyReport !== null && typeof overview.tidyReport === 'object') {
+        lowerNodes.push(h(TidyReportCard, {
+          key: 'tidyReport',
+          t,
+          report: overview.tidyReport,
+          buildParams: typeof withParams === 'function' ? withParams : () => '',
+          onChanged: () => { if (typeof load === 'function') load(true, false) },
+        }))
+      }
+      const postWriteNode = overview.postWriteCheck !== null && typeof overview.postWriteCheck === 'object'
+        ? h(PostWriteCheckCard, {
+          key: 'postWriteCheck',
+          t,
+          data: overview.postWriteCheck,
+          buildParams: typeof withParams === 'function' ? withParams : () => '',
+          onChanged: () => { if (typeof load === 'function') load(true, false) },
+        })
+        : null
+      return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
+        trustNotice,
         h('div', { className: 'fm-card-head fm-hf-head' },
           h('div', null,
             h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'shield', size: 14 }), t('overview.healthTitle'), fmHelpTip(t('overview.healthSub'))),
@@ -171,61 +230,7 @@
                 )),
               )
               : null,
-            overview.postWriteCheck !== null && typeof overview.postWriteCheck === 'object'
-              ? h(PostWriteCheckCard, {
-                key: 'postWriteCheck',
-                t,
-                data: overview.postWriteCheck,
-                buildParams: typeof withParams === 'function' ? withParams : () => '',
-                onChanged: () => { if (typeof load === 'function') load(true, false) },
-              })
-              : null,
-            ledgerTotal > 0
-              ? h('div', { className: 'fm-health-risks fm-recall-ledger' },
-                h('div', { className: 'fm-health-subtitle' }, h(Icon, { name: 'clock', size: 12 }), t('ledger.title')),
-                h('div', { className: 'fm-health-hint' }, t('ledger.summary', { total: ledgerTotal, hit: Number(ledger.hit) || 0, avg: Number(ledger.usedAvg) || 0 })),
-                ledger.trend && ledger.persisted === true
-                  ? h('div', { className: 'fm-health-hint' }, t('ledger.trend', { d7: Number(ledger.trend?.d7?.total) || 0, d30: Number(ledger.trend?.d30?.total) || 0 }))
-                  : null,
-                ledgerTop.length > 0 ? h('div', { className: 'fm-quarantine-row' },
-                  ...ledgerTop.map((item, index) => h('span', { key: `ledger-${item.title}-${index}`, className: 'fm-badge' }, `${item.title} ×${item.count}`)),
-                ) : null,
-              )
-              : null,
-            overview.ledger !== null && typeof overview.ledger === 'object'
-              ? h(LedgerStatsCard, { key: 'ledgerStats', t, ledger: overview.ledger })
-              : null,
-            overview.usageFeedback !== null && typeof overview.usageFeedback === 'object'
-              ? h(FeedbackHeatmapCard, { key: 'usageFeedback', t, data: overview.usageFeedback })
-              : null,
-            h(MergePreviewLauncher, {
-              key: 'mergePreview',
-              t,
-              buildParams: typeof withParams === 'function' ? withParams : () => '',
-              revision: overview.revision,
-              onApplied: () => { if (typeof load === 'function') load(true, false) },
-              onRefresh: () => { if (typeof load === 'function') load(true, false) },
-            }),
-            conflicts.length > 0 || conflictNotes.length > 0
-              ? h(ConflictPanel, {
-                key: 'conflicts',
-                t,
-                conflicts,
-                conflictNotes,
-                revision: overview.revision,
-                buildParams: typeof withParams === 'function' ? withParams : () => '',
-                onResolved: () => { if (typeof load === 'function') load(true, false) },
-              })
-              : null,
-            overview.tidyReport !== null && typeof overview.tidyReport === 'object'
-              ? h(TidyReportCard, {
-                key: 'tidyReport',
-                t,
-                report: overview.tidyReport,
-                buildParams: typeof withParams === 'function' ? withParams : () => '',
-                onChanged: () => { if (typeof load === 'function') load(true, false) },
-              })
-              : null,
+            postWriteNode,
             actionItems.length > 0
               ? h('div', { className: 'fm-health-next' },
                 h('div', { className: 'fm-health-subtitle' }, t('health.actionTitle', { count: actionItems.length })),
@@ -247,10 +252,16 @@
               fmHelpTip(`${t('health.copyHint')} ${t('health.attentionHint')}`),
             ),
           ),
-          freshness
-            ? h('div', { className: 'fm-hf-fresh' }, freshness)
-            : null,
+          h('div', { className: 'fm-hf-fresh fm-hf-side' },
+            freshness,
+            feedbackNode,
+            ledgerNode,
+            ledgerStatsNode,
+          ),
         ),
+        lowerNodes.length > 0
+          ? h('div', { className: 'fm-hf-lower' }, ...lowerNodes)
+          : null,
       )
     }
 
@@ -548,6 +559,11 @@
             Number(page.result?.explanation?.matched ?? 0) > Number(page.result?.explanation?.returned ?? 0)
               ? ` · ${t('dir.statsMore', { count: Number(page.result.explanation.matched) - Number(page.result.explanation.returned ?? 0) })}`
               : '',
+            (() => {
+              const totalTokens = (Array.isArray(page.result?.items) ? page.result.items : [])
+                .reduce((sum, item) => sum + (Number.isFinite(Number(item?.tokens)) ? Number(item.tokens) : 0), 0)
+              return totalTokens > 0 ? ` · ${t('dir.tokensTotal', { tokens: totalTokens })}` : ''
+            })(),
             ['fallback', 'error', 'failed'].includes(page.result?.explanation?.retrieval?.semantic?.status)
               ? ` · ${t('dir.degraded')}`
               : '',
@@ -617,6 +633,7 @@
                       key: `${section.title}-${index}`,
                       type: 'button',
                       className: `fm-item${detail?.title === section.title ? ' on' : ''}${status === 'superseded' ? ' is-superseded' : (status === 'resolved' ? ' is-resolved' : (section.reviewDue ? ' is-review-due' : ''))}`,
+                      title: searching && section.excerptOnly ? t('dir.openFull') : undefined,
                       style: { '--fm-i': Math.min(index, 12) },
                       tabIndex: isCollapsed ? -1 : 0,
                       onClick: () => openSection(section.title),
@@ -632,6 +649,9 @@
                       ),
                       h('span', { className: 'fm-item-side' },
                         hitKey !== '' ? h('span', { className: 'fm-hit-reason', title: t(hitKey) }, t(hitKey)) : null,
+                        section.source && !['manual', 'legacy', 'meta'].includes(section.source)
+                          ? h('span', { className: 'fm-item-chip fm-item-source', 'data-source': section.source, title: t('detail.provenance') }, t(`detail.source.${section.source}`))
+                          : null,
                         section.mastery ? (() => {
                           const masteryMeta = memoryMasteryMeta(section.mastery)
                           return h('span', { className: `fm-item-chip fm-item-mastery is-${masteryMeta.key}`, 'data-mastery': masteryMeta.key, title: t('detail.mastery'), style: { '--fm-mastery-tone': masteryMeta.tone } },
@@ -653,7 +673,8 @@
                     ),
                     section.preview ? h('span', { className: 'fm-excerpt' }, highlightText(section.preview, dirQuery)) : null,
                     searching || section.appliesTo ? h('span', { className: 'fm-search-source', title: section.reason || section.file },
-                      [section.appliesTo, searching ? 'BM25 · ' + section.score : ''].filter(Boolean).join('  /  '), searching ? h('span', { style: { display: 'block' } }, section.file) : null) : null,
+                      [section.appliesTo, searching ? 'BM25 · ' + section.score : '', searching && Number(section.tokens) > 0 ? t('dir.tokens', { tokens: Math.round(Number(section.tokens)) }) : ''].filter(Boolean).join('  /  '),
+                      searching ? h('span', { style: { display: 'block' } }, [section.file, t('dir.openFull')].filter(Boolean).join(' · ')) : null) : null,
                     )
                   }),
                 ),
@@ -793,12 +814,57 @@
       if (savedStatus === 'resolved') tags.push(h('span', { key: 'tag-resolved', className: 'fm-badge' }, t('detail.resolved')))
       if (savedStatus === 'superseded') tags.push(h('span', { key: 'tag-superseded', className: 'fm-badge is-warn', title: detail.supersededBy || '' }, t('detail.superseded')))
       if (detail.supersededBy) tags.push(h('span', { key: 'tag-superseded-by', className: 'fm-badge is-warn', title: detail.supersededBy }, `${t('detail.supersededBy')} · ${detail.supersededBy}`))
+      const provenance = detail.provenance !== null && typeof detail.provenance === 'object' ? detail.provenance : null
+      const provenanceSource = provenance && typeof provenance.source === 'string' ? provenance.source : ''
+      const provenanceHistory = provenance && Array.isArray(provenance.history) ? provenance.history.slice().reverse() : []
+      const provenanceTime = (ms) => {
+        const n = Number(ms)
+        if (!Number.isFinite(n) || n <= 0) return ''
+        try { return new Date(n).toLocaleString() } catch { return '' }
+      }
       return h('div', { className: 'fm-detail-meta' },
         h('div', { className: 'fm-detail-meta-head' },
           h(Icon, { name: 'settings', size: 13 }),
           h('span', { className: 'fm-set-label' }, t('detail.metaTitle')),
         ),
         tags.length > 0 ? h('div', { className: 'fm-meta fm-detail-tags' }, ...tags) : null,
+        h('div', { className: 'fm-detail-provenance' },
+          h('div', { className: 'fm-detail-meta-head' },
+            h(Icon, { name: 'book', size: 13 }),
+            h('span', { className: 'fm-set-label' }, t('detail.provenance')),
+          ),
+          provenance === null
+            ? h('div', { className: 'fm-set-hint' }, t('detail.provenanceEmpty'))
+            : [
+              h('div', { key: 'prov-summary', className: 'fm-prov-summary' },
+                provenanceSource !== ''
+                  ? h('span', { className: 'fm-badge fm-prov-source', 'data-source': provenanceSource }, t(`detail.source.${provenanceSource}`))
+                  : null,
+                provenance.sourceName ? h('span', { className: 'fm-prov-time' }, t('detail.provenanceFrom', { name: provenance.sourceName })) : null,
+                provenance.revoked === true ? h('span', { className: 'fm-badge is-warn' }, t('detail.provenanceRevoked')) : null,
+                provenance.createdAt > 0 ? h('span', { className: 'fm-prov-time' }, t('detail.provenanceCreated', { time: provenanceTime(provenance.createdAt) })) : null,
+                provenance.updatedAt > 0 ? h('span', { className: 'fm-prov-time' }, t('detail.provenanceUpdated', { time: provenanceTime(provenance.updatedAt) })) : null,
+              ),
+              provenanceHistory.length > 0
+                ? h('details', { key: 'prov-history', className: 'fm-prov-history' },
+                  h('summary', null, t('detail.provenanceHistory', { count: provenanceHistory.length })),
+                  h('ol', { className: 'fm-prov-list' },
+                    ...provenanceHistory.map((event, index) => h('li', { key: `prov-${index}`, className: 'fm-prov-event', 'data-action': event.action || '' },
+                      h('span', { className: 'fm-prov-event-main' },
+                        h('span', { className: 'fm-prov-event-action' }, t(`detail.action.${event.action}`)),
+                        ' · ',
+                        t(`detail.source.${event.source}`),
+                      ),
+                      h('span', { className: 'fm-prov-event-meta' },
+                        [provenanceTime(event.at), Number(event.lines) > 0 ? t('detail.lines', { count: event.lines }) : ''].filter(Boolean).join(' · '),
+                      ),
+                    )),
+                  ),
+                  provenanceHistory.length >= 12 ? h('div', { className: 'fm-set-hint' }, t('detail.provenanceMore')) : null,
+                )
+                : null,
+            ],
+        ),
         h('div', { className: 'fm-detail-meta-grid' },
           h('label', { className: 'fm-detail-field' },
             h('span', { className: 'fm-set-label' }, t('detail.status')),

@@ -73,6 +73,10 @@
       const state = useRef(null)
       const l = (name, args) => t('learn.' + name, args)
       const scene = settings.scene || data?.scene || 'standard'
+      const onChangeRef = useRef(onChange)
+      onChangeRef.current = onChange
+      const buildParamsRef = useRef(buildParams)
+      buildParamsRef.current = buildParams
       const action = useCallback(async function perform(name, fields = {}) {
         if (active.current) {
           if (name === 'get') pendingRefresh.current = true
@@ -85,9 +89,27 @@
         const version = sampleVersion.current
         const input = { action: name, token: before?.token, revision: before?.revision, ...fields }
         try {
-          const next = await request(API + '/learning' + buildParams(), 30000, { method: 'POST',
+          const next = await request(API + '/learning' + buildParamsRef.current(), 30000, { method: 'POST',
             headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) })
           if (!live.current) return null
+          if (name === 'reset') {
+            state.current = null
+            setData(null)
+            setPreview(null)
+            setExample('')
+            setSeed('')
+            setRecent('')
+            setReset(false)
+            setFilter(false)
+            setLimit(5)
+            setNotice({ key: 'resetDone' })
+            pendingRefresh.current = true
+            if (next?.token) {
+              state.current = next
+              setData(next)
+            }
+            return next
+          }
           if (name === 'preview' && version === sampleVersion.current) setPreview({ items: next.preview, tools: next.tools })
           if (name !== 'preview' && (name !== 'get' || before?.token !== next?.token)) setPreview(null)
           if (next.token) {
@@ -96,27 +118,20 @@
             const note = fields.resolveSlot ? 'resolved' : { undo: 'undone', distill: next.changed ? 'reportUpdated' : 'reportDone', process: 'processDone', approve: 'approved', reject: 'rejected', evaluate: 'runSuccess' }[name]
             if (note) setNotice({ key: note })
             else if (name === 'get') setNotice(previous => previous?.error ? null : previous)
-            if (name === 'reset') {
-              setPreview(null)
-              setExample('')
-              setSeed('')
-              setRecent('')
-              setReset(false)
-              setFilter(false)
-            }
             if (name === 'approve') {
               const p = before.pending.find(item => item.id === fields.id)
               setRecent(next.evaluation && p?.action !== 'delete' ? p?.title || '' : '')
             }
-            if (next.changed) onChange()
+            if (next.changed && typeof onChangeRef.current === 'function') onChangeRef.current()
           }
           return next
         } catch (error) {
           if (!live.current) return null
-          const key = ['INVALID', 'DUPLICATE', 'CASE_LIMIT', 'STALE', 'BUDGET', 'BACKUP_FAILED', 'MODEL_UNAVAILABLE', 'REGRESSION', 'PROTECTED', 'MISSING_BACKUP'].includes(error.code)
-            ? 'error.' + error.code : 'error'
-          const failures = (before?.cases || []).filter(c => error.regressed?.includes(c.id)).map(c => c.query)
+          const known = ['INVALID', 'DUPLICATE', 'CASE_LIMIT', 'STALE', 'BUDGET', 'BACKUP_FAILED', 'MODEL_UNAVAILABLE', 'REGRESSION', 'PROTECTED', 'MISSING_BACKUP', 'WORKSPACE_UNTRUSTED', 'BROKEN', 'UNREADABLE', 'DISABLED', 'TIMEOUT', 'NETWORK']
+          const key = known.includes(error?.code) ? 'error.' + error.code : 'error'
+          const failures = (before?.cases || []).filter(c => error?.regressed?.includes(c.id)).map(c => c.query)
           setNotice({ key, error: true, failures })
+          if (name === 'reset') setReset(false)
           return null
         } finally {
           active.current = false
@@ -128,7 +143,7 @@
             }
           }
         }
-      }, [buildParams, onChange])
+      }, [])
       useEffect(() => {
         live.current = true
         return () => { live.current = false }
@@ -146,14 +161,14 @@
         let disposed = false
         const connect = () => {
           if (disposed) return
-          try { source = new EventSource(API + '/events' + buildParams()) } catch { schedule(); return }
+          try { source = new EventSource(API + '/events' + buildParamsRef.current()) } catch { schedule(); return }
           source.onopen = () => { retry = 0 }
           source.onmessage = e => {
             let msg
             try { msg = JSON.parse(e.data) } catch { return }
             if (!msg || !(msg.type === 'learning-end' || msg.type === 'write-end' && msg.ok)) return
             if (workspace && msg.workspace && normalizedWorkspacePath(msg.workspace) !== normalizedWorkspacePath(workspace)) return
-            if (msg.changed || msg.type === 'write-end') onChange()
+            if (msg.changed || msg.type === 'write-end') { if (typeof onChangeRef.current === 'function') onChangeRef.current() }
             if (!active.current) void action('get')
           }
           source.onerror = () => {
@@ -182,7 +197,7 @@
           if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', onVisible)
           try { source?.close?.() } catch { /* 忽略 */ }
         }
-      }, [action, onChange, workspace, buildParams])
+      }, [action, workspace])
 
       const blocked = !!(data?.disabled || data?.broken || data?.unreadable)
       const locked = busy || saving

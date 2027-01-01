@@ -14,7 +14,7 @@
     })
     function yuanSoundPrefs(value) {
       return {
-        fxEnabled: value?.fxEnabled === true,
+        fxEnabled: value?.fxEnabled !== false,
         fxVolume: Number.isFinite(value?.fxVolume) ? Math.round(Math.min(100, Math.max(0, value.fxVolume))) : 30,
         fxTimbre: Object.hasOwn(YUAN_TIMBRES, value?.fxTimbre) ? value.fxTimbre : 'glass',
       }

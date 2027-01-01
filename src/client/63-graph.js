@@ -288,13 +288,12 @@
         })
       }, [])
 
-      // 嵌入目录/页面时滚轮优先滚动整页；按住 Ctrl（或 ⌘）才缩放关系图。
+      // 画布内滚轮直接缩放（保留 Ctrl/⌘ 兼容旧习惯），避免必须按修饰键才发现能放大。
       useEffect(() => {
         if (!open || graph === null) return undefined
         const el = (svgRef.current && svgRef.current.parentElement) || svgRef.current
         if (!el || typeof el.addEventListener !== 'function') return undefined
         const handler = (event) => {
-          if (!event.ctrlKey && !event.metaKey) return
           event.preventDefault()
           const delta = Number(event.deltaY) || 0
           if (delta === 0) return
@@ -386,7 +385,11 @@
               onClick: (event) => {
                 event.stopPropagation()
                 if (movedRef.current) { movedRef.current = false; return }
+                // 单击只选中高亮，不在点击瞬间重排/打开详情，避免整个界面抖动。
                 setSelected(node.id)
+              },
+              onDoubleClick: (event) => {
+                event.stopPropagation()
                 if (!isProject && typeof openEntry === 'function') openEntry(node.title)
               },
               onKeyDown: (event) => {
@@ -406,15 +409,26 @@
                 }
               },
             },
-            h('circle', {
-              r: radius,
-              fill: GRAPH_NODE_COLOR,
-              stroke: node.status === 'superseded' ? 'var(--dsw-alias-border-l2, rgba(128,128,128,.5))' : (isProject ? 'var(--dsw-alias-bg-base, #fff)' : 'var(--dsw-alias-bg-base, #fff)'),
-              strokeWidth: isProject ? 3 : undefined,
-              strokeDasharray: node.status === 'superseded' ? '3 3' : undefined,
-            }),
-            isProject ? h('text', { className: 'fm-graph-node-mark', y: 4, textAnchor: 'middle', 'aria-hidden': 'true' }, 'P') : null,
+            h('g', { className: 'fm-graph-node-core', 'aria-hidden': 'true' },
+              h('circle', {
+                className: 'fm-graph-node-halo',
+                r: radius + 6,
+              }),
+              h('circle', {
+                className: 'fm-graph-node-dot',
+                r: radius,
+                fill: GRAPH_NODE_COLOR,
+                stroke: node.status === 'superseded' ? 'var(--dsw-alias-border-l2, rgba(128,128,128,.5))' : (isProject ? 'var(--dsw-alias-bg-base, #fff)' : 'var(--dsw-alias-bg-base, #fff)'),
+                strokeWidth: isProject ? 3 : undefined,
+                strokeDasharray: node.status === 'superseded' ? '3 3' : undefined,
+              }),
+              isProject ? h('text', { className: 'fm-graph-node-mark', y: 4, textAnchor: 'middle' }, 'P') : null,
+            ),
             h('text', { className: 'fm-graph-node-label', y: radius + 15, textAnchor: 'middle' }, graphTruncate(isProject ? 'PROJECT' : node.title)),
+            node.reviewDue || (node.status && node.status !== 'active')
+              ? h('text', { className: 'fm-graph-node-badge', y: -radius - 6, textAnchor: 'middle' },
+                node.reviewDue ? t('graph.status.reviewDue') : (node.status === 'superseded' ? t('graph.status.superseded') : t('graph.status.resolved')))
+              : null,
             h('title', null, isProject ? `${projectTitle} · PROJECT` : `${node.title} · ${kindLabel}${nodeStatusText(node)}`),
             ))
           }
@@ -459,6 +473,16 @@
             ),
             h('button', { type: 'button', className: 'fm-btn ghost fm-graph-reset', onClick: resetView },
               h(Icon, { name: 'refresh', size: 12 }), t('graph.reset')),
+            selected !== '' && selected !== GRAPH_PROJECT_ID && typeof openEntry === 'function'
+              ? h('button', {
+                type: 'button',
+                className: 'fm-btn fm-graph-open-selected',
+                onClick: () => {
+                  const node = displayNodes.find((item) => item.id === selected)
+                  if (node && !(node.kind === 'project' || node.isProject === true)) openEntry(node.title)
+                },
+              }, t('graph.openSelected'))
+              : null,
           ),
           h('div', { className: 'fm-graph-canvas-wrap' },
             h('svg', {

@@ -16,6 +16,7 @@ import { isForgotten } from './forget.js'
 import { badEntryReason } from './quarantine.js'
 import { readRecycle, removeRecycleItem } from './recycle.js'
 import { recheckEntryWrite } from './entry-guard.js'
+import { forgetProvenance } from './provenance.js'
 
 // 与默认注入预算（1000 字符）对齐：超过这个长度接手区必定被截断，工具写入直接拒绝。
 const HANDOFF_HARD_LIMIT_CHARS = 1000
@@ -423,6 +424,7 @@ export async function toolUpdate(root, args, options = {}) {
     mode: args?.mode,
     expectedRevision: args?.expectedRevision,
   }, {
+    source: options.implicit ? 'auto' : 'manual',
     // Re-read under the project lock. The tool cannot provide or override this callback.
     guard: (memory) => {
       if (options.permitted && !options.permitted()) return { ok: false, code: 'REVOKED', message: '请求已失效，未写入。' }
@@ -570,7 +572,7 @@ export async function restoreRecycleEntry(root, input = {}) {
     body: item.body,
     mode: 'upsert',
     expectedRevision: typeof input.expectedRevision === 'string' ? input.expectedRevision : '',
-  }, { restoring: true })
+  }, { restoring: true, source: 'restore', provenanceAction: 'restore' })
   if (!result.ok) return result
   try { removeRecycleItem(root, id) } catch { /* 恢复成功但清理回收站失败时，下次仍会按同标题拒绝覆盖 */ }
   return { ...result, recycled: { id, title: item.title }, message: `已从回收站恢复「${item.title}」。` }
@@ -585,5 +587,6 @@ export function purgeRecycleEntry(root, id) {
     return { ok: false, code: error?.code === 'SYMLINK_REFUSED' ? 'SYMLINK_REFUSED' : 'WRITE_FAILED', message: error instanceof Error ? error.message : String(error) }
   }
   if (!removed) return { ok: false, code: 'NOT_FOUND', message: '回收站里没有这条记忆。' }
+  try { forgetProvenance(root, removed.title) } catch { /* 来源链清理失败不影响彻底删除 */ }
   return { ok: true, purged: { id: removed.id, title: removed.title }, message: `已彻底删除回收站中的「${removed.title}」。` }
 }

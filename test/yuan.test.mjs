@@ -56,7 +56,7 @@ test('待机不打扰，加载和卸载扩展后不会泄漏旧的行为或台�
   assert.throws(() => registerYuanPack('bad', [{ id: 'invalid' }]))
 })
 
-test('小元音效默认关闭，需手势解锁，有音量包络、限频、隐藏静音和资源回收', () => {
+test('小元音效默认开启，需手势解锁，有音量包络、限频、隐藏静音和资源回收', () => {
   let started = 0, closed = 0, stopped = 0, disconnected = 0
   const peaks = []
   function param() { return { setValueAtTime() {}, exponentialRampToValueAtTime() {},
@@ -71,10 +71,11 @@ test('小元音效默认关闭，需手势解锁，有音量包络、限频、�
   const scope = client({ AudioContext })
   const { playYuanSound: play, yuanSoundPrefs, voices, closeYuanAudio } = scope
   const prefs = { fxEnabled: true, fxVolume: 100 }
-  assert.equal(yuanSoundPrefs({}).fxEnabled, false)
+  assert.equal(yuanSoundPrefs({}).fxEnabled, true, '小元音效默认开启')
+  assert.equal(yuanSoundPrefs({ fxEnabled: false }).fxEnabled, false, '显式关闭后保持关闭')
   assert.equal(yuanSoundPrefs({ fxVolume: -2 }).fxVolume, 0)
   assert.equal(yuanSoundPrefs({ fxTimbre: 'constructor' }).fxTimbre, 'glass')
-  assert.equal(play('tap', {}, true, 10), false)
+  assert.equal(play('tap', {}, false, 10), false, '未经过用户手势前不自动播放')
   assert.equal(play('tap', { ...prefs, fxVolume: 0 }, true, 10), false)
   assert.equal(play('success', prefs, false, 10), false)
   assert.equal(play('tap', prefs, true, 10), true)

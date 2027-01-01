@@ -169,6 +169,7 @@ async function applyDraft(root, state, memory, settings, budget, p, auto, now, s
   const input = { mode: p.action === 'delete' ? 'delete' : 'upsert', title: p.title, body: p.body, expectedRevision: memory.revision }
   let snapshot = ''
   const outcome = await saveMemory(root, input, {
+    source: 'auto', provenanceAction: p.action === 'delete' ? 'delete' : (p.action === 'add' ? 'create' : 'update'),
     requireBackup: true, onBackup: id => { snapshot = id },
     guard(current) {
       if (stopped()) return fail('DISABLED')
@@ -310,6 +311,7 @@ async function undoDecision(root, state, input, memory, settings, options) {
     if (regressed.length) return fail('REGRESSION', { regressed })
   }
   const outcome = await saveMemory(root, { title, mode: old ? 'upsert' : 'delete', body: p.body, expectedRevision: input.revision }, {
+    source: 'auto', provenanceAction: old ? 'update' : 'delete',
     requireBackup: true,
     guard(latest) {
       const policy = activeSettings(root)

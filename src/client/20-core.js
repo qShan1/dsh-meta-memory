@@ -82,6 +82,7 @@
         attentionOpen: value.attentionOpen === true,
         attentionRest: normalizeAttentionRest(value.attentionRest),
         attentionSnoozeUntil: Number.isFinite(until) && until > 0 ? until : 0,
+        projectsOpen: value.projectsOpen !== false,
       }
     }
     function readHubViewPrefs() {
@@ -190,6 +191,158 @@
       const motionLoading = value.motionLoading !== false
       const motionToast = value.motionToast !== false
       return { defaultTab, density, motion, accent, accentCustom, autoRefresh, motionCards, motionTabs, motionButtons, motionLoading, motionToast }
+    }
+
+    // 主题预设：把外观、强调色、字体、背景层与动效偏好打包成可分享 JSON；导入时逐字段校验，旧版本缺省字段保持当前值。
+    const THEME_PRESET_FORMAT = 'dsh-meta-memory/theme-preset@1'
+    const THEME_PRESET_ACCENTS = ['theme', 'violet', 'amber', 'teal', 'rose', 'mist', 'custom']
+    const MOTION_DETAIL_KEYS = ['motionCards', 'motionTabs', 'motionButtons', 'motionLoading', 'motionToast']
+    const EFFICIENCY_PREFS_PATCH = Object.freeze({
+      density: 'compact', motion: 'reduced',
+      motionCards: false, motionTabs: false, motionButtons: false, motionLoading: false, motionToast: false,
+    })
+    const EFFICIENCY_GLOBAL_PATCH = Object.freeze({ glow: false, bgLayer: false })
+    function themePresetFromState(globalUi, prefs) {
+      const g = globalUi !== null && typeof globalUi === 'object' ? globalUi : {}
+      const p = normalizePrefs(prefs)
+      return {
+        format: THEME_PRESET_FORMAT,
+        exportedAt: new Date().toISOString(),
+        appearance: {
+          theme: g.theme === 'light' || g.theme === 'dark' ? g.theme : 'auto',
+          accent: p.accent,
+          accentCustom: p.accentCustom,
+          glow: g.glow !== false,
+          bgLayer: g.bgLayer !== false,
+          fonts: normalizeFontPrefs(g.fonts),
+        },
+        layout: {
+          density: p.density,
+          motion: p.motion,
+          motionCards: p.motionCards,
+          motionTabs: p.motionTabs,
+          motionButtons: p.motionButtons,
+          motionLoading: p.motionLoading,
+          motionToast: p.motionToast,
+        },
+      }
+    }
+    function parseThemePreset(raw) {
+      let value = raw
+      if (typeof raw === 'string') {
+        try { value = JSON.parse(raw) } catch { return { ok: false, message: 'invalid_json' } }
+      }
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return { ok: false, message: 'invalid_format' }
+      if (value.format !== THEME_PRESET_FORMAT) return { ok: false, message: 'invalid_format' }
+      const appearance = value.appearance !== null && typeof value.appearance === 'object' && !Array.isArray(value.appearance) ? value.appearance : {}
+      const layout = value.layout !== null && typeof value.layout === 'object' && !Array.isArray(value.layout) ? value.layout : {}
+      const globalPatch = {}
+      const prefsPatch = {}
+      let recognized = 0
+      if (['auto', 'light', 'dark'].includes(appearance.theme)) { globalPatch.theme = appearance.theme; recognized += 1 }
+      if (typeof appearance.glow === 'boolean') { globalPatch.glow = appearance.glow; recognized += 1 }
+      if (typeof appearance.bgLayer === 'boolean') { globalPatch.bgLayer = appearance.bgLayer; recognized += 1 }
+      if (appearance.fonts !== null && typeof appearance.fonts === 'object' && !Array.isArray(appearance.fonts)) {
+        const fonts = {}
+        for (const role of ['ui', 'body', 'code']) {
+          if (FONT_ROLE_OPTIONS[role].includes(appearance.fonts[role])) fonts[role] = appearance.fonts[role]
+        }
+        if (Object.keys(fonts).length > 0) {
+          globalPatch.fonts = fonts
+          recognized += 1
+        }
+      }
+      if (THEME_PRESET_ACCENTS.includes(appearance.accent)) { prefsPatch.accent = appearance.accent; recognized += 1 }
+      if (typeof appearance.accentCustom === 'string' && normalizeAccentCustom(appearance.accentCustom) !== '') {
+        prefsPatch.accentCustom = normalizeAccentCustom(appearance.accentCustom)
+        recognized += 1
+      }
+      if (layout.density === 'compact' || layout.density === 'comfortable') { prefsPatch.density = layout.density; recognized += 1 }
+      if (layout.motion === 'full' || layout.motion === 'reduced') { prefsPatch.motion = layout.motion; recognized += 1 }
+      for (const key of MOTION_DETAIL_KEYS) {
+        if (typeof layout[key] === 'boolean') { prefsPatch[key] = layout[key]; recognized += 1 }
+      }
+      if (recognized === 0) return { ok: false, message: 'empty_preset' }
+      return { ok: true, globalPatch, prefsPatch, recognized }
+    }
+    const EFFICIENCY_SNAPSHOT_KEY = 'dsh-meta-memory:efficiency-restore'
+    function saveEfficiencySnapshot(globalUi, prefs) {
+      const p = normalizePrefs(prefs)
+      const snapshot = {
+        global: {
+          glow: globalUi !== null && typeof globalUi === 'object' ? globalUi.glow !== false : true,
+          bgLayer: globalUi !== null && typeof globalUi === 'object' ? globalUi.bgLayer !== false : true,
+        },
+        prefs: {
+          density: p.density, motion: p.motion,
+          motionCards: p.motionCards, motionTabs: p.motionTabs, motionButtons: p.motionButtons,
+          motionLoading: p.motionLoading, motionToast: p.motionToast,
+        },
+      }
+      try {
+        const storage = typeof globalUiStorage === 'function' ? globalUiStorage() : null
+        if (storage) storage.setItem(EFFICIENCY_SNAPSHOT_KEY, JSON.stringify(snapshot))
+      } catch { /* 本地存储不可用时只恢复当前会话内的效果 */ }
+      return snapshot
+    }
+    function readEfficiencySnapshot() {
+      try {
+        const storage = typeof globalUiStorage === 'function' ? globalUiStorage() : null
+        const raw = storage ? storage.getItem(EFFICIENCY_SNAPSHOT_KEY) : null
+        if (!raw) return null
+        const data = JSON.parse(raw)
+        if (data === null || typeof data !== 'object') return null
+        const globalPatch = {}
+        const prefsPatch = {}
+        if (data.global !== null && typeof data.global === 'object') {
+          if (typeof data.global.glow === 'boolean') globalPatch.glow = data.global.glow
+          if (typeof data.global.bgLayer === 'boolean') globalPatch.bgLayer = data.global.bgLayer
+        }
+        if (data.prefs !== null && typeof data.prefs === 'object') {
+          if (data.prefs.density === 'compact' || data.prefs.density === 'comfortable') prefsPatch.density = data.prefs.density
+          if (data.prefs.motion === 'full' || data.prefs.motion === 'reduced') prefsPatch.motion = data.prefs.motion
+          for (const key of MOTION_DETAIL_KEYS) {
+            if (typeof data.prefs[key] === 'boolean') prefsPatch[key] = data.prefs[key]
+          }
+        }
+        if (Object.keys(globalPatch).length === 0 && Object.keys(prefsPatch).length === 0) return null
+        return { global: globalPatch, prefs: prefsPatch }
+      } catch {
+        return null
+      }
+    }
+    function clearEfficiencySnapshot() {
+      try {
+        const storage = typeof globalUiStorage === 'function' ? globalUiStorage() : null
+        if (storage) storage.removeItem(EFFICIENCY_SNAPSHOT_KEY)
+      } catch { /* 忽略清理失败 */ }
+    }
+    function isEfficiencyAppearance(globalUi, prefs) {
+      const p = normalizePrefs(prefs)
+      const glowOff = globalUi !== null && typeof globalUi === 'object' && globalUi.glow === false
+      const bgOff = globalUi !== null && typeof globalUi === 'object' && globalUi.bgLayer === false
+      return glowOff && bgOff && p.density === 'compact' && p.motion === 'reduced'
+        && MOTION_DETAIL_KEYS.every((key) => p[key] === false)
+    }
+    function downloadThemePreset(globalUi, prefs) {
+      const payload = themePresetFromState(globalUi, prefs)
+      if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof Blob === 'undefined' || typeof URL.createObjectURL !== 'function') return false
+      try {
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `dsh-memory-theme-${payload.appearance.theme}.json`
+        if (link.style && typeof link.style.setProperty === 'function') link.style.setProperty('display', 'none')
+        const host = document.body || document.documentElement
+        if (host && typeof host.appendChild === 'function') host.appendChild(link)
+        link.click()
+        if (host && typeof host.removeChild === 'function') host.removeChild(link)
+        setTimeout(() => { try { URL.revokeObjectURL(url) } catch { /* 已回收 */ } }, 1000)
+        return true
+      } catch {
+        return false
+      }
     }
 
     /** 项目路径的存储键归一化：统一斜杠、去尾斜杠、Windows 盘符路径转小写。 */

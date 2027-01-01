@@ -3,22 +3,63 @@
 # Meta Memory (dsh-meta-memory)
 
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="Meta Memory dsh-meta-memory: project memory plugin for DeepSeek Harness">
+  <img src="./assets/readme/hero.svg" width="100%" alt="Meta Memory dsh-meta-memory: an auditable local-first long-term memory system for AI coding agents">
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/dsh-meta-memory">npm</a> · DSH 0.3.0-rc.2+ · Node.js 20+ · MIT
 </p>
 
-Meta Memory provides project-level long-term memory for DeepSeek Harness: project facts, decisions, and handoff summaries are stored in local Markdown (`PROJECT_MEMORY.md` + `.projectmemory/`), injected within budget, retrieved on demand, and written on request. You can also independently enable post-turn memory learning, background distillation, and long-term quality evaluation. All data stays on this machine by default; external models and vector services are used only after explicit configuration or authorization.
+**An auditable, correctable long-term brain for AI coding agents — so every new session does not have to start from onboarding.**
 
-## UI Preview
+Meta Memory is not "search for chat logs," and it is more than a `PROJECT_MEMORY.md` file. It turns the experience worth keeping in a project — facts, decisions, constraints, preferences, lessons learned, and handoff progress — into a **local-first, human-readable, traceable, reversible long-term memory system**. It delivers memory to the agent within budget at the right moment, and lets people inspect and correct it when memories conflict, expire, or go wrong.
 
-<p align="center">
-  <img src="./assets/readme/overview-preview.png" width="100%" alt="Meta Memory single-project overview panel">
-</p>
+## Why long-term memory needs a product, not just storage
 
-<p align="center">Single-project overview: memory health, injection preview, categorized content flow, cleanup records, and rule-file cards.</p>
+Start a new session and the agent often asks again: which framework does this project use? Why did we abandon that approach last time? What must be checked before release? Which pitfalls are already known? Once context is compacted or you switch clients, all of it resets.
+
+But "remember everything" is wrong too. The real problems are:
+
+1. **What deserves remembering**: not whole transcripts, but conclusions that will affect future decisions.
+2. **When to recall it**: stuffing everything into every turn blows up the context; relying on the model to search voluntarily misses too often.
+3. **What to do when it is wrong**: old decisions get superseded, conflicts need explanations, and bad writes need rollback.
+4. **Why to trust it**: where memory lives, whether it was injected, what changed, and who enabled it should all be visible.
+
+Meta Memory closes the loop: **capture → review/distill → inject/recall → adoption feedback → maintain/supersede/roll back**. Being remembered is only the start; **keeping memory trustworthy, restrained, and maintainable** is the reason it exists.
+
+## How it differs from common approaches
+
+| Dimension | Common approach | Meta Memory |
+| --- | --- | --- |
+| Memory substrate | Black-box vector DB, SQLite, hosted cloud | **Local Markdown as the single source of truth**: `PROJECT_MEMORY.md` + `.projectmemory/` shards, Git-diffable, hand-editable, exportable |
+| Writing | Model extracts and inserts directly | Auto-learning is supported but off by default; review, trial extraction, dedupe, preview, write guardrails and confirmation |
+| Maintenance | Grow-only; old and new facts coexist | Status (active/resolved/superseded), review due dates, supersession, conflict resolution with co-existence notes, forget hashes, recycle bin |
+| Injection | Dump everything or rely only on voluntary tool calls | Separate budgets for handoff, pinned entries, title index and per-turn recall; post-compaction recovery; injection preview in the panel |
+| History and correction | Only current content is visible | Snapshot before every write, diff, single-entry restore, undo a whole cleanup, merge preview and rollbackable apply |
+| Safety and boundaries | Trust every workspace, send as much as possible to cloud | Explicit workspace trust gate, sensitive-content and suspicious-instruction quarantine, `<private>` tag exclusion, local-first retrieval, read-only MCP by default |
+| Cross-client use | Tied to one editor or chat product | Built-in tools plus an MCP bridge and redacted import/export, sharing the same project memory across clients |
+| Quality feedback | Little evaluation; wrong memories go unnoticed | Adopt / not-adopted feedback feeds the forgetting curve; recall stats, long-term quality evaluation and learning experiments are observable |
+
+It does not replace `AGENTS.md`: **`AGENTS.md` is for rules that must be followed; Meta Memory carries project experience that grows, evolves, needs retrieval and rollback.** Use them together — one owns the rules, the other owns the memory.
+
+Nor is it just a cute desktop pet: **Xiaoyuan is an optional low-interruption companion layer** that gives memory state, write receipts, recall references and emotional feedback a visible home. The core is always long-term memory itself.
+
+## Who it is for
+
+- **Long-running projects** where every new session means re-explaining context and hitting the same pitfalls again.
+- **Decision-heavy, long-context projects** that need to know "why is it A now and not B?"
+- **People using several clients** who want DSH, MCP clients or other tools to share one project memory.
+- **People who care about data ownership**: local plain text you can read, edit, back up, and use with external models disabled at any time.
+- **People who treat memory as a quality problem**: not just "did it remember?" but recall hit rate, adoption feedback, expiry cleanup and correcting wrong memories.
+
+## Design principles
+
+- **Local-first, plain-text-first**: memory is your file first, not a row in a vendor database.
+- **Humans make the final call**: automatic capture helps, but what is written, when it becomes effective, and whether it replaces something must be reviewable, pausable and reversible.
+- **Inject within budget, not by dumping**: remembering everything does not mean stuffing everything into context.
+- **Every memory is traceable**: source, timestamps, change history, injection and recall are visible in the panel.
+- **Memory expires and gets corrected**: forgetting curves, review dates, supersession and conflict handling are first-class features, not patches.
+- **The core works without the cloud**: local lexical retrieval works out of the box; semantic search, reranking and model-assisted judgment are opt-in with explicit authorization.
 
 ## Quick Start
 
@@ -29,31 +70,45 @@ Meta Memory provides project-level long-term memory for DeepSeek Harness: projec
 
 > Record "the weekly meeting is fixed for Thursday afternoon, in the third-floor meeting room" under "decisions", merging older entries on the same topic.
 
-## Main Features
+Wrap text you do not want auto-captured in `<private>…</private>`; automatic learning skips the tagged span, while an explicit request to save is still honored as your direct instruction.
 
-- **Project memory**: `PROJECT_MEMORY.md` holds the entry point and handoff section; other topics are split into shards under `.projectmemory/`. Supports type, applicable condition, occurrence/written date, review date, supersession relation, protection, pinning, per-entry length limits, and sensitive-information scanning.
-- **Pinned entries**: Pin key rules and decisions in the directory entry details (up to 30). Each injection places pinned summaries first within budget, then the handoff section and title indexes; the handoff section cannot be pinned.
-- **Injection budget**: The handoff section has a hard upper limit that tightens with `maxInjectChars`; pinned entries, handoff section, title indexes, and per-turn recall are measured separately to avoid overflowing the context.
-- **Post-compaction recovery**: After detecting the host's native `compaction/end`, the next injection in the same session re-attaches the long-term handoff snapshot and restores summaries of entries recalled or written recently in this session. Restored fragments inherit the sensitive-information, suspicious-instruction, and state filters, and are still subject to the injection budget.
-- **Retrieval and recall**: Local lexical retrieval by default; optional semantic vectors (local service or OpenAI-compatible endpoint) and reranking (OpenAI-style `/rerank` or Bailian `qwen3-rerank`), controlled together by the global retrieval-augmentation switch. Supports automatic recall by current question (off by default), project recall aliases, input-box trial estimation, recall statistics, and per-entry opt-out of automatic recall.
-- **Tools**: `meta_memory_search` searches project memory, `meta_memory_list` lists the directory in pages, `meta_memory_read` reads an entry, `meta_memory_update` creates/appends/updates/deletes long-term conclusions, and can also use `mode: "preview"` to only check duplicates and estimate the budget. `meta_memory_habit` records stable habits explicitly stated; `meta_memory_settings` reads or edits editable global settings after a one-time authorization; `meta_memory_xiaoyuan` starts a temporary bubble/emoji/outfit interaction. Writes are opened on request for ordinary work; read-only mode, explicit-request mode, learning takeover, and sub-agent policy (read-only / off / inherit) apply separately.
-- **Write guardrails**: Before writing, checks external modifications and `expectedRevision`; when the guardrail state file is corrupted, it blocks by default rather than letting writes through; forgotten content is rejected on write-back by hash; protected entries refuse tool rewrites; all disk writes use atomic writes and cross-process locks.
-- **Crash and concurrency safety**: Migrations and whole-store replacement write a journal before the write; a crash mid-way can auto-roll back or finish on the next read/write; a failed merge import rolls back written entries; small state files such as quarantine area, history, maintenance state, conflict notes, and recall statistics all have cross-process locks.
-- **Review and maintenance**: Health checks, conflict pairing (keep old / keep new / replace / keep both marked coexisting / revert note), review-due and superseded markers, related entries, pre-cleanup baseline, cleanup record diffs and one-click undo, maintenance debt and maintenance reminders; the overview health card's "Merge preview" lists merged body drafts and the preview fingerprint for duplicate / similar / conflict groups; duplicate or similar groups you tick are applied to memory only after a second confirmation (`POST /merge-preview/apply` with `runId` and `expectedRevision`, preceded by a history snapshot that can be rolled back; conflict groups are never merged automatically, and stale previews or revision changes ask you to reselect). Entry metadata supports kind templates (fact● / decision◆ / preference★ / constraint▲ / task✓) and mastery states (unfamiliar / reviewing / mastered); directory rows and category cards show kind glyphs and mastery tags, and category cards are tinted by their dominant kind with a kind breakdown.
-- **History and recovery**: Snapshots are saved before every write/import/restore/cleanup; supports diff comparison, single-entry restore, and undoing an entire cleanup; the history page provides a 7-day change-density heatmap and a month calendar you can page through — click a heatmap cell or a calendar date to filter history by day. The overview also shows a read-only memory ledger card: injected characters vs budget, snapshots and cleanup debt, recall hit rate (with 7/30-day windows), and adoption / rejection rate.
-- **Unsaved-change protection**: Closing or collapsing the entry metadata editor or habits editor with unsaved edits asks "keep editing / discard changes" first, and leaving or reloading the page with edits triggers the browser's leave warning.
-- **Recycle bin and forgetting**: Deleted entries go to the recycle bin first and can be restored or permanently deleted; "full forget" keeps only the content hash, after which the same content will not be auto-written back.
-- **Bad-entry quarantine**: Automatically identifies abnormal entries such as empty body, oversized, sensitive information, or suspicious instructions; they are skipped by injection, recall, and tool list, and can be manually quarantined or restored from the health card.
-- **Workspace trust gate**: Project memory starts untrusted by workspace path by default; files in the repository cannot enable trust themselves. While untrusted, project memory, automatic recall, project tools, and background learning are not enabled; the panel shows a source notice, and only after user confirmation is it registered to the local user directory, which can also be revoked at any time.
-- **Learning and distillation**: Learning is off by default; once enabled, choose manual review or intelligent handling, and optionally enable background knowledge distillation, long-term quality evaluation, and model-assisted judgment. Learning records are stored only in the local user directory; a corrupted state can be reset one-click from the warning card.
-- **Panel**: The hub manages multiple projects; the project panel includes **Overview / Directory / Learning** and project settings; global settings manage appearance, Xiaoyuan, language, plugin configuration, retrieval augmentation, global habits, maintenance prompts, and maintenance state in one place.
-- **Keyboard operations**: In the project directory or hub, press `Ctrl/Cmd+K` to focus the search box; pressing `/` also searches quickly; shortcuts do not hijack normal input in input boxes, text areas, or editable elements.
-- **Lightweight appearance settings**: Under Global settings → Appearance, the background layer can be turned off independently of theme and glow (on by default to keep the current look), and fonts can be chosen for three roles — interface, body and code (sans / serif / kai / mono / Consolas / Fira, each with Chinese fallback fonts). Explicit host font variables always win, and roles left on Default do not override the default font.
-- **Relationship graph**: Standalone relationship-graph canvas centered on the PROJECT root node, connecting entries by explicit supersession, `[[title]]` references, and content relevance. Supports search locate, drag, zoom, double-click reset, node jump to details, and ships a text version of the node and edge list for screen readers.
-- **Import and export**: The directory card header provides an import wizard for old memory (scans candidates by `##` headings, with preview and progress) that also lists imported origins (source name, entry count, time); revoking an import requires a second confirmation and is a soft revoke only; configuration backups are JSON; before import, "current value → new value" is shown field by field; project memory can be exported as a desensitized portable JSON.
-- **Xiaoyuan**: 12 silhouette styles, 8 outfit pieces, expressions/pupils/mouth shapes, behavior and line library, 5 bubble styles (classic / terminal / pixel / minimal / frosted glass), drag tugging and sound effects; sound effects are off by default and can be enabled in global settings.
-- **Cross-project habits**: Project habits (`.projectmemory/habits/`) and global habits (`~/.dsh/meta-memory/USER_HABITS.md`) are enabled independently; when both are on, the project scope takes precedence.
+## Feature Map
 
+### Memory lifecycle
+
+- **Project memory and shards**: `PROJECT_MEMORY.md` keeps the entry point and handoff section; other topics live in `.projectmemory/` shards. Supports type, applicable conditions, occurred/written dates, review dates, supersession, protection, pinning, per-entry length limits, and sensitive-information scanning.
+- **Source trail**: each entry detail shows where it came from (manual write / auto learning / import / merge write-back / restore), when it was created and last changed, plus the last 12 changes. Entries imported before source tracking fall back to the recorded import source name; metadata edits never overwrite the original source, and full forget or purging a recycled entry clears the trail too.
+- **Auto capture and learning**: learning is off by default; when enabled, pick scene focus and writing style, with manual review or intelligent handling, background distillation, long-term quality evaluation and model-assisted judgment. Learning state lives in the local user directory and can be reset from the warning card if corrupted.
+- **Write guardrails and cleanup**: checks external changes and `expectedRevision` before writing, dedupe and budget preview; pre-cleanup baseline, diff, one-click undo cleanup, merge preview (read-only draft; apply requires second confirmation and a matching revision).
+- **Pinned entries and budgeted injection**: up to 30 pinned summaries enter each injection first; the handoff section has a hard upper limit that tightens with `maxInjectChars`; pinned entries, handoff, title index and per-turn recall are measured separately, with live injection preview in the panel.
+- **On-demand recall**: local lexical retrieval out of the box; optional local/compatible semantic retrieval and reranking; full-text results first show the matched excerpt, BM25 score and an estimated token count if expanded, with the page total visible, and open the full entry on click; automatic recall by current question (off by default), project aliases, trial estimation, recall statistics, and per-entry opt-out.
+- **Feedback and maintenance**: adopt / not-adopted feedback adjusts the forgetting curve; review-due, superseded, conflict pairing, cleanup records, health checks and maintenance debt point to what needs cleanup.
+
+### Reliable, safe, recoverable
+
+- **Workspace trust gate**: project memory is untrusted by default and repo files cannot trust themselves; while untrusted there is no injection, recall, project tools or background learning. Confirmation registers the workspace in the local user directory and can be revoked.
+- **Privacy boundaries**: sensitive-information scanning, suspicious-instruction quarantine, redacted exports; automatic learning excludes `<private>` spans; external model, vector or rerank services are used only after configuration or explicit authorization.
+- **Bad-entry quarantine**: empty, oversized, sensitive or suspicious entries are skipped by injection, recall and tool lists, and can be manually quarantined or restored from the health card.
+- **Recycle bin and full forget**: deletes go to the recycle bin first; full forget keeps only a content hash so the same content is not auto-written back.
+- **Concurrency and crash consistency**: atomic writes, cross-process locks, write-ahead journals; interrupted migrations or whole-store replacement recover on the next read/write, failed merge imports roll back, and small state files for quarantine/history/recall stats are locked too.
+- **Unsaved-change protection**: closing the entry metadata or habits editor asks "keep editing / discard changes", and reload/close triggers a browser leave warning.
+- **Safe MCP defaults**: the MCP bridge is read-only by default; writing requires explicit `--allow-write`; workspaces require explicit trust; single-line input has a size limit.
+
+### Workbench and visualization
+
+- **Hub**: cross-project overview, search/filter, collapsible project cards and last-opened project hint; one place to see which projects need cleanup.
+- **Project panel**: **Overview / Directory / Learning**; the overview health card gathers health summary, trust notice, freshness, adoption heatmap, injection preview, local injection budget, category flow, conflicts, merge preview and cleanup records.
+- **Directory and relationship graph**: tree directory, full-text search, entry details and metadata editing, source trail, history snapshots, recycle bin; a standalone graph links entries by supersession, `[[title]]` references and content relevance, with wheel zoom, drag, keyboard navigation and a screen-reader text list.
+- **History**: full-month 7-column 35-day heatmap, click a cell to filter by day; snapshot diffs, single-entry restore and pagination hints.
+- **Settings workbench**: global settings grouped into General / Memory maintenance and more; project settings link to global appearance; theme, accent, background layer, font preview, Xiaoyuan studio, language, plugin configuration, retrieval augmentation, global habits, maintenance prompts, config backup and update announcements. Global appearance offers a one-click Efficiency mode (turns off glow, background layer and all motion, switches to compact layout, and restores the settings from before entry when exited) and JSON theme presets bundling appearance, accent, fonts, background layer and motion for sharing, with per-field validation on import.
+- **Xiaoyuan**: 12 silhouettes, 8 outfit pieces, configurable facial features and expression details, continuous radial drag following the pointer, click/idle reactions, 5 bubble styles and sound effects (on by default, individually switchable); whole-row folding and sliding tab transitions. It gives long-term memory a visible feedback surface, but the memory workbench does not depend on it.
+
+### Interoperability
+
+- **Tools**: `meta_memory_search`, `meta_memory_list`, `meta_memory_read`, `meta_memory_update` (with `mode: "preview"` for dedupe and budget estimation), `meta_memory_habit`, `meta_memory_settings` (editable settings after one-time authorization), and `meta_memory_xiaoyuan`.
+- **MCP bridge**: `bin/meta-memory-mcp.mjs` lets other MCP-capable clients share the same project memory, read-only by default with explicit write authorization.
+- **Import/export**: old-memory import wizard scanning `##` headings, source registration and soft revoke; config backup shows "current value → new value" per field; project memory exports as redacted JSON.
+- **Keyboard efficiency**: `Ctrl/Cmd+K` and `/` focus search in the directory and hub without hijacking typing in inputs.
 ## Installation and Updates
 
 Requires DeepSeek Harness `0.3.0-rc.2+`, Node.js `20+`.
@@ -152,7 +207,7 @@ First enabling automatic extraction defaults to intelligent handling; candidates
 - **Pagination and overwrite**: The tool directory lists 10 entries per page, reading about 1600 UTF-16 units per page; after reading to the last page of a body you get `revision`; overwriting a long entry must carry `expectedRevision`.
 - **State, recycle bin, and forgetting**: Supports active / resolved / superseded states; deletions go to the recycle bin first and can be restored or permanently deleted; after "full forget", the same content will not be auto-written back.
 - **Bad-entry quarantine**: Automatically identifies abnormal entries such as empty body, oversized, sensitive information, or suspicious instructions; they are skipped by injection, recall, and tool list, and can be manually quarantined or restored from the health card.
-- **Relationship graph**: Standalone relationship-graph canvas side by side with the directory, supporting `[[title]]` references, explicit supersession, and content-relevance edges; supports search, zoom (Ctrl+wheel), drag, double-click reset, node details, and a text node/edge list for screen readers.
+- **Relationship graph**: Standalone relationship-graph canvas side by side with the directory, supporting `[[title]]` references, explicit supersession, and content-relevance edges; supports search, direct wheel zoom, drag, double-click empty space to reset; single-click selects a node, double-click or the toolbar button opens details, with a text node/edge list and arrow-key navigation for screen readers.
 - **Import and backup**: The directory card header "Import memory" opens the import wizard (scan candidates by `##` headings, preview, select scope and progress; you may enter a source name, auto-filled when picking a file; existing titles and duplicates within the batch are skipped by default; successful imports register source fingerprints, queryable and revocable via `POST /memory-import` actions `origins` / `revoke-origin`); global settings provide configuration backup; before import, each field's current value and new value are previewed, excluding API Keys, plugin global switch, and panel interface switch.
 
 ### Configuration

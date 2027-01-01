@@ -85,8 +85,6 @@
       const [visibleCount, setVisibleCount] = useState(HISTORY_PAGE_SIZE)
       const [timeline, setTimeline] = useState('flat')
       const [dayFilter, setDayFilter] = useState('')
-      const [calendarOpen, setCalendarOpen] = useState(false)
-      const [calMonth, setCalMonth] = useState('')
       const list = Array.isArray(entries) ? entries : null
       const selectedRef = useRef('')
       selectedRef.current = selectedId
@@ -337,6 +335,10 @@
         const remainingCount = Math.max(0, filteredList.length - visibleList.length)
         let lastGroup = ''
         return [
+          filteredList.length > pageLimit
+            ? h('div', { key: 'hist-slice', className: 'fm-hist-slice-hint', role: 'status' },
+              t('history.sliceHint', { shown: visibleList.length, total: filteredList.length }))
+            : null,
           h('div', { className: 'fm-hist-list', key: 'hist-list' },
             ...(timeline === 'flat'
               ? visibleList.map((entry, index) => ({ entry, index, head: null }))
@@ -541,11 +543,34 @@
           const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
           const source = Array.isArray(list) ? list : []
           const localeLang = props.uiLocale === 'en' ? 'en-US' : 'zh-CN'
+          let fullDateFormat
+          let shortWeekdayFormat
+          try {
+            fullDateFormat = new Intl.DateTimeFormat(localeLang, { year: 'numeric', month: 'numeric', day: 'numeric' })
+            shortWeekdayFormat = new Intl.DateTimeFormat(localeLang, { weekday: 'short' })
+          } catch {
+            fullDateFormat = null
+            shortWeekdayFormat = null
+          }
           const dayLabelOf = (date) => {
+            try {
+              return fullDateFormat ? fullDateFormat.format(date) : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+            } catch {
+              return `${date.getMonth() + 1}/${date.getDate()}`
+            }
+          }
+          const compactLabelOf = (date) => {
             try {
               return new Intl.DateTimeFormat(localeLang, { month: 'numeric', day: 'numeric' }).format(date)
             } catch {
               return `${date.getMonth() + 1}/${date.getDate()}`
+            }
+          }
+          const weekdayOf = (date) => {
+            try {
+              return shortWeekdayFormat ? shortWeekdayFormat.format(date) : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][(date.getDay() + 6) % 7]
+            } catch {
+              return ''
             }
           }
           const days = []
@@ -567,106 +592,50 @@
               key: `${date.getMonth() + 1}/${date.getDate()}`,
               dayKey: historyDayKey(from),
               label: dayLabelOf(date),
+              compact: compactLabelOf(date),
+              weekday: weekdayOf(date),
+              isToday: i === 0,
               count: dayEntries.length,
               titles,
             })
           }
+          const weekdays = days.slice(-7).map((day) => day.weekday)
           const max = Math.max(1, ...days.map((day) => day.count))
           const toggleDay = (key) => setDayFilter((current) => (current === key ? '' : key))
-          return h('div', { className: 'fm-hist-density is-heatmap', role: 'group', 'aria-label': t('history.densityLabel') },
-            ...days.map((day) => h('button', {
-              key: day.key,
-              type: 'button',
-              className: `fm-hist-density-cell${day.count > 0 ? ' has-data' : ''}${activeDay === day.dayKey ? ' is-selected' : ''}`,
-              'data-count': day.count,
-              'data-day': day.dayKey,
-              'aria-pressed': activeDay === day.dayKey ? 'true' : 'false',
-              'aria-label': `${day.label} · ${day.count}`,
-              title: t('history.heatJump', { date: day.label }),
-              style: { '--fm-heat': day.count > 0 ? String(0.28 + 0.72 * day.count / max) : '0' },
-              onClick: () => toggleDay(day.dayKey),
-            },
-            h('span', { className: 'fm-heat-tip', role: 'tooltip' },
-              h('strong', null, t('history.heatDay', { date: day.label, count: day.count })),
-              day.titles.length > 0
-                ? day.titles.map((title) => h('span', { key: title, className: 'fm-heat-tip-title' }, title))
-                : h('span', { className: 'fm-heat-tip-empty' }, t('history.heatEmpty')),
-            )),
-          ),
-          )
-        })()
-        : null
-      const calendarBar = hasEntries && calendarOpen
-        ? (() => {
-          const source = Array.isArray(list) ? list : []
-          const now = new Date()
-          const match = /^(\d{4})-(\d{2})$/.exec(typeof calMonth === 'string' ? calMonth : '')
-          const year = match ? Number(match[1]) : now.getFullYear()
-          const month = match ? Number(match[2]) - 1 : now.getMonth()
-          const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`
-          const todayKey = historyDayKey(Date.now())
-          const counts = {}
-          for (const entry of source) {
-            const key = historyDayKey(entry?.time)
-            if (key !== '') counts[key] = (counts[key] ?? 0) + 1
-          }
-          const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7
-          const daysInMonth = new Date(year, month + 1, 0).getDate()
-          const weekdays = props.uiLocale === 'en'
-            ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-            : ['一', '二', '三', '四', '五', '六', '日']
-          const shiftMonth = (delta) => {
-            const next = new Date(year, month + delta, 1)
-            setCalMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`)
-          }
-          const monthLabel = (() => {
-            try {
-              return new Date(year, month, 1).toLocaleDateString(props.uiLocale === 'en' ? 'en-US' : 'zh-CN', { year: 'numeric', month: 'long' })
-            } catch {
-              return monthKey
-            }
-          })()
-          const cells = []
-          for (let i = 0; i < firstWeekday; i += 1) cells.push(h('span', { key: `blank-${i}`, className: 'fm-cal-cell is-blank', 'aria-hidden': 'true' }))
-          for (let d = 1; d <= daysInMonth; d += 1) {
-            const key = `${monthKey}-${String(d).padStart(2, '0')}`
-            const count = counts[key] ?? 0
-            cells.push(h('button', {
-              key,
-              type: 'button',
-              className: `fm-cal-cell${count > 0 ? ' has-data' : ''}${activeDay === key ? ' is-selected' : ''}${todayKey === key ? ' is-today' : ''}`,
-              'data-day': key,
-              'data-count': count,
-              'aria-pressed': activeDay === key ? 'true' : 'false',
-              'aria-label': t('history.calDay', { day: d, count }),
-              onClick: () => setDayFilter((current) => (current === key ? '' : key)),
-            },
-            h('span', { className: 'fm-cal-num' }, String(d)),
-            count > 0 ? h('span', { className: 'fm-cal-dot', 'aria-hidden': 'true' }, String(count)) : null,
-            ))
-          }
-          return h('div', { className: 'fm-hist-calendar', role: 'group', 'aria-label': t('history.calendar') },
-            h('div', { className: 'fm-cal-head' },
-              h('button', {
-                type: 'button', className: 'fm-btn ghost fm-cal-prev', 'aria-label': t('history.calPrev'), title: t('history.calPrev'),
-                onClick: () => shiftMonth(-1),
-              }, h(Icon, { name: 'back', size: 12 })),
-              h('span', { className: 'fm-cal-month' }, monthLabel),
-              h('button', {
-                type: 'button', className: 'fm-btn ghost fm-cal-next', 'aria-label': t('history.calNext'), title: t('history.calNext'),
-                onClick: () => shiftMonth(1),
-              }, h(Icon, { name: 'back', size: 12, style: { transform: 'rotate(180deg)' } })),
-              h('button', {
-                type: 'button', className: 'fm-btn ghost fm-cal-today', disabled: activeDay === todayKey && monthKey === todayKey.slice(0, 7),
-                onClick: () => { setCalMonth(todayKey.slice(0, 7)); setDayFilter(todayKey) },
-              }, t('history.calToday')),
-              h('button', {
-                type: 'button', className: 'fm-btn ghost fm-cal-close', 'aria-label': t('detail.close'),
-                onClick: () => setCalendarOpen(false),
-              }, h(Icon, { name: 'close', size: 12 })),
+          return h('div', { className: 'fm-hist-density-wrap' },
+            h('div', { className: 'fm-hist-heat-head' },
+              h('span', { className: 'fm-hist-heat-title' }, h(Icon, { name: 'calendar', size: 12 }), t('history.densityLabel')),
+              h('span', { className: 'fm-hist-heat-range' }, t('history.heatRange', { from: days[0].compact, to: days[days.length - 1].compact })),
             ),
-            h('div', { className: 'fm-cal-weekdays', 'aria-hidden': 'true' }, ...weekdays.map((name) => h('span', { key: name, className: 'fm-cal-weekday' }, name))),
-            h('div', { className: 'fm-cal-grid' }, ...cells),
+            h('div', { className: 'fm-hist-weekdays', 'aria-hidden': 'true' }, ...weekdays.map((name, index) => h('span', { key: `${name}-${index}`, className: 'fm-hist-weekday' }, name))),
+            h('div', { className: 'fm-hist-density is-heatmap', role: 'group', 'aria-label': t('history.densityLabel') },
+              ...days.map((day) => h('button', {
+                key: day.key,
+                type: 'button',
+                className: `fm-hist-density-cell${day.count > 0 ? ' has-data' : ''}${activeDay === day.dayKey ? ' is-selected' : ''}${day.isToday ? ' is-today' : ''}`,
+                'data-count': day.count,
+                'data-day': day.dayKey,
+                'aria-pressed': activeDay === day.dayKey ? 'true' : 'false',
+                'aria-label': `${day.label} · ${t('history.heatCount', { count: day.count })}`,
+                title: t('history.heatJump', { date: day.label }),
+                style: { '--fm-heat': day.count > 0 ? String(0.24 + 0.76 * day.count / max) : '0' },
+                onClick: () => toggleDay(day.dayKey),
+              },
+              h('span', { className: 'fm-heat-cell-top' },
+                h('span', { className: 'fm-heat-date' }, day.compact),
+                day.count > 0 ? h('span', { className: 'fm-heat-count' }, String(day.count)) : null,
+              ),
+              day.titles.length > 0
+                ? h('span', { className: 'fm-heat-preview' }, day.titles.slice(0, 2).join(' · '))
+                : null,
+              h('span', { className: 'fm-heat-tip', role: 'tooltip' },
+                h('strong', null, t('history.heatDay', { date: day.label, count: day.count })),
+                day.titles.length > 0
+                  ? day.titles.map((title) => h('span', { key: title, className: 'fm-heat-tip-title' }, title))
+                  : h('span', { className: 'fm-heat-tip-empty' }, t('history.heatEmpty')),
+              ),
+              )),
+            ),
           )
         })()
         : null
@@ -689,12 +658,6 @@
             'aria-pressed': timeline === mode ? 'true' : 'false',
             onClick: () => { setTimeline(mode); setVisibleCount(HISTORY_PAGE_SIZE) },
           }, t(`history.view.${mode}`))),
-          h('button', {
-            type: 'button',
-            className: `fm-chip fm-hist-cal-toggle${calendarOpen ? ' on' : ''}`,
-            'aria-pressed': calendarOpen ? 'true' : 'false',
-            onClick: () => setCalendarOpen((value) => !value),
-          }, h(Icon, { name: 'calendar', size: 12 }), t('history.calendar')),
         )
         : null
 
@@ -768,7 +731,6 @@
           densityBar,
           dayFilterBar,
           viewBar,
-          calendarBar,
           ...renderList(),
         ),
         h(MemoryRecyclePanel, { t, buildParams, revision, onRestored, uiLocale: props.uiLocale }),

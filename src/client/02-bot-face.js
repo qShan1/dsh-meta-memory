@@ -517,10 +517,11 @@
     }
     const BOT_FACE_DETAIL_MODES = ['full', 'eyes', 'mouth', 'none']
     const BOT_FACE_MORPH_MODES = ['off', 'soft', 'lively']
-    const BOT_FACE_INK_MODES = ['auto', 'white', 'ink', 'cream']
+    const BOT_FACE_INK_MODES = ['white', 'ink', 'navy', 'cocoa', 'plum']
     const BOT_FACE_PUPILS = ['dot', 'star', 'heart', 'sparkle', 'cross', 'cat']
     const BOT_FACE_PUPIL_COLORS = ['follow', 'candy']
     const BOT_FACE_DETAIL_REV = 2
+    const BOT_FACE_SOUND_REV = 1
     // 眼睛里的瞳孔小圆点形状：在 vendor 眼睛裁剪组内跟随瞳孔平移。
     // 星星眼与爱心眼是带渐变和高光的可爱款（金色星星 / 粉红爱心），其余沿用 --face-pupil。
     const BOT_FACE_PUPIL_SHAPES = {
@@ -569,7 +570,8 @@
     }
 
     function botFaceNormalizeInk(value) {
-      return BOT_FACE_INK_MODES.includes(value) ? value : 'auto'
+      if (value === 'auto' || value === 'cream') return 'white'
+      return BOT_FACE_INK_MODES.includes(value) ? value : 'white'
     }
 
     function botFaceNormalizePupil(value) {
@@ -610,13 +612,19 @@
       return 0.2126 * channel(match[1]) + 0.7152 * channel(match[2]) + 0.0722 * channel(match[3])
     }
 
+    const BOT_FACE_INK_HEX = {
+      white: '#ffffff',
+      ink: '#15171c',
+      navy: '#243b6b',
+      cocoa: '#5a3828',
+      plum: '#5a2f57',
+    }
     function botFaceInkColor(inkPref, color, state) {
       if (state === 'failed' || state === 'error' || state === 'disabled') return '#ffffff'
-      if (inkPref === 'white') return '#ffffff'
-      if (inkPref === 'ink') return '#15171c'
-      if (inkPref === 'cream') return '#fff3d6'
-      const skin = botFaceSkinHex(color, state)
-      return skin !== '' && botFaceLuminance(skin) > 0.2 ? '#15171c' : '#ffffff'
+      const mode = botFaceNormalizeInk(inkPref)
+      const hex = BOT_FACE_INK_HEX[mode] || '#ffffff'
+      // 浅色皮肤配白色五官可能看不清，但在用户明确选色时不悄悄替换颜色。
+      return hex
     }
 
     function botFaceMorphVars(expression, intensity) {
@@ -813,16 +821,18 @@
       animate: true,
       nap: true,
       poke: true,
-      fxEnabled: false,
+      drag: true,
+      fxEnabled: true,
       fxVolume: 30,
       fxTimbre: 'glass',
+      soundRev: BOT_FACE_SOUND_REV,
       liquid: false,
       react: true,
       finish: 'soft',
       detail: false,
       detailMode: 'none',
       detailRev: BOT_FACE_DETAIL_REV,
-      ink: 'auto',
+      ink: 'white',
       pupil: 'dot',
       pupilColor: 'follow',
       morph: 'soft',
@@ -945,7 +955,8 @@
         parts = [
           { tag: 'path', attrs: { d: 'M25 36 C27 20 44 8 68 9 C70 20 73 28 78 34 C62 29 42 31 25 36 Z', fill: '#d93b3b' } },
           { tag: 'path', attrs: { d: 'M60 11 C70 16 74 26 78 34 C72 31 65 30 58 30 C61 23 61 16 60 11 Z', fill: '#b32626', opacity: '.75' } },
-          { tag: 'rect', attrs: { x: 19, y: 31, width: 60, height: 11, rx: 5.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 } },
+          { tag: 'rect', attrs: { x: 19, y: 25, width: 60, height: 10.5, rx: 5.2, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 } },
+          { tag: 'path', attrs: { d: 'M24 29.5 C34 27.5 44 28.2 52 29.2', fill: 'none', stroke: '#eef2fb', strokeWidth: 2, strokeLinecap: 'round' } },
           { tag: 'circle', attrs: { cx: 74, cy: 11, r: 7.5, fill: '#ffffff', stroke: '#e3e8f4', strokeWidth: 1.4 } },
           { tag: 'circle', attrs: { cx: 71.5, cy: 8.5, r: 2.2, fill: '#ffffff', opacity: '.9' } },
           { tag: 'circle', attrs: { cx: 16, cy: 56, r: 2, fill: '#ffffff', opacity: '.92' } },
@@ -983,12 +994,21 @@
         ]
       } else if (id === 'crown') {
         parts = [
-          { tag: 'path', attrs: { d: 'M27 29 L25 8 L38 20 L50 4 L62 20 L75 8 L73 29 Z', fill: '#f7ca4c', stroke: '#c68d1c', strokeWidth: 2, strokeLinejoin: 'round' } },
-          { tag: 'rect', attrs: { x: 27, y: 26, width: 46, height: 8, rx: 2.5, fill: '#e8ad2d', stroke: '#c68d1c', strokeWidth: 1.4 } },
-          { tag: 'circle', attrs: { cx: 50, cy: 30, r: 2.6, fill: '#ff6f91' } },
-          { tag: 'circle', attrs: { cx: 37, cy: 30, r: 1.8, fill: '#6bc7ff' } },
-          { tag: 'circle', attrs: { cx: 63, cy: 30, r: 1.8, fill: '#6bc7ff' } },
-          { tag: 'circle', attrs: { cx: 50, cy: 11, r: 2.2, fill: '#fff3b8' } },
+          { tag: 'path', attrs: { d: 'M25 31 L22 10 Q21.6 6.6 24.6 8.2 L37 18 L48 4.4 Q50 2.4 52 4.4 L63 18 L75.4 8.2 Q78.4 6.6 78 10 L75 31 Z', fill: '#f8c948', stroke: '#b97b12', strokeWidth: 2, strokeLinejoin: 'round' } },
+          { tag: 'path', attrs: { d: 'M26.5 29 L24.5 12 L37 21.2 L48.5 8 L52 20 L65 21.2 L75.5 12 L73.5 29 Z', fill: '#ffd966', opacity: '.55' } },
+          { tag: 'path', attrs: { d: 'M28 21 C33 19 38 20 42 23', fill: 'none', stroke: '#fff2b0', strokeWidth: 1.6, strokeLinecap: 'round', opacity: '.9' } },
+          { tag: 'rect', attrs: { x: 25, y: 26.5, width: 50, height: 8.5, rx: 3, fill: '#e9a923', stroke: '#b97b12', strokeWidth: 1.5 } },
+          { tag: 'path', attrs: { d: 'M27.5 28.5 H72.5', fill: 'none', stroke: '#ffe38a', strokeWidth: 1.4, strokeLinecap: 'round', opacity: '.9' } },
+          { tag: 'circle', attrs: { cx: 50, cy: 30.8, r: 3, fill: '#ff5f88', stroke: '#c93d66', strokeWidth: 1 } },
+          { tag: 'circle', attrs: { cx: 48.9, cy: 29.7, r: 1, fill: '#ffd4e0', opacity: '.95' } },
+          { tag: 'circle', attrs: { cx: 35.5, cy: 30.8, r: 2.1, fill: '#58c2ff', stroke: '#2484c4', strokeWidth: 0.9 } },
+          { tag: 'circle', attrs: { cx: 34.8, cy: 30.1, r: 0.7, fill: '#d9f3ff' } },
+          { tag: 'circle', attrs: { cx: 64.5, cy: 30.8, r: 2.1, fill: '#58c2ff', stroke: '#2484c4', strokeWidth: 0.9 } },
+          { tag: 'circle', attrs: { cx: 63.8, cy: 30.1, r: 0.7, fill: '#d9f3ff' } },
+          { tag: 'circle', attrs: { cx: 50, cy: 4.2, r: 3.1, fill: '#ffd34d', stroke: '#b97b12', strokeWidth: 1.2 } },
+          { tag: 'circle', attrs: { cx: 49.2, cy: 3.5, r: 1.05, fill: '#fff6c9' } },
+          { tag: 'circle', attrs: { cx: 22.2, cy: 9, r: 2.3, fill: '#ffe27a', stroke: '#b97b12', strokeWidth: 1 } },
+          { tag: 'circle', attrs: { cx: 77.8, cy: 9, r: 2.3, fill: '#ffe27a', stroke: '#b97b12', strokeWidth: 1 } },
         ]
       } else if (id === 'devil') {
         parts = [
@@ -1043,10 +1063,18 @@
         layer = document.createElementNS(ns, 'g')
         layer.setAttribute('class', 'fm-bot-outfit-g')
         layer.setAttribute('pointer-events', 'none')
+      }
+      // 装扮盖在头部之上、但必须排在眼睛之前，避免帽檐/刘海把眼睛和瞳孔遮住。
+      const eyeGroups = typeof faceEl.querySelectorAll === 'function' ? faceEl.querySelectorAll('.bwf-eye-group') : null
+      let eyeAnchor = eyeGroups && eyeGroups.length > 0 ? eyeGroups[0] : null
+      while (eyeAnchor && eyeAnchor.parentNode && eyeAnchor.parentNode !== host) eyeAnchor = eyeAnchor.parentNode
+      if (eyeAnchor && eyeAnchor.parentNode === host) {
+        if (layer.parentNode !== host || layer.nextSibling !== eyeAnchor) host.insertBefore(layer, eyeAnchor)
+      } else if (layer.parentNode !== host) {
         host.appendChild(layer)
       }
       layer.setAttribute('data-outfit', spec.id)
-      layer.setAttribute('transform', 'translate(-64 -64) scale(1.28)')
+      layer.setAttribute('transform', 'translate(-50 -50)')
       while (layer.firstChild) layer.removeChild(layer.firstChild)
       for (const part of spec.parts) {
         const node = document.createElementNS(ns, part.tag)
@@ -1080,6 +1108,7 @@
         animate: value.animate !== false,
         nap: value.nap !== false,
         poke: value.poke !== false,
+        drag: value.drag !== false,
         ...yuanSoundPrefs(value),
         liquid: value.liquid === true,
         react: value.react !== false,
@@ -1900,7 +1929,7 @@
           })
         }
       }
-      const canDrag = poke && animate && (variant === 'preview' || variant === 'hero' || variant === 'empty')
+      const canDrag = poke && animate && appearance.drag !== false && (variant === 'preview' || variant === 'hero' || variant === 'empty')
       const setPullVars = (host, x, y, angle, sx, sy, rot) => {
         if (!host || !host.style || typeof host.style.setProperty !== 'function') return
         host.style.setProperty('--fm-bot-pull-x', `${x.toFixed(2)}px`)
@@ -1915,6 +1944,15 @@
         if (event.pointerType === 'mouse' && event.button !== 0) return
         const host = hostRef.current
         if (!host) return
+        const rect = typeof host.getBoundingClientRect === 'function' ? host.getBoundingClientRect() : null
+        const width = rect && Number(rect.width) > 0 ? Number(rect.width) : size
+        const height = rect && Number(rect.height) > 0 ? Number(rect.height) : size
+        const ox = rect ? Math.max(16, Math.min(84, ((Number(event.clientX) || 0) - Number(rect.left)) / width * 100)) : 50
+        const oy = rect ? Math.max(16, Math.min(84, ((Number(event.clientY) || 0) - Number(rect.top)) / height * 100)) : 58
+        if (host.style && typeof host.style.setProperty === 'function') {
+          host.style.setProperty('--fm-bot-pull-origin-x', `${ox.toFixed(1)}%`)
+          host.style.setProperty('--fm-bot-pull-origin-y', `${oy.toFixed(1)}%`)
+        }
         dragRef.current = {
           active: true, moved: false, pointerId: event.pointerId ?? null,
           startX: Number(event.clientX) || 0, startY: Number(event.clientY) || 0,
@@ -1931,19 +1969,21 @@
         const dx = (Number(event.clientX) || 0) - drag.startX
         const dy = (Number(event.clientY) || 0) - drag.startY
         const dist = Math.hypot(dx, dy)
-        if (dist < 4 && !drag.moved) return
+        if (dist < 3 && !drag.moved) return
         drag.moved = true
         const ux = dx / dist
         const uy = dy / dist
-        const maxX = Math.max(5, Math.min(10, size * 0.15))
-        const maxY = Math.max(12, Math.min(24, size * 0.4))
-        const x = maxX * Math.tanh(dx / maxX)
-        const y = maxY * Math.tanh(dy / maxY)
-        const strain = Math.max(0, Math.min(1, dist / Math.max(28, size * 0.72)))
+        // 沿鼠标方向连续径向拉伸：不再分别限制 x/y 轴，斜向拉扯和水平/垂直一样平滑。
+        const maxPull = Math.max(18, Math.min(34, size * 0.44))
+        const pull = maxPull * Math.tanh(dist / (maxPull * 1.12))
+        const strain = Math.min(1, dist / Math.max(32, size * 1.15))
+        const x = ux * pull
+        const y = uy * pull
         const angle = Math.atan2(dy, dx) * 180 / Math.PI
-        const elong = strain * 0.22 + Math.sin(strain * Math.PI) * 0.06
-        const rot = Math.max(-8, Math.min(8, (x / maxX) * 5))
-        setPullVars(host, x, y, angle, 1 + elong, 1 - elong * 0.5, rot)
+        const elong = Math.min(0.36, strain * 0.22 + Math.tanh(dist / Math.max(24, maxPull)) * 0.11 + Math.sin(strain * Math.PI) * 0.045)
+        const squeeze = elong * 0.38
+        const rot = Math.max(-7, Math.min(7, ux * strain * 7))
+        setPullVars(host, x, y, angle, 1 + elong, 1 - squeeze, rot)
         try { faceRef.current?.look?.(ux * (0.35 + strain * 0.25), uy * (0.3 + strain * 0.25), 180) } catch { /* 忽略 */ }
       }
       const finishFaceDrag = (event) => {

@@ -9,7 +9,7 @@
     const MARKET_UPDATE_SCHEMA = 'dsh-market/update-api/v1'
     const MARKET_UPDATE_TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'rolled-back'])
     const MARKET_UPDATE_POLL_MS = 650
-    const ANNOUNCEMENT_PREVIEW_COUNT = 3
+    const ANNOUNCEMENT_PREVIEW_COUNT = 1
     const ANNOUNCEMENT_POPUP_BATCH = 4
 
     function wait(ms) {
@@ -219,10 +219,10 @@
         ? result.install
         : { phase: 'idle', message: '', version: '' }
       // 公告默认收起，仅保留“版本更新 / 检测更新”一行；展开后才显示完整公告列表。
-      const [annOpen, setAnnOpen] = useState(false)
-      const [annVisibleCount, setAnnVisibleCount] = useState(ANNOUNCEMENT_PREVIEW_COUNT)
+      const [annOpen, setAnnOpen] = useState(props.annOpen === true)
       const [commandCopied, setCommandCopied] = useState(false)
       const [autoCheck, setAutoCheck] = useState(() => readUpdateCheckPrefs())
+      const [annVisibleCount, setAnnVisibleCount] = useState(ANNOUNCEMENT_PREVIEW_COUNT)
       const [installConfirm, setInstallConfirm] = useState(false)
       const installConfirmRef = useRef(false)
       const annExpanded = annOpen === true

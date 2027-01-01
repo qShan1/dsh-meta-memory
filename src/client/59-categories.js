@@ -71,18 +71,20 @@
             const dominant = MEMORY_KIND_ORDER.slice().sort((a, b) => (kindCounts.get(b) ?? 0) - (kindCounts.get(a) ?? 0))[0]
             const toneKind = (kindCounts.get(dominant) ?? 0) > 0 ? dominant : 'other'
             const toneMeta = memoryKindMeta(toneKind === 'other' ? '' : toneKind)
-            const kindChips = [...MEMORY_KIND_ORDER, 'other']
-              .filter((id) => (kindCounts.get(id) ?? 0) > 0)
-              .map((id) => {
-                const meta = memoryKindMeta(id === 'other' ? '' : id)
-                return h('span', {
-                  key: `kind-${id}`,
-                  className: 'fm-cat-kind',
-                  'data-kind': id,
-                  title: `${t(meta.key)} · ${kindCounts.get(id)}`,
-                  style: { '--fm-kind-tone': meta.tone },
-                }, h('span', { className: 'fm-kind-symbol', 'aria-hidden': 'true' }, meta.symbol), h('span', { className: 'fm-cat-kind-count' }, String(kindCounts.get(id))))
-              })
+            const kindChips = kindCounts.size > 1
+              ? [...MEMORY_KIND_ORDER, 'other']
+                .filter((id) => (kindCounts.get(id) ?? 0) > 0)
+                .map((id) => {
+                  const meta = memoryKindMeta(id === 'other' ? '' : id)
+                  return h('span', {
+                    key: `kind-${id}`,
+                    className: 'fm-cat-kind',
+                    'data-kind': id,
+                    title: `${t(meta.key)} · ${kindCounts.get(id)}`,
+                    style: { '--fm-kind-tone': meta.tone },
+                  }, h('span', { className: 'fm-kind-symbol', 'aria-hidden': 'true' }, meta.symbol), h('span', { className: 'fm-cat-kind-count' }, String(kindCounts.get(id))))
+                })
+              : []
             return h('button', {
               key: group.id,
               type: 'button',

@@ -4,6 +4,7 @@
 import { isHandoffTitle, readMemory, saveMemory } from './store.js'
 import { applyBoundaryMeta, cleanSupersededBy, effectiveMemoryStatus, isReviewDue, normalizeMemoryMastery, normalizeMemoryStatus, memoryMasteryLabel, parseBoundaryMeta } from './boundaries.js'
 import { readProjectSettings } from './project-settings.js'
+import { provenanceView } from './provenance.js'
 
 function languageFor(root, text) {
   const configured = readProjectSettings(root).memoryLanguage
@@ -38,6 +39,7 @@ function sectionView(title, body, updatedAt = 0, root = '') {
     writtenAt: boundary.writtenAt || dateOfTimestamp(updatedAt),
     mastery,
     masteryLabel: memoryMasteryLabel(mastery, language),
+    provenance: root !== '' ? provenanceView(root, title) : null,
   }
 }
 
@@ -120,7 +122,7 @@ export async function updateSectionMeta(root, input) {
     body: applied.body,
     mode: 'upsert',
     ...(expectedRevision !== '' ? { expectedRevision } : {}),
-  }, { requireBackup: true })
+  }, { requireBackup: true, source: 'meta', provenanceAction: 'meta' })
   if (!saved.ok) {
     return {
       ok: false,

@@ -119,13 +119,7 @@ test('客户端：项目目录与总控台提供 Ctrl/Cmd+K 搜索快捷键并�
   }
 })
 
-test('总控台命令栏：加载态不误报空项目，未初始化摘要与操作入口可读', () => {
-  const enhance = readFileSync(join(root, 'src', 'client', '67-hub-enhance.js'), 'utf8')
-  assert.ok(enhance.includes("hubView !== 'projects' || catalog === null"), '命令栏在首屏加载时应等待概览数据')
-  assert.ok(enhance.includes('hub.commandMissing'), '命令栏应区分未初始化项目')
-  assert.ok(enhance.includes("aria-keyshortcuts': 'Control+K Meta+K"), '搜索入口应声明键盘快捷键')
-  assert.ok(enhance.includes("'aria-label': `${t('hub.statReady')}: ${readyCount}`"), '状态指标应提供逐项读屏名称')
-
+test('总控台精简：不再渲染工作区脉搏命令栏与待整理清单，项目列表承担状态入口', () => {
   const catalog = {
     ok: true,
     scope: 'hub',
@@ -144,17 +138,16 @@ test('总控台命令栏：加载态不误报空项目，未初始化摘要与�
     return out
   }
   const nodes = walk(renderHub({}))
-  const bar = nodes.find((node) => node.props?.className === 'fm-command-bar fm-anim')
-  assert.ok(bar, '已加载总控台显示命令栏')
-  assert.ok(JSON.stringify(bar).includes('hub.commandMissing:1'), '未初始化项目显示对应摘要')
-  assert.ok(nodes.some((node) => node.props?.['aria-label'] === 'hub.commandSearch' && node.props?.['aria-controls'] === 'fm-hub-search'), '命令栏搜索按钮关联总控台搜索框')
-  assert.ok(nodes.some((node) => node.props?.['aria-label'] === 'hub.statMissing: 1'), '未初始化指标包含可读 aria-label')
+  assert.equal(nodes.some((node) => node.props?.className === 'fm-command-bar fm-anim'), false, '总控台不再渲染与刷新/搜索重复的工作区脉搏命令栏')
+  assert.equal(nodes.some((node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue')), false, '待整理清单不再占用项目列表上方空间')
+  assert.ok(nodes.some((node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-project')), '项目列表仍提供项目入口与状态徽标')
+  assert.equal(source.includes('hubCommandBar(') && source.includes('hubAttentionQueue('), true, '旧函数保留但不再从总控台调用')
 
   const loadingNodes = walk(mountClientView({
     t: (key) => key,
     overrides: { HubPanel: { catalog: null, loading: true, hubView: 'projects' } },
   }).tree)
-  assert.equal(loadingNodes.some((node) => node.props?.className === 'fm-command-bar fm-anim'), false, '首屏加载不显示空项目命令栏')
+  assert.equal(loadingNodes.some((node) => node.props?.className === 'fm-command-bar fm-anim'), false, '加载态同样不显示命令栏')
 })
 
 test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一致，展示元信息符合 DSH 约定', () => {
@@ -210,7 +203,7 @@ test('词条：内嵌 DICT 与 locale/zh.json、locale/en.json 逐键逐值一�
   assert.ok(zh['settings.sceneHint'].includes('不限制思考或回答方式') && zh['settings.sceneHint'].includes('可与记忆写法自由组合'), '场景说明明确不限制智能体且与写法独立')
   const readme = readFileSync(join(root, 'README.md'), 'utf8')
   assert.equal(readme.includes('零依赖'), false, 'README 不再承诺零依赖等定位')
-  assert.ok(readme.includes('项目级长期记忆') && readme.includes('PROJECT_MEMORY.md'), 'README 保持面向用户的精简介绍')
+  assert.ok(readme.includes('长期记忆系统') && readme.includes('PROJECT_MEMORY.md') && readme.includes('为什么需要长期记忆') && readme.includes('它和常见做法有什么不同'), 'README 以真实用途与差异定位开场，并说明记忆载体')
   assert.ok(readme.includes('快速开始') && readme.includes('隐私与许可'), 'README 保留必要的使用与许可说明')
   const iconSvg = readFileSync(join(root, 'icon.svg'), 'utf8')
   assert.ok(iconSvg.includes('linearGradient') && iconSvg.includes('rx="4.5"') && !iconSvg.includes('M18 16h20'), '插件图标使用无嘴圆角小脸，替换旧文档线稿')
@@ -985,7 +978,7 @@ test('更新与公告前端交互升级：进度条、立即刷新、命令复�
   assert.equal(walk(failed, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-update-command-copy')).length, 1, '回退更新命令提供一键复制按钮')
   assert.ok(JSON.stringify(failed).includes('settings.updateCopyCommand'), '复制命令按钮带本地化文案')
 
-  const settingsTree = mountSettings({ annOpen: true })
+  const settingsTree = mountSettings({ annOpen: true, annVisibleCount: 2 })
   const currentItems = walk(settingsTree, (node) => node.props?.className === 'fm-announce-item' && node.props?.['data-current'] === 'true')
   assert.equal(currentItems.length, 1, '设置页公告列表也高亮当前版本')
   assert.ok(JSON.stringify(currentItems[0]).includes('announce.latestTag'), '设置页当前版本公告带最新标记')
@@ -1484,7 +1477,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
     },
   })
   const json = JSON.stringify(tree)
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, fxEnabled: false, fxVolume: 30, fxTimbre: 'glass', liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, drag: true, fxEnabled: true, fxVolume: 30, fxTimbre: 'glass', soundRev: 1, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'white', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false }
   assert.ok(json.includes('fm-status-card'), '全局设置包含外观与动效卡片')
   assert.ok(json.includes('fm-status-preview-pill'), '提供状态按钮预览')
   assert.ok(json.includes('settings.statusDisplayText'))
@@ -1501,19 +1494,19 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.ok(json.includes('settings.prefsNoProject'))
   assert.equal(json.includes('fm-swatches'), false, '全局设置不混入按项目的界面偏好控件')
   assert.ok(json.includes('tab.memory'), '默认状态按钮显示元记忆')
-  const statusSwitches = []
-  const walk = (node) => {
-    if (Array.isArray(node)) { node.forEach(walk); return }
+  const statusGroups = []
+  const walkStatus = (node) => {
+    if (Array.isArray(node)) { node.forEach(walkStatus); return }
     if (!node || typeof node !== 'object') return
-    if (node.props?.role === 'switch' && node.props?.['data-status-switch']) statusSwitches.push(node)
-    if (Array.isArray(node.children)) node.children.forEach(walk)
+    if (node.props?.role === 'radiogroup' && node.props?.['aria-label'] === 'settings.statusDisplay') statusGroups.push(node)
+    if (Array.isArray(node.children)) node.children.forEach(walkStatus)
   }
-  walk(tree)
-  const switchOf = (id) => statusSwitches.find((node) => node.props?.['data-status-switch'] === id)
-  assert.equal(switchOf('text')?.props['aria-checked'], 'true', '默认开启元记忆文字开关')
-  assert.equal(switchOf('face')?.props['aria-checked'], 'false', '默认关闭动态小元开关')
-  assert.equal(switchOf('linked')?.props['aria-checked'], 'false', '默认关闭状态联动开关')
-  switchOf('face').props.onClick()
+  walkStatus(tree)
+  assert.equal(statusGroups.length, 1, '状态显示改为带标题的分段选择器')
+  const statusRadios = statusGroups[0].children.filter((child) => child && child.props?.role === 'radio')
+  assert.equal(statusRadios.length, 5, '状态显示提供文字/小元/同时/状态/极简五个选项')
+  assert.equal(statusRadios.find((node) => JSON.stringify(node.children).includes('settings.statusDisplayText'))?.props['aria-checked'], 'true', '默认选中元记忆文字')
+  statusRadios.find((node) => JSON.stringify(node.children).includes('settings.statusDisplayBoth')).props.onClick()
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2, bot: defaultBot }, '文字与小元可同时开启，保存为 both')
   assert.ok(source.includes("'both'") && source.includes('function statusFromToggles') === false && source.includes('const statusFromToggles'), '状态开关按 both/text/kaomoji/none 映射')
   const radios = []
@@ -1576,7 +1569,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
       },
     },
   })
-  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, fxEnabled: false, fxVolume: 30, fxTimbre: 'glass', liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false }
+  const defaultBot = { shape: 'classic', eyes: 'capsule', color: 'auto', tempo: 'standard', follow: true, inHero: true, inWatermark: true, inEmpty: true, animate: true, nap: true, poke: true, drag: true, fxEnabled: true, fxVolume: 30, fxTimbre: 'glass', soundRev: 1, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'white', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false }
 
   const oldSoundStore = makeStorage({ 'dsh-meta-memory:ui-global': JSON.stringify({ statusDisplay: 'text', neuralFlow: true, theme: 'auto', glow: true, sound: true }) })
   const oldSoundNodes = collect(mountGlobal(oldSoundStore.localStorage).tree)
@@ -1590,7 +1583,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   const { tree } = mountGlobal(localStorage)
   const nodes = collect(tree)
   assert.ok(nodes.some((n) => n.props?.id === 'fm-set-bot' && n.props?.className?.includes('fm-bot-studio-card')), '全局设置包含独立的小脸定制卡片')
-  assert.ok(nodes.some((n) => n.props?.className === 'fm-bot-studio'), '包含小脸定制工作台')
+  assert.ok(nodes.some((n) => String(n.props?.className ?? '').split(' ').includes('fm-bot-studio')), '包含小脸定制工作台')
   const stageFace = nodes.find((n) => n.props?.className?.includes('fm-bot-face') && n.props?.['data-variant'] === 'preview')
   assert.ok(stageFace, '定制工作台提供实时预览小脸')
   assert.equal(stageFace.props['data-bot-face'], '1')
@@ -1598,7 +1591,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.equal(stageFace.props['data-state'], 'idle')
   assert.equal(stageFace.props['data-bot-detail'], 'none', '细节表情默认关闭，小脸默认只保留极简双眼')
   assert.equal(source.includes('BOT_FACE_DETAIL_REV') && source.includes('detail: false,') && source.includes("detailMode: 'none'"), true, '细节表情默认值与偏好版本号存在')
-  assert.equal(stageFace.props['data-bot-ink'], 'auto', '五官颜色默认自动对比')
+  assert.equal(stageFace.props['data-bot-ink'], 'white', '五官颜色默认纯白')
   assert.equal(stageFace.props['data-bot-pupil'], 'dot', '眼睛纹理默认是普通圆点')
   assert.equal(stageFace.props['data-bot-pupil-color'], 'follow', '瞳孔配色默认跟随小脸')
   assert.ok(source.includes("'settings.botPupilColor': '瞳孔配色'") && source.includes("'settings.botPupilColorFollow': '跟随小元'") && source.includes("'settings.botPupilColorCandy': '金粉糖果'"), '设置页提供瞳孔配色（跟随小脸 / 金粉糖果）')
@@ -1630,9 +1623,9 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.equal(detailOptions.filter((n) => n.props['aria-checked'] === 'true').length, 1, '细节预览只有一个选中项')
   assert.ok(collect(detailOptions[2]).some((n) => n.props?.className?.includes('fm-bot-face')), '细节预览按钮内渲染小脸预览')
   assert.ok(source.includes('h(SettingSegmented') && source.includes('botMorphOptions.map') && source.includes('botMorphOptions.map') && source.includes('botFaceActOptions.map') && source.includes('botBubbleStyleOptions.map'), '表情形变、活跃度与风格联动改为分段按钮')
-  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-section').length, 3, '小脸定制分为外观与表情、行为与位置、聊天气泡三段')
+  assert.equal(nodes.filter((n) => String(n.props?.className ?? '').split(' ').includes('fm-bot-section')).length, 3, '小脸定制分为外观与表情、行为与位置、聊天气泡三段')
   assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-tab').length, 3, '小脸定制三段提供内部分页标签')
-  const botPanels = nodes.filter((n) => n.props?.className === 'fm-bot-section')
+  const botPanels = nodes.filter((n) => String(n.props?.className ?? '').split(' ').includes('fm-bot-section'))
   assert.equal(botPanels[0].props.hidden, false, '默认显示外观与表情分页')
   assert.equal(botPanels[1].props.hidden, true, '行为与位置分页默认隐藏')
   assert.equal(botPanels[2].props.hidden, true, '聊天气泡分页默认隐藏')
@@ -1670,8 +1663,8 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   const stageStates = nodes.filter((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-stage-state'))
   assert.equal(stageStates.length, 3, '预览台提供空闲/写入/成功三个可点击的状态缩略预览')
   assert.ok(stageStates.every((n) => n.props?.type === 'button' && typeof n.props?.onClick === 'function'), '三个状态小脸是可点击按钮，支持临时切换表情')
-  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 5, '行为区提供跟随、状态反应、待机动画、点击互动、闲时打盹五项开关；细节表情归入外观分页的下拉')
-  for (const label of ['settings.botFollow', 'settings.botReact', 'settings.botAnimate', 'settings.botPoke', 'settings.botNap']) {
+  assert.equal(nodes.filter((n) => n.props?.className === 'fm-bot-behavior-item').length, 6, '行为区提供跟随、状态反应、待机动画、点击互动、拖拽拉伸与闲时打盹六项开关')
+  for (const label of ['settings.botFollow', 'settings.botReact', 'settings.botAnimate', 'settings.botPoke', 'settings.botDrag', 'settings.botNap']) {
     assert.ok(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === label), `行为开关 ${label} 存在`)
   }
   assert.equal(nodes.some((n) => n.props?.className === 'fm-switch' && n.props?.['aria-label'] === 'settings.botDetail'), false, '细节表情不再和行为开关重复出现，统一由外观分页的细节表情下拉控制')
@@ -1692,7 +1685,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
     statusDisplay: 'text', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2,
-    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, fxEnabled: false, fxVolume: 30, fxTimbre: 'glass', liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'auto', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false },
+    bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, drag: true, fxEnabled: true, fxVolume: 30, fxTimbre: 'glass', soundRev: 1, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'white', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
   assert.ok(resetButton, '小脸定制提供恢复默认按钮')
@@ -2267,55 +2260,47 @@ test('更新公告与总控台设置：首次弹窗、公告折叠、待整理�
   let settingsLazyTree = settingsLazy.tree
   const settingsAnnCount = (tree) => find(tree, (node) => node.props?.className === 'fm-announce-item').length
   const settingsMore = (tree) => find(tree, (node) => node.props?.className === 'fm-announce-more')[0]
-  assert.equal(settingsAnnCount(settingsLazyTree), 3, '设置页公告默认只渲染 3 条')
+  assert.equal(settingsAnnCount(settingsLazyTree), 1, '设置页公告默认只展开最新 1 条')
   assert.ok(textOf(settingsMore(settingsLazyTree)).includes('settings.announcementsMore'))
   settingsMore(settingsLazyTree).props.onClick()
   settingsLazyTree = settingsLazy.render()
-  assert.equal(settingsAnnCount(settingsLazyTree), 6, '设置页点击后每次追加 3 条')
-  settingsMore(settingsLazyTree).props.onClick()
-  settingsLazyTree = settingsLazy.render()
-  settingsMore(settingsLazyTree).props.onClick()
-  settingsLazyTree = settingsLazy.render()
+  assert.equal(settingsAnnCount(settingsLazyTree), 2, '设置页点击后每次追加 1 条')
+  for (let expected = 3; expected <= 10; expected += 1) {
+    settingsMore(settingsLazyTree).props.onClick()
+    settingsLazyTree = settingsLazy.render()
+    if (expected < 10) assert.equal(settingsAnnCount(settingsLazyTree), expected, '逐条追加公告')
+  }
   assert.equal(settingsAnnCount(settingsLazyTree), 10, '设置页分页加载到全部公告')
   assert.ok(textOf(settingsMore(settingsLazyTree)).includes('settings.announcementsLess'), '全部加载后按钮变为收起公告')
   settingsMore(settingsLazyTree).props.onClick()
   settingsLazyTree = settingsLazy.render()
-  assert.equal(settingsAnnCount(settingsLazyTree), 3, '收起后回到首批 3 条')
+  assert.equal(settingsAnnCount(settingsLazyTree), 1, '收起后回到最新 1 条')
 
-  // 待整理清单可折叠，收起后保留标题、说明、计数与展开入口
-  const collapsedQueueTree = renderMain({ hub: { catalog: attentionCatalog, viewPrefs: { query: '', filter: 'all', sort: 'default', attentionOpen: false } } })
-  const collapsedQueue = find(collapsedQueueTree, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue'))
-  assert.equal(collapsedQueue.length, 1)
-  assert.equal(collapsedQueue[0].props['data-open'], 'false')
-  const collapsedQueueBody = find(collapsedQueue[0], (node) => node.props?.className === 'fm-queue-collapse')
-  assert.equal(collapsedQueueBody.length, 1, '待整理清单使用折叠容器播放动画')
-  assert.equal(collapsedQueueBody[0].props['data-open'], 'false')
-  assert.equal(collapsedQueueBody[0].props['aria-hidden'], 'true')
-  assert.equal(find(collapsedQueue[0], (node) => node.props?.className === 'fm-queue-row').length, 1, '收起时保留待整理项目行 DOM 用于高度过渡')
-  assert.ok(source.includes('.fm-queue-collapse{display:grid;grid-template-rows:1fr') && source.includes('grid-template-rows .34s'), '待整理清单收起与展开都有高度过渡动画')
-  const collapsedToggle = find(collapsedQueue[0], (node) => node.props?.className === 'fm-queue-toggle')
-  assert.equal(collapsedToggle.length, 1)
-  assert.equal(collapsedToggle[0].props['aria-expanded'], 'false')
-  assert.equal(collapsedToggle[0].props['aria-label'], 'hub.attentionExpand')
-  assert.ok(textOf(collapsedQueue[0]).includes('hub.attentionTitle'), '折叠后仍能看到待整理清单标题')
-  const expandedQueueTree = renderMain({ hub: { catalog: attentionCatalog, viewPrefs: { query: '', filter: 'all', sort: 'default', attentionOpen: true } } })
-  assert.equal(find(expandedQueueTree, (node) => node.props?.className === 'fm-queue-row').length, 1, '显式展开待整理清单')
-  assert.equal(find(expandedQueueTree, (node) => node.props?.className === 'fm-queue-toggle')[0].props['aria-expanded'], 'true')
-  const defaultQueueTree = renderMain({ hub: { catalog: attentionCatalog } })
-  assert.equal(find(defaultQueueTree, (node) => node.props?.className === 'fm-queue-toggle')[0].props['aria-expanded'], 'false', '待整理清单默认折叠，不再每次打开都展开')
+  // 待整理清单已移除；项目列表可折叠并保留收起状态
+  const collapsedProjectsTree = renderMain({ hub: { catalog: attentionCatalog, viewPrefs: { query: '', filter: 'all', sort: 'default', projectsOpen: false } } })
+  assert.equal(find(collapsedProjectsTree, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue')).length, 0, '不再渲染待整理清单卡片')
+  const projectCard = find(collapsedProjectsTree, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-projects-card'))
+  assert.equal(projectCard.length, 1, '项目列表卡片存在')
+  assert.equal(projectCard[0].props['data-collapsed'], 'true', '项目列表可折叠')
+  const projectCollapse = find(projectCard[0], (node) => node.props?.className === 'fm-queue-collapse fm-projects-collapse')
+  assert.equal(projectCollapse.length, 1, '项目列表复用待整理清单的高度过渡容器')
+  assert.equal(projectCollapse[0].props['data-open'], 'false')
+  assert.equal(projectCollapse[0].props['aria-hidden'], 'true')
+  assert.equal(find(projectCard[0], (node) => node.props?.className === 'fm-projects-body').length, 0)
+  assert.ok(source.includes('.fm-queue-collapse{display:grid;grid-template-rows:1fr') && source.includes('grid-template-rows .34s'), '项目列表收起与展开复用高度过渡动画')
+  const expandedProjectsTree = renderMain({ hub: { catalog: attentionCatalog, viewPrefs: { query: '', filter: 'all', sort: 'default', projectsOpen: true } } })
+  const expandedCollapse = find(expandedProjectsTree, (node) => node.props?.className === 'fm-queue-collapse fm-projects-collapse')
+  assert.equal(expandedCollapse[0].props['data-open'], 'true', '显式展开项目列表')
+  const defaultProjectsCollapse = find(renderMain({ hub: { catalog: attentionCatalog } }), (node) => node.props?.className === 'fm-queue-collapse fm-projects-collapse')
+  assert.equal(defaultProjectsCollapse[0].props['data-open'], 'true', '项目列表默认展开')
   assert.ok(source.includes('HUB_VIEW_KEY') && source.includes('writeHubViewPrefs'), '总控折叠与提醒偏好持久化到 localStorage')
-  assert.ok(JSON.stringify(collapsedQueueTree).includes('hub.attentionRestForever') && JSON.stringify(collapsedQueueTree).includes('hub.attentionRestLabel'), '待整理清单提供收起后提醒方式选择')
-  assert.ok(source.includes("attentionRest === 'forever' ? 0 : Number(attentionRest)") && source.includes('Date.now() + days * DAY_MS'), '收起时按天设置 snooze 截止时间')
-  const snoozedQueueTree = renderMain({ hub: { catalog: attentionCatalog, viewPrefs: { query: '', filter: 'all', sort: 'default', attentionOpen: false, attentionRest: '1', attentionSnoozeUntil: Date.now() + 3600000 } } })
-  assert.equal(find(snoozedQueueTree, (node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue')).length, 0, '设置 1 天内不显示后，待整理清单在期限内隐藏')
-  assert.ok(source.includes('.fm-queue-main{padding:7px 8px;margin:0;'), '待整理清单不再用负 margin，避免左侧被折叠容器裁切')
-  assert.ok(source.includes('.fm-btn.primary.done,.fm-btn.primary.done:hover:not(:disabled)') && source.includes('background:var(--fm-accent-soft)'), '主按钮复制完成态保留可读文字，不再纯蓝无字')
+  assert.ok(source.includes('is-flashing') && source.includes('hub.last-project'), '点击已打开项目时闪烁项目块并记录上次打开项目')
   assert.ok(source.includes("'data-fm-scroll': scrollMode") && source.includes('shouldHandPanelScrollToHost') && source.includes("useState('self')"), '项目记忆按宿主结构自适应选择宿主滚动或根节点自己滚动')
   assert.ok(/\.fm-root\[data-fm-scroll="host"\]\{[^}]*overflow:visible/.test(source), '有宿主滚动容器时根节点不再建立嵌套滚动容器，滚轮交由宿主滚动区域处理')
   assert.ok(!/\.fm-root\[data-fm-scroll="host"\]\{[^}]*overscroll-behavior:contain/.test(source), '根节点不设置 overscroll-behavior:contain，避免吞掉滚轮事件')
   assert.ok(/\.fm-root\[data-fm-scroll="self"\]\{[^}]*overflow-y:auto/.test(source), '从总览或全局设置进入项目且宿主不可滚动时，根节点自己负责纵向滚动')
   assert.ok(source.includes('prefetchWorkspaceOverview') && source.includes('peekWorkspaceOverview') && source.includes('rememberWorkspaceOverview'), '总控悬停预取概览并缓存，点击项目可直接显示')
-  assert.ok(JSON.stringify(collapsedQueueTree).includes('onMouseEnter') || source.includes('prefetchWorkspaceOverview(path)'), '项目入口悬停/聚焦时预取概览')
+  assert.ok(JSON.stringify(expandedProjectsTree).includes('onMouseEnter') || source.includes('prefetchWorkspaceOverview(path)'), '项目入口悬停/聚焦时预取概览')
 
   // 公告栏默认收起，只折叠公告内容，版本更新区与检测更新按钮始终保留
   const annState = { ok: true, current: '1.2.3', items: [{ id: '1.2.3', version: '1.2.3', date: '2026-12-20', title: { zh: '标题' }, body: { zh: '正文' } }] }
@@ -2345,8 +2330,8 @@ test('更新公告与总控台设置：首次弹窗、公告折叠、待整理�
   assert.equal(find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-panel').length, 0, '全局设置不再使用顶层面板')
   const globalNav = find(settingsExpandedTree, (node) => node.props?.className === 'fm-set-nav')
   assert.equal(globalNav.length, 1, '全局设置保留单页锚点导航')
-  assert.deepEqual(globalNav[0].children.map((link) => link.props['data-target']), ['fm-set-bot', 'fm-set-appearance', 'fm-set-language', 'fm-set-plugin', 'fm-set-config', 'fm-set-retrieval', 'fm-set-habits', 'fm-set-tidy'])
-  assert.equal(globalNav[0].children[0].props['data-active'], 'true', '默认高亮小元定制分区')
+  assert.deepEqual(globalNav[0].children.map((link) => link.props['data-target']), ['fm-set-appearance', 'fm-set-bot', 'fm-set-language', 'fm-set-plugin', 'fm-set-config', 'fm-set-retrieval', 'fm-set-habits', 'fm-set-tidy'])
+  assert.equal(globalNav[0].children[0].props['data-active'], 'true', '默认高亮外观与动效分区，主题入口位于最前')
   assert.ok(globalNav[0].children.every((link) => typeof link.props.onClick === 'function'), '分区导航可点击滚动定位')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-appearance').length, 1, '外观与动效独立成卡片')
   assert.equal(find(settingsExpandedTree, (node) => node.props?.id === 'fm-set-language').length, 1, '界面语言与外观同页')
@@ -3250,7 +3235,9 @@ test('同类修复：关系图点击节点进入详情、中心缩放、双击�
   assert.ok(source.includes('function withProjectGraph(graph)') && source.includes("type: 'project'"), '关系图补充居中的 PROJECT 根节点并连接记忆节点')
   assert.ok(source.includes('graphEdgePath(a, b, graphNodeRadius(sourceNode)') && source.includes('graphNodeRadius(targetNode)'), '关系图连线按节点半径裁剪到圆边，箭头落在节点外沿')
   assert.ok(source.includes('degree * 2'), '关系图节点半径应随连接度增长，避免高连接节点与普通节点一样大')
-  assert.ok(source.includes('if (!event.ctrlKey && !event.metaKey) return'), '关系图嵌入页面时普通滚轮用于页面滚动，Ctrl+滚轮才缩放')
+  assert.ok(source.includes("el.addEventListener('wheel', handler, { passive: false })") && source.includes('const factor = delta < 0 ? 1.12 : 0.89'), '关系图画布内滚轮可直接缩放，无需按 Ctrl')
+  assert.ok(source.includes('onDoubleClick: (event) =>') && source.includes("className: 'fm-btn fm-graph-open-selected'"), '单击节点只选中，双击或工具栏按钮进入详情，避免点击时界面抖动')
+  assert.ok(source.includes('fm-graph-node-core') && source.includes('fm-graph-pop'), '关系图入场动画作用在节点内层，避免先从左上角挤成一团再跳回布局')
   assert.ok(source.includes("target?.classList?.contains?.('fm-graph-backdrop')"), '双击画布背景可以重置视图')
   assert.ok(source.includes('const anchorX = Number.isFinite(clientX)') && source.includes('rect.left + rect.width / 2'), '按钮缩放以画布中心为锚点')
   assert.ok(source.includes('.fm-graph-card.is-standalone .fm-graph-canvas-wrap{min-height:0}'), '独立关系图画布不再强制 420px 留白')
@@ -3406,4 +3393,100 @@ test('外观设置：背景层开关与三角色字体保存到全局偏好，�
   assert.ok(source.includes('.fm-root[data-bg-layer="off"]{background:var(--dsw-alias-bg-base,#fff)}'), '关闭背景层去掉页面渐变')
   assert.ok(source.includes('.fm-root .fm-pre{font-family:var(--fm-font-body)}'), '正文阅读区使用正文字体')
   assert.equal(source.includes('font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'), false, '代码区域已统一改用代码字体变量')
+})
+
+test('客户端：效率模式保存进入前快照并在退出时恢复', () => {
+  const store = new Map()
+  const localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)) },
+    removeItem: (key) => { store.delete(key) },
+  }
+  store.set('dsh-meta-memory:ui-global', JSON.stringify({ theme: 'dark', glow: true, bgLayer: false, fonts: { ui: 'serif', body: 'default', code: 'default' } }))
+  const find = (node, predicate, out = []) => {
+    if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
+    if (node === null || typeof node !== 'object') return out
+    if (predicate(node)) out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
+    return out
+  }
+  const view = mountClientView({    clientOptions: { localStorage },
+    overrides: { HubPanel: { catalog: null, loading: false, hubView: 'settings' } },
+  })
+  const buttonOf = (tree) => find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-efficiency-btn'))[0]
+  const before = buttonOf(view.tree)
+  assert.ok(before, '全局外观提供效率模式按钮')
+  assert.equal(before.props['aria-pressed'], 'false')
+  before.props.onClick()
+  const afterOn = buttonOf(view.render())
+  assert.equal(afterOn.props['aria-pressed'], 'true', '点击后进入效率模式')
+  const onGlobal = JSON.parse(store.get('dsh-meta-memory:ui-global'))
+  assert.equal(onGlobal.glow, false)
+  assert.equal(onGlobal.bgLayer, false)
+  const snapshot = JSON.parse(store.get('dsh-meta-memory:efficiency-restore'))
+  assert.equal(snapshot.global.glow, true, '快照记录进入前的光晕')
+  assert.equal(snapshot.global.bgLayer, false, '快照记录进入前的背景层')
+  afterOn.props.onClick()
+  buttonOf(view.render())
+  const restored = JSON.parse(store.get('dsh-meta-memory:ui-global'))
+  assert.equal(restored.glow, true, '退出时恢复进入前的光晕')
+  assert.equal(restored.bgLayer, false, '退出时恢复进入前的背景层')
+  assert.equal(restored.theme, 'dark', '不相关外观保持不变')
+  assert.equal(store.has('dsh-meta-memory:efficiency-restore'), false, '退出后清理快照')
+})
+
+test('客户端：主题预设导入校验白名单、合并字体并拒绝非法或超大文件', async () => {
+  const store = new Map()
+  const localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)) },
+    removeItem: (key) => { store.delete(key) },
+  }
+  store.set('dsh-meta-memory:ui-global', JSON.stringify({ theme: 'dark', glow: true, bgLayer: false, fonts: { ui: 'kai', body: 'sans', code: 'default' } }))
+  const find = (node, predicate, out = []) => {
+    if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
+    if (node === null || typeof node !== 'object') return out
+    if (predicate(node)) out.push(node)
+    if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
+    return out
+  }
+  const view = mountClientView({
+    clientOptions: { localStorage },
+    overrides: { HubPanel: { catalog: null, loading: false, hubView: 'settings' } },
+  })
+  const inputOf = (tree) => find(tree, (node) => node.props?.className === 'fm-theme-import-input' && node.props?.type === 'file')[0]
+  const noteOf = (tree) => {
+    const note = find(tree, (node) => node.props?.className === 'fm-theme-preset-note')[0]
+    return note ? note.children.join('') : ''
+  }
+  const preset = {
+    format: 'dsh-meta-memory/theme-preset@1',
+    appearance: { theme: 'light', glow: false, bgLayer: true, fonts: { ui: 'serif', body: 'ignored', code: 'mono' }, accent: 'teal', accentCustom: '#123456' },
+    layout: { density: 'compact', motion: 'reduced', motionCards: false, motionTabs: 'yes' },
+  }
+  const target = { files: [{ size: 400, text: async () => JSON.stringify(preset) }], value: 'preset.json' }
+  await inputOf(view.tree).props.onChange({ target })
+  const afterImport = view.render()
+  const globalUi = JSON.parse(store.get('dsh-meta-memory:ui-global'))
+  assert.equal(globalUi.theme, 'light')
+  assert.equal(globalUi.glow, false)
+  assert.equal(globalUi.bgLayer, true)
+  assert.deepEqual(globalUi.fonts, { ui: 'serif', body: 'sans', code: 'mono' }, '只覆盖预设中合法的字体角色并保留其余角色')
+  assert.equal(afterImport ? noteOf(afterImport) : '', 'settings.themeImportDone')
+  const prefEntry = [...store.entries()].find(([key, value]) => key.startsWith('dsh-meta-memory:ui-prefs:') && value.includes('"density":"compact"'))
+  assert.ok(prefEntry, '导入布局与强调色到界面偏好')
+  const importedPrefs = JSON.parse(prefEntry[1])
+  assert.equal(importedPrefs.density, 'compact')
+  assert.equal(importedPrefs.motion, 'reduced')
+  assert.equal(importedPrefs.motionCards, false)
+  assert.equal(importedPrefs.accent, 'teal')
+  assert.equal(importedPrefs.accentCustom, '#123456')
+  assert.equal(Object.hasOwn(importedPrefs, 'motionTabs'), true)
+  assert.notEqual(importedPrefs.motionTabs, 'yes', '非法字段值不会写入偏好')
+  await inputOf(afterImport).props.onChange({ target: { files: [{ size: 20, text: async () => '{"format":"wrong"}' }], value: 'bad.json' } })
+  const afterInvalid = view.render()
+  assert.equal(noteOf(afterInvalid), 'settings.themeImportInvalid')
+  assert.equal(JSON.parse(store.get('dsh-meta-memory:ui-global')).theme, 'light', '非法预设不修改当前外观')
+  await inputOf(afterInvalid).props.onChange({ target: { files: [{ size: 70000, text: async () => '{}' }], value: 'big.json' } })
+  assert.equal(noteOf(view.render()), 'settings.themeImportTooLarge')
 })

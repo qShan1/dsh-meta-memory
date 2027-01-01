@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>browser-status-menu</title>
+<style>
+  body { margin: 0; font-family: system-ui, "Microsoft YaHei", sans-serif; background: #fff; color: #151922; }
+  #app { padding: 24px; }
+  #result { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<pre id="result" hidden></pre>
+<script src="vendor/react.development.js"></script>
+<script src="vendor/react-dom.development.js"></script>
+<script>
+  // ---- 在 client.js 执行前装好 mock 与模块加载契约 ----
+  window.__calls = []
+  window.__errors = []
+
+  class FakeEventSource {
+    constructor(url) { this.url = String(url); this.closed = false; this.onopen = null; this.onmessage = null; this.onerror = null }
+    close() { this.closed = true }
+  }
+  window.EventSource = FakeEventSource
+
+  var overview = {
+    ok: true,
+    workspace: 'E:/demo',
+    file: 'PROJECT_MEMORY.md',
+    handoff: '- 目标 测试',
+    handoffTitle: '接手',
+    hasProjectFiles: false,
+    review: { count: 0, issues: [] },
+    projectSettings: { version: 1, enabled: true, scene: 'general', customGuidance: '', memoryLanguage: 'auto', extraGuidance: '', captureMode: 'standard', exists: false },
+    tree: { exists: true, unreadable: false, entries: 1, chars: 30, totalLines: 2, updatedAt: Date.now(), sections: [] },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600, autoHabits: false, autoEvolve: false, memoryLimitChars: 0, subagentMode: 'readonly' }
+  }
+  var trace = {
+    items: [{ title: '约定甲', excerpt: '正文摘录', matched: ['约定'], reason: '' }],
+    skips: {},
+    at: Date.now()
+  }
+
+  window.fetch = async function (url, init) {
+    init = init || {}
+    var body = null
+    try { body = init.body ? JSON.parse(init.body) : null } catch (e) { body = null }
+    window.__calls.push({ url: String(url), method: init.method || 'GET', body: body })
+    var text = String(url)
+    if (text.indexOf('/usage-feedback') >= 0) {
+      return { ok: true, status: 200, json: async function () { return { ok: true, feedback: { title: body && body.title, outcome: body && body.outcome } } } }
+    }
+    if (text.indexOf('/recall-latest') >= 0) {
+      return { ok: true, status: 200, json: async function () { return { ok: true, trace: trace, writes: [] } } }
+    }
+    return { ok: true, status: 200, json: async function () { return overview } }
+  }
+
+  try { localStorage.setItem('dsh-meta-memory:ui-locale', 'zh') } catch (e) {}
+  window.__ModuleLoader__ = { load: function (def) { window.__pluginDef = def } }
+</script>
+<script src="../../../client.js"></script>
+<script>
+(async function () {
+  var results = []
+  var skips = []
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) }
+  var qsa = function (sel, root) { return Array.from((root || document).querySelectorAll(sel)) }
+  var text = function (el) { return el ? el.textContent : '' }
+  var check = function (name, ok, detail) { results.push({ name: name, ok: Boolean(ok), detail: detail || '' }) }
+  var getMenu = function () { return document.querySelector('.fm-hmenu') }
+
+  try {
+    var def = window.__pluginDef
+    check('client.js 已通过 __ModuleLoader__.load 注册', !!def)
+    if (!def) throw new Error('plugin def 未捕获')
+
+    var plugin = def.factory(function (spec) { return spec === 'react' ? window.React : null })
+
+    var registrations = []
+    var dicts = {}
+    var ctx = {
+      effect: function (fn) { var r = fn(); return typeof r === 'function' ? r : function () {} },
+      layout: { selectPanel: function () {} },
+      locale: {
+        register: function (ns, d) { dicts[ns] = d; return function () {} },
+        bind: function (ns) {
+          return function (key, params) {
+            var tpl = (dicts[ns] && dicts[ns].zh && dicts[ns].zh[key]) || key
+            if (!params) return tpl
+            return tpl.replace(/\{(\w+)\}/g, function (m, n) { return n in params ? String(params[n]) : m })
+          }
+        },
+        getSnapshot: function () { return { active: 'zh', revision: 0, locales: [] } },
+        setLocale: function () {}
+      },
+      slots: {
+        inject: function (_name, fn) { var r = fn(); return typeof r === 'function' ? r : function () {} },
+        register: function (options, component) { registrations.push({ options: options, component: component }); return function () {} }
+      }
+    }
+    plugin.apply(ctx)
+
+    var entry = registrations.find(function (e) { return e.options.name === 'conversation.session.header.utilities' })
+    check('注册 conversation.session.header.utilities 头部组件', !!entry)
+    if (!entry) throw new Error('未找到头部组件注册')
+
+    var t = ctx.locale.bind('metaMemory')
+    var props = {
+      t: t,
+      open: function () {},
+      sessionId: 'sess-1',
+      useSessions: function (selector) { return selector({ byId: { 'sess-1': { blank: false, cwd: 'E:/demo' } } }) }
+    }
+
+    var mountRoot = ReactDOM.createRoot(document.getElementById('app'))
+    mountRoot.render(React.createElement(entry.component, props))
+    await sleep(200)
+
+    var btn = document.querySelector('.fm-hbtn')
+    check('状态按钮已渲染', !!btn)
+    if (!btn) throw new Error('状态按钮缺失')
+
+    btn.click()
+    var menu = null
+    for (var i = 0; i < 20; i++) { await sleep(50); menu = getMenu(); if (menu) break }
+    check('点击状态按钮展开菜单', !!menu)
+    check('菜单展示本轮参考条目「约定甲」', !!menu && text(menu).indexOf('约定甲') >= 0)
+
+    var fbButtons = function () { return qsa('.fm-hmenu-recall-fb', getMenu()) }
+    var byLabel = function (label) { return fbButtons().find(function (b) { return b.textContent.trim() === label }) }
+    var feedbackCalls = function () { return window.__calls.filter(function (c) { return c.url.indexOf('/usage-feedback') >= 0 }) }
+
+    var adopt = byLabel('采用')
+    var reject = byLabel('未采用')
+    check('采用 / 未采用两个按钮存在', !!(adopt && reject))
+
+    // ---- 点击「采用」 ----
+    adopt.click()
+    var n1 = 0
+    for (var k = 0; k < 20; k++) { await sleep(50); n1 = feedbackCalls().length; if (n1 === 1) break }
+    check('点击「采用」发出一次 POST /usage-feedback', n1 === 1)
+    var call1 = feedbackCalls()[0]
+    check('请求携带 session=sess-1', !!call1 && call1.url.indexOf('session=sess-1') >= 0)
+    check('请求携带 workspace=E%3A%2Fdemo', !!call1 && call1.url.indexOf('workspace=E%3A%2Fdemo') >= 0)
+    check('请求方法为 POST', !!call1 && call1.method === 'POST')
+    check('请求体为 { title:"约定甲", outcome:"adopted" }', !!call1 && call1.body && call1.body.title === '约定甲' && call1.body.outcome === 'adopted')
+
+    await sleep(100)
+    adopt = byLabel('采用'); reject = byLabel('未采用')
+    check('采用按钮 aria-pressed=true', adopt && adopt.getAttribute('aria-pressed') === 'true')
+    check('采用按钮带 is-on 类', adopt && /\bis-on\b/.test(adopt.className))
+    check('显示「已记为采用」回执', text(getMenu()).indexOf('已记为采用') >= 0)
+
+    // ---- 点击「未采用」 ----
+    reject.click()
+    var n2 = 0
+    for (var k2 = 0; k2 < 20; k2++) { await sleep(50); n2 = feedbackCalls().length; if (n2 === 2) break }
+    check('再点「未采用」发出第二次 POST', n2 === 2)
+    var call2 = feedbackCalls()[1]
+    check('第二次请求体 outcome=rejected', !!call2 && call2.body && call2.body.title === '约定甲' && call2.body.outcome === 'rejected')
+    await sleep(100)
+    adopt = byLabel('采用'); reject = byLabel('未采用')
+    check('未采用按钮 aria-pressed=true', reject && reject.getAttribute('aria-pressed') === 'true')
+    check('采用按钮回到 aria-pressed=false', adopt && adopt.getAttribute('aria-pressed') === 'false')
+    check('显示「已记为未采用」回执', text(getMenu()).indexOf('已记为未采用') >= 0)
+
+    // ---- 打分说明 / 多臂得分展开按钮（若当前版本存在） ----
+    var scoreBtn = qsa('.fm-hmenu button', getMenu()).find(function (b) {
+      var hay = b.className + ' ' + (b.getAttribute('aria-label') || '') + ' ' + b.textContent
+      return /score|scores|得分|打分|多臂/i.test(hay)
+    })
+    if (scoreBtn) {
+      scoreBtn.click()
+      await sleep(100)
+      check('展开后出现打分内容', /score|得分|打分|说明/i.test(text(getMenu())))
+    } else {
+      skips.push('当前 client.js 头部菜单未发现「打分说明 / 多臂得分」展开按钮，该项跳过')
+    }
+  } catch (err) {
+    window.__errors.push(String(err && err.stack || err))
+    results.push({ name: '页面执行未抛异常', ok: false, detail: String(err && err.stack || err) })
+  }
+
+  var out = { ok: results.every(function (r) { return r.ok }), results: results, skips: skips, calls: window.__calls, errors: window.__errors }
+  var pre = document.getElementById('result')
+  pre.textContent = JSON.stringify(out)
+  document.title = 'DONE'
+})()
+</script>
+</body>
+</html>

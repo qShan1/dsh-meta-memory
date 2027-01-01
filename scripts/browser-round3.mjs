@@ -1,8 +1,8 @@
 // 本轮收尾功能的真实浏览器交互验证（无头 Chrome + 真实 React 18 UMD + 真实 client.js）：
 // 1) 概览记忆账本卡；2) 合并预览弹窗：初始焦点、Tab/Shift+Tab 焦点陷阱、Esc 关闭、
 //    勾选分组 → 二次确认 → POST /merge-preview/apply（runId/groupIds/expectedRevision）→ 回执与刷新；
-// 3) 历史页：35 天热力图点击按天筛选、月历开关/翻月/今天/关闭；
-// 4) 420px 窄宽下账本卡与月历无横向溢出。
+// 3) 历史页：整月 35 天热力图点击按天筛选、再次点击取消筛选（已移除月历）；
+// 4) 420px 窄宽下账本卡与热力图无横向溢出。
 //
 // 用法：node scripts/browser-round3.mjs
 
@@ -186,7 +186,7 @@ const PAGE_HTML = `<!doctype html>
     check('账本卡含四项统计', !!ledgerCard && qsa('.fm-ledger-cell', ledgerCard).length === 4)
     check('账本卡显示注入字符与预算', !!ledgerCard && text(ledgerCard).indexOf('120') >= 0 && text(ledgerCard).indexOf('600') >= 0)
     check('账本卡显示召回命中率', !!ledgerCard && text(ledgerCard).indexOf('76%') >= 0)
-    check('概览分类卡显示类别符号分布', !!rootEl && qsa('.fm-cat-kind').length >= 2)
+    check('概览分类卡保留主导类别且单 kind 不重复显示分布', !!rootEl && qsa('.fm-cat-node[data-kind]').length >= 2 && qsa('.fm-cat-kind').length === 0)
 
     // ---------- 合并预览 ----------
     var openBtn = await waitFor(function () { return qs('.fm-merge-open') }, 80)
@@ -250,7 +250,7 @@ const PAGE_HTML = `<!doctype html>
       check('Esc 关闭合并弹窗', false, '弹窗已不在')
     }
 
-    // ---------- 历史页月历 ----------
+    // ---------- 历史页热力图 ----------
     var histLabel = zh['tab.history'] || '历史'
     var histTab = qsa('.fm-root button').find(function (b) { return text(b).trim().indexOf(histLabel) >= 0 && b.className.indexOf('fm-tab') >= 0 }) || qsa('.fm-root button').find(function (b) { return text(b).trim() === histLabel })
     check('存在历史标签按钮', !!histTab)
@@ -260,57 +260,41 @@ const PAGE_HTML = `<!doctype html>
     var todayCell = heatCells.find(function (c) { return c.getAttribute('data-day') === window.__todayKey })
     check('热力图带今日日期格与条数角标', !!todayCell && todayCell.getAttribute('data-count') === '1')
     check('筛选前显示全部历史', qsa('.fm-hist-entry').length === 2)
+    check('已移除重复月历', !qs('.fm-hist-cal-toggle') && !qs('.fm-hist-calendar'))
     todayCell.click()
     var dayBar = await waitFor(function () { return qs('.fm-hist-day-filter') }, 40)
     check('点击热力图格子出现按天筛选条', !!dayBar && text(dayBar).indexOf(window.__todayKey) >= 0)
     check('按天筛选后仅剩当天记录', qsa('.fm-hist-entry').length === 1)
-    var calToggle = qs('.fm-hist-cal-toggle')
-    check('视图行提供月历开关', !!calToggle)
-    calToggle.click()
-    var calendar = await waitFor(function () { return qs('.fm-hist-calendar') }, 40)
-    check('点击开关打开月历', !!calendar)
-    var calCells = qsa('.fm-cal-cell', calendar)
-    check('月历渲染当月日期格', calCells.length >= 28)
-    var monthTitle = text(qs('.fm-cal-month', calendar))
-    var prevBtn = qs('.fm-cal-prev', calendar)
-    check('月历有上一月按钮', !!prevBtn)
-    prevBtn.click()
-    await sleep(120)
-    calendar = qs('.fm-hist-calendar')
-    var monthAfter = text(qs('.fm-cal-month', calendar))
-    check('翻月后月份标题变化', monthAfter !== monthTitle, monthTitle + ' -> ' + monthAfter)
-    var todayBtn = qs('.fm-cal-today', calendar)
-    check('月历有今天按钮', !!todayBtn)
-    todayBtn.click()
-    await sleep(120)
-    dayBar = qs('.fm-hist-day-filter')
-    check('今天按钮切回当天筛选', !!dayBar && text(dayBar).indexOf(window.__todayKey) >= 0)
+    todayCell.click()
+    await waitFor(function () { return !qs('.fm-hist-day-filter') }, 40)
+    check('再次点击热力图格子取消筛选', !qs('.fm-hist-day-filter') && qsa('.fm-hist-entry').length === 2)
+    todayCell.click()
+    await waitFor(function () { return qs('.fm-hist-day-filter') }, 40)
 
     // ---------- 420px 窄宽无横向溢出 ----------
     var app = document.getElementById('app')
     app.style.width = '420px'
     await sleep(200)
     rootEl = qs('.fm-root')
-    calendar = qs('.fm-hist-calendar')
+    var heatmap = qs('.fm-hist-density')
     var rootOverflow = rootEl.scrollWidth - rootEl.clientWidth
-    var calOverflow = calendar ? calendar.scrollWidth - calendar.clientWidth : -1
+    var heatOverflow = heatmap ? heatmap.scrollWidth - heatmap.clientWidth : -1
     var rootRight = rootEl.getBoundingClientRect().right
     var offenders = rootOverflow > 2 ? qsa('*', rootEl).filter(function (el) { return el.getBoundingClientRect().right > rootRight + 1 }).slice(0, 8).map(function (el) { return el.className || el.tagName }) : []
     // .fm-root 已声明 overflow-x:hidden；隐藏态帮助气泡（visibility:hidden）仍计入 scrollWidth，但不会产生可见横向滚动。
     var overflowX = getComputedStyle(rootEl).overflowX
     check('420px 宽下主面板无可见横向滚动', rootOverflow <= 2 || overflowX === 'hidden', 'scrollWidth-clientWidth=' + rootOverflow + ' overflow-x=' + overflowX + ' ' + JSON.stringify(offenders))
-    check('420px 宽下月历无横向溢出', calOverflow >= 0 && calOverflow <= 2, 'month calendar overflow=' + calOverflow)
+    var heatRect = heatmap ? heatmap.getBoundingClientRect() : null
+    var heatCellRects = heatmap ? qsa('.fm-hist-density-cell', heatmap).map(function (c) { return c.getBoundingClientRect() }) : []
+    var heatCellRight = heatCellRects.length ? Math.max.apply(null, heatCellRects.map(function (r) { return r.right })) : 0
+    var heatCellLeft = heatCellRects.length ? Math.min.apply(null, heatCellRects.map(function (r) { return r.left })) : 0
+    var heatCellsFit = !!heatRect && heatCellRight <= heatRect.right + 1 && heatCellLeft >= heatRect.left - 1
+    check('420px 宽下热力图格子不超出容器', heatCellsFit, 'heatmap overflow=' + heatOverflow + (heatRect ? ' rect=' + heatRect.left + '..' + heatRect.right + ' cells=' + heatCellLeft + '..' + heatCellRight + ' overflowX=' + getComputedStyle(heatmap).overflowX : ' missing'))
     app.style.width = ''
     await sleep(100)
     rootEl = qs('.fm-root')
     var rootOverflow1280 = rootEl.scrollWidth - rootEl.clientWidth
     check('1280px 宽下主面板无横向溢出', rootOverflow1280 <= 2, 'overflow=' + rootOverflow1280)
-    var closeCal = qs('.fm-cal-close')
-    if (closeCal) {
-      closeCal.click()
-      await sleep(100)
-      check('月历关闭按钮收起月历', !qs('.fm-hist-calendar'))
-    }
   } catch (err) {
     window.__errors.push(String(err && err.stack || err))
     results.push({ name: '页面执行未抛异常', ok: false, detail: String(err && err.stack || err) })

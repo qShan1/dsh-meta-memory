@@ -18,6 +18,7 @@
         supersededBy: typeof source.supersededBy === 'string' ? source.supersededBy : '',
         superseded: source.superseded === true,
         status: typeof source.status === 'string' && source.status !== '' ? source.status : (source.superseded === true ? 'superseded' : 'active'),
+        provenance: source.provenance !== null && typeof source.provenance === 'object' ? source.provenance : null,
         related: Array.isArray(source.related) ? source.related : [],
       }
     }
@@ -103,18 +104,7 @@
         if (botFlashTimer.current !== null) clearTimeout(botFlashTimer.current)
       }, [])
 
-      // 关系图里点开条目时：宽屏右侧详情直接可见，窄屏详情在画布下方，自动轻轻滚到可见位置，而不是切回目录列表。
-      useEffect(() => {
-        if (detail === null || treeView !== 'graph') return
-        if (typeof window === 'undefined') return
-        const root = rootRef.current
-        const side = root && typeof root.querySelector === 'function' ? root.querySelector('.fm-side') : null
-        if (!side || typeof side.getBoundingClientRect !== 'function') return
-        const rect = side.getBoundingClientRect()
-        if (rect.top > window.innerHeight - 96 && typeof side.scrollIntoView === 'function') {
-          try { side.scrollIntoView({ behavior: yuanReducedMotion() ? 'auto' : 'smooth', block: 'nearest' }) } catch { /* 忽略 */ }
-        }
-      }, [detail, treeView])
+      // 关系图里点开条目时不再自动滚动整页：目录页右栏详情固定可见，避免点击节点时页面抽动。
 
       // 滚动责任按真实宿主结构决定：有会话滚动容器则交给宿主，否则（总览/设置进入项目）由根节点自己滚动。
       useEffect(() => {
@@ -579,6 +569,10 @@
       const byTitle = new Map(sections.map((row) => [row.title, row]))
       const hits = (page?.result?.items ?? []).filter((hit) => byTitle.has(hit.title)).map((hit) => ({
         ...byTitle.get(hit.title), preview: hit.excerpt, score: hit.score, reason: hit.reason,
+        chars: Number.isFinite(Number(hit.chars)) ? Number(hit.chars) : byTitle.get(hit.title).chars,
+        tokens: Number.isFinite(Number(hit.tokens)) ? Number(hit.tokens) : 0,
+        lines: Number.isFinite(Number(hit.lines)) ? Number(hit.lines) : byTitle.get(hit.title).lines,
+        excerptOnly: true,
       }))
       const filteredGroups = searching
         ? (hits.length ? [{ id: 'ranked', icon: 'search', key: 'dir.ranked', sections: hits }] : [])
@@ -665,6 +659,7 @@
             onSaveProjectSettings: saveProjectSettings,
             onNotify: showToast,
             onLearning: () => selectTab('learning'),
+            onOpenGlobalAppearance: typeof props.onOpenGlobalAppearance === 'function' ? props.onOpenGlobalAppearance : undefined,
             onInitialize: initializeMemory,
             onDeleteMemory: deleteProjectMemory,
             onBack: () => selectTab(lastTabRef.current === 'settings' ? 'overview' : lastTabRef.current),
@@ -705,10 +700,17 @@
           role: 'tabpanel',
           'aria-labelledby': `fm-tab-${tab}`,
         },
-          h('div', { className: 'fm-subtabs', role: 'tablist', 'aria-label': t('dir.viewLabel') },
+          h('div', {
+            className: 'fm-subtabs',
+            role: 'tablist',
+            'aria-label': t('dir.viewLabel'),
+            style: { '--fm-sub-index': graphView ? 1 : 0 },
+          },
+            h('span', { className: 'fm-subtab-ind', 'aria-hidden': 'true' }),
             h('button', {
               type: 'button',
               role: 'tab',
+              id: 'fm-subtab-list',
               className: `fm-subtab${!graphView ? ' is-on' : ''}`,
               'aria-selected': !graphView ? 'true' : 'false',
               onClick: () => setTreeView('list'),
@@ -716,6 +718,7 @@
             h('button', {
               type: 'button',
               role: 'tab',
+              id: 'fm-subtab-graph',
               className: `fm-subtab${graphView ? ' is-on' : ''}`,
               'aria-selected': graphView ? 'true' : 'false',
               onClick: () => setTreeView('graph'),

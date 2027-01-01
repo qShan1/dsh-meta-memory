@@ -69,6 +69,18 @@ test('不抽取隐私、临时任务、提问、引用、示例、否定授权�
   ]) assert.deepEqual(extractLocal(input), [], String(input).slice(0, 40))
 })
 
+test('<private> 标签内的内容不进入自动记忆候选，标签外正常提取', () => {
+  const rows = extractLocal('记住：数据库端口：5432 <private>密码是abc 生产环境支付超时：5 秒</private>。以后请用中文回答')
+  assert.ok(rows.some(row => row.content.includes('数据库端口')), '标签外的公开内容仍可提取')
+  assert.ok(rows.some(row => row.title === '回复语言'), '标签后的内容正常提取')
+  assert.equal(JSON.stringify(rows).includes('密码是abc') || JSON.stringify(rows).includes('支付超时'), false, '标签内私密内容不进入候选')
+  assert.deepEqual(extractLocal('记住：数据库端口：5432 <private>整段都私密</private>'), extractLocal('记住：数据库端口：5432'))
+  assert.deepEqual(extractLocal('<private>记住：数据库端口：5432'), [], '未闭合的 private 标签丢弃到文本末尾')
+  const selfClosed = extractLocal('记住：数据库端口：5432 <PRIVATE/> 生产环境支付超时：5 秒')
+  assert.ok(selfClosed.some(row => row.content.includes('数据库端口') || row.content.includes('支付超时')), '自闭合标签只移除标签本身，不吞掉后续文本')
+  assert.deepEqual(extractLocal('<private>秘密</private>'), [])
+})
+
 test('规则提取可解释，修正与模糊陈述不能直接写', () => {
   const [a] = extractLocal(prod)
   assert.deepEqual([a.title, a.kind, a.appliesTo, a.content, a.quote, a.auto], [expected.title, 'fact', '生产环境', '支付超时：5 秒', prod, true])

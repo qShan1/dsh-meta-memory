@@ -6,6 +6,7 @@ import { parseBoundaryMeta } from './boundaries.js'
 import { atomicWrite, assertNoSymlinkPath, hasSymlinkPath, withLockSync } from './fsutil.js'
 import { SHARD_DIR } from './format.js'
 import { readMemory, saveMemory } from './store.js'
+import { forgetProvenance } from './provenance.js'
 
 export const FORGOTTEN_FILE = 'forgotten.json'
 export const FORGOTTEN_VERSION = 1
@@ -72,6 +73,7 @@ export async function forgetMemory(root, title, expectedRevision) {
   if (!section) return { ok: false, code: 'NOT_FOUND', message: `没有找到「${name}」这一条。` }
   const removed = await saveMemory(root, { title: name, mode: 'delete', expectedRevision }, {})
   if (!removed.ok) return removed
+  try { forgetProvenance(root, name) } catch { /* 来源链清理失败不影响遗忘 */ }
   let recorded
   try { recorded = recordForgotten(root, name, section.body) } catch (error) {
     return { ok: false, code: error?.code === 'SYMLINK_REFUSED' ? 'SYMLINK_REFUSED' : 'WRITE_FAILED', message: `条目已删除，但遗忘记录写入失败：${error instanceof Error ? error.message : String(error)}` }

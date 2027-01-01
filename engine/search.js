@@ -17,6 +17,15 @@ const HYPHEN_MODIFIERS = new Set([
 ])
 const patternCache = new Map()
 
+/** 粗略估算一段记忆展开后约占多少 token（中日韩约 0.75 token/字，英文与符号约 4 字符/token）。 */
+export function estimateSearchTokens(text) {
+  const value = String(text ?? '')
+  if (value === '') return 0
+  const cjk = (value.match(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/g) ?? []).length
+  const rest = value.length - cjk
+  return Math.max(1, Math.ceil(cjk * 0.75 + rest / 4))
+}
+
 /** 拆检索词：英文按词，中文按相邻二元组；单字词保留单字。 */
 export function termsOf(query) {
   const raw = String(query ?? '').toLowerCase().trim()
@@ -121,6 +130,8 @@ function buildIndex(memory) {
       writtenAt: boundary.writtenAt || '',
       occurredAt: boundary.occurredAt || '',
       cleanBody: boundary.content,
+      chars: boundary.content.length,
+      tokens: estimateSearchTokens(boundary.content),
       normTitle: normalizeSearch(section.title),
       normBody: normalizeSearch(boundary.content),
       flat: undefined,
@@ -276,6 +287,8 @@ function searchSnapshot(memory, query, top, filters, remember = true) {
       score: Number(match.score.toFixed(2)),
       excerpt: excerpt(match.doc, anchors),
       lines: match.doc.section.lines,
+      chars: match.doc.chars,
+      tokens: match.doc.tokens,
       kind: match.doc.kind,
       appliesTo: match.doc.appliesTo,
       reviewAt: match.doc.reviewAt,
@@ -314,6 +327,8 @@ function semanticOnlyItem(doc, queryText, normalized, anchors, similarity) {
     score: Number((similarity * 100).toFixed(2)),
     excerpt: excerpt(doc, anchors),
     lines: section.lines,
+    chars: doc.chars,
+    tokens: doc.tokens,
     kind: doc.kind,
     appliesTo: doc.appliesTo,
     reviewAt: doc.reviewAt,

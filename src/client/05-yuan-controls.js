@@ -29,7 +29,16 @@
           h('button', { type: 'button', className: 'fm-switch', role: 'switch', 'aria-label': t('yuan.sound'),
             'aria-checked': fxEnabled, onClick: () => update({ fxEnabled: !fxEnabled }) })),
         fxEnabled && h('div', { className: 'fm-yuan-mixer' },
-          h('div', { className: 'fm-yuan-timbres', role: 'group', 'aria-label': t('yuan.timbre') },
+          h('div', {
+            className: 'fm-yuan-timbres',
+            role: 'group',
+            'aria-label': t('yuan.timbre'),
+            style: {
+              '--fm-yuan-tone-index': Math.max(0, Object.keys(YUAN_TIMBRES).indexOf(fxTimbre)),
+              '--fm-yuan-tone-count': Math.max(1, Object.keys(YUAN_TIMBRES).length),
+            },
+          },
+            h('span', { className: 'fm-yuan-tone-ind', 'aria-hidden': 'true' }),
             ...Object.keys(YUAN_TIMBRES).map(name => h('button', {
               key: name, type: 'button', className: 'fm-yuan-tone', 'aria-pressed': name === fxTimbre,
               onClick: () => update({ fxTimbre: name }),

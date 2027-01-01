@@ -132,6 +132,8 @@ export async function applyMergePreview(root, input) {
     expectedRevision: expectedRevision === '' ? memory.revision : expectedRevision,
     reason: 'merge-apply',
     detail: `合并 ${selected.length} 组：${keptTitles.join('、')}`,
+    source: 'merge',
+    provenanceAction: 'update',
   })
   if (!outcome.ok) {
     const code = outcome.code === 'REVISION_CONFLICT' ? 'REVISION_CONFLICT' : (typeof outcome.code === 'string' && outcome.code !== '' ? outcome.code : 'WRITE_FAILED')

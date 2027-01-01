@@ -177,9 +177,18 @@
     }
 
     function hubProjectsCard(c) {
-      const { catalog, restoreHidden, hasActiveFilter, sortedProjects, projects, t, prefsView, updateViewPrefs, stateOf, setOpenIntent, setSelected, hideWorkspace, issueCodesOf, projectMenu, setProjectMenu, deleteWorkspace, projectBusy } = c
+      const { catalog, restoreHidden, hasActiveFilter, sortedProjects, projects, t, prefsView, updateViewPrefs, stateOf, openProject, flashProject, lastOpenedProject, hideWorkspace, issueCodesOf, projectMenu, setProjectMenu, deleteWorkspace, projectBusy } = c
       const hiddenCount = Number.isFinite(catalog?.hiddenCount) ? catalog.hiddenCount : 0
-      const head = h('div', { className: 'fm-card-head' },
+      const projectsOpen = prefsView?.projectsOpen !== false
+      const toggleProjects = () => updateViewPrefs({ projectsOpen: !projectsOpen })
+      const head = h('div', {
+        className: 'fm-card-head fm-fold-head fm-projects-head',
+        onClick: (event) => {
+          const target = event?.target
+          if (target && typeof target.closest === 'function' && target.closest('button,a,input,select,textarea')) return
+          toggleProjects()
+        },
+      },
         h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'layers', size: 14 }), t('hub.projects')),
         h('div', { className: 'fm-hero-actions' },
           hiddenCount > 0
@@ -192,6 +201,14 @@
           h('span', { className: 'fm-badge' }, hasActiveFilter
             ? t('hub.showingCount', { shown: sortedProjects.length, total: projects.length })
             : t('hub.projectCount', { count: projects.length })),
+          h('button', {
+            type: 'button',
+            className: `fm-queue-toggle fm-projects-toggle${projectsOpen ? ' is-open' : ''}`,
+            'aria-expanded': projectsOpen ? 'true' : 'false',
+            'aria-controls': 'fm-projects-body',
+            title: t(projectsOpen ? 'hub.collapseProjects' : 'hub.expandProjects'),
+            onClick: (event) => { event?.stopPropagation?.(); toggleProjects() },
+          }, h(Icon, { name: 'chevron', size: 13 })),
         ),
       )
       if (projects.length === 0) {
@@ -287,7 +304,14 @@
           ),
         )
       }
-      return h('div', { className: 'fm-card fm-anim' }, head, toolbar,
+      return h('div', { className: 'fm-card fm-anim fm-projects-card', 'data-collapsed': projectsOpen ? 'false' : 'true' }, head,
+        h('div', {
+          className: 'fm-queue-collapse fm-projects-collapse',
+          'data-open': projectsOpen ? 'true' : 'false',
+          'aria-hidden': projectsOpen ? 'false' : 'true',
+          id: 'fm-projects-body',
+        },
+        h('div', { className: 'fm-queue-collapse-inner' }, toolbar,
         h('div', { className: 'fm-projects-grid' },
           ...sortedProjects.map((project, index) => {
             const path = project.workspace ?? ''
@@ -305,9 +329,12 @@
             const issueText = issueLabels.length > 0
               ? `${t('hub.issuePrefix')}${issueLabels.slice(0, 2).join(t('common.listSep'))}${issueLabels.length > 2 ? '…' : ''}`
               : ''
+            const isCurrent = path !== '' && path === lastOpenedProject
+            const isFlashing = path !== '' && path === flashProject
             return h('div', {
               key: path || String(index),
-              className: 'fm-project-shell',
+              className: `fm-project-shell${isCurrent ? ' is-current' : ''}${isFlashing ? ' is-flashing' : ''}`,
+              'data-current': isCurrent ? 'true' : undefined,
               style: { '--fm-i': Math.min(index, 12) },
             },
             h('button', {
@@ -318,7 +345,7 @@
               onMouseEnter: () => prefetchWorkspaceOverview(path),
               onFocus: () => prefetchWorkspaceOverview(path),
               onPointerDown: () => prefetchWorkspaceOverview(path),
-              onClick: () => { setOpenIntent(null); setSelected(path) },
+              onClick: () => openProject(path),
             },
             h('span', { className: 'fm-item-row' },
               h('span', { className: 'fm-item-main' },
@@ -381,5 +408,7 @@
           )
           }),
         ),
+        ),
+      )
       )
     }

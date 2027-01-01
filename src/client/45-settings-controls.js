@@ -21,7 +21,7 @@
       )
     }
 
-    /** 自定义下拉选择：替代原生 select 的方形系统菜单，选项带圆角、悬停反馈与键盘导航。 */
+    /** 自定义下拉选择：替代原生 select 的方形系统菜单，选项带圆角、悬停反馈与完整键盘焦点管理。 */
     function SelectMenu(props) {
       const options = Array.isArray(props.options) ? props.options : []
       const value = typeof props.value === 'string' ? props.value : String(options[0]?.[0] ?? '')
@@ -36,6 +36,8 @@
       const searchable = props.searchable === true || options.length > 8
       const rootRef = useRef(null)
       const triggerRef = useRef(null)
+      const searchRef = useRef(null)
+      const optionRefs = useRef([])
       const menuId = `fm-select-${String(props.id || 'menu')}`
       const selectedIndex = Math.max(0, options.findIndex((option) => option[0] === value))
       const selected = options[selectedIndex] ?? [value, '']
@@ -43,11 +45,14 @@
       const visibleOptions = normalizedQuery === ''
         ? options
         : options.filter(([optionValue, optionLabel]) => `${optionValue} ${optionLabel}`.toLowerCase().includes(normalizedQuery))
+      const safeActiveIndex = visibleOptions.length === 0 ? -1 : Math.max(0, Math.min(visibleOptions.length - 1, activeIndex))
       const close = useCallback((restoreFocus = false) => {
         setOpen(false)
         setActiveIndex(-1)
         setQuery('')
-        if (restoreFocus && triggerRef.current && typeof triggerRef.current.focus === 'function') triggerRef.current.focus()
+        if (restoreFocus && triggerRef.current && typeof triggerRef.current.focus === 'function') {
+          try { triggerRef.current.focus({ preventScroll: true }) } catch { triggerRef.current.focus() }
+        }
       }, [])
       useEffect(() => {
         if (!open) return undefined
@@ -63,6 +68,24 @@
         }
         return undefined
       }, [open])
+      // 打开菜单时把焦点放进菜单本身，并阻止自动滚动把设置页顶部导航顶出视口。
+      useEffect(() => {
+        if (!open) return
+        if (searchable) {
+          const input = searchRef.current
+          if (input && typeof input.focus === 'function') {
+            try { input.focus({ preventScroll: true }) } catch { input.focus() }
+          }
+        }
+      }, [open, searchable])
+      // 非搜索菜单：方向键移动的 active 项必须真正拿到焦点，而不是只留在 trigger 上。
+      useEffect(() => {
+        if (!open || searchable || safeActiveIndex < 0) return
+        const node = optionRefs.current[safeActiveIndex]
+        if (node && typeof node.focus === 'function') {
+          try { node.focus({ preventScroll: true }) } catch { node.focus() }
+        }
+      }, [open, searchable, safeActiveIndex, visibleOptions.length])
       const choose = (next) => {
         if (disabled) return
         close(true)
@@ -74,32 +97,50 @@
         setQuery('')
         setActiveIndex(options.length > 0 ? Math.max(0, Math.min(options.length - 1, index)) : -1)
       }
+      const moveActive = (step) => {
+        if (visibleOptions.length === 0) return
+        setActiveIndex((index) => {
+          const base = index < 0 || index >= visibleOptions.length ? selectedIndex : index
+          return (base + step + visibleOptions.length) % visibleOptions.length
+        })
+      }
+      const menuKeyDown = (event) => {
+        if (disabled || !open) return
+        const key = event?.key
+        if (key === 'Escape') { event.preventDefault(); event.stopPropagation?.(); close(true); return }
+        if (key === 'Tab') { close(false); return }
+        if (visibleOptions.length === 0) return
+        if (key === 'ArrowDown') { event.preventDefault(); moveActive(1); return }
+        if (key === 'ArrowUp') { event.preventDefault(); moveActive(-1); return }
+        if (key === 'Home') { event.preventDefault(); setActiveIndex(0); return }
+        if (key === 'End') { event.preventDefault(); setActiveIndex(visibleOptions.length - 1); return }
+        if (key === 'Enter' || (key === ' ' && !searchable)) {
+          event.preventDefault()
+          const picked = visibleOptions[safeActiveIndex >= 0 ? safeActiveIndex : 0]
+          if (picked) choose(picked[0])
+        }
+      }
       const onTriggerKeyDown = (event) => {
         if (disabled) return
         const key = event?.key
         if (key === 'Escape' && open) { event.preventDefault(); close(true); return }
-        if (visibleOptions.length === 0) return
         if (key === 'ArrowDown' || key === 'ArrowUp') {
           event.preventDefault()
           if (!open) { openMenu(selectedIndex); return }
-          const step = key === 'ArrowDown' ? 1 : -1
-          setActiveIndex((index) => {
-            const base = index < 0 ? selectedIndex : index
-            return (base + step + visibleOptions.length) % visibleOptions.length
-          })
+          moveActive(key === 'ArrowDown' ? 1 : -1)
           return
         }
         if (key === 'Home' || key === 'End') {
           if (!open) return
           event.preventDefault()
-          setActiveIndex(key === 'Home' ? 0 : visibleOptions.length - 1)
+          if (visibleOptions.length > 0) setActiveIndex(key === 'Home' ? 0 : visibleOptions.length - 1)
           return
         }
         if (key === 'Enter' || key === ' ') {
           event.preventDefault()
           if (!open) openMenu(selectedIndex)
           else {
-            const picked = visibleOptions[activeIndex >= 0 ? activeIndex : 0]
+            const picked = visibleOptions[safeActiveIndex >= 0 ? safeActiveIndex : 0]
             if (picked) choose(picked[0])
           }
         }
@@ -125,9 +166,7 @@
           'aria-haspopup': 'listbox',
           'aria-expanded': open ? 'true' : 'false',
           'aria-controls': menuId,
-          'aria-activedescendant': open && visibleOptions.length > 0
-            ? `${menuId}-opt-${Math.max(0, Math.min(visibleOptions.length - 1, activeIndex))}`
-            : undefined,
+          'aria-activedescendant': open && searchable && safeActiveIndex >= 0 ? `${menuId}-opt-${safeActiveIndex}` : undefined,
           'aria-label': label,
           'aria-disabled': disabled ? 'true' : undefined,
           disabled: disabled || undefined,
@@ -144,33 +183,20 @@
             id: menuId,
             role: 'listbox',
             'aria-label': label,
+            onKeyDown: menuKeyDown,
           },
           searchable
             ? h('div', { className: 'fm-select-search' },
               h(Icon, { name: 'search', size: 12 }),
               h('input', {
                 type: 'search',
+                ref: searchRef,
                 className: 'fm-select-search-input',
                 value: query,
                 placeholder: searchLabel,
-                autoFocus: true,
                 'aria-label': searchLabel,
+                'aria-activedescendant': safeActiveIndex >= 0 ? `${menuId}-opt-${safeActiveIndex}` : undefined,
                 onChange: (event) => { setQuery(String(event?.target?.value ?? '')); setActiveIndex(0) },
-                onKeyDown: (event) => {
-                  if (event?.key === 'Escape') { event.preventDefault(); close(true) }
-                  if (event?.key === 'Enter' && visibleOptions.length > 0) {
-                    event.preventDefault()
-                    choose(visibleOptions[activeIndex >= 0 && activeIndex < visibleOptions.length ? activeIndex : 0][0])
-                  }
-                  if (event?.key === 'ArrowDown') {
-                    event.preventDefault()
-                    setActiveIndex((index) => visibleOptions.length === 0 ? 0 : (index + 1) % visibleOptions.length)
-                  }
-                  if (event?.key === 'ArrowUp') {
-                    event.preventDefault()
-                    setActiveIndex((index) => visibleOptions.length === 0 ? 0 : (index - 1 + visibleOptions.length) % visibleOptions.length)
-                  }
-                },
               }))
             : null,
           visibleOptions.length === 0
@@ -178,10 +204,12 @@
             : visibleOptions.map(([optionValue, optionLabel, optionSwatch], index) => h('button', {
               key: optionValue,
               type: 'button',
+              ref: (node) => { optionRefs.current[index] = node },
               id: `${menuId}-opt-${index}`,
               role: 'option',
+              tabIndex: -1,
               'aria-selected': optionValue === value ? 'true' : 'false',
-              className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`,
+              className: `fm-select-option${optionValue === value ? ' is-selected' : ''}${index === safeActiveIndex ? ' is-active' : ''}`,
               onMouseEnter: () => setActiveIndex(index),
               onMouseDown: (event) => { event?.preventDefault?.() },
               onClick: () => choose(optionValue),
@@ -192,4 +220,3 @@
           : null,
       )
     }
-

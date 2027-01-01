@@ -325,12 +325,11 @@ test('分类模板包与掌握状态：目录项带 kind 符号/掌握标签，�
   assert.ok(catNodes.length > 0, '概览分类卡渲染分类节点')
   assert.ok(catNodes.every((node) => typeof node.props?.['data-kind'] === 'string'), '分类节点带主色调 kind')
   const kindChips = ovHarness.find(ovTree, (node) => node.props?.className === 'fm-cat-kind')
-  assert.ok(kindChips.length >= 2, '分类节点显示 kind 符号分布')
-  const chipKinds = kindChips.map((node) => node.props?.['data-kind'])
-  assert.ok(chipKinds.includes('decision') && chipKinds.includes('constraint'), '分布覆盖决策与约束')
+  assert.equal(kindChips.length, 0, '单一分类不再重复显示数量为 1 的 kind 标签')
+  assert.equal(ovHarness.find(ovTree, (node) => node.props?.className === 'fm-cat-kinds').length, 0, '分类节点没有多 kind 分布时不渲染分布容器')
 })
 
-test('历史页月历与热力图：#43 点击热力图格子按天筛选，月历可翻月、点选日期与清空', () => {
+test('历史页整月热力图：点击格子按天筛选，已移除重复月历，并提供日期范围与空态清除', () => {
   const now = Date.now()
   const day = 86400000
   const today = new Date(now)
@@ -366,43 +365,28 @@ test('历史页月历与热力图：#43 点击热力图格子按天筛选，月�
   assert.equal(harness.find(tree, (node) => node.props?.className?.includes('fm-hist-entry')).length, 1, '筛选后仅显示当天记录')
   assert.ok(harness.text(tree).includes('今天写入'), '保留当天记录')
 
-  const calToggle = harness.find(tree, (node) => node.type === 'button' && node.props?.className?.includes('fm-hist-cal-toggle'))[0]
-  assert.ok(calToggle, '视图行提供月历开关')
-  calToggle.props.onClick()
+  const heatWrap = harness.find(tree, (node) => node.props?.className === 'fm-hist-density-wrap')[0]
+  assert.ok(heatWrap, '历史页渲染整月热力图容器')
+  assert.ok(harness.text(heatWrap).includes('history.densityLabel'), '热力图标题显示近 35 天范围')
+  assert.ok(harness.text(heatWrap).includes('history.heatRange'), '热力图头部展示起止日期')
+  assert.ok(harness.find(tree, (node) => node.props?.className === 'fm-hist-weekdays')[0], '热力图提供星期标题')
+  assert.equal(harness.find(tree, (node) => node.props?.className?.includes('fm-hist-cal-toggle')).length, 0, '不再提供与热力图重复的月历开关')
+  assert.equal(harness.find(tree, (node) => node.props?.className === 'fm-hist-calendar').length, 0, '不再渲染重复的月历视图')
+  todayCell.props.onClick()
   tree = harness.render()
-  let calendar = harness.find(tree, (node) => node.props?.className === 'fm-hist-calendar')[0]
-  assert.ok(calendar, '打开月历视图')
-  const dayCells = harness.find(calendar, (node) => node.type === 'button' && node.props?.className?.includes('fm-cal-cell'))
-  assert.ok(dayCells.length >= 28, '月历渲染当月日期格')
-  const dataCells = dayCells.filter((node) => node.props?.['data-count'] > 0)
-  assert.ok(dataCells.some((node) => node.props?.['data-day'] === todayKey), '有记录的日期高亮')
-  const selectedCell = dayCells.find((node) => node.props?.['data-day'] === todayKey)
-  assert.equal(selectedCell.props['aria-pressed'], 'true', '当前筛选日期选中态')
-  const monthBefore = harness.text(harness.find(calendar, (node) => node.props?.className === 'fm-cal-month')[0])
-  const prev = harness.find(calendar, (node) => node.type === 'button' && node.props?.className?.includes('fm-cal-prev'))[0]
-  assert.ok(prev, '月历提供上一月按钮')
-  prev.props.onClick()
-  tree = harness.render()
-  calendar = harness.find(tree, (node) => node.props?.className === 'fm-hist-calendar')[0]
-  const monthAfter = harness.text(harness.find(calendar, (node) => node.props?.className === 'fm-cal-month')[0])
-  assert.notEqual(monthAfter, monthBefore, '翻月后月份标题变化')
-  const prevCells = harness.find(calendar, (node) => node.type === 'button' && node.props?.className?.includes('fm-cal-cell') && !node.props?.className?.includes('is-blank'))
-  const emptyDay = prevCells.find((node) => node.props?.['data-count'] === 0)
-  assert.ok(emptyDay, '上月存在无记录日期')
-  emptyDay.props.onClick()
-  tree = harness.render()
-  assert.ok(harness.find(tree, (node) => node.props?.className?.includes('fm-hist-day-empty'))[0], '点击无记录日期显示空态')
-  const clear = harness.find(tree, (node) => node.type === 'button' && node.props?.className?.includes('fm-hist-day-clear'))[0]
-  assert.ok(clear, '空态提供清除日期筛选')
-  clear.props.onClick()
-  tree = harness.render()
-  assert.equal(harness.find(tree, (node) => node.props?.className?.includes('fm-hist-day-filter')).length, 0, '清除后取消日期筛选')
-  assert.equal(harness.find(tree, (node) => node.props?.className?.includes('fm-hist-entry')).length, 2, '清除后恢复全部历史')
-  const todayBtn = harness.find(tree, (node) => node.type === 'button' && node.props?.className?.includes('fm-cal-today'))[0]
-  assert.ok(todayBtn, '月历提供今天按钮')
-  todayBtn.props.onClick()
-  tree = harness.render()
-  assert.ok(harness.text(harness.find(tree, (node) => node.props?.className?.includes('fm-hist-day-filter'))[0] ?? { children: [] }).includes(todayKey), '今天按钮跳回当天筛选')
+  assert.equal(harness.find(tree, (node) => node.props?.className?.includes('fm-hist-day-filter')).length, 0, '再次点击当前选中日期取消筛选')
+  assert.equal(harness.find(tree, (node) => node.props?.className?.includes('fm-hist-entry')).length, 2, '取消筛选后恢复全部历史')
+
+  // 列表切片达到上限时显示总数提示
+  const manyEntries = Array.from({ length: 10 }, (_, index) => ({
+    id: `h-${index}`, time: now - index * 1000, reason: 'write', detail: `记录 ${index}`, entries: 1, chars: 20, sectionTitles: [`条目 ${index}`],
+  }))
+  const manyHarness = setup({ overrides: { Panel: { tab: 'history', overview: OVERVIEW, loading: false }, HistoryPanel: { entries: manyEntries, loading: false, error: '', selectedId: '', detail: null, detailLoading: false, detailError: '', confirmId: '', busy: false, note: '', refreshTick: 0, retention: '0', retentionBusy: false, clearConfirm: false, clearing: false, query: '', onlyChanges: true, visibleCount: 6, timeline: 'flat' } } })
+  const manyTree = manyHarness.render()
+  const sliceHint = manyHarness.find(manyTree, (node) => node.props?.className === 'fm-hist-slice-hint')[0]
+  assert.ok(sliceHint, '列表超出单页上限时显示切片提示')
+  assert.ok(manyHarness.text(sliceHint).includes('history.sliceHint'), '切片提示说明已显示与总条数')
+  assert.ok(manyHarness.find(manyTree, (node) => node.props?.className === 'fm-hist-pager')[0], '底部提供加载更多与收起')
 })
 
 test('账本统计卡：#38 概览只读渲染注入字符、整理成本、召回/采用漏斗', () => {

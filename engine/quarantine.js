@@ -129,7 +129,7 @@ export async function restoreQuarantined(root, id, now = Date.now()) {
   if (!found) return { ok: false, code: 'NOT_FOUND', message: '隔离区里没有这一条。' }
   const blocked = recheckEntryWrite(root, found.title, found.body)
   if (blocked) return blocked
-  const outcome = await saveMemory(root, { title: found.title, body: found.body, mode: 'upsert' })
+  const outcome = await saveMemory(root, { title: found.title, body: found.body, mode: 'upsert' }, { source: 'restore', provenanceAction: 'restore' })
   if (!outcome.ok) return { ok: false, code: 'RESTORE_FAILED', message: outcome.message }
   try {
     updateQuarantine(root, (current) => current.filter((item) => item.id !== cleanId))

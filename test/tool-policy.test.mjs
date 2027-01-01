@@ -470,3 +470,23 @@ test('整理/维护请求允许删除旧条目，不再要求用户说“删除�
 })
 
 
+
+test('模型切换后宿主用新 turn 重试时延续上一轮授权，且不复活已消耗的单次写入', async t => {
+  const { main, show, call } = await setup(t)
+  const retryMessages = [
+    { role: 'user', source: { kind: 'retry', rpcId: 'rpc-1' }, content: [] },
+    { role: 'user', source: { kind: 'model-selection', form: 'notice' }, content: [{ type: 'text', text: '[model changed: a → b]' }] },
+    { role: 'user', source: { kind: 'spine-fold', compactionId: 'fold-1' }, content: [{ type: 'text', text: '<live_compact_deleted/>' }] },
+  ]
+  assert.deepEqual(await show(main, '继续游戏开发，请自主推进', 22), write)
+  assert.deepEqual(await show(main, retryMessages, 23), write, '模型切换重试仍保留普通工作的写入授权')
+  const saved = await call(main, 'update', { title: '模型切换重试', body: '- 新模型继续写回项目记忆。' })
+  assert.equal(saved.ok, true, saved.message)
+  assert.deepEqual(await show(main, '你好', 24), [], '下一条真实用户消息重新按新请求授权')
+  assert.equal((await call(main, 'update', { title: '不应保留', body: '- 旧授权不跨轮泄露。' })).ok, false)
+
+  assert.deepEqual(await show(main, '请记住：框架：Svelte', 30), write)
+  assert.equal((await call(main, 'update', { title: '框架', body: 'Svelte' })).ok, true)
+  assert.deepEqual(await show(main, retryMessages, 31), read, '已消耗的单次写入不因重试恢复')
+  assert.equal((await call(main, 'update', { title: '框架', body: 'Svelte' })).ok, false)
+})

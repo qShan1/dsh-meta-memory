@@ -29,8 +29,18 @@ function classify(text) {
 const question = /(?:什么|如何|哪个|哪里|几秒|几次|多少|哪种|哪些|哪一|怎么|怎样|为什么|为何|能否|可否|是不是|有没有|能不能|可不可以|谁是|还是|[吗呢嘛][.。！!…]*$)|^(?:请问|麻烦你|帮我|请帮|能帮|请检查|查询|查一下|告诉我|查查|看看|请给|求解)|^(?:can|could|would|should|do|does|did|what|how|why|where|when|which|who|is|are|tell me)\b/iu
 const quoted = /(?:^\s*[>#]|^\s*[-*]\s|^\s*["“「]|~~~|\x60\x60\x60|[「『“”」』]|(?:转述|聊天记录|引用原文|日志如下|下面是|请翻译|翻译以下|示范对话)|(?:示例|例如|以下是|日志|引用|样例|举例|假设|example|quoted text)[:：\s]|(?:他|她|同事|别人|朋友|用户|客户|老师|领导)(?:曾经|刚刚|已经)?(?:说|写|要求|提到|喜欢|偏好)|\b(?:they|he|she|someone|user|customer|manager)\s+(?:said|says|wrote|asked|prefers?)\b)/imu
 
+// Explicit <private>...</private> spans never become evidence; unclosed tags drop to end of text.
+export function stripPrivateSpans(text) {
+  if (typeof text !== 'string' || !text) return ''
+  return text
+    .replace(/<private\b[^>]*\/\s*>/giu, ' ')
+    .replace(/<private\b[^>]*>[\s\S]*?(?:<\/private\s*>|$)/giu, ' ')
+}
+
 export function eligibleSentences(text, explicitOnly = false) {
-  if (typeof text !== 'string' || !text || text.length > 5000 || unsafeText(text)) return []
+  const visible = stripPrivateSpans(text)
+  if (typeof visible !== 'string' || !visible || visible.length > 5000 || unsafeText(visible)) return []
+  text = visible
   const normalized = text.normalize('NFKC').replace(/[’‘]/gu, "'")
   if (declinesCapture(normalized) || /忘掉|忘记|\bforget\b/iu.test(normalized) || quoted.test(normalized) || isControlRequest(normalized) || skipContext(normalized) || discussingMemory(normalized) || taskContent(normalized)) return []
   const rows = []
