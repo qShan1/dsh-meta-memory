@@ -2,6 +2,19 @@
   "schema": 1,
   "items": [
     {
+      "id": "1.4.5",
+      "date": "2027-01-02",
+      "version": "1.4.5",
+      "title": {
+        "zh": "元记忆 1.4.5 更新",
+        "en": "Meta Memory 1.4.5 update"
+      },
+      "body": {
+        "zh": "本版修复 1.4.4 交互回归：恢复小元定制卡片与内部折叠分组的高度过渡动画，不再在收起瞬间直接隐藏；目录分组与规则预览收起后彻底移出可见区域和键盘焦点；修复注入预览被整块折叠导致展开按钮消失、打开预览后看不到内容的问题，恢复默认显示 172px 片段与「展开全部」按钮；对话内项目设置补充全局外观说明入口，历史快照缺少条数/字数时不再显示空占位。",
+        "en": "Fixes interaction regressions from 1.4.4: restores height-transition folding for the Xiaoyuan studio card and its inner groups instead of instantly hiding them; collapsed directory groups and rule previews are now fully hidden and removed from keyboard focus; fixes injection preview collapsing the whole block so the expand button vanished and opening it showed nothing—by default it now shows a 172px excerpt with an Expand all button again; project settings inside conversations now point to global appearance, and history snapshots without entry/character counts no longer render empty placeholders."
+      }
+    },
+    {
       "id": "1.4.4",
       "date": "2027-01-02",
       "version": "1.4.4",

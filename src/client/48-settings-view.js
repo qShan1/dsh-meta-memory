@@ -1444,17 +1444,17 @@
                 onClick: () => update({ autoRefresh: !prefs.autoRefresh }),
               }),
             ),
-            typeof props.onOpenGlobalAppearance === 'function' ? h('div', { className: 'fm-theme-jump-row' },
+            h('div', { className: 'fm-theme-jump-row' },
               h('div', { className: 'fm-set-info' },
                 h('div', { className: 'fm-set-label' }, t('settings.themeGlobalJump'), helpTip(t('settings.themeGlobalJumpHint'))),
                 h('div', { className: 'fm-set-hint' }, t('settings.themeGlobalJumpHint')),
               ),
-              h('button', {
+              typeof props.onOpenGlobalAppearance === 'function' ? h('button', {
                 type: 'button',
                 className: 'fm-btn ghost fm-theme-jump-btn',
                 onClick: () => props.onOpenGlobalAppearance(),
-              }, h(Icon, { name: 'spark', size: 12 }), t('settings.themeGlobalJumpAction'), h(Icon, { name: 'chevron', size: 12 })),
-            ) : null,
+              }, h(Icon, { name: 'spark', size: 12 }), t('settings.themeGlobalJumpAction'), h(Icon, { name: 'chevron', size: 12 })) : null,
+            ),
             ),
           )
         : h('div', { className: 'fm-card fm-anim', id: 'fm-set-project-appearance', key: 'appearance' },

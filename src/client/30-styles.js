@@ -213,8 +213,8 @@
 .fm-group-name{flex:1;min-width:0}
 .fm-group-chevron{display:inline-flex;transition:transform .28s var(--fm-spring,cubic-bezier(.2,1.16,.3,1))}
 .fm-group.collapsed .fm-group-chevron{transform:rotate(-90deg)}
-.fm-group-body{display:grid;grid-template-rows:minmax(0,1fr);opacity:1;transition:grid-template-rows .34s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),opacity .22s ease}
-.fm-group-body[data-open="false"]{grid-template-rows:minmax(0,0fr);opacity:0;pointer-events:none;overflow:hidden}
+.fm-group-body{display:grid;grid-template-rows:minmax(0,1fr);opacity:1;visibility:visible;transition:grid-template-rows .34s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),opacity .22s ease,visibility 0s linear 0s}
+.fm-group-body[data-open="false"]{grid-template-rows:minmax(0,0fr);opacity:0;visibility:hidden;pointer-events:none;overflow:hidden;transition:grid-template-rows .34s var(--fm-spring,cubic-bezier(.2,1.16,.3,1)),opacity .22s ease,visibility 0s linear .34s}
 .fm-group-body-inner{min-height:0;overflow:hidden}
 .fm-group-items{display:flex;flex-direction:column;gap:3px;padding-top:2px}
 .fm-cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
@@ -1630,8 +1630,8 @@
 /* 设置导航定位后的边框闪烁 */
 .fm-card.fm-set-flash{border-color:var(--fm-accent-line)!important;box-shadow:0 0 0 3px var(--fm-accent-soft),0 12px 30px -24px rgba(0,0,0,.42)!important}
 /* 历史差异展开/收起过渡 */
-.fm-hist-detail-wrap{display:grid;grid-template-rows:minmax(0,0fr);opacity:0;pointer-events:none;overflow:hidden;transition:grid-template-rows .34s var(--fm-spring),opacity .22s ease,padding .22s ease}
-.fm-hist-detail-wrap[data-open="true"]{grid-template-rows:minmax(0,1fr);opacity:1;pointer-events:auto;overflow:visible}
+.fm-hist-detail-wrap{display:grid;grid-template-rows:minmax(0,0fr);opacity:0;visibility:hidden;pointer-events:none;overflow:hidden;transition:grid-template-rows .34s var(--fm-spring),opacity .22s ease,padding .22s ease,visibility 0s linear .34s}
+.fm-hist-detail-wrap[data-open="true"]{grid-template-rows:minmax(0,1fr);opacity:1;visibility:visible;pointer-events:auto;overflow:visible;transition:grid-template-rows .34s var(--fm-spring),opacity .22s ease,padding .22s ease,visibility 0s linear 0s}
 .fm-hist-detail-inner{min-height:0;overflow:hidden}
 .fm-hist-detail-inner>.fm-hist-detail{margin-bottom:0}
 .fm-root[data-motion-cards="off"] .fm-hist-detail-wrap{transition:none}
@@ -1690,9 +1690,10 @@
 .fm-rule-preview{margin:0;padding:10px 12px;height:180px;min-height:180px;max-height:180px;box-sizing:border-box;overflow:auto;border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f6f8fa);
   border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));font-family:var(--fm-font-code);font-size:11.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#57606a)}
 .fm-rule-edit-area{margin:0;height:180px;min-height:180px;max-height:180px;resize:none;box-sizing:border-box;font-family:var(--fm-font-code);font-size:11.5px;line-height:1.65}
-.fm-rule-reveal{display:grid;grid-template-rows:minmax(0,0fr);opacity:0;pointer-events:none;overflow:hidden;margin-top:0;
-  transition:grid-template-rows .32s var(--fm-spring),opacity .2s ease,margin-top .32s var(--fm-spring)}
-.fm-rule-reveal[data-open="true"]{grid-template-rows:minmax(0,1fr);opacity:1;pointer-events:auto;overflow:visible;margin-top:8px}
+.fm-rule-reveal{display:grid;grid-template-rows:minmax(0,0fr);opacity:0;visibility:hidden;pointer-events:none;overflow:hidden;margin-top:0;
+  transition:grid-template-rows .32s var(--fm-spring),opacity .2s ease,margin-top .32s var(--fm-spring),visibility 0s linear .32s}
+.fm-rule-reveal[data-open="true"]{grid-template-rows:minmax(0,1fr);opacity:1;visibility:visible;pointer-events:auto;overflow:visible;margin-top:8px;
+  transition:grid-template-rows .32s var(--fm-spring),opacity .2s ease,margin-top .32s var(--fm-spring),visibility 0s linear 0s}
 .fm-rule-reveal-inner{min-height:0;overflow:hidden}
 .fm-rule-reveal .fm-rule-empty{height:180px;box-sizing:border-box;display:flex;align-items:center}
 .fm-rule-actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
@@ -2569,15 +2570,11 @@
 .fm-project-menu-danger{background:var(--dsw-alias-state-error-primary,#cf222e);border-color:transparent;color:#fff}
 .fm-project-menu-danger:hover:not(:disabled){filter:brightness(1.08)}
 .fm-root[data-theme="dark"] .fm-project-menu{background:rgba(32,34,40,.96);border-color:rgba(255,255,255,.12)}
-/* 注入预览折叠：grid 行高过渡替代 max-height 跳变 */
-.fm-inject-pre-wrap{display:grid;grid-template-rows:minmax(0,0fr);opacity:0;overflow:hidden;transition:grid-template-rows .34s cubic-bezier(.2,1.16,.3,1),opacity .22s ease}
-.fm-inject-pre-wrap[data-open="true"]{grid-template-rows:minmax(0,1fr);opacity:1;overflow:visible}
-.fm-inject-pre-wrap[data-open="false"] .fm-inject-pre{max-height:none;overflow:hidden}
+/* 注入预览折叠：默认保留前 172px 片段与「展开全部」按钮，展开后显示全文 */
+.fm-inject-pre-wrap{position:relative}
+.fm-inject-pre-wrap[data-open="false"] .fm-inject-pre{max-height:172px;overflow:hidden}
 .fm-inject-pre-wrap[data-open="true"] .fm-inject-pre{max-height:none;overflow:visible}
-.fm-inject-pre-wrap>*{min-height:0}
-.fm-inject-pre-wrap.is-clipped[data-open="false"]::after{transition:opacity .2s ease}
 .fm-inject-pre-wrap[data-open="true"]::after{opacity:0}
-.fm-root[data-motion-cards="off"] .fm-inject-pre-wrap,.fm-root[data-motion="reduced"] .fm-inject-pre-wrap{transition:none}
 /* 小元装扮模板 */
 .fm-bot-outfit{position:absolute;inset:-14%;z-index:3;pointer-events:none;display:block;overflow:visible}
 .fm-bot-outfit>svg{display:block;width:100%;height:100%;overflow:visible}
@@ -3420,14 +3417,12 @@ p.fm-learn-caution,.fm-learn-tip,.fm-learn-line{margin:8px 0 0;font-size:12px}
 .fm-bot-card-actions{display:flex;align-items:center;gap:4px;flex:none}
 .fm-bot-collapse .fm-icon{transition:transform .2s ease}
 .fm-bot-studio-card[data-collapsed="true"]{padding-bottom:14px}
-.fm-bot-studio-card[data-collapsed="true"] .fm-bot-studio{display:none}
 .fm-bot-studio-card[data-collapsed="true"] .fm-bot-collapse .fm-icon{transform:rotate(-90deg)}
 .fm-bot-studio-card .fm-bot-group{padding:10px 11px 11px}
 .fm-bot-fold-group .fm-bot-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .fm-bot-fold-group .fm-bot-group-title{display:inline-flex;align-items:center;gap:4px;min-width:0;flex-wrap:wrap}
 .fm-bot-fold-summary{padding:1px 6px;border-radius:999px;background:var(--fm-accent-soft);color:var(--fm-accent);font-size:10.5px;font-weight:500;line-height:1.5;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis;border:0;font-family:inherit;cursor:pointer;transition:background-color .18s ease,color .18s ease}
 .fm-bot-fold-summary:hover,.fm-bot-fold-summary:focus-visible{background:var(--fm-accent);color:var(--dsw-alias-label-primary-foreground,#fff);outline:none}
-.fm-bot-fold-group[data-collapsed="true"] .fm-bot-fold-body{display:none!important}
 .fm-bot-fold-group[data-collapsed="true"] .fm-bot-fold-toggle .fm-icon{transform:rotate(-90deg)}
 .fm-bot-fold-toggle .fm-icon{transition:transform .2s ease}
 /* 项目设置长卡片折叠 */

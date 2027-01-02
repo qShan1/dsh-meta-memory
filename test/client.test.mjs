@@ -3518,3 +3518,42 @@ test('客户端：主题预设导入校验白名单、合并字体并拒绝非�
   await inputOf(afterInvalid).props.onChange({ target: { files: [{ size: 70000, text: async () => '{}' }], value: 'big.json' } })
   assert.equal(noteOf(view.render()), 'settings.themeImportTooLarge')
 })
+
+test('交互回归：折叠动画不再被 display:none 截断，隐藏折叠区移出焦点，注入预览保留展开按钮', () => {
+  assert.equal(source.includes('.fm-bot-studio-card[data-collapsed="true"] .fm-bot-studio{display:none}'), false, '小元定制卡片收起用 grid 行高过渡，不再瞬间 display:none')
+  assert.equal(source.includes('.fm-bot-fold-group[data-collapsed="true"] .fm-bot-fold-body{display:none'), false, '小元分组收起不再用 display:none 截断动画')
+  assert.ok(source.includes('.fm-fold-collapse{display:grid;grid-template-rows:minmax(0,0fr);opacity:0;visibility:hidden'), '统一折叠体收起时高度为 0 且不可见')
+  assert.ok(source.includes('.fm-group-body[data-open="false"]{grid-template-rows:minmax(0,0fr);opacity:0;visibility:hidden'), '目录分组收起后隐藏，不留在 Tab 焦点顺序里')
+  assert.ok(source.includes('.fm-rule-reveal{display:grid;grid-template-rows:minmax(0,0fr);opacity:0;visibility:hidden'), '规则预览收起后隐藏，不进入可访问性树')
+  assert.ok(source.includes('.fm-inject-pre-wrap[data-open="false"] .fm-inject-pre{max-height:172px;overflow:hidden}'), '注入预览收起时仍显示 172px 片段与展开按钮')
+  assert.equal(source.includes('.fm-inject-pre-wrap{display:grid;grid-template-rows:minmax(0,0fr)'), false, '注入预览不能再用整块 grid 0fr 把展开按钮裁掉')
+  assert.equal(source.includes('.fm-rule-reveal{display:grid;grid-template-rows:minmax(0,0fr);opacity:0;visibility:hidden;pointer-events:none'), true)
+})
+
+test('设置页与历史页：项目设置提示全局外观入口，历史记录缺省统计不渲染空占位', () => {
+  const overview = {
+    ok: true,
+    revision: 'abc123',
+    workspace: 'E:/demo/project',
+    file: 'PROJECT_MEMORY.md',
+    state: 'ready',
+    handoff: '',
+    tree: { exists: true, unreadable: false, entries: 0, chars: 0, totalLines: 0, updatedAt: 0, sections: [] },
+    status: { enabled: true, inject: true, tools: true, maxInjectChars: 600 },
+    projectSettings: { version: 1, enabled: true, scene: 'standard', exists: true },
+    habits: { exists: false, chars: 0, updatedAt: 0 },
+  }
+  const mountSettings = (extra = {}) => mountClientView({
+    slot: 'conversation.view',
+    props: { sessionId: 'sess-1', workspace: 'E:/demo/project', ...extra },
+    overrides: { Panel: { tab: 'settings', overview, loading: false } },
+  }).tree
+  const detached = JSON.stringify(mountSettings())
+  assert.ok(detached.includes('fm-theme-jump-row'), '对话内项目设置也显示全局外观说明')
+  assert.ok(detached.includes('settings.themeGlobalJumpHint'), '说明全局主题、动效与强调色在哪里调整')
+  assert.equal(detached.includes('fm-theme-jump-btn'), false, '没有跳转回调时不渲染无效按钮')
+  const linked = JSON.stringify(mountSettings({ onOpenGlobalAppearance: () => {} }))
+  assert.ok(linked.includes('fm-theme-jump-btn'), '从总控进入项目设置时保留前往全局外观按钮')
+  assert.ok(source.includes('const rowMeta = rowEntries !== null || rowChars !== null'), '历史快照缺少条数/字数时不渲染空占位')
+  assert.ok(source.includes("rowMeta !== '' ? h('span', { className: 'fm-hist-meta' }, rowMeta) : null"))
+})

@@ -354,6 +354,11 @@
                 const titleHits = searchText !== '' && Array.isArray(entry.sectionTitles)
                   ? entry.sectionTitles.filter((title) => String(title).toLowerCase().includes(searchText)).slice(0, 3)
                   : []
+                const rowEntries = Number.isFinite(Number(entry.entries)) ? Number(entry.entries) : null
+                const rowChars = Number.isFinite(Number(entry.chars)) ? Number(entry.chars) : null
+                const rowMeta = rowEntries !== null || rowChars !== null
+                  ? t('history.meta', { entries: rowEntries ?? 0, chars: rowChars ?? 0 })
+                  : ''
                 const row = h('div', {
                   key: entryId || `hist-${index}`,
                   className: `fm-hist-entry${isOpen ? ' on' : ''}`,
@@ -370,7 +375,7 @@
                   h('span', { className: 'fm-hist-time' }, formatHistoryTime(entry.time, props.uiLocale)),
                   entry.detail !== '' ? h('span', { className: 'fm-hist-row-detail' }, highlightText(entry.detail, query)) : null,
                   ...titleHits.map((title) => h('span', { key: title, className: 'fm-hist-title-hit' }, highlightText(title, query))),
-                  h('span', { className: 'fm-hist-meta' }, t('history.meta', { entries: entry.entries, chars: entry.chars })),
+                  rowMeta !== '' ? h('span', { className: 'fm-hist-meta' }, rowMeta) : null,
                 ),
                 h('span', {
                   className: `fm-btn ghost fm-hist-row-action${isOpen ? ' on' : ''}`,
