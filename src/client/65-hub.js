@@ -17,12 +17,13 @@
       }))
       const [copiedKey, setCopiedKey] = useState('')
       const [refreshNote, setRefreshNote] = useState(null)
-      const [prefs, updatePrefs, resetPrefs] = useUiPrefs(selected)
+      const [storedPrefs, updatePrefs, resetPrefs] = useUiPrefs(selected)
       const [hubView, setHubView] = useState('projects')
       const [openIntent, setOpenIntent] = useState(null)
       const [settingsBusy, setSettingsBusy] = useState(false)
       const [toast, setToast] = useState(null)
       const [globalUi, updateGlobalUi] = useGlobalUiPrefs()
+      const prefs = withGlobalAppearancePrefs(storedPrefs, globalUi)
       const [botFlash, setBotFlash] = useState('')
       const [projectMenu, setProjectMenu] = useState(null)
       const [projectBusy, setProjectBusy] = useState(false)
@@ -574,6 +575,12 @@
               copiedKey,
               onReset: () => {
                 resetPrefs()
+                updateGlobalUi({
+                  theme: 'auto', glow: true, bgLayer: true,
+                  fonts: { ui: 'default', body: 'default', code: 'default' },
+                  density: 'comfortable', accent: 'theme', accentCustom: '',
+                  motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true,
+                })
                 showToast(t('toast.preferencesReset'))
               },
             }),

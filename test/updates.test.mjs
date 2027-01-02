@@ -138,4 +138,6 @@ test('发布工作流：npm 同版本已发布时跳过重复发布，仍继续�
   assert.ok(workflow.includes("steps.npm-version.outputs.published != 'true'"))
   assert.ok(workflow.includes('Create GitHub release'))
   assert.ok(workflow.includes('gh release view'), 'Release 创建保持幂等')
+  assert.ok(workflow.includes('git diff --quiet origin/main -- announcements.json'), '重跑发布工作流时 main 已收口则跳过，避免重复提交冲突')
+  assert.ok(workflow.includes('git rebase --abort'), 'rebase 失败后清理状态再重试')
 })

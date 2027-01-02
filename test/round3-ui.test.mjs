@@ -300,6 +300,21 @@ test('新鲜度开关：#47 由现有 projectSettings.decayEnabled 覆盖，关�
   assert.equal(JSON.stringify(offTree).includes('overview.decayHint'), false, '关闭后不出现新鲜度说明文案')
 })
 
+test('概览健康卡：发给谁的帮助图标与文案同行，合并预览放进左栏填补空白', () => {
+  const harness = setup({ overrides: { Panel: { tab: 'overview', overview: OVERVIEW, loading: false } } })
+  const tree = harness.render()
+  const meta = harness.find(tree, (node) => node.props?.className === 'fm-hf-copy-meta')[0]
+  assert.ok(meta, '健康卡渲染发给谁提示行')
+  const recipient = harness.find(meta, (node) => node.props?.className === 'fm-recipient')[0]
+  assert.ok(recipient, '发给谁使用 recipient 行容器')
+  assert.equal(harness.find(recipient, (node) => node.props?.className === 'fm-help-tip').length, 1, '帮助问号位于发给谁行内')
+  assert.equal(harness.find(meta, (node) => node.props?.className === 'fm-help-tip').length, 1, '帮助问号不再作为独立行居中显示')
+  const health = harness.find(tree, (node) => node.props?.className === 'fm-hf-health')[0]
+  assert.ok(health, '健康卡渲染左栏')
+  assert.equal(harness.find(health, (node) => node.props?.className?.includes('fm-merge-launcher')).length, 1, '合并预览入口位于健康卡左栏')
+  assert.equal(harness.find(tree, (node) => node.props?.className === 'fm-hf-lower').length, 0, '只有合并预览时不再额外渲染底部整行容器')
+})
+
 test('分类模板包与掌握状态：目录项带 kind 符号/掌握标签，分类卡有 kind 色调与分布', () => {
   const sections = [
     makeSection({ title: '决定：使用 SQLite', kind: 'decision', mastery: 'learning', masteryLabel: '复习中' }),

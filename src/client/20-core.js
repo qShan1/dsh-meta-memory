@@ -193,37 +193,55 @@
       return { defaultTab, density, motion, accent, accentCustom, autoRefresh, motionCards, motionTabs, motionButtons, motionLoading, motionToast }
     }
 
+    /** 外观与动效全局共享：界面密度、强调色、动效与细节开关统一走全局偏好；旧项目偏好字段仅保留兼容。 */
+    function withGlobalAppearancePrefs(prefs, globalUi) {
+      const base = normalizePrefs(prefs)
+      const g = globalUi !== null && typeof globalUi === 'object' ? globalUi : {}
+      return {
+        ...base,
+        density: g.density === 'compact' ? 'compact' : 'comfortable',
+        accent: ['theme', 'violet', 'amber', 'teal', 'rose', 'mist', 'custom'].includes(g.accent) ? g.accent : 'theme',
+        accentCustom: normalizeAccentCustom(g.accentCustom),
+        motion: g.motion === 'reduced' ? 'reduced' : 'full',
+        motionCards: g.motionCards !== false,
+        motionTabs: g.motionTabs !== false,
+        motionButtons: g.motionButtons !== false,
+        motionLoading: g.motionLoading !== false,
+        motionToast: g.motionToast !== false,
+      }
+    }
+
     // 主题预设：把外观、强调色、字体、背景层与动效偏好打包成可分享 JSON；导入时逐字段校验，旧版本缺省字段保持当前值。
     const THEME_PRESET_FORMAT = 'dsh-meta-memory/theme-preset@1'
     const THEME_PRESET_ACCENTS = ['theme', 'violet', 'amber', 'teal', 'rose', 'mist', 'custom']
     const MOTION_DETAIL_KEYS = ['motionCards', 'motionTabs', 'motionButtons', 'motionLoading', 'motionToast']
-    const EFFICIENCY_PREFS_PATCH = Object.freeze({
-      density: 'compact', motion: 'reduced',
+    const EFFICIENCY_GLOBAL_PATCH = Object.freeze({
+      density: 'compact', glow: false, bgLayer: false,
+      motion: 'reduced',
       motionCards: false, motionTabs: false, motionButtons: false, motionLoading: false, motionToast: false,
     })
-    const EFFICIENCY_GLOBAL_PATCH = Object.freeze({ glow: false, bgLayer: false })
     function themePresetFromState(globalUi, prefs) {
       const g = globalUi !== null && typeof globalUi === 'object' ? globalUi : {}
-      const p = normalizePrefs(prefs)
+      const motion = g.motion === 'reduced' ? 'reduced' : 'full'
       return {
         format: THEME_PRESET_FORMAT,
         exportedAt: new Date().toISOString(),
         appearance: {
           theme: g.theme === 'light' || g.theme === 'dark' ? g.theme : 'auto',
-          accent: p.accent,
-          accentCustom: p.accentCustom,
+          accent: ['theme', 'violet', 'amber', 'teal', 'rose', 'mist', 'custom'].includes(g.accent) ? g.accent : 'theme',
+          accentCustom: normalizeAccentCustom(g.accentCustom),
           glow: g.glow !== false,
           bgLayer: g.bgLayer !== false,
           fonts: normalizeFontPrefs(g.fonts),
         },
         layout: {
-          density: p.density,
-          motion: p.motion,
-          motionCards: p.motionCards,
-          motionTabs: p.motionTabs,
-          motionButtons: p.motionButtons,
-          motionLoading: p.motionLoading,
-          motionToast: p.motionToast,
+          density: g.density === 'compact' ? 'compact' : 'comfortable',
+          motion,
+          motionCards: g.motionCards !== false,
+          motionTabs: g.motionTabs !== false,
+          motionButtons: g.motionButtons !== false,
+          motionLoading: g.motionLoading !== false,
+          motionToast: g.motionToast !== false,
         },
       }
     }
@@ -252,32 +270,35 @@
           recognized += 1
         }
       }
-      if (THEME_PRESET_ACCENTS.includes(appearance.accent)) { prefsPatch.accent = appearance.accent; recognized += 1 }
+      if (THEME_PRESET_ACCENTS.includes(appearance.accent)) { globalPatch.accent = appearance.accent; recognized += 1 }
       if (typeof appearance.accentCustom === 'string' && normalizeAccentCustom(appearance.accentCustom) !== '') {
-        prefsPatch.accentCustom = normalizeAccentCustom(appearance.accentCustom)
+        globalPatch.accentCustom = normalizeAccentCustom(appearance.accentCustom)
         recognized += 1
       }
-      if (layout.density === 'compact' || layout.density === 'comfortable') { prefsPatch.density = layout.density; recognized += 1 }
-      if (layout.motion === 'full' || layout.motion === 'reduced') { prefsPatch.motion = layout.motion; recognized += 1 }
+      if (layout.density === 'compact' || layout.density === 'comfortable') { globalPatch.density = layout.density; recognized += 1 }
+      if (layout.motion === 'full' || layout.motion === 'reduced') { globalPatch.motion = layout.motion; recognized += 1 }
       for (const key of MOTION_DETAIL_KEYS) {
-        if (typeof layout[key] === 'boolean') { prefsPatch[key] = layout[key]; recognized += 1 }
+        if (typeof layout[key] === 'boolean') { globalPatch[key] = layout[key]; recognized += 1 }
       }
       if (recognized === 0) return { ok: false, message: 'empty_preset' }
       return { ok: true, globalPatch, prefsPatch, recognized }
     }
     const EFFICIENCY_SNAPSHOT_KEY = 'dsh-meta-memory:efficiency-restore'
     function saveEfficiencySnapshot(globalUi, prefs) {
-      const p = normalizePrefs(prefs)
+      const g = globalUi !== null && typeof globalUi === 'object' ? globalUi : {}
       const snapshot = {
         global: {
-          glow: globalUi !== null && typeof globalUi === 'object' ? globalUi.glow !== false : true,
-          bgLayer: globalUi !== null && typeof globalUi === 'object' ? globalUi.bgLayer !== false : true,
+          density: g.density === 'compact' ? 'compact' : 'comfortable',
+          glow: g.glow !== false,
+          bgLayer: g.bgLayer !== false,
+          motion: g.motion === 'reduced' ? 'reduced' : 'full',
+          motionCards: g.motionCards !== false,
+          motionTabs: g.motionTabs !== false,
+          motionButtons: g.motionButtons !== false,
+          motionLoading: g.motionLoading !== false,
+          motionToast: g.motionToast !== false,
         },
-        prefs: {
-          density: p.density, motion: p.motion,
-          motionCards: p.motionCards, motionTabs: p.motionTabs, motionButtons: p.motionButtons,
-          motionLoading: p.motionLoading, motionToast: p.motionToast,
-        },
+        prefs: {},
       }
       try {
         const storage = typeof globalUiStorage === 'function' ? globalUiStorage() : null
@@ -295,14 +316,24 @@
         const globalPatch = {}
         const prefsPatch = {}
         if (data.global !== null && typeof data.global === 'object') {
+          if (data.global.density === 'compact' || data.global.density === 'comfortable') globalPatch.density = data.global.density
           if (typeof data.global.glow === 'boolean') globalPatch.glow = data.global.glow
           if (typeof data.global.bgLayer === 'boolean') globalPatch.bgLayer = data.global.bgLayer
+          if (data.global.motion === 'full' || data.global.motion === 'reduced') globalPatch.motion = data.global.motion
+          for (const key of MOTION_DETAIL_KEYS) {
+            if (typeof data.global[key] === 'boolean') globalPatch[key] = data.global[key]
+          }
         }
         if (data.prefs !== null && typeof data.prefs === 'object') {
-          if (data.prefs.density === 'compact' || data.prefs.density === 'comfortable') prefsPatch.density = data.prefs.density
-          if (data.prefs.motion === 'full' || data.prefs.motion === 'reduced') prefsPatch.motion = data.prefs.motion
+          // 兼容旧快照：密度与动效曾被存进项目偏好，这里迁移回全局补丁。
+          if (globalPatch.density === undefined && (data.prefs.density === 'compact' || data.prefs.density === 'comfortable')) {
+            globalPatch.density = data.prefs.density
+          }
+          if (globalPatch.motion === undefined && (data.prefs.motion === 'full' || data.prefs.motion === 'reduced')) {
+            globalPatch.motion = data.prefs.motion
+          }
           for (const key of MOTION_DETAIL_KEYS) {
-            if (typeof data.prefs[key] === 'boolean') prefsPatch[key] = data.prefs[key]
+            if (typeof data.prefs[key] === 'boolean' && globalPatch[key] === undefined) globalPatch[key] = data.prefs[key]
           }
         }
         if (Object.keys(globalPatch).length === 0 && Object.keys(prefsPatch).length === 0) return null
@@ -318,11 +349,11 @@
       } catch { /* 忽略清理失败 */ }
     }
     function isEfficiencyAppearance(globalUi, prefs) {
-      const p = normalizePrefs(prefs)
-      const glowOff = globalUi !== null && typeof globalUi === 'object' && globalUi.glow === false
-      const bgOff = globalUi !== null && typeof globalUi === 'object' && globalUi.bgLayer === false
-      return glowOff && bgOff && p.density === 'compact' && p.motion === 'reduced'
-        && MOTION_DETAIL_KEYS.every((key) => p[key] === false)
+      const g = globalUi !== null && typeof globalUi === 'object' ? globalUi : {}
+      const glowOff = g.glow === false
+      const bgOff = g.bgLayer === false
+      return glowOff && bgOff && g.density === 'compact' && g.motion === 'reduced'
+        && MOTION_DETAIL_KEYS.every((key) => g[key] === false)
     }
     function downloadThemePreset(globalUi, prefs) {
       const payload = themePresetFromState(globalUi, prefs)

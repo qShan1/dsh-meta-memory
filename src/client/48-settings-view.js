@@ -887,12 +887,12 @@
         ['teal', 'settings.accentTeal'],
         ['rose', 'settings.accentRose'],
       ]
-      const accentCustomHex = normalizeAccentCustom(prefs.accentCustom) || '#4f6bed'
+      const accentCustomHex = normalizeAccentCustom(globalUi.accentCustom) || '#4f6bed'
       const contrastTheme = currentContrastTheme(globalUi.theme)
-      const accentContrastColor = accentHexForContrast(prefs.accent, accentCustomHex, contrastTheme)
+      const accentContrastColor = accentHexForContrast(globalUi.accent, accentCustomHex, contrastTheme)
       const accentContrast = contrastRatio(accentContrastColor, contrastTheme === 'dark' ? '#151922' : '#ffffff')
       const accentContrastPass = accentContrast >= 4.5
-      const motionDetail = prefs.motion === 'full'
+      const motionDetail = globalUi.motion === 'full'
       const motionRows = [
         ['motionCards', 'settings.motionCards'],
         ['motionTabs', 'settings.motionTabs'],
@@ -1417,14 +1417,12 @@
         ? h('div', { className: 'fm-card fm-anim', id: 'fm-set-project-appearance', key: 'appearance', 'data-collapsed': appearanceOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setAppearanceOpen) },
               h('div', { className: 'fm-grow' },
-                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle')), h('span', { className: 'fm-card-fold-summary' }, `${t(prefs.theme === 'light' ? 'settings.themeLight' : prefs.theme === 'dark' ? 'settings.themeDark' : 'settings.themeAuto')} · ${t(prefs.density === 'compact' ? 'settings.densityCompact' : 'settings.densityComfortable')}`)),
+                h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'sliders', size: 14 }), t('settings.appearance'), helpTip(props.subtitle || t('settings.subtitle')), h('span', { className: 'fm-card-fold-summary' }, `${t(globalUi.theme === 'light' ? 'settings.themeLight' : globalUi.theme === 'dark' ? 'settings.themeDark' : 'settings.themeAuto')} · ${t(globalUi.density === 'compact' ? 'settings.densityCompact' : 'settings.densityComfortable')}`)),
                 h('div', { className: 'fm-prefs-scope', title: props.workspace }, t('settings.prefsScope'), h('span', { className: 'fm-prefs-path' }, props.workspace)),
               ),
               cardFoldToggle('fm-set-project-appearance-body', appearanceOpen, setAppearanceOpen),
             ),
             h(FoldBody, { className: 'fm-card-fold-body', id: 'fm-set-project-appearance-body', open: appearanceOpen, innerClass: 'fm-card-fold-inner' },
-            themeRow(),
-            glowRow(),
             row('defaultTab', t('settings.defaultTab'), t('settings.defaultTabHint'),
               h(SettingSegmented, {
                 label: t('settings.defaultTab'),
@@ -1435,82 +1433,6 @@
                 ],
                 onChange: (value) => update({ defaultTab: value }),
               }),
-            ),
-            row('density', t('settings.density'), '',
-              h(SettingSegmented, {
-                label: t('settings.density'),
-                value: prefs.density,
-                options: [
-                  { value: 'comfortable', label: t('settings.densityComfortable') },
-                  { value: 'compact', label: t('settings.densityCompact') },
-                ],
-                onChange: (value) => update({ density: value }),
-              }),
-            ),
-            h(BotFoldGroup, {
-              scope: foldScope,
-              id: 'fm-set-project-appearance-motion',
-              titleKey: 'settings.motion',
-              hintKey: 'settings.motionHint',
-              summary: t(prefs.motion === 'reduced' ? 'settings.motionReduced' : 'settings.motionFull'),
-              t, helpTip, Icon,
-            },
-            row('motion', t('settings.motion'), t('settings.motionHint'),
-              h(SettingSegmented, {
-                label: t('settings.motion'),
-                value: prefs.motion,
-                options: [
-                  { value: 'full', label: t('settings.motionFull') },
-                  { value: 'reduced', label: t('settings.motionReduced') },
-                ],
-                onChange: (value) => update({ motion: value }),
-              }),
-            ),
-            ...motionRows.map(([key, labelKey]) => toggleRow(
-              key,
-              t(labelKey),
-              motionDetail ? '' : t('settings.motionDisabledHint'),
-              prefs[key],
-              (value) => update({ [key]: value }),
-              !motionDetail,
-            )),
-            ),
-            h('div', { className: 'fm-set-row fm-set-row-col fm-accent-row', key: 'accent' },
-              h('div', { className: 'fm-set-info' },
-                h('div', { className: 'fm-set-label' }, t('settings.accent')),
-              ),
-              h('div', { className: 'fm-accent-settings' },
-                h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
-                  ...accentOptions.map(([value, key]) => h('button', {
-                    key: value,
-                    type: 'button',
-                    role: 'radio',
-                    'aria-checked': prefs.accent === value ? 'true' : 'false',
-                    'data-swatch': value,
-                    className: `fm-swatch${prefs.accent === value ? ' on' : ''}`,
-                    onClick: () => update({ accent: value }),
-                  }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
-                  h('label', {
-                    className: `fm-swatch fm-swatch-custom${prefs.accent === 'custom' ? ' on' : ''}`,
-                    title: t('settings.accentCustom'),
-                  },
-                    h('input', {
-                      type: 'color',
-                      value: accentCustomHex,
-                      'aria-label': t('settings.accentCustom'),
-                      onChange: (event) => update({ accent: 'custom', accentCustom: normalizeAccentCustom(event?.target?.value) || accentCustomHex }),
-                    }),
-                    h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true', style: { background: accentCustomHex } }),
-                    t('settings.accentCustom'),
-                  ),
-                ),
-                h('div', {
-                  className: `fm-contrast-readout${accentContrastPass ? ' is-pass' : ' is-warn'}`,
-                  role: 'status',
-                  title: t('settings.accentContrastHint'),
-                }, h(Icon, { name: accentContrastPass ? 'check' : 'alert', size: 12 }),
-                t('settings.accentContrast', { ratio: accentContrast.toFixed(1), theme: t(contrastTheme === 'dark' ? 'settings.themeDark' : 'settings.themeLight') })),
-              ),
             ),
             row('autoRefresh', t('settings.autoRefresh'), t('settings.autoRefreshHint'),
               h('button', {
@@ -1649,7 +1571,6 @@
       const efficiencyActive = isEfficiencyAppearance(globalUi, prefs)
       const applyEfficiencyMode = () => {
         saveEfficiencySnapshot(globalUi, prefs)
-        update(EFFICIENCY_PREFS_PATCH)
         updateGlobalUi(EFFICIENCY_GLOBAL_PATCH)
         setThemePresetNote(t('settings.efficiencyApplied'))
       }
@@ -1657,13 +1578,14 @@
         const snapshot = readEfficiencySnapshot()
         clearEfficiencySnapshot()
         if (snapshot !== null) {
-          if (Object.keys(snapshot.prefs).length > 0) update(snapshot.prefs)
           if (Object.keys(snapshot.global).length > 0) updateGlobalUi(snapshot.global)
           setThemePresetNote(t('settings.efficiencyRestored'))
           return
         }
-        update({ density: 'comfortable', motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true })
-        updateGlobalUi({ glow: true, bgLayer: true })
+        updateGlobalUi({
+          density: 'comfortable', glow: true, bgLayer: true,
+          motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true,
+        })
         setThemePresetNote(t('settings.efficiencyExited'))
       }
       const handleThemePresetExport = () => {
@@ -1744,6 +1666,83 @@
             themeRow(),
             glowRow(),
             bgLayerRow(),
+            row('density', t('settings.density'), '',
+              h(SettingSegmented, {
+                label: t('settings.density'),
+                value: globalUi.density,
+                options: [
+                  { value: 'comfortable', label: t('settings.densityComfortable') },
+                  { value: 'compact', label: t('settings.densityCompact') },
+                ],
+                onChange: (value) => updateGlobalUi({ density: value }),
+              }),
+            ),
+            h('div', { className: 'fm-set-row fm-set-row-col fm-accent-row', key: 'accent' },
+              h('div', { className: 'fm-set-info' },
+                h('div', { className: 'fm-set-label' }, t('settings.accent')),
+              ),
+              h('div', { className: 'fm-accent-settings' },
+                h('div', { className: 'fm-swatches', role: 'radiogroup', 'aria-label': t('settings.accent') },
+                  ...accentOptions.map(([value, key]) => h('button', {
+                    key: value,
+                    type: 'button',
+                    role: 'radio',
+                    'aria-checked': globalUi.accent === value ? 'true' : 'false',
+                    'data-swatch': value,
+                    className: `fm-swatch${globalUi.accent === value ? ' on' : ''}`,
+                    onClick: () => updateGlobalUi({ accent: value }),
+                  }, h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true' }), t(key))),
+                  h('label', {
+                    className: `fm-swatch fm-swatch-custom${globalUi.accent === 'custom' ? ' on' : ''}`,
+                    title: t('settings.accentCustom'),
+                  },
+                    h('input', {
+                      type: 'color',
+                      value: accentCustomHex,
+                      'aria-label': t('settings.accentCustom'),
+                      onChange: (event) => updateGlobalUi({ accent: 'custom', accentCustom: normalizeAccentCustom(event?.target?.value) || accentCustomHex }),
+                    }),
+                    h('span', { className: 'fm-swatch-dot', 'aria-hidden': 'true', style: { background: accentCustomHex } }),
+                    t('settings.accentCustom'),
+                  ),
+                ),
+                h('div', {
+                  className: `fm-contrast-readout${accentContrastPass ? ' is-pass' : ' is-warn'}`,
+                  role: 'status',
+                  title: t('settings.accentContrastHint'),
+                }, h(Icon, { name: accentContrastPass ? 'check' : 'alert', size: 12 }),
+                t('settings.accentContrast', { ratio: accentContrast.toFixed(1), theme: t(contrastTheme === 'dark' ? 'settings.themeDark' : 'settings.themeLight') })),
+              ),
+            ),
+            h(BotFoldGroup, {
+              scope: 'global',
+              id: 'fm-set-appearance-motion',
+              titleKey: 'settings.motion',
+              hintKey: 'settings.motionHint',
+              summary: t(globalUi.motion === 'reduced' ? 'settings.motionReduced' : 'settings.motionFull'),
+              defaultOpen: true,
+              t, helpTip, Icon,
+            },
+            row('motion', t('settings.motion'), t('settings.motionHint'),
+              h(SettingSegmented, {
+                label: t('settings.motion'),
+                value: globalUi.motion,
+                options: [
+                  { value: 'full', label: t('settings.motionFull') },
+                  { value: 'reduced', label: t('settings.motionReduced') },
+                ],
+                onChange: (value) => updateGlobalUi({ motion: value }),
+              }),
+            ),
+            ...motionRows.map(([key, labelKey]) => toggleRow(
+              key,
+              t(labelKey),
+              motionDetail ? '' : t('settings.motionDisabledHint'),
+              globalUi[key],
+              (value) => updateGlobalUi({ [key]: value }),
+              !motionDetail,
+            )),
+            ),
             fontRow('ui', 'settings.fontUi', 'settings.fontUiHint'),
             fontRow('body', 'settings.fontBody', 'settings.fontBodyHint'),
             fontRow('code', 'settings.fontCode', 'settings.fontCodeHint'),

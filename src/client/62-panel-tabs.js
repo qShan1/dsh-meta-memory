@@ -161,6 +161,8 @@
           onChanged: () => { if (typeof load === 'function') load(true, false) },
         })
         : null
+      const mergeNode = lowerNodes.shift() || null
+      const lowerNode = lowerNodes.length > 0 ? h('div', { className: 'fm-hf-lower' }, ...lowerNodes) : null
       return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
         trustNotice,
         h('div', { className: 'fm-card-head fm-hf-head' },
@@ -239,20 +241,19 @@
               h('div', { className: 'fm-recipient' },
                 h(Icon, { name: 'send', size: 13 }),
                 h('span', null, t('health.recipient')),
+                fmHelpTip(`${t('health.copyHint')} ${t('health.attentionHint')}`),
               ),
-              fmHelpTip(`${t('health.copyHint')} ${t('health.attentionHint')}`),
             ),
+            ledgerNode,
+            mergeNode,
           ),
           h('div', { className: 'fm-hf-fresh fm-hf-side' },
             freshness,
             feedbackNode,
-            ledgerNode,
             ledgerStatsNode,
           ),
         ),
-        lowerNodes.length > 0
-          ? h('div', { className: 'fm-hf-lower' }, ...lowerNodes)
-          : null,
+        lowerNode,
       )
     }
 

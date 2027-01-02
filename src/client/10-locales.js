@@ -736,7 +736,7 @@
       'announce.timeline': '公告版本时间轴',
       'announce.jumpTo': '跳转到 v{version}',
       'announce.latestTag': '最新',
-      'settings.subtitle': '界面偏好（默认页、密度、动效、强调色）按当前项目保存；外观模式与背景光晕全局生效；元记忆界面语言独立设置，不改变 DSH 全局语言；插件开关与记忆注入预算保存到 DSH 配置。',
+      'settings.subtitle': '界面偏好（默认页、自动刷新）按当前项目保存；主题模式、强调色、界面密度、动效、字体、背景光晕与状态按钮为全局设置；元记忆界面语言独立设置，不改变 DSH 全局语言；插件开关与记忆注入预算保存到 DSH 配置。',
       'settings.sectionNav': '设置分区导航',
       'settings.tabsLabel': '设置分类',
       'settings.tabBot': '小元定制',
@@ -871,8 +871,8 @@
       'settings.accentRose': '玫瑰',
       'settings.theme': '外观模式',
       'settings.themeHint': '全局生效，保存在此浏览器；「跟随 DSH」沿用宿主当前的浅色 / 深色。',
-      'settings.themeGlobalJump': '全局主题与强调色',
-      'settings.themeGlobalJumpHint': '主题模式、强调色、光晕与背景层属于全局外观设置，可在全局元记忆里统一调整。',
+      'settings.themeGlobalJump': '全局外观设置',
+      'settings.themeGlobalJumpHint': '主题模式、强调色、界面密度、动效、光晕与背景层属于全局外观设置，可在全局元记忆里统一调整。',
       'settings.themeGlobalJumpAction': '前往全局外观',
       'settings.groupGeneral': '通用设置',
       'settings.groupMemory': '记忆维护',
@@ -1332,7 +1332,7 @@
       'settings.botBubbleModelUnavailable': '未读取到 DSH 模型，会只用预设语料',
       'settings.botReset': '恢复默认',
       'settings.prefsScope': '项目级界面偏好保存在：',
-      'settings.prefsNoProject': '界面密度、强调色、默认页等偏好按项目保存，请进入具体项目后在「项目设置」页修改；右上角状态按钮显示方式为全局设置。',
+      'settings.prefsNoProject': '默认页与自动刷新按项目保存；主题、强调色、界面密度、动效、字体与状态按钮显示等在全局设置中统一修改。',
       'settings.projectSettings': '项目记忆',
       'settings.projectSettingsHint': '在项目的「项目设置」页中修改；保存在项目内 .projectmemory/settings.json，跟随项目，影响该项目的元记忆提示、记忆语言、记忆写法和空项目模板。',
       'settings.projectSettingsNoProject': '项目记忆按项目保存；请进入具体项目后，在「项目设置」页修改。',
@@ -2539,7 +2539,7 @@
       'announce.timeline': 'Announcement version timeline',
       'announce.jumpTo': 'Jump to v{version}',
       'announce.latestTag': 'Latest',
-      'settings.subtitle': 'Interface preferences (default tab, density, motion, accent) are saved per project; appearance mode and background glow apply globally. Meta Memory language is independent and never changes DSH; plugin switches and memory injection budget save to DSH config.',
+      'settings.subtitle': 'Per-project interface preferences cover the default tab and auto-refresh; theme, accent, density, motion, fonts, background glow and header status are global. Meta Memory language is independent and never changes DSH; plugin switches and memory injection budget save to DSH config.',
       'settings.sectionNav': 'Settings section navigation',
       'settings.tabsLabel': 'Settings sections',
       'settings.tabBot': 'Bot face',
@@ -2674,8 +2674,8 @@
       'settings.accentRose': 'Rose',
       'settings.theme': 'Appearance mode',
       'settings.themeHint': 'Applies everywhere in this browser; Follow DSH uses the host\'s current light / dark theme.',
-      'settings.themeGlobalJump': 'Global theme & accent',
-      'settings.themeGlobalJumpHint': 'Theme mode, accent, glow and background layer are global appearance settings.',
+      'settings.themeGlobalJump': 'Global appearance',
+      'settings.themeGlobalJumpHint': 'Theme, accent, density, motion, glow and background layer are global appearance settings shared by all projects.',
       'settings.themeGlobalJumpAction': 'Open global appearance',
       'settings.groupGeneral': 'General',
       'settings.groupMemory': 'Memory maintenance',
@@ -3135,7 +3135,7 @@
       'settings.botBubbleModelUnavailable': 'No DSH model found; preset lines will be used',
       'settings.botReset': 'Reset',
       'settings.prefsScope': 'Per-project UI preferences are saved at:',
-      'settings.prefsNoProject': 'Density, accent, default tab and motion are saved per project; open a project and change them on its Project settings tab. The header button display is a global setting.',
+      'settings.prefsNoProject': 'Default tab and auto-refresh are saved per project; theme, accent, density, motion, fonts and header status are global settings.',
       'settings.projectSettings': 'Project memory',
       'settings.projectSettingsHint': 'Change it on the project\'s Project settings tab; saved in .projectmemory/settings.json inside the project and affects this project\'s memory guidance, memory language, writing style and empty-project template.',
       'settings.projectSettingsNoProject': 'Project memory is saved per project; open a project and change it on its Project settings tab.',
@@ -3710,6 +3710,15 @@ function translateWith(dict, key, params) {
         glow: value.glow !== false,
         bgLayer: value.bgLayer !== false,
         fonts: normalizeFontPrefs(value.fonts),
+        density: value.density === 'compact' ? 'compact' : 'comfortable',
+        accent: ['theme', 'violet', 'amber', 'teal', 'rose', 'mist', 'custom'].includes(value.accent) ? value.accent : 'theme',
+        accentCustom: typeof value.accentCustom === 'string' && /^#[0-9a-f]{6}$/i.test(value.accentCustom) ? value.accentCustom.toLowerCase() : '',
+        motion: value.motion === 'reduced' ? 'reduced' : 'full',
+        motionCards: value.motionCards !== false,
+        motionTabs: value.motionTabs !== false,
+        motionButtons: value.motionButtons !== false,
+        motionLoading: value.motionLoading !== false,
+        motionToast: value.motionToast !== false,
         sound: value.soundRev === 2 ? value.sound === true : false,
         soundRev: 2,
         bot: value.bot !== null && typeof value.bot === 'object' ? value.bot : botFaceDefaultPrefs(),
@@ -3717,7 +3726,7 @@ function translateWith(dict, key, params) {
     }
 
     function readGlobalUiPrefs() {
-      const fallback = { statusDisplay: 'text', statusButtonWidth: STATUS_BUTTON_WIDTH.default, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2, bot: botFaceDefaultPrefs() }
+      const fallback = { statusDisplay: 'text', statusButtonWidth: STATUS_BUTTON_WIDTH.default, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, density: 'comfortable', accent: 'theme', accentCustom: '', motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true, sound: false, soundRev: 2, bot: botFaceDefaultPrefs() }
       try {
         const storage = globalUiStorage()
         const raw = storage ? storage.getItem(GLOBAL_UI_KEY) : null

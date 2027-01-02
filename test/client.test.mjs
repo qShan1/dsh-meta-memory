@@ -551,7 +551,7 @@ test('交互与架构：深链复制、tab 键盘切换、长记忆目录双栏�
   assert.ok(source.includes('empty.copyPrompt'), '空态提供复制写入提示')
 })
 
-test('界面偏好：按项目路径保存与读取，不读全局默认键', () => {
+test('界面偏好：项目存储键保持隔离，外观与动效统一从全局偏好读取', () => {
   const store = new Map()
   const localStorage = {
     getItem: (key) => (store.has(key) ? store.get(key) : null),
@@ -560,6 +560,7 @@ test('界面偏好：按项目路径保存与读取，不读全局默认键', ()
   }
   store.set('dsh-meta-memory:ui-prefs:e:/demo/project', JSON.stringify({ accent: 'violet' }))
   store.set('dsh-meta-memory:ui-prefs', JSON.stringify({ accent: 'amber' }))
+  store.set('dsh-meta-memory:ui-global', JSON.stringify({ accent: 'teal', density: 'compact', motion: 'full' }))
 
   function mount(workspace) {
     let index = 0
@@ -587,10 +588,13 @@ test('界面偏好：按项目路径保存与读取，不读全局默认键', ()
     return view({ t: (key) => key, sessionId: 'sess-1', workspace })
   }
 
-  assert.equal(mount('E:/demo/project').props['data-accent'], 'violet', '按项目路径读取对应偏好')
-  assert.equal(mount('F:/other').props['data-accent'], 'theme', '其他项目不继承全局偏好')
+  assert.equal(mount('E:/demo/project').props['data-accent'], 'teal', '强调色读取全局偏好，不再用项目旧偏好覆盖')
+  assert.equal(mount('F:/other').props['data-accent'], 'teal', '不同项目共享全局外观与动效')
+  assert.equal(mount('E:/demo/project').props['data-density'], 'compact', '界面密度从全局偏好读取')
+  assert.equal(mount('E:/demo/project').props['data-motion'], 'full', '动效总开关从全局偏好读取')
   assert.ok(source.includes("const PREFS_KEY_PREFIX = 'dsh-meta-memory:ui-prefs:'"))
   assert.ok(source.includes('function prefsStorageKey(workspace)'))
+  assert.ok(source.includes('function withGlobalAppearancePrefs(prefs, globalUi)'))
 })
 
 test('设置页与概览：规则卡片移到概览并支持编辑，标明偏好与场景按项目保存，自定义说明可保存', () => {
@@ -708,9 +712,13 @@ test('设置页与概览：规则卡片移到概览并支持编辑，标明偏�
     },
   }).tree
   const hubJson = JSON.stringify(hubTree)
-  assert.ok(hubJson.includes('settings.prefsNoProject'), '总控设置页没有项目路径时不读写全局偏好')
+  assert.ok(hubJson.includes('settings.prefsNoProject'), '总控设置页说明项目级与全局级偏好分工')
   assert.equal(hubJson.includes('settings.projectSettingsNoProject'), false, '全局设置不再重复渲染项目记忆清单，项目入口统一收在总览')
-  assert.equal(hubJson.includes('fm-swatches'), false, '总控设置页不显示按项目的界面偏好控件')
+  assert.ok(hubJson.includes('fm-swatches'), '全局设置提供全局强调色控件')
+  assert.equal(json.includes('fm-swatches'), false, '项目设置不再重复按项目的强调色控件')
+  assert.equal(json.includes('"aria-label":"settings.motion"'), false, '项目设置不再放动效设置')
+  assert.equal(json.includes('"aria-label":"settings.density"'), false, '项目设置不再放界面密度设置')
+  assert.ok(hubJson.includes('settings.motion') && hubJson.includes('settings.motionCards'), '动效总开关与细项归全局设置')
   assert.equal(json.includes('settings.updates'), false, '公告栏只在全局设置显示，不混入项目设置')
   assert.ok(hubJson.includes('settings.updates'), '全局设置提供公告栏')
   assert.ok(hubJson.includes('settings.checkUpdate'), '全局设置提供检测更新按钮')
@@ -1492,7 +1500,9 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.ok(source.includes('.fm-hbtn[data-display="kaomoji"]{padding:0 8px;gap:6px}') && source.includes('.fm-hbtn[data-display="kaomoji"] .fm-hbtn-label{width:68px;min-width:68px;max-width:68px;flex:none;'), '颜文字状态按钮使用固定标签宽度，既收紧左右留空又保持切换时尺寸不变')
   assert.ok(source.includes('.fm-status-preview-pill{min-width:106px}') && source.includes('.fm-status-preview-label{width:60px;min-width:60px'), '外观预览按钮同步收紧')
   assert.ok(json.includes('settings.prefsNoProject'))
-  assert.equal(json.includes('fm-swatches'), false, '全局设置不混入按项目的界面偏好控件')
+  assert.ok(json.includes('fm-swatches'), '全局设置统一提供全局强调色控件')
+  assert.ok(json.includes('settings.motion') && json.includes('settings.motionCards'), '全局设置提供动效总开关与细项')
+  const defaultGlobal = { statusDisplay: 'text', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, density: 'comfortable', accent: 'theme', accentCustom: '', motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true, sound: false, soundRev: 2, bot: defaultBot }
   assert.ok(json.includes('tab.memory'), '默认状态按钮显示元记忆')
   const statusGroups = []
   const walkStatus = (node) => {
@@ -1507,7 +1517,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.equal(statusRadios.length, 5, '状态显示提供文字/小元/同时/状态/极简五个选项')
   assert.equal(statusRadios.find((node) => JSON.stringify(node.children).includes('settings.statusDisplayText'))?.props['aria-checked'], 'true', '默认选中元记忆文字')
   statusRadios.find((node) => JSON.stringify(node.children).includes('settings.statusDisplayBoth')).props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2, bot: defaultBot }, '文字与小元可同时开启，保存为 both')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { ...defaultGlobal, statusDisplay: 'both' }, '文字与小元可同时开启，保存为 both')
   assert.ok(source.includes("'both'") && source.includes('function statusFromToggles') === false && source.includes('const statusFromToggles'), '状态开关按 both/text/kaomoji/none 映射')
   const radios = []
   const walkRadios = (node) => {
@@ -1520,7 +1530,12 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const darkRadio = radios.find((node) => JSON.stringify(node.children).includes('settings.themeDark'))
   assert.ok(darkRadio, '全局设置提供深色外观模式')
   darkRadio.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'dark', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2, bot: defaultBot }, '外观模式保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { ...defaultGlobal, statusDisplay: 'both', theme: 'dark' }, '外观模式保存到全局偏好')
+  const motionReduced = radios.find((node) => JSON.stringify(node.children).includes('settings.motionReduced'))
+  assert.ok(motionReduced, '全局设置提供减弱动效选项')
+  motionReduced.props.onClick()
+  assert.equal(JSON.parse(store.get('dsh-meta-memory:ui-global')).motion, 'reduced', '动效总开关保存到全局偏好')
+  assert.ok(source.includes('grid-template-rows:minmax(0,0fr)') && !source.includes('.fm-root[data-motion-cards="off"] .fm-fold-collapse{opacity:1;visibility:visible}'), '折叠区用 minmax(0,0fr) 与 overflow 彻底收起，关闭动效也不会露出内容')
   const switches = []
   const collectSwitches = (node) => {
     if (Array.isArray(node)) { node.forEach(collectSwitches); return }
@@ -1532,7 +1547,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   const glowSwitch = switches[0]
   assert.ok(glowSwitch, '全局设置提供背景光晕开关')
   glowSwitch.props.onClick()
-  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { statusDisplay: 'both', statusButtonWidth: 100, neuralFlow: true, theme: 'dark', glow: false, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2, bot: defaultBot }, '背景光晕保存到全局偏好')
+  assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), { ...defaultGlobal, statusDisplay: 'both', theme: 'dark', glow: false, motion: 'reduced' }, '背景光晕保存到全局偏好')
   assert.ok(source.includes("const GLOBAL_UI_KEY = 'dsh-meta-memory:ui-global'"))
   assert.ok(source.includes('function normalizeStatusDisplay'))
   assert.ok(source.includes('const BOT_FACE_STATE_MAP = {') && source.includes('function BotFace(') && source.includes('BbotFaceLib.createFace'))
@@ -1684,7 +1699,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   clickAttr('fm-switch', 'aria-label', 'settings.botNap')
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
-    statusDisplay: 'text', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, sound: false, soundRev: 2,
+    statusDisplay: 'text', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, density: 'comfortable', accent: 'theme', accentCustom: '', motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true, sound: false, soundRev: 2,
     bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, drag: true, fxEnabled: true, fxVolume: 30, fxTimbre: 'glass', soundRev: 1, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'white', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
@@ -2287,7 +2302,7 @@ test('更新公告与总控台设置：首次弹窗、公告折叠、待整理�
   assert.equal(projectCollapse[0].props['data-open'], 'false')
   assert.equal(projectCollapse[0].props['aria-hidden'], 'true')
   assert.equal(find(projectCard[0], (node) => node.props?.className === 'fm-projects-body').length, 0)
-  assert.ok(source.includes('.fm-queue-collapse{display:grid;grid-template-rows:1fr') && source.includes('grid-template-rows .34s'), '项目列表收起与展开复用高度过渡动画')
+  assert.ok(source.includes('.fm-queue-collapse{display:grid;grid-template-rows:minmax(0,1fr)') && source.includes('grid-template-rows .34s'), '项目列表收起与展开复用高度过渡动画')
   const expandedProjectsTree = renderMain({ hub: { catalog: attentionCatalog, viewPrefs: { query: '', filter: 'all', sort: 'default', projectsOpen: true } } })
   const expandedCollapse = find(expandedProjectsTree, (node) => node.props?.className === 'fm-queue-collapse fm-projects-collapse')
   assert.equal(expandedCollapse[0].props['data-open'], 'true', '显式展开项目列表')
@@ -2313,7 +2328,7 @@ test('更新公告与总控台设置：首次弹窗、公告折叠、待整理�
   const defaultSettingsJson = JSON.stringify(settingsDefaultTree)
   assert.ok(defaultSettingsJson.includes('settings.announcementsShow'), '默认显示展开公告按钮')
   assert.ok(defaultSettingsJson.includes('settings.versionUpdate') && defaultSettingsJson.includes('settings.checkUpdate'), '收起公告不隐藏版本更新与检测更新按钮')
-  assert.ok(source.includes('.fm-announce-collapse{display:grid;grid-template-rows:1fr') && source.includes('grid-template-rows .34s'), '收起与展开都有公告高度过渡动画')
+  assert.ok(source.includes('.fm-announce-collapse{display:grid;grid-template-rows:minmax(0,1fr)') && source.includes('grid-template-rows .34s'), '收起与展开都有公告高度过渡动画')
 
   const settingsExpandedTree = renderMain({ hub: { catalog, hubView: 'settings' }, updates: { annState, annOpen: true } })
   const expandedAnnList = find(settingsExpandedTree, (node) => node.props?.id === 'fm-announce-list')
@@ -2782,7 +2797,7 @@ test('反馈修复：规则卡片单作用域默认收起、下拉左对齐、�
   assert.ok(source.includes('const [editing, setEditing] = useState(false)'), '规则编辑默认关闭')
   assert.ok(source.includes("scope: 'project', rules: overview.rules"), '项目概览规则卡片直接绑定项目级规则')
   assert.ok(source.includes('rules: catalog?.rules ?? {}') && /rules: catalog\?\.rules \?\? \{\},\s+scope: 'global'/.test(source), '全局总控规则卡片只绑定全局规则')
-  assert.ok(source.includes('.fm-rule-reveal{display:grid;grid-template-rows:0fr;opacity:0'), '规则预览与编辑区使用高度过渡展开')
+  assert.ok(source.includes('.fm-rule-reveal{display:grid;grid-template-rows:minmax(0,0fr);opacity:0'), '规则预览与编辑区使用高度过渡展开')
   assert.ok(source.includes('height:180px;min-height:180px;max-height:180px'), '规则预览与编辑区等高，切换不抖动')
   assert.ok(source.includes('.fm-select-menu{position:absolute;top:calc(100% + 6px);left:0;right:auto'), '下拉菜单从触发按钮左下方弹出')
   assert.ok(source.includes('transform-origin:top left'), '下拉菜单缩放原点与左侧对齐')
@@ -3433,14 +3448,20 @@ test('客户端：效率模式保存进入前快照并在退出时恢复', () =>
   const onGlobal = JSON.parse(store.get('dsh-meta-memory:ui-global'))
   assert.equal(onGlobal.glow, false)
   assert.equal(onGlobal.bgLayer, false)
+  assert.equal(onGlobal.density, 'compact', '效率模式全局切换界面密度')
+  assert.equal(onGlobal.motion, 'reduced', '效率模式全局减弱动效')
+  assert.equal(onGlobal.motionCards, false)
   const snapshot = JSON.parse(store.get('dsh-meta-memory:efficiency-restore'))
   assert.equal(snapshot.global.glow, true, '快照记录进入前的光晕')
   assert.equal(snapshot.global.bgLayer, false, '快照记录进入前的背景层')
+  assert.equal(snapshot.global.motion, 'full', '快照记录进入前的动效')
   afterOn.props.onClick()
   buttonOf(view.render())
   const restored = JSON.parse(store.get('dsh-meta-memory:ui-global'))
   assert.equal(restored.glow, true, '退出时恢复进入前的光晕')
   assert.equal(restored.bgLayer, false, '退出时恢复进入前的背景层')
+  assert.equal(restored.motion, 'full', '退出时恢复进入前的动效')
+  assert.equal(restored.motionCards, true)
   assert.equal(restored.theme, 'dark', '不相关外观保持不变')
   assert.equal(store.has('dsh-meta-memory:efficiency-restore'), false, '退出后清理快照')
 })
@@ -3482,17 +3503,14 @@ test('客户端：主题预设导入校验白名单、合并字体并拒绝非�
   assert.equal(globalUi.glow, false)
   assert.equal(globalUi.bgLayer, true)
   assert.deepEqual(globalUi.fonts, { ui: 'serif', body: 'sans', code: 'mono' }, '只覆盖预设中合法的字体角色并保留其余角色')
+  assert.equal(globalUi.density, 'compact', '界面密度导入到全局外观')
+  assert.equal(globalUi.motion, 'reduced', '动效导入到全局外观')
+  assert.equal(globalUi.motionCards, false)
+  assert.equal(globalUi.accent, 'teal')
+  assert.equal(globalUi.accentCustom, '#123456')
+  assert.equal(Object.hasOwn(globalUi, 'motionTabs'), true)
+  assert.notEqual(globalUi.motionTabs, 'yes', '非法字段值不会写入全局偏好')
   assert.equal(afterImport ? noteOf(afterImport) : '', 'settings.themeImportDone')
-  const prefEntry = [...store.entries()].find(([key, value]) => key.startsWith('dsh-meta-memory:ui-prefs:') && value.includes('"density":"compact"'))
-  assert.ok(prefEntry, '导入布局与强调色到界面偏好')
-  const importedPrefs = JSON.parse(prefEntry[1])
-  assert.equal(importedPrefs.density, 'compact')
-  assert.equal(importedPrefs.motion, 'reduced')
-  assert.equal(importedPrefs.motionCards, false)
-  assert.equal(importedPrefs.accent, 'teal')
-  assert.equal(importedPrefs.accentCustom, '#123456')
-  assert.equal(Object.hasOwn(importedPrefs, 'motionTabs'), true)
-  assert.notEqual(importedPrefs.motionTabs, 'yes', '非法字段值不会写入偏好')
   await inputOf(afterImport).props.onChange({ target: { files: [{ size: 20, text: async () => '{"format":"wrong"}' }], value: 'bad.json' } })
   const afterInvalid = view.render()
   assert.equal(noteOf(afterInvalid), 'settings.themeImportInvalid')

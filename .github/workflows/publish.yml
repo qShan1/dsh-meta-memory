@@ -74,10 +74,15 @@ jobs:
           git add announcements.json
           git commit -m "${GITHUB_REF_NAME}: 公告标题标记已发布"
           for attempt in 1 2 3; do
-            git pull --rebase origin main
-            if git push origin HEAD:main; then
+            git fetch origin main
+            if git diff --quiet origin/main -- announcements.json; then
+              echo "origin/main already has the finalized announcement titles"
               exit 0
             fi
+            if git rebase origin/main && git push origin HEAD:main; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
             sleep 3
           done
           echo "Failed to push finalized announcements to main" >&2

@@ -58,7 +58,7 @@
       const resolvedWorkspace = workspace || (typeof overview?.workspace === 'string' ? overview.workspace : '')
       const resolvedWorkspaceRef = useRef('')
       resolvedWorkspaceRef.current = resolvedWorkspace
-      const [prefs, updatePrefs, resetPrefs] = useUiPrefs(resolvedWorkspace)
+      const [storedPrefs, updatePrefs, resetPrefs] = useUiPrefs(resolvedWorkspace)
       const [catFilter, setCatFilter] = useState('all')
       const [dirQuery, setDirQuery] = useState('')
       const [fullText, setFullText] = useState(false)
@@ -70,6 +70,7 @@
       const [projectSettingsBusy, setProjectSettingsBusy] = useState(false)
       const [initializeBusy, setInitializeBusy] = useState(false)
       const [globalUi] = useGlobalUiPrefs()
+      const prefs = withGlobalAppearancePrefs(storedPrefs, globalUi)
       const [scrollMode, setScrollMode] = useState('self')
       const [botFlash, setBotFlash] = useState('')
       const [trustBusy, setTrustBusy] = useState(false)
