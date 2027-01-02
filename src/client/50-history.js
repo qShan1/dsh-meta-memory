@@ -339,7 +339,7 @@
             ? h('div', { key: 'hist-slice', className: 'fm-hist-slice-hint', role: 'status' },
               t('history.sliceHint', { shown: visibleList.length, total: filteredList.length }))
             : null,
-          h('div', { className: 'fm-hist-list', key: 'hist-list' },
+          h('div', { className: 'fm-hist-list fm-hist-list-anim', key: `hist-list-${dayFilter}-${timeline}` },
             ...(timeline === 'flat'
               ? visibleList.map((entry, index) => ({ entry, index, head: null }))
               : visibleList.reduce((rows, entry, index) => {
@@ -648,7 +648,7 @@
         })()
         : null
       const dayFilterBar = activeDay !== ''
-        ? h('div', { className: 'fm-note fm-hist-day-filter', role: 'status' },
+        ? h('div', { className: 'fm-note fm-hist-day-filter fm-hist-list-anim', role: 'status' },
           h(Icon, { name: 'clock', size: 13 }),
           h('span', { className: 'fm-hist-day-filter-text' }, t('history.dayFilter', { date: activeDay })),
           h('button', {

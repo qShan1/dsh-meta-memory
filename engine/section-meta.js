@@ -2,7 +2,7 @@
 // 只改 Markdown 首行元信息并走 saveMemory，保留历史与 revision 冲突保护；不改正文事实。
 
 import { isHandoffTitle, readMemory, saveMemory } from './store.js'
-import { applyBoundaryMeta, cleanSupersededBy, effectiveMemoryStatus, isReviewDue, normalizeMemoryMastery, normalizeMemoryStatus, memoryMasteryLabel, parseBoundaryMeta } from './boundaries.js'
+import { applyBoundaryMeta, addDaysIso, cleanSupersededBy, effectiveMemoryStatus, isReviewDue, normalizeMemoryMastery, normalizeMemoryStatus, memoryMasteryLabel, parseBoundaryMeta, todayIsoDate } from './boundaries.js'
 import { readProjectSettings } from './project-settings.js'
 import { provenanceView } from './provenance.js'
 
@@ -40,6 +40,63 @@ function sectionView(title, body, updatedAt = 0, root = '') {
     mastery,
     masteryLabel: memoryMasteryLabel(mastery, language),
     provenance: root !== '' ? provenanceView(root, title) : null,
+  }
+}
+
+/**
+ * 用户把某条记忆标为「采用」时自动维护学习/复查元信息：
+ * 待理解 → 复习中（7 天后复查），复习中 → 已掌握（免复查），已掌握清除复查日期；
+ * 没有掌握状态但复查已到期的条目，推进到 7 天后再复查。只写元信息行，不改正文事实。
+ */
+export async function maintainMetaOnFeedback(root, title, outcome, now = Date.now()) {
+  if (outcome !== 'adopted' || typeof root !== 'string' || root.trim() === '') return { ok: true, changed: false }
+  const memory = readMemory(root)
+  if (!memory.exists || memory.unreadable) return { ok: true, changed: false }
+  const section = memory.sections.find((item) => item.title === title)
+  if (!section || isHandoffTitle(section.title)) return { ok: true, changed: false }
+  const parsed = parseBoundaryMeta(section.body)
+  if (!parsed.hasMeta || effectiveMemoryStatus(parsed) !== 'active') return { ok: true, changed: false }
+  const today = todayIsoDate(now)
+  let nextMastery = parsed.mastery
+  let nextReview = parsed.reviewAt
+  if (parsed.mastery === 'new') {
+    nextMastery = 'learning'
+    nextReview = addDaysIso(today, 7)
+  } else if (parsed.mastery === 'learning') {
+    nextMastery = 'mastered'
+    nextReview = ''
+  } else if (parsed.mastery === 'mastered') {
+    nextReview = ''
+  } else if (parsed.reviewAt !== '' && isReviewDue(parsed.reviewAt, now)) {
+    nextReview = addDaysIso(today, 7)
+  } else {
+    return { ok: true, changed: false, revision: memory.revision }
+  }
+  const applied = applyBoundaryMeta(section.body, {
+    kind: parsed.kind,
+    appliesTo: parsed.appliesTo,
+    reviewAt: nextReview,
+    supersededBy: parsed.supersededBy,
+    status: parsed.status,
+    occurredAt: parsed.occurredAt,
+    writtenAt: parsed.writtenAt,
+    mastery: nextMastery,
+    language: languageFor(root, section.body),
+  })
+  if (!applied.ok || applied.body === section.body) {
+    return { ok: applied.ok, changed: false, revision: memory.revision }
+  }
+  const saved = await saveMemory(root, {
+    title: section.title,
+    body: applied.body,
+    mode: 'upsert',
+    expectedRevision: memory.revision,
+  }, { requireBackup: true, source: 'meta', provenanceAction: 'meta' })
+  return {
+    ok: saved.ok,
+    changed: saved.ok && saved.changed === true,
+    revision: saved.revision ?? memory.revision,
+    message: saved.message,
   }
 }
 

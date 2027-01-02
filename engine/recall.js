@@ -123,7 +123,7 @@ export function recallFromMemory(memory, input, budget = TURN_BUDGET, aliases = 
     if (conflicts.has(item.title)) { conflict = true; skipDetail('conflict'); continue }
     const source = [item.title, item.file, row.body].join('\n')
     if (riskyContext(source)) { skipDetail('sensitive'); continue }
-    const fingerprint = normalize(row.body)
+    const fingerprint = normalize(JSON.stringify([boundary.appliesTo, boundary.content.trim()]))
     if (seen.has(fingerprint)) { skipDetail('duplicate'); continue }
     seen.add(fingerprint)
     const evidence = { title: item.title, ...(item.appliesTo ? { appliesTo: item.appliesTo } : {}), excerpt: item.excerpt }

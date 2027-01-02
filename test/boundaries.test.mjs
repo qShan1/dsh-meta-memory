@@ -322,7 +322,8 @@ test('记忆边界：工具列表、读取与检索返回类型和适用条件�
     assert.equal(clearedApplies.kind, 'decision')
     assert.equal(clearedApplies.appliesTo, '')
     const afterClear = toolRead(workspace, { title: '约束' })
-    assert.equal(afterClear.content.startsWith('> 类型：决策\n- 回归测试通过前不发布'), true, '清除 appliesTo 不改正文')
+    assert.equal(afterClear.content.startsWith('> 类型：决策｜发生：'), true, '清除 appliesTo 不改正文并保留自动补齐的日期');
+    assert.ok(afterClear.content.includes('\n- 回归测试通过前不发布'), '正文保持不变')
     assert.equal(afterClear.kind, 'decision')
 
     const rewriteBody = await toolUpdate(workspace, { title: '约束', body: '- 新正文。', kind: 'constraint', appliesTo: '仅测试' })

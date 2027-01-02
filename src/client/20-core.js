@@ -71,31 +71,15 @@
       WORKSPACE_OVERVIEW_INFLIGHT.set(key, guarded)
     }
 
-    function normalizeAttentionRest(value) {
-      const key = String(value ?? 'forever')
-      return ATTENTION_REST_OPTIONS.includes(key) ? key : 'forever'
-    }
     function normalizeHubViewPrefs(raw) {
       const value = raw !== null && typeof raw === 'object' ? raw : {}
-      const until = Number(value.attentionSnoozeUntil)
-      return {
-        attentionOpen: value.attentionOpen === true,
-        attentionRest: normalizeAttentionRest(value.attentionRest),
-        attentionSnoozeUntil: Number.isFinite(until) && until > 0 ? until : 0,
-        projectsOpen: value.projectsOpen !== false,
-      }
+      return { projectsOpen: value.projectsOpen !== false }
     }
     function readHubViewPrefs() {
       try {
         if (typeof localStorage === 'undefined') return normalizeHubViewPrefs(null)
         const raw = localStorage.getItem(HUB_VIEW_KEY)
-        const prefs = normalizeHubViewPrefs(raw ? JSON.parse(raw) : null)
-        if (prefs.attentionSnoozeUntil > 0 && prefs.attentionSnoozeUntil <= Date.now()) {
-          const expired = { ...prefs, attentionSnoozeUntil: 0 }
-          localStorage.setItem(HUB_VIEW_KEY, JSON.stringify(expired))
-          return expired
-        }
-        return prefs
+        return normalizeHubViewPrefs(raw ? JSON.parse(raw) : null)
       } catch {
         return normalizeHubViewPrefs(null)
       }
@@ -193,6 +177,42 @@
       return { defaultTab, density, motion, accent, accentCustom, autoRefresh, motionCards, motionTabs, motionButtons, motionLoading, motionToast }
     }
 
+    /** 「跟随 DSH」解析为宿主实际的浅色/深色，再套用同一套主题变量，避免和手动「浅色」看起来不同。 */
+    function resolveEffectiveTheme(theme) {
+      if (theme === 'light' || theme === 'dark') return theme
+      try {
+        const doc = typeof document !== 'undefined' ? document : null
+        if (doc) {
+          const candidates = [doc.documentElement, doc.body].filter(Boolean)
+          for (const node of candidates) {
+            const attr = String(node.getAttribute?.('data-theme') || node.getAttribute?.('data-color-scheme') || '').toLowerCase()
+            if (attr.includes('dark')) return 'dark'
+            if (attr.includes('light')) return 'light'
+            if (node.classList?.contains('dark')) return 'dark'
+          }
+          const rootStyle = doc.documentElement && typeof getComputedStyle === 'function' ? getComputedStyle(doc.documentElement) : null
+          if (rootStyle) {
+            const probe = String(rootStyle.getPropertyValue('--dsw-alias-bg-layer-1') || rootStyle.getPropertyValue('--dsw-alias-bg-base') || '').trim()
+            const hex = probe.match(/^#([0-9a-f]{6})$/i)
+            if (hex) {
+              const n = parseInt(hex[1], 16)
+              const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+              if (lum < 120) return 'dark'
+              if (lum > 180) return 'light'
+            }
+            const rgb = probe.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i)
+            if (rgb) {
+              const lum = 0.2126 * Number(rgb[1]) + 0.7152 * Number(rgb[2]) + 0.0722 * Number(rgb[3])
+              if (lum < 120) return 'dark'
+              if (lum > 180) return 'light'
+            }
+          }
+        }
+        if (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches) return 'dark'
+      } catch { /* 无法检测时按浅色处理 */ }
+      return 'light'
+    }
+
     /** 外观与动效全局共享：界面密度、强调色、动效与细节开关统一走全局偏好；旧项目偏好字段仅保留兼容。 */
     function withGlobalAppearancePrefs(prefs, globalUi) {
       const base = normalizePrefs(prefs)
@@ -215,11 +235,6 @@
     const THEME_PRESET_FORMAT = 'dsh-meta-memory/theme-preset@1'
     const THEME_PRESET_ACCENTS = ['theme', 'violet', 'amber', 'teal', 'rose', 'mist', 'custom']
     const MOTION_DETAIL_KEYS = ['motionCards', 'motionTabs', 'motionButtons', 'motionLoading', 'motionToast']
-    const EFFICIENCY_GLOBAL_PATCH = Object.freeze({
-      density: 'compact', glow: false, bgLayer: false,
-      motion: 'reduced',
-      motionCards: false, motionTabs: false, motionButtons: false, motionLoading: false, motionToast: false,
-    })
     function themePresetFromState(globalUi, prefs) {
       const g = globalUi !== null && typeof globalUi === 'object' ? globalUi : {}
       const motion = g.motion === 'reduced' ? 'reduced' : 'full'
@@ -284,28 +299,7 @@
       return { ok: true, globalPatch, prefsPatch, recognized }
     }
     const EFFICIENCY_SNAPSHOT_KEY = 'dsh-meta-memory:efficiency-restore'
-    function saveEfficiencySnapshot(globalUi, prefs) {
-      const g = globalUi !== null && typeof globalUi === 'object' ? globalUi : {}
-      const snapshot = {
-        global: {
-          density: g.density === 'compact' ? 'compact' : 'comfortable',
-          glow: g.glow !== false,
-          bgLayer: g.bgLayer !== false,
-          motion: g.motion === 'reduced' ? 'reduced' : 'full',
-          motionCards: g.motionCards !== false,
-          motionTabs: g.motionTabs !== false,
-          motionButtons: g.motionButtons !== false,
-          motionLoading: g.motionLoading !== false,
-          motionToast: g.motionToast !== false,
-        },
-        prefs: {},
-      }
-      try {
-        const storage = typeof globalUiStorage === 'function' ? globalUiStorage() : null
-        if (storage) storage.setItem(EFFICIENCY_SNAPSHOT_KEY, JSON.stringify(snapshot))
-      } catch { /* 本地存储不可用时只恢复当前会话内的效果 */ }
-      return snapshot
-    }
+    // 仅用于清理旧版效率模式留下的恢复快照；效率模式入口已移除，不再写入新快照。
     function readEfficiencySnapshot() {
       try {
         const storage = typeof globalUiStorage === 'function' ? globalUiStorage() : null
@@ -314,7 +308,6 @@
         const data = JSON.parse(raw)
         if (data === null || typeof data !== 'object') return null
         const globalPatch = {}
-        const prefsPatch = {}
         if (data.global !== null && typeof data.global === 'object') {
           if (data.global.density === 'compact' || data.global.density === 'comfortable') globalPatch.density = data.global.density
           if (typeof data.global.glow === 'boolean') globalPatch.glow = data.global.glow
@@ -336,8 +329,8 @@
             if (typeof data.prefs[key] === 'boolean' && globalPatch[key] === undefined) globalPatch[key] = data.prefs[key]
           }
         }
-        if (Object.keys(globalPatch).length === 0 && Object.keys(prefsPatch).length === 0) return null
-        return { global: globalPatch, prefs: prefsPatch }
+        if (Object.keys(globalPatch).length === 0) return null
+        return { global: globalPatch, prefs: {} }
       } catch {
         return null
       }
@@ -347,13 +340,6 @@
         const storage = typeof globalUiStorage === 'function' ? globalUiStorage() : null
         if (storage) storage.removeItem(EFFICIENCY_SNAPSHOT_KEY)
       } catch { /* 忽略清理失败 */ }
-    }
-    function isEfficiencyAppearance(globalUi, prefs) {
-      const g = globalUi !== null && typeof globalUi === 'object' ? globalUi : {}
-      const glowOff = g.glow === false
-      const bgOff = g.bgLayer === false
-      return glowOff && bgOff && g.density === 'compact' && g.motion === 'reduced'
-        && MOTION_DETAIL_KEYS.every((key) => g[key] === false)
     }
     function downloadThemePreset(globalUi, prefs) {
       const payload = themePresetFromState(globalUi, prefs)

@@ -1,6 +1,4 @@
     // 单项目面板的标签页与详情渲染：通过 c 读取 Panel 当前状态与回调，避免嵌套大函数。
-    // 条目元信息编辑器的未保存状态登记处：详情卡关闭按钮据此先触发“继续编辑 / 放弃”。
-    let detailLeaveGuard = null
 
     function panelMissingGuide(c) {
       const { overview, t, initializeBusy, initializeMemory, copiedKey, handleCopy } = c
@@ -162,6 +160,9 @@
         })
         : null
       const mergeNode = lowerNodes.shift() || null
+      if (mergeNode) lowerNodes.push(mergeNode)
+      if (ledgerStatsNode) lowerNodes.push(ledgerStatsNode)
+      if (ledgerNode) lowerNodes.push(ledgerNode)
       const lowerNode = lowerNodes.length > 0 ? h('div', { className: 'fm-hf-lower' }, ...lowerNodes) : null
       return h('div', { className: 'fm-card fm-anim fm-health-card fm-hf-card', 'data-tone': tone },
         trustNotice,
@@ -244,13 +245,10 @@
                 fmHelpTip(`${t('health.copyHint')} ${t('health.attentionHint')}`),
               ),
             ),
-            ledgerNode,
-            mergeNode,
           ),
           h('div', { className: 'fm-hf-fresh fm-hf-side' },
             freshness,
             feedbackNode,
-            ledgerStatsNode,
           ),
         ),
         lowerNode,
@@ -428,42 +426,6 @@
         h(InjectionPreviewCard, { key: 'inject', t, buildParams: withParams }),
         categoryFlow,
         recentCard,
-      )
-    }
-
-    function panelHandoffTab(c) {
-      const { overview, tree, t, status, workspace, copiedKey, handleCopy } = c
-      const emptyState = panelEmptyState
-      const missingGuide = () => panelMissingGuide(c)
-      const copyButton = (key, label, _promptKey, onClick, extraClass = '') => panelCopyButton(c, key, label, onClick, extraClass)
-      if (overview === null) return null
-      if (tree.unreadable) return h('div', { className: 'fm-main fm-anim' }, emptyState('alert', t('state.error'), t('error.unreadable')))
-      const handoff = overview.handoff ?? ''
-      if (handoff.trim() === '') {
-        return tree.entries > 0
-          ? h('div', { className: 'fm-main fm-anim' }, h('div', { className: 'fm-card' }, emptyState('inbox', t('tab.handoff'), t('outline.hint'))))
-          : h('div', { className: 'fm-main fm-anim' }, missingGuide())
-      }
-      const note = status.maxInjectChars !== undefined
-        ? h('div', { className: 'fm-note' }, h(Icon, { name: 'send', size: 13 }), t('handoff.injectNote', { count: status.maxInjectChars }))
-        : null
-      const handoffPath = typeof overview.workspace === 'string' && overview.workspace !== '' ? overview.workspace : (workspace || '')
-      return h('div', { className: 'fm-main fm-anim' },
-        note,
-        h('div', { className: 'fm-card fm-handoff-card' },
-          h('div', { className: 'fm-card-head' },
-            h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'book', size: 14 }), (overview.file ?? 'PROJECT_MEMORY.md') + ' · ' + t('tab.handoff')),
-            copyButton('handoff', t('detail.copy'), '', () => handleCopy(handoff, 'handoff', 'toast.detailCopied'), 'ghost'),
-          ),
-          h('pre', { className: 'fm-pre' }, handoff),
-          handoffPath !== ''
-            ? h('div', { className: 'fm-path-box fm-handoff-path' },
-              h(Icon, { name: 'file', size: 12 }),
-              h('span', { className: 'fm-path-text', title: handoffPath }, handoffPath),
-              copyButton('handoffPath', copiedKey === 'handoffPath' ? t('action.copied') : t('action.copy'), '', () => handleCopy(handoffPath, 'handoffPath', 'toast.pathCopied'), 'ghost fm-path-copy'),
-            )
-            : null,
-        ),
       )
     }
 
@@ -724,11 +686,10 @@
     }
 
     function DetailMetaEditor(c) {
-      const { detail, overview, sections, t, metaBusy, projectSettingsBusy, saveDetailMeta, setDetailAutoRecall, openSection, withParams, load, closeDetail } = c
+      const { detail, overview, sections, t, projectSettingsBusy, setDetailAutoRecall, openSection, withParams, load, closeDetail } = c
       const [forgetConfirm, setForgetConfirm] = useState(false)
       const [forgetBusy, setForgetBusy] = useState(false)
       const [forgetError, setForgetError] = useState('')
-      const [leaveConfirm, setLeaveConfirm] = useState(false)
       const forgetEntry = async () => {
         if (forgetBusy) return
         setForgetBusy(true)
@@ -749,42 +710,14 @@
           setForgetBusy(false)
         }
       }
-      const savedReviewAt = typeof detail.reviewAt === 'string' ? detail.reviewAt : ''
-      const savedOccurredAt = typeof detail.occurredAt === 'string' ? detail.occurredAt : ''
       const writtenAt = typeof detail.writtenAt === 'string' ? detail.writtenAt : ''
       const savedSupersededBy = typeof detail.supersededBy === 'string' ? detail.supersededBy : ''
       const savedStatus = detail.status === 'resolved' || detail.status === 'superseded'
         ? detail.status
         : (savedSupersededBy !== '' ? 'superseded' : 'active')
       const savedMastery = ['new', 'learning', 'mastered'].includes(detail.mastery) ? detail.mastery : ''
-      const [reviewAt, setReviewAt] = useState(savedReviewAt)
-      const [occurredAt, setOccurredAt] = useState(savedOccurredAt)
-      const [supersededBy, setSupersededBy] = useState(savedSupersededBy)
-      const [status, setStatus] = useState(savedStatus)
-      const [mastery, setMastery] = useState(savedMastery)
-      useEffect(() => {
-        setReviewAt(savedReviewAt)
-        setOccurredAt(savedOccurredAt)
-        setSupersededBy(savedSupersededBy)
-        setStatus(savedStatus)
-        setMastery(savedMastery)
-        setLeaveConfirm(false)
-      }, [detail.title, detail.revision, savedReviewAt, savedOccurredAt, savedSupersededBy, savedStatus, savedMastery])
       const mutedTitles = Array.isArray(overview?.projectSettings?.autoRecallMutedTitles) ? overview.projectSettings.autoRecallMutedTitles : []
       const muted = mutedTitles.includes(detail.title)
-      const dirty = reviewAt !== savedReviewAt || occurredAt !== savedOccurredAt || supersededBy !== savedSupersededBy || status !== savedStatus || mastery !== savedMastery
-      detailLeaveGuard = dirty ? { confirm: () => setLeaveConfirm(true) } : null
-      useEffect(() => {
-        if (!dirty) return undefined
-        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
-        const warn = (event) => {
-          if (typeof event?.preventDefault === 'function') event.preventDefault()
-          event.returnValue = ''
-        }
-        window.addEventListener('beforeunload', warn)
-        return () => window.removeEventListener('beforeunload', warn)
-      }, [dirty])
-      useEffect(() => () => { detailLeaveGuard = null }, [])
       const choices = (Array.isArray(sections) ? sections : [])
         .filter((item) => item && item.title !== detail.title && !/^(接手|handoff)$/i.test(item.title))
       const related = Array.isArray(detail.related) ? detail.related : []
@@ -857,125 +790,9 @@
                 : null,
             ],
         ),
-        h('div', { className: 'fm-detail-meta-grid' },
-          h('label', { className: 'fm-detail-field' },
-            h('span', { className: 'fm-set-label' }, t('detail.status')),
-            h('select', {
-              className: 'fm-select',
-              value: status,
-              disabled: metaBusy,
-              'aria-label': t('detail.status'),
-              onChange: (event) => {
-                const next = event.target.value
-                setStatus(next)
-                if (next !== 'superseded') setSupersededBy('')
-              },
-            },
-              h('option', { value: 'active' }, t('detail.statusActive')),
-              h('option', { value: 'resolved' }, t('detail.statusResolved')),
-              h('option', { value: 'superseded' }, t('detail.statusSuperseded')),
-            ),
-            fmHelpTip(t('detail.statusHint')),
-          ),
-          h('label', { className: 'fm-detail-field' },
-            h('span', { className: 'fm-set-label' }, t('detail.mastery'), fmHelpTip(t('detail.masteryHint'))),
-            h('select', {
-              className: 'fm-select fm-detail-mastery',
-              value: mastery,
-              disabled: metaBusy,
-              'aria-label': t('detail.mastery'),
-              onChange: (event) => setMastery(['new', 'learning', 'mastered'].includes(event.target.value) ? event.target.value : ''),
-            },
-              h('option', { value: '' }, t('detail.masteryNone')),
-              h('option', { value: 'new' }, t('detail.mastery.new')),
-              h('option', { value: 'learning' }, t('detail.mastery.learning')),
-              h('option', { value: 'mastered' }, t('detail.mastery.mastered')),
-            ),
-          ),
-          h('label', { className: 'fm-detail-field' },
-            h('span', { className: 'fm-set-label' }, t('detail.occurredAt'), fmHelpTip(t('detail.occurredHint'))),
-            h('div', { className: 'fm-detail-date-row' },
-              h('input', {
-                type: 'date',
-                className: 'fm-input',
-                value: occurredAt,
-                disabled: metaBusy,
-                'aria-label': t('detail.occurredAt'),
-                onChange: (event) => setOccurredAt(event.target.value),
-              }),
-              occurredAt !== '' ? h('button', {
-                type: 'button',
-                className: 'fm-btn ghost',
-                disabled: metaBusy,
-                onClick: () => setOccurredAt(''),
-              }, t('detail.clear')) : null,
-            ),
-          ),
-          h('label', { className: 'fm-detail-field' },
-            h('span', { className: 'fm-set-label' }, t('detail.reviewAt'), fmHelpTip(t('detail.reviewAtHint'))),
-            h('div', { className: 'fm-detail-date-row' },
-              h('input', {
-                type: 'date',
-                className: 'fm-input',
-                value: reviewAt,
-                disabled: metaBusy,
-                'aria-label': t('detail.reviewAt'),
-                onChange: (event) => setReviewAt(event.target.value),
-              }),
-              reviewAt !== '' ? h('button', {
-                type: 'button',
-                className: 'fm-btn ghost',
-                disabled: metaBusy,
-                onClick: () => setReviewAt(''),
-              }, t('detail.clear')) : null,
-            ),
-          ),
-          h('label', { className: 'fm-detail-field' },
-            h('span', { className: 'fm-set-label' }, t('detail.supersededBy'), fmHelpTip(t('detail.supersededHint'))),
-            h('select', {
-              className: 'fm-select',
-              value: supersededBy,
-              disabled: metaBusy,
-              'aria-label': t('detail.supersededBy'),
-              onChange: (event) => setSupersededBy(event.target.value),
-            },
-              h('option', { value: '' }, t('detail.supersededNone')),
-              ...(!choices.some((item) => item.title === supersededBy) && supersededBy
-                ? [h('option', { key: 'superseded-current', value: supersededBy }, supersededBy)]
-                : []),
-              ...choices.map((item) => h('option', {
-                key: `superseded-${item.title}`,
-                value: item.title,
-                disabled: Boolean(item.supersededBy),
-              }, item.title)),
-            ),
-        ),
-        ),
+        h('div', { className: 'fm-detail-meta-readonly', role: 'note' }, h(Icon, { name: 'spark', size: 12 }), h('span', null, t('detail.statusHint'))),
         !detail.kind ? h('div', { className: 'fm-set-hint' }, t('detail.metaKindHint')) : null,
         h('div', { className: 'fm-detail-meta-actions' },
-          leaveConfirm
-            ? h('div', { className: 'fm-unsaved-confirm', role: 'alertdialog', 'aria-label': t('unsaved.title') },
-              h('span', { className: 'fm-unsaved-confirm-text' }, t('unsaved.title')),
-              h('div', { className: 'fm-unsaved-confirm-actions' },
-                h('button', { type: 'button', className: 'fm-btn ghost fm-unsaved-keep', onClick: () => setLeaveConfirm(false) }, t('unsaved.keep')),
-                h('button', {
-                  type: 'button',
-                  className: 'fm-btn danger fm-unsaved-discard',
-                  onClick: () => {
-                    setLeaveConfirm(false)
-                    detailLeaveGuard = null
-                    if (typeof closeDetail === 'function') closeDetail()
-                  },
-                }, t('unsaved.discard')),
-              ),
-            )
-            : null,
-          h('button', {
-            type: 'button',
-            className: 'fm-btn',
-            disabled: metaBusy || !dirty,
-            onClick: () => { if (dirty && !metaBusy) saveDetailMeta({ reviewAt, occurredAt, supersededBy, status, mastery }) },
-          }, metaBusy ? t('detail.saving') : t('detail.saveMeta')),
           forgetConfirm
             ? h('button', { type: 'button', className: 'fm-btn danger', disabled: forgetBusy, onClick: forgetEntry }, forgetBusy ? t('detail.forgetting') : t('detail.forgetConfirm'))
             : h('button', { type: 'button', className: 'fm-btn ghost danger', disabled: forgetBusy, onClick: () => { setForgetError(''); setForgetConfirm(true) } }, t('detail.forget')),
@@ -1032,9 +849,7 @@
       if (detail === null) {
         return h('div', { className: 'fm-card' }, emptyState('list', t('tab.tree'), t('outline.hint')))
       }
-      // 有未保存的元信息修改时，关闭详情不直接丢掉草稿，先由编辑器弹出“继续编辑 / 放弃”。
       const requestCloseDetail = () => {
-        if (detailLeaveGuard !== null && typeof detailLeaveGuard.confirm === 'function') { detailLeaveGuard.confirm(); return }
         if (typeof closeDetail === 'function') closeDetail()
       }
       const handoff = /^(接手|handoff)$/i.test(detail.title)

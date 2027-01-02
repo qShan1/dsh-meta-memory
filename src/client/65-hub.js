@@ -328,15 +328,11 @@
       const projects = Array.isArray(catalog?.projects) ? catalog.projects : []
       const status = catalog?.status ?? {}
       const globalStatusDisplay = normalizeStatusDisplay(globalUi.statusDisplay)
-      const globalNeuralFlow = globalUi.neuralFlow !== false
       const hubPrefs = normalizeHubViewPrefs(viewPrefs)
       const prefsView = {
         query: typeof viewPrefs?.query === 'string' ? viewPrefs.query : '',
         filter: typeof viewPrefs?.filter === 'string' ? viewPrefs.filter : 'all',
         sort: typeof viewPrefs?.sort === 'string' ? viewPrefs.sort : 'default',
-        attentionOpen: hubPrefs.attentionOpen,
-        attentionRest: hubPrefs.attentionRest,
-        attentionSnoozeUntil: hubPrefs.attentionSnoozeUntil,
         projectsOpen: hubPrefs.projectsOpen,
       }
       const updateViewPrefs = (patch) => setViewPrefs((prev) => {
@@ -345,26 +341,12 @@
           : { ...normalizeHubViewPrefs(null), query: '', filter: 'all', sort: 'default' }
         const next = { ...base, ...(patch ?? {}) }
         writeHubViewPrefs({
-          attentionOpen: next.attentionOpen === true,
-          attentionRest: normalizeAttentionRest(next.attentionRest),
-          attentionSnoozeUntil: Number(next.attentionSnoozeUntil) > 0 ? Number(next.attentionSnoozeUntil) : 0,
           projectsOpen: next.projectsOpen !== false,
         })
         return next
       })
       const updateGlobalStatusDisplay = (value) => {
         updateGlobalUi({ statusDisplay: normalizeStatusDisplay(value) })
-      }
-      const updateGlobalNeuralFlow = (value) => {
-        updateGlobalUi({ neuralFlow: value === true })
-      }
-      const openFromNeural = (path) => {
-        setOpenIntent({ workspace: path, tab: 'overview', category: '', nonce: `neural-${Date.now()}-${Math.random()}` })
-        setSelected(path)
-      }
-      const openCategoryFromNeural = (path, category) => {
-        setOpenIntent({ workspace: path, tab: 'tree', category, nonce: `neural-${Date.now()}-${Math.random()}` })
-        setSelected(path)
       }
       const issueCodesOf = (project) => {
         const reviewItems = Array.isArray(project?.review?.issues) ? project.review.issues : null
@@ -437,10 +419,9 @@
                 ? 'empty'
                 : stateOf(projects[0])
 
-      const queueProjects = sortedProjects.filter((project) => stateOf(project) === 'attention')
       const statCard = (opts) => panelStatCard(opts, firstLoad)
       const hubContext = {
-        t, prefsView, updateViewPrefs, hubView, catalog, projects, sortedProjects, queueProjects,
+        t, prefsView, updateViewPrefs, hubView, catalog, projects, sortedProjects,
         hasActiveFilter, stateOf, issueCodesOf, restoreHidden, hideWorkspace, setOpenIntent, setSelected,
         openProject, flashProject, lastOpenedProject,
         copiedKey, handleCopy, projectMenu, setProjectMenu, deleteWorkspace, projectBusy,
@@ -476,7 +457,7 @@
         'data-motion-loading': prefs.motionLoading ? 'on' : 'off',
         'data-motion-toast': prefs.motionToast ? 'on' : 'off',
         'data-accent': prefs.accent,
-        'data-theme': globalUi.theme,
+        'data-theme': resolveEffectiveTheme(globalUi.theme),
         'data-glow': globalUi.glow === false ? 'off' : 'on',
         'data-bg-layer': globalUi.bgLayer === false ? 'off' : 'on',
         'data-status-display': globalStatusDisplay,
@@ -553,8 +534,6 @@
               status,
               globalStatusDisplay,
               onChangeGlobalStatusDisplay: updateGlobalStatusDisplay,
-              globalNeuralFlow,
-              onChangeGlobalNeuralFlow: updateGlobalNeuralFlow,
               globalUi,
               onGlobalUiChange: updateGlobalUi,
               onNotify: showToast,

@@ -169,76 +169,26 @@ test('导入来源管理：向导展示已导入来源，二次确认后调用 r
   assert.equal(harness.find(region, (node) => node.props?.className?.includes('is-confirming')).length, 0, '撤销后退出确认态')
 })
 
-test('条目元信息编辑器：修改后有未保存提示，关闭需选择继续编辑或放弃；保存携带 mastery', async () => {
+test('条目元信息只读：状态与掌握由 AI 自动维护，详情不提供手工编辑与保存', () => {
   const overview = { ...OVERVIEW, revision: 'rev-1', tree: { ...OVERVIEW.tree, exists: true, entries: 1, sections: [makeSection({ mastery: 'learning', masteryLabel: '复习中' })] } }
   const detail = {
     title: '决定：使用 SQLite', content: '## 决定：使用 SQLite\n正文内容', revision: 'rev-1', file: 'PROJECT_MEMORY.md',
     lines: 2, chars: 20, kind: 'decision', appliesTo: '', reviewAt: '', reviewDue: false, occurredAt: '', writtenAt: '2026-12-01',
     supersededBy: '', status: 'active', mastery: 'learning', related: [],
   }
-  let fetchMock = async (url, init) => {
-    if (String(url).includes('/section-meta')) {
-      return { ok: true, status: 200, json: async () => ({ ok: true, changed: true, revision: 'rev-2', section: { mastery: 'mastered' } }) }
-    }
-    return { ok: true, status: 200, json: async () => overview }
-  }
-  const harness = setup({
-    fetch: fetchMock,
-    overrides: { Panel: { tab: 'tree', overview, detail, loading: false } },
-  })
-  let tree = harness.render()
-  let dialogCard = harness.find(tree, (node) => node.props?.className?.includes('fm-detail '))[0] ?? harness.find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-detail'))[0]
+  const harness = setup({ overrides: { Panel: { tab: 'tree', overview, detail, loading: false } } })
+  const tree = harness.render()
+  const dialogCard = harness.find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-detail'))[0]
   assert.ok(dialogCard, '详情卡渲染')
-  const masterySelect = harness.find(dialogCard, (node) => node.type === 'select' && node.props?.className?.includes('fm-detail-mastery'))[0]
-  assert.ok(masterySelect, '详情元信息编辑器提供掌握状态下拉')
-  assert.equal(masterySelect.props.value, 'learning', '下拉带出当前掌握状态')
-  const optionValues = harness.find(masterySelect, (node) => node.type === 'option').map((node) => node.props?.value)
-  assert.deepEqual(optionValues, ['', 'new', 'learning', 'mastered'], '掌握状态选项：未标记/待理解/复习中/已掌握')
-  masterySelect.props.onChange({ target: { value: 'mastered' } })
-  tree = harness.render()
-  dialogCard = harness.find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-detail'))[0]
-  const backBtn = harness.find(dialogCard, (node) => node.type === 'button' && node.props?.className?.includes('fm-detail-back'))[0]
-  assert.ok(backBtn, '详情卡有返回/关闭按钮')
-  backBtn.props.onClick()
-  tree = harness.render()
-  dialogCard = harness.find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-detail'))[0]
-  const confirm = harness.find(dialogCard, (node) => node.props?.className?.includes('fm-unsaved-confirm'))[0]
-  assert.ok(confirm, '有未保存修改时关闭先弹确认')
-  assert.ok(harness.text(confirm).includes('unsaved.title'))
-  assert.equal(harness.find(confirm, (node) => node.props?.className?.includes('fm-unsaved-keep')).length, 1, '提供继续编辑')
-  assert.equal(harness.find(confirm, (node) => node.props?.className?.includes('fm-unsaved-discard')).length, 1, '提供放弃修改')
-  const keep = harness.find(confirm, (node) => node.props?.className?.includes('fm-unsaved-keep'))[0]
-  keep.props.onClick()
-  tree = harness.render()
-  dialogCard = harness.find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-detail'))[0]
-  assert.equal(harness.find(dialogCard, (node) => node.props?.className?.includes('fm-unsaved-confirm')).length, 0, '继续编辑后关闭确认消失且详情保留')
-  // 第二次：先保存，验证保存请求携带 mastery
-  const saveBtn = harness.find(dialogCard, (node) => node.type === 'button' && harness.text(node.children).includes('detail.saveMeta'))[0]
-  assert.ok(saveBtn, '存在保存元信息按钮')
-  saveBtn.props.onClick()
-  await flush(); await flush()
-  const saveCall = harness.calls.find((call) => call.url.includes('/section-meta'))
-  assert.ok(saveCall, '保存调用 /section-meta')
-  const body = JSON.parse(saveCall.init.body)
-  assert.equal(body.title, '决定：使用 SQLite')
-  assert.equal(body.expectedRevision, 'rev-1')
-  assert.equal(body.mastery, 'mastered', '保存请求携带掌握状态')
-  // 第三次：放弃修改并关闭
-  tree = harness.render()
-  dialogCard = harness.find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-detail'))[0]
-  if (dialogCard) {
-    const closeBtn = harness.find(dialogCard, (node) => node.type === 'button' && node.props?.className?.includes('fm-detail-back'))[0]
-    closeBtn.props.onClick()
-    tree = harness.render()
-    dialogCard = harness.find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('fm-detail'))[0]
-    const discard = harness.find(dialogCard, (node) => node.props?.className?.includes('fm-unsaved-discard'))[0]
-    assert.ok(discard, '再次关闭出现放弃修改')
-    discard.props.onClick()
-    tree = harness.render()
-    assert.equal(harness.find(tree, (node) => node.props?.className === 'fm-card fm-detail fm-anim').length, 0, '放弃修改后关闭详情')
-  }
+  assert.equal(harness.find(dialogCard, (node) => node.type === 'select').length, 0, '详情不再提供手工状态下拉框')
+  assert.equal(harness.find(dialogCard, (node) => node.type === 'input' && node.props?.type === 'date').length, 0, '日期不再由人工填写')
+  assert.equal(harness.find(dialogCard, (node) => node.type === 'button' && harness.text(node.children).includes('detail.saveMeta')).length, 0, '移除手工保存元信息按钮')
+  const readonly = harness.find(dialogCard, (node) => node.props?.className === 'fm-detail-meta-readonly')[0]
+  assert.ok(readonly, '提供只读自动维护说明')
+  assert.ok(harness.text(readonly).includes('detail.statusHint'), '说明状态与日期由 AI 自动维护')
+  const masteryChip = harness.find(dialogCard, (node) => node.props?.className?.includes('fm-mastery-badge'))[0]
+  assert.ok(masteryChip, 'AI 标记的掌握状态仍以只读标签展示')
 })
-
 test('习惯编辑器：有未保存修改时收起需确认，继续编辑保留草稿，放弃后还原并收起', () => {
   const overview = { ...OVERVIEW, projectHabits: { enabled: true, exists: true, chars: 12 } }
   const harness = setup({
@@ -300,7 +250,7 @@ test('新鲜度开关：#47 由现有 projectSettings.decayEnabled 覆盖，关�
   assert.equal(JSON.stringify(offTree).includes('overview.decayHint'), false, '关闭后不出现新鲜度说明文案')
 })
 
-test('概览健康卡：发给谁的帮助图标与文案同行，合并预览放进左栏填补空白', () => {
+test('概览健康卡：发给谁帮助图标与文案同行，账本与合并预览放在底部整行', () => {
   const harness = setup({ overrides: { Panel: { tab: 'overview', overview: OVERVIEW, loading: false } } })
   const tree = harness.render()
   const meta = harness.find(tree, (node) => node.props?.className === 'fm-hf-copy-meta')[0]
@@ -311,8 +261,10 @@ test('概览健康卡：发给谁的帮助图标与文案同行，合并预览�
   assert.equal(harness.find(meta, (node) => node.props?.className === 'fm-help-tip').length, 1, '帮助问号不再作为独立行居中显示')
   const health = harness.find(tree, (node) => node.props?.className === 'fm-hf-health')[0]
   assert.ok(health, '健康卡渲染左栏')
-  assert.equal(harness.find(health, (node) => node.props?.className?.includes('fm-merge-launcher')).length, 1, '合并预览入口位于健康卡左栏')
-  assert.equal(harness.find(tree, (node) => node.props?.className === 'fm-hf-lower').length, 0, '只有合并预览时不再额外渲染底部整行容器')
+  assert.equal(harness.find(health, (node) => node.props?.className?.includes('fm-merge-launcher')).length, 0, '合并预览不挤在健康卡左栏，避免左右留白失衡')
+  const lower = harness.find(tree, (node) => node.props?.className === 'fm-hf-lower')[0]
+  assert.ok(lower, '底部整行容器承载账本与合并预览')
+  assert.equal(harness.find(lower, (node) => node.props?.className?.includes('fm-merge-launcher')).length, 1, '合并预览入口位于底部整行容器')
 })
 
 test('分类模板包与掌握状态：目录项带 kind 符号/掌握标签，分类卡有 kind 色调与分布', () => {

@@ -7,6 +7,7 @@ import { activeSettings } from './project-settings.js'
 import { readHistorySnapshot } from './history.js'
 import { recordMaintenanceWrite } from './maintenance.js'
 import { isHandoffTitle } from './format.js'
+import { autoMaintainBoundaryMeta, todayIsoDate } from './boundaries.js'
 import { digest, unsafeText, candidateOf, eligibleSentences, extractLocal } from './extract.js'
 import { catalogOf, candidatePlan, distill, evidenceKey, synthesize } from './distill.js'
 import { makeCase, runSuite, recordSuite, compareSuite, predictImpact, qualityIndicators, retention, recordDelivery, deliveryTotals } from './quality.js'
@@ -166,7 +167,11 @@ async function applyDraft(root, state, memory, settings, budget, p, auto, now, s
   const options = optionsFor(settings, budget)
   const problem = checkProposal(state, memory, settings, p, options, auto)
   if (problem) return problem
-  const input = { mode: p.action === 'delete' ? 'delete' : 'upsert', title: p.title, body: p.body, expectedRevision: memory.revision }
+  const autoBody = p.action !== 'delete' && typeof p.body === 'string' && !isHandoffTitle(p.title)
+    ? autoMaintainBoundaryMeta(p.body, { scene: settings.scene, now, today: todayIsoDate(now) }).body
+    : p.body
+  const savedPlan = autoBody === p.body ? p : { ...p, body: autoBody }
+  const input = { mode: p.action === 'delete' ? 'delete' : 'upsert', title: p.title, body: autoBody, expectedRevision: memory.revision }
   let snapshot = ''
   const outcome = await saveMemory(root, input, {
     source: 'auto', provenanceAction: p.action === 'delete' ? 'delete' : (p.action === 'add' ? 'create' : 'update'),
@@ -182,7 +187,7 @@ async function applyDraft(root, state, memory, settings, budget, p, auto, now, s
     },
   })
   if (!outcome.ok) return fail(outcome.code ?? 'WRITE_FAILED')
-  if (auto) trackDecision(state, p, auto === 'smart' ? decision(p, state.pending.find(item => item.id === p.id)) : 'explicit', now, snapshot)
+  if (auto) trackDecision(state, savedPlan, auto === 'smart' ? decision(p, state.pending.find(item => item.id === p.id)) : 'explicit', now, snapshot)
   state.pending = state.pending.filter(item => item.id !== p.id && !p.members?.includes(item.id))
   if (auto) state.stats.auto++
   else state.stats.accepted++

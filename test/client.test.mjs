@@ -141,7 +141,7 @@ test('总控台精简：不再渲染工作区脉搏命令栏与待整理清单�
   assert.equal(nodes.some((node) => node.props?.className === 'fm-command-bar fm-anim'), false, '总控台不再渲染与刷新/搜索重复的工作区脉搏命令栏')
   assert.equal(nodes.some((node) => typeof node.props?.className === 'string' && node.props.className.startsWith('fm-card fm-queue')), false, '待整理清单不再占用项目列表上方空间')
   assert.ok(nodes.some((node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-project')), '项目列表仍提供项目入口与状态徽标')
-  assert.equal(source.includes('hubCommandBar(') && source.includes('hubAttentionQueue('), true, '旧函数保留但不再从总控台调用')
+  assert.equal(source.includes('hubCommandBar(') || source.includes('hubAttentionQueue('), false, '旧命令栏与待整理队列死代码已移除')
 
   const loadingNodes = walk(mountClientView({
     t: (key) => key,
@@ -508,8 +508,9 @@ test('样式：官方主题令牌；状态用静态符号表示，不保留持�
   for (const forbidden of ['@keyframes fm-orbit', 'animation:fm-orbit', '@keyframes fm-breathe', 'animation:fm-breathe']) {
     assert.equal(css.includes(forbidden), false, `不应保留持续循环装饰动画 ${forbidden}`)
   }
-  for (const marker of ['@keyframes fm-stream-dash', '.fm-flow-band', '.fm-overview-stream', '.fm-flow-band.is-static .fm-flow-pulse']) {
-    assert.ok(css.includes(marker), `概览流式轨迹应包含受控流线样式 ${marker}`)
+  assert.ok(css.includes('@keyframes fm-stream-dash'), '保留分类记忆流使用的受控流线动画')
+  for (const marker of ['.fm-flow-band', '.fm-overview-stream', '.fm-flow-stage']) {
+    assert.equal(css.includes(marker), false, `旧概览流式轨迹样式已移除 ${marker}`)
   }
   for (const forbidden of ['__removed__']) {
     assert.equal(css.includes(forbidden), false, `不应保留持续循环装饰动画 ${forbidden}`)
@@ -1502,7 +1503,7 @@ test('外观与动效：全局设置提供状态按钮三档显示、预览和�
   assert.ok(json.includes('settings.prefsNoProject'))
   assert.ok(json.includes('fm-swatches'), '全局设置统一提供全局强调色控件')
   assert.ok(json.includes('settings.motion') && json.includes('settings.motionCards'), '全局设置提供动效总开关与细项')
-  const defaultGlobal = { statusDisplay: 'text', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, density: 'comfortable', accent: 'theme', accentCustom: '', motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true, sound: false, soundRev: 2, bot: defaultBot }
+  const defaultGlobal = { statusDisplay: 'text', statusButtonWidth: 100, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, density: 'comfortable', accent: 'theme', accentCustom: '', motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true, sound: false, soundRev: 2, bot: defaultBot }
   assert.ok(json.includes('tab.memory'), '默认状态按钮显示元记忆')
   const statusGroups = []
   const walkStatus = (node) => {
@@ -1656,7 +1657,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   assert.ok(source.includes('botFaceSkinHex(value') && source.includes('fm-bubble-style-grid') && source.includes('fm-bubble-style-card') && source.includes('fm-update-auto-inline'), '更多配色色块使用真实色值、气泡样式提供可视化预览、自动检查已并入检测按钮左侧')
   assert.ok(source.includes('data-bot-draggable') && source.includes('onFacePointerMove') && source.includes('--fm-bot-pull-sx') && source.includes('finishFaceDrag'), '小元支持鼠标拖拽拉扯变形与松手回弹')
   assert.ok(source.includes('.fm-hbtn[data-display="both"] .fm-hbtn-label-text{position:absolute') && source.includes('.fm-status-showcase[data-mode="both"] .fm-status-preview-both-text{position:absolute'), '文字与小元同时开启时文字叠在小元背后，而不是并排挤在按钮里')
-  assert.ok(source.includes("width: `${headerButtonWidth}px`") && source.includes("width: `${statusButtonWidthValue}px`") && !source.includes('background:var(--fm-face-color,var(--dsw-alias-state-business-primary'), '状态按钮宽度用行内尺寸实时生效，状态圆点不随小元肤色变黑')
+  assert.ok(source.includes("width: `${headerButtonWidth}px`") && source.includes("'--fm-hbtn-width': `${statusButtonWidthValue}px`") && source.includes('transition:width .28s') && !source.includes('background:var(--fm-face-color,var(--dsw-alias-state-business-primary'), '状态按钮宽度通过 CSS 变量与过渡动画生效，状态圆点不随小元肤色变黑')
   assert.ok(!source.includes("reaction: 'wink'") && !source.includes("'blink', 'wink'"), '双击与待机反应不再触发单眼 wink')
   assert.ok(source.includes("const helpTip = fmHelpTip") && source.includes('function fmHelpTip(text)') && source.includes("className: 'fm-help-tip'") && source.includes("className: 'fm-help-bubble'") && source.includes('.fm-help-tip:hover .fm-help-bubble'), '设置项说明改为名字后的圆圈问号与悬停气泡')
   assert.ok(!source.includes("h('div', { className: 'fm-bot-field-hint' }") && !source.includes("h('div', { className: 'fm-bot-toggle-hint' }") && !source.includes("h('p', { className: 'fm-bot-tab-hint' }") && !source.includes("h('div', { className: 'fm-status-copy-stack' }"), '小元定制与状态预览不再直接铺开描述段落')
@@ -1699,7 +1700,7 @@ test('小脸定制：配色、位置与行为可保存，内置小脸统一渲�
   clickAttr('fm-switch', 'aria-label', 'settings.botNap')
   clickAttr('fm-bot-placement', 'aria-label', 'settings.botInHero')
   assert.deepEqual(JSON.parse(store.get('dsh-meta-memory:ui-global')), {
-    statusDisplay: 'text', statusButtonWidth: 100, neuralFlow: true, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, density: 'comfortable', accent: 'theme', accentCustom: '', motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true, sound: false, soundRev: 2,
+    statusDisplay: 'text', statusButtonWidth: 100, theme: 'auto', glow: true, bgLayer: true, fonts: { ui: 'default', body: 'default', code: 'default' }, density: 'comfortable', accent: 'theme', accentCustom: '', motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true, sound: false, soundRev: 2,
     bot: { shape: 'classic', eyes: 'capsule', color: 'violet', tempo: 'standard', follow: false, inHero: false, inWatermark: true, inEmpty: true, animate: true, nap: false, poke: true, drag: true, fxEnabled: true, fxVolume: 30, fxTimbre: 'glass', soundRev: 1, liquid: false, react: true, finish: 'soft', detail: false, detailMode: 'none', detailRev: 2, ink: 'white', pupil: 'dot', pupilColor: 'follow', morph: 'soft', faceAct: 'standard', bubble: true, bubbleAuto: true, bubbleDodge: true, bubbleMood: 'lively', bubbleModel: 'preset', bubbleStyle: 'classic', bubblePos: 'auto', bubbleSize: 'normal', bubbleTempo: 'normal', outfit: 'none', aiCall: false, aiOutfit: false },
   }, '小脸定制保存到全局偏好，并在修改后保持其他外观项不变')
   const resetButton = nodes.find((n) => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('fm-bot-reset'))
@@ -2486,7 +2487,7 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   const flowJson = JSON.stringify(flowTree)
   assert.ok(flowJson.includes('fm-flow-card') && flowJson.includes('fm-cat-flow'), '概览在分类卡片内融合记忆流区域')
   assert.ok(flowJson.includes('fm-cat-node') && !flowJson.includes('fm-cat-lines'), '记忆流节点直接携带连接线，不再叠加独立 SVG 覆盖层')
-  assert.ok(source.includes('.fm-cat-node::after') && source.includes('.fm-neural-node::after'), '分类与神经流连接线跟随节点自身布局绘制')
+  assert.ok(source.includes('.fm-cat-node::after'), '分类连接线跟随节点自身布局绘制')
   assert.equal(flowJson.includes('fm-overview-stream'), false, '概览不再保留重复的独立记忆流层')
   assert.ok(source.includes('@keyframes fm-stream-dash') && source.includes('fm-cat-burst'), '流线与写入脉冲由样式表驱动动画')
 
@@ -2523,7 +2524,6 @@ test('记忆历史与用户习惯：历史标签页、差异回滚入口、习�
   assert.ok(zh['overview.injectMaintenanceDue'].includes('{score}') && zh['overview.injectMaintenanceDue'].includes('{reasons}'), '注入预览展示维护债务原因')
   assert.ok(en['overview.injectMaintenanceWaiting'].includes('{writes}') && en['overview.injectMaintenanceLimitOnly'].includes('{limit}'), '英文维护诊断词条同步')
   assert.ok(zh['overview.decayHint'].includes('不会改动记忆或影响本地注入') && zh['overview.decayHint'].includes('点击分段'), '新鲜度说明明确只读提醒并提示可点击')
-  assert.ok(zh['handoff.injectNote'].includes('原始接手区全文') && zh['handoff.injectNote'].includes('本地注入预览'), '接手区标签页注明原文全文与注入预览的区别')
 
   // 全局设置：习惯与进化区展示跨项目用户习惯管理入口与受控编辑框
   const hubTree = renderPage({
@@ -3420,14 +3420,22 @@ test('外观设置：背景层开关与三角色字体保存到全局偏好，�
   assert.equal(source.includes('font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'), false, '代码区域已统一改用代码字体变量')
 })
 
-test('客户端：效率模式保存进入前快照并在退出时恢复', () => {
+test('客户端：效率模式入口已移除，旧效率快照自动恢复被关闭的动效', () => {
   const store = new Map()
   const localStorage = {
     getItem: (key) => (store.has(key) ? store.get(key) : null),
     setItem: (key, value) => { store.set(key, String(value)) },
     removeItem: (key) => { store.delete(key) },
   }
-  store.set('dsh-meta-memory:ui-global', JSON.stringify({ theme: 'dark', glow: true, bgLayer: false, fonts: { ui: 'serif', body: 'default', code: 'default' } }))
+  store.set('dsh-meta-memory:ui-global', JSON.stringify({
+    theme: 'dark', glow: false, bgLayer: false, density: 'compact', motion: 'reduced',
+    motionCards: false, motionTabs: false, motionButtons: false, motionLoading: false, motionToast: false,
+    fonts: { ui: 'serif', body: 'default', code: 'default' },
+  }))
+  store.set('dsh-meta-memory:efficiency-restore', JSON.stringify({
+    global: { density: 'comfortable', glow: true, bgLayer: true, motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true },
+    prefs: {},
+  }))
   const find = (node, predicate, out = []) => {
     if (Array.isArray(node)) { node.forEach((child) => find(child, predicate, out)); return out }
     if (node === null || typeof node !== 'object') return out
@@ -3435,37 +3443,15 @@ test('客户端：效率模式保存进入前快照并在退出时恢复', () =>
     if (Array.isArray(node.children)) node.children.forEach((child) => find(child, predicate, out))
     return out
   }
-  const view = mountClientView({    clientOptions: { localStorage },
-    overrides: { HubPanel: { catalog: null, loading: false, hubView: 'settings' } },
-  })
-  const buttonOf = (tree) => find(tree, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-efficiency-btn'))[0]
-  const before = buttonOf(view.tree)
-  assert.ok(before, '全局外观提供效率模式按钮')
-  assert.equal(before.props['aria-pressed'], 'false')
-  before.props.onClick()
-  const afterOn = buttonOf(view.render())
-  assert.equal(afterOn.props['aria-pressed'], 'true', '点击后进入效率模式')
-  const onGlobal = JSON.parse(store.get('dsh-meta-memory:ui-global'))
-  assert.equal(onGlobal.glow, false)
-  assert.equal(onGlobal.bgLayer, false)
-  assert.equal(onGlobal.density, 'compact', '效率模式全局切换界面密度')
-  assert.equal(onGlobal.motion, 'reduced', '效率模式全局减弱动效')
-  assert.equal(onGlobal.motionCards, false)
-  const snapshot = JSON.parse(store.get('dsh-meta-memory:efficiency-restore'))
-  assert.equal(snapshot.global.glow, true, '快照记录进入前的光晕')
-  assert.equal(snapshot.global.bgLayer, false, '快照记录进入前的背景层')
-  assert.equal(snapshot.global.motion, 'full', '快照记录进入前的动效')
-  afterOn.props.onClick()
-  buttonOf(view.render())
+  const view = mountClientView({ clientOptions: { localStorage }, overrides: { HubPanel: { catalog: null, loading: false, hubView: 'settings' } } })
   const restored = JSON.parse(store.get('dsh-meta-memory:ui-global'))
-  assert.equal(restored.glow, true, '退出时恢复进入前的光晕')
-  assert.equal(restored.bgLayer, false, '退出时恢复进入前的背景层')
-  assert.equal(restored.motion, 'full', '退出时恢复进入前的动效')
-  assert.equal(restored.motionCards, true)
+  assert.equal(restored.motion, 'full', '旧效率快照自动恢复完整动效')
+  assert.equal(restored.motionCards, true, '逐项动效开关一并恢复')
   assert.equal(restored.theme, 'dark', '不相关外观保持不变')
-  assert.equal(store.has('dsh-meta-memory:efficiency-restore'), false, '退出后清理快照')
+  assert.equal(store.has('dsh-meta-memory:efficiency-restore'), false, '恢复后清理旧快照')
+  assert.equal(find(view.tree, (node) => typeof node.props?.className === 'string' && node.props.className.includes('fm-efficiency-btn')).length, 0, '不再渲染效率模式按钮')
+  assert.ok(find(view.tree, (node) => node.props?.className === 'fm-motion-section').length > 0, '动效设置保留为统一分组')
 })
-
 test('客户端：主题预设导入校验白名单、合并字体并拒绝非法或超大文件', async () => {
   const store = new Map()
   const localStorage = {

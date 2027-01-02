@@ -272,12 +272,6 @@
       const changeGlobalStatusDisplay = typeof props.onChangeGlobalStatusDisplay === 'function'
         ? props.onChangeGlobalStatusDisplay
         : () => {}
-      const globalNeuralFlow = typeof props.globalNeuralFlow === 'boolean'
-        ? props.globalNeuralFlow
-        : readGlobalUiPrefs().neuralFlow !== false
-      const changeGlobalNeuralFlow = typeof props.onChangeGlobalNeuralFlow === 'function'
-        ? props.onChangeGlobalNeuralFlow
-        : () => {}
       const saveSettings = typeof props.onSaveSettings === 'function' ? props.onSaveSettings : () => {}
       const saveProjectSettings = typeof props.onSaveProjectSettings === 'function' ? props.onSaveProjectSettings : () => {}
       const initializeProject = typeof props.onInitialize === 'function' ? props.onInitialize : () => {}
@@ -305,6 +299,15 @@
         return () => clearTimeout(timer)
       }, [tidyCopied])
       const [themePresetNote, setThemePresetNote] = useState('')
+      const [globalRulesState, setGlobalRules] = useState(null)
+      useEffect(() => {
+        if (props.globalMode !== true) return undefined
+        let alive = true
+        Promise.resolve().then(() => request(`${API}/overview`, 8000)).then((data) => {
+          if (alive) setGlobalRules(data && typeof data.rules === 'object' && data.rules !== null ? data.rules : {})
+        }).catch(() => { if (alive) setGlobalRules({}) })
+        return () => { alive = false }
+      }, [props.globalMode])
       useEffect(() => {
         if (!themePresetNote) return undefined
         const timer = setTimeout(() => setThemePresetNote(''), 2600)
@@ -1232,9 +1235,9 @@
             h('div', { className: 'fm-tidy-primary-title' },
               h(Icon, { name: 'spark', size: 13 }),
               h('span', null, t('settings.tidySmartTitle')),
+              helpTip(t('settings.tidySmartHint')),
               h('span', { className: 'fm-tidy-recommend' }, t('settings.tidyRecommend')),
             ),
-            h('div', { className: 'fm-tidy-hint' }, t('settings.tidySmartHint')),
           ),
           h('button', {
             type: 'button',
@@ -1254,15 +1257,14 @@
             h(Icon, { name: 'down', size: 12 }),
             h('span', { className: 'fm-tidy-manual-title' }, t('settings.tidyManualTitle')),
             h('span', { className: 'fm-tidy-manual-count' }, t('settings.tidyPresetCount', { count: tidyPresets.length })),
-            h('span', { className: 'fm-tidy-manual-sub' }, t('settings.tidyManualHint')),
+            helpTip(t('settings.tidyManualHint')),
           ),
           h('div', { className: 'fm-tidy-list' },
             ...tidyPresets.map((preset) => {
               const copied = tidyCopied === preset.id
               return h('div', { className: 'fm-tidy-row', key: preset.id },
                 h('div', { className: 'fm-tidy-info' },
-                  h('div', { className: 'fm-tidy-title' }, h(Icon, { name: preset.icon, size: 12 }), preset.title),
-                  h('div', { className: 'fm-tidy-hint' }, preset.hint),
+                  h('div', { className: 'fm-tidy-title' }, h(Icon, { name: preset.icon, size: 12 }), preset.title, helpTip(preset.hint)),
                 ),
                 h('button', {
                   type: 'button',
@@ -1561,33 +1563,11 @@
       const statusButtonWidthValue = normalizeStatusButtonWidth(globalUi.statusButtonWidth)
       const statusPreviewStyle = {
         '--fm-hbtn-width': `${statusButtonWidthValue}px`,
-        width: `${statusButtonWidthValue}px`,
-        minWidth: `${statusButtonWidthValue}px`,
-        maxWidth: `${statusButtonWidthValue}px`,
         ...((globalStatusDisplay === 'status' || globalStatusDisplay === 'both') && /^#[0-9a-f]{6}$/i.test(globalBotColor)
           ? { '--fm-face-color': globalBotColor, '--fm-hbtn-accent': globalBotColor }
           : {}),
       }
-      const efficiencyActive = isEfficiencyAppearance(globalUi, prefs)
-      const applyEfficiencyMode = () => {
-        saveEfficiencySnapshot(globalUi, prefs)
-        updateGlobalUi(EFFICIENCY_GLOBAL_PATCH)
-        setThemePresetNote(t('settings.efficiencyApplied'))
-      }
-      const exitEfficiencyMode = () => {
-        const snapshot = readEfficiencySnapshot()
-        clearEfficiencySnapshot()
-        if (snapshot !== null) {
-          if (Object.keys(snapshot.global).length > 0) updateGlobalUi(snapshot.global)
-          setThemePresetNote(t('settings.efficiencyRestored'))
-          return
-        }
-        updateGlobalUi({
-          density: 'comfortable', glow: true, bgLayer: true,
-          motion: 'full', motionCards: true, motionTabs: true, motionButtons: true, motionLoading: true, motionToast: true,
-        })
-        setThemePresetNote(t('settings.efficiencyExited'))
-      }
+      // 效率模式入口已移除；旧快照的恢复清理放在 readGlobalUiPrefs 中执行。
       const handleThemePresetExport = () => {
         const ok = downloadThemePreset(globalUi, prefs)
         setThemePresetNote(t(ok ? 'settings.themeExportDone' : 'settings.themeExportFailed'))
@@ -1618,17 +1598,8 @@
           if (input) input.value = ''
         }
       }
-      const themePresetBox = h('div', { className: 'fm-theme-preset-box', key: 'themePreset' },
-        h('div', { className: 'fm-set-info' },
-          h('div', { className: 'fm-set-label' }, t('settings.efficiencyMode'), helpTip(t('settings.efficiencyHint'))),
-        ),
+      const themePresetBox = h('div', { className: 'fm-theme-preset-row', key: 'themePreset' },
         h('div', { className: 'fm-theme-preset-actions' },
-          h('button', {
-            type: 'button',
-            className: `fm-btn ${efficiencyActive ? 'ghost' : 'primary'} fm-efficiency-btn`,
-            'aria-pressed': efficiencyActive ? 'true' : 'false',
-            onClick: efficiencyActive ? exitEfficiencyMode : applyEfficiencyMode,
-          }, h(Icon, { name: efficiencyActive ? 'spark' : 'check', size: 12 }), t(efficiencyActive ? 'settings.efficiencyOff' : 'settings.efficiencyOn')),
           h('button', {
             type: 'button',
             className: 'fm-btn ghost fm-theme-export-btn',
@@ -1640,6 +1611,7 @@
             title: t('settings.themePresetHint'),
             onClick: () => { const input = themeImportInputRef.current; if (input && typeof input.click === 'function') input.click() },
           }, h(Icon, { name: 'refresh', size: 12 }), h('span', null, t('settings.themeImport'))),
+          h('span', { className: 'fm-theme-preset-note', role: 'status' }, themePresetNote),
         ),
         h('input', {
           ref: themeImportInputRef,
@@ -1650,7 +1622,6 @@
           'aria-hidden': 'true',
           onChange: handleThemePresetImport,
         }),
-        h('div', { className: 'fm-theme-preset-note', role: 'status' }, themePresetNote),
       )
       const globalAppearanceCard = props.globalMode === true
         ? h('div', { className: 'fm-card fm-anim fm-status-card', id: 'fm-set-appearance', key: 'globalAppearance', 'data-collapsed': globalAppearanceOpen ? 'false' : 'true' },
@@ -1714,40 +1685,43 @@
                 t('settings.accentContrast', { ratio: accentContrast.toFixed(1), theme: t(contrastTheme === 'dark' ? 'settings.themeDark' : 'settings.themeLight') })),
               ),
             ),
-            h(BotFoldGroup, {
-              scope: 'global',
-              id: 'fm-set-appearance-motion',
-              titleKey: 'settings.motion',
-              hintKey: 'settings.motionHint',
-              summary: t(globalUi.motion === 'reduced' ? 'settings.motionReduced' : 'settings.motionFull'),
-              defaultOpen: true,
-              t, helpTip, Icon,
-            },
-            row('motion', t('settings.motion'), t('settings.motionHint'),
-              h(SettingSegmented, {
-                label: t('settings.motion'),
-                value: globalUi.motion,
-                options: [
-                  { value: 'full', label: t('settings.motionFull') },
-                  { value: 'reduced', label: t('settings.motionReduced') },
-                ],
-                onChange: (value) => updateGlobalUi({ motion: value }),
-              }),
-            ),
-            ...motionRows.map(([key, labelKey]) => toggleRow(
-              key,
-              t(labelKey),
-              motionDetail ? '' : t('settings.motionDisabledHint'),
-              globalUi[key],
-              (value) => updateGlobalUi({ [key]: value }),
-              !motionDetail,
-            )),
+            h('div', { className: 'fm-motion-section', key: 'motionSection' },
+              h('div', { className: 'fm-motion-head' },
+                h('div', { className: 'fm-set-label' }, t('settings.motion'), helpTip(t('settings.motionHint'))),
+                h(SettingSegmented, {
+                  label: t('settings.motion'),
+                  value: globalUi.motion,
+                  options: [
+                    { value: 'full', label: t('settings.motionFull') },
+                    { value: 'reduced', label: t('settings.motionReduced') },
+                  ],
+                  onChange: (value) => updateGlobalUi({ motion: value }),
+                }),
+              ),
+              h('div', { className: 'fm-motion-grid' },
+                ...motionRows.map(([key, labelKey]) => h('div', {
+                  key,
+                  className: `fm-motion-item${motionDetail ? '' : ' is-disabled'}`,
+                },
+                  h('span', { className: 'fm-motion-item-label' }, t(labelKey)),
+                  h('button', {
+                    type: 'button',
+                    role: 'switch',
+                    className: 'fm-switch',
+                    'aria-checked': globalUi[key] ? 'true' : 'false',
+                    'aria-label': t(labelKey),
+                    disabled: !motionDetail || busy,
+                    onClick: () => { if (motionDetail && !busy) updateGlobalUi({ [key]: !globalUi[key] }) },
+                  }),
+                )),
+              ),
+              motionDetail ? null : h('div', { className: 'fm-set-hint fm-motion-disabled-hint' }, t('settings.motionDisabledHint')),
             ),
             fontRow('ui', 'settings.fontUi', 'settings.fontUiHint'),
             fontRow('body', 'settings.fontBody', 'settings.fontBodyHint'),
             fontRow('code', 'settings.fontCode', 'settings.fontCodeHint'),
             soundRow(),
-            h('div', { className: 'fm-status-block', key: 'statusDisplay' },
+            h('div', { className: 'fm-status-block', key: 'statusDisplay', 'data-mode': statusMinimal ? 'minimal' : globalStatusDisplay },
               h('div', { className: 'fm-set-label fm-status-title' }, t('settings.statusDisplay'), helpTip(t('settings.statusDisplayHint'))),
               h(SettingSegmented, {
                 label: t('settings.statusDisplay'),
@@ -1761,22 +1735,6 @@
                 ],
                 onChange: (value) => changeGlobalStatusDisplay(value),
               }),
-              !statusMinimal ? h('div', { className: 'fm-status-width-row' },
-                h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
-                h('input', {
-                  id: 'fm-status-width',
-                  type: 'range',
-                  className: 'fm-status-width-slider',
-                  min: STATUS_BUTTON_WIDTH.min,
-                  max: STATUS_BUTTON_WIDTH.max,
-                  step: STATUS_BUTTON_WIDTH.step,
-                  value: statusButtonWidthValue,
-                  'aria-label': t('settings.statusButtonWidth'),
-                  onChange: (event) => updateGlobalUi({ statusButtonWidth: normalizeStatusButtonWidth(event.target.value) }),
-                }),
-                h('span', { className: 'fm-status-width-val' }, `${statusButtonWidthValue}px`),
-              ) : null,
-            ),
             h('div', { className: 'fm-status-showcase', 'data-mode': statusMinimal ? 'minimal' : globalStatusDisplay },
               h('span', {
                 className: 'fm-status-preview-pill fm-hbtn-liquid-host',
@@ -1834,11 +1792,30 @@
                 h('div', { className: 'fm-status-preview-title' }, t('settings.statusPreview'), helpTip(statusPreviewCopies.find((item) => item.mode === globalStatusDisplay)?.text || '')),
               ),
             ),
+            h('div', { className: `fm-status-width-wrap${statusMinimal ? ' is-collapsed' : ''}`, 'aria-hidden': statusMinimal ? 'true' : undefined },
+              h('div', { className: 'fm-status-width-row' },
+                h('label', { className: 'fm-set-label', htmlFor: 'fm-status-width' }, t('settings.statusButtonWidth')),
+                h('input', {
+                  id: 'fm-status-width',
+                  type: 'range',
+                  className: 'fm-status-width-slider',
+                  min: STATUS_BUTTON_WIDTH.min,
+                  max: STATUS_BUTTON_WIDTH.max,
+                  step: STATUS_BUTTON_WIDTH.step,
+                  value: statusButtonWidthValue,
+                  tabIndex: statusMinimal ? -1 : undefined,
+                  'aria-label': t('settings.statusButtonWidth'),
+                  onChange: (event) => updateGlobalUi({ statusButtonWidth: normalizeStatusButtonWidth(event.target.value) }),
+                }),
+                h('span', { className: 'fm-status-width-val' }, `${statusButtonWidthValue}px`),
+              ),
+            ),
             h('div', { className: 'fm-status-dot-legend', role: 'list', 'aria-label': t('settings.statusDotLegend') },
               ...statusDotLegendItems.map(([state, labelKey]) => h('span', { className: 'fm-dot-legend-item', role: 'listitem', key: state },
                 h('span', { className: 'fm-hbtn-dot', 'data-state': state, 'aria-hidden': 'true' }),
                 t(labelKey),
               )),
+            ),
             ),
             ),
           )
@@ -2367,6 +2344,15 @@
             ),
           )
       // 全局用户习惯独立成整块卡片；插件基础、检索增强与习惯分成各自完整、可继续扩展的区块。
+      const globalRulesCard = globalMode && globalRulesState !== null
+        ? h(RulesCard, {
+          key: 'globalRules',
+          t,
+          scope: 'global',
+          rules: globalRulesState,
+          onSaved: () => request(`${API}/overview`, 8000).then((data) => { if (data && data.rules) setGlobalRules(data.rules) }).catch(() => {}),
+        })
+        : null
       const globalHabitsCard = globalMode
         ? h('div', { className: 'fm-card fm-anim fm-global-habits-card', id: 'fm-set-habits', key: 'globalHabits', 'data-collapsed': globalHabitsOpen ? 'false' : 'true' },
             h('div', { className: 'fm-card-head fm-fold-head', onClick: foldHeadClick(setGlobalHabitsOpen) },
@@ -2866,6 +2852,7 @@
               h('div', { className: 'fm-set-section-label' }, t('settings.groupMemory')),
               retrievalCard,
               h(SettingsPair, { cards: [globalHabitsCard, tidyCopyCard] }),
+              globalRulesCard,
             ),
           ]
           : [
@@ -2921,16 +2908,29 @@
           if (id === seq.current) setPending(false)
         }
       }
+      const [aliasOpen, setAliasOpen] = useStoredOpen('recall:aliases', false)
       return h('form', { onSubmit: run, className: 'fm-recall-preview' },
-        h('details', { style: { marginBottom: '10px' } },
-          h('summary', { style: { cursor: 'pointer' } }, t('recall.aliases'), fmHelpTip(t('recall.aliasHint'))),
-          h('textarea', { className: 'fm-input fm-textarea', rows: 3, maxLength: 2000, value: draft,
-            disabled: busy, 'aria-label': t('recall.aliases'), placeholder: t('recall.aliasExample'),
-            onChange: (e) => { setDraft(e.target.value); setData(null); seq.current++; setPending(false) } }),
-          h('button', { type: 'button', className: 'fm-btn', disabled: busy || !dirty,
-            onClick: async () => { if (await save({ recallAliases: draft.trim() })) setDraft(draft.trim()) } }, t('recall.save')),
-          h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy || !dirty,
-            onClick: () => setDraft(aliases) }, t('action.cancel')),
+        h('div', { className: 'fm-recall-fold', 'data-collapsed': aliasOpen ? 'false' : 'true' },
+          h('button', {
+            type: 'button',
+            className: 'fm-recall-fold-head',
+            'aria-expanded': aliasOpen ? 'true' : 'false',
+            onClick: () => setAliasOpen((value) => !value),
+          },
+            h('span', { className: 'fm-recall-fold-title' }, t('recall.aliases'), fmHelpTip(t('recall.aliasHint'))),
+            h(Icon, { name: 'down', size: 12, className: `fm-recall-fold-arrow${aliasOpen ? ' is-open' : ''}` }),
+          ),
+          h(FoldBody, { className: 'fm-recall-fold-body', open: aliasOpen, innerClass: 'fm-recall-fold-inner' },
+            h('textarea', { className: 'fm-input fm-textarea', rows: 3, maxLength: 2000, value: draft,
+              disabled: busy, 'aria-label': t('recall.aliases'), placeholder: t('recall.aliasExample'),
+              onChange: (e) => { setDraft(e.target.value); setData(null); seq.current++; setPending(false) } }),
+            h('div', { className: 'fm-recall-fold-actions' },
+              h('button', { type: 'button', className: 'fm-btn', disabled: busy || !dirty,
+                onClick: async () => { if (await save({ recallAliases: draft.trim() })) setDraft(draft.trim()) } }, t('recall.save')),
+              h('button', { type: 'button', className: 'fm-btn ghost', disabled: busy || !dirty,
+                onClick: () => setDraft(aliases) }, t('action.cancel')),
+            ),
+          ),
         ),
         h('div', { className: 'fm-recall-controls' },
           h('input', { type: 'text', className: 'fm-input', value: question, maxLength: 1200, autoComplete: 'off',

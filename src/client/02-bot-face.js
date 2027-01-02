@@ -341,10 +341,6 @@
       return 'preset'
     }
 
-    function botFaceBubbleCopy() {
-      return BOT_FACE_BUBBLE_COPY[botFaceBubbleLang()] || BOT_FACE_BUBBLE_COPY.zh
-    }
-
     function botFaceBubblePick(lines) {
       if (!Array.isArray(lines) || lines.length === 0) return ''
       if (lines.length === 1) { botFaceBubbleLastLine = lines[0]; return lines[0] }
@@ -602,24 +598,8 @@
       return BOT_FACE_NAMED_SKIN[color] || ''
     }
 
-    function botFaceLuminance(hex) {
-      const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '')
-      if (!match) return 0
-      const channel = (raw) => {
-        const value = parseInt(raw, 16) / 255
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-      }
-      return 0.2126 * channel(match[1]) + 0.7152 * channel(match[2]) + 0.0722 * channel(match[3])
-    }
-
-    const BOT_FACE_INK_HEX = {
-      white: '#ffffff',
-      ink: '#15171c',
-      navy: '#243b6b',
-      cocoa: '#5a3828',
-      plum: '#5a2f57',
-    }
     function botFaceInkColor(inkPref, color, state) {
+      const BOT_FACE_INK_HEX = { white: '#ffffff', ink: '#15171c', navy: '#243b6b', cocoa: '#5a3828', plum: '#5a2f57' }
       if (state === 'failed' || state === 'error' || state === 'disabled') return '#ffffff'
       const mode = botFaceNormalizeInk(inkPref)
       const hex = BOT_FACE_INK_HEX[mode] || '#ffffff'

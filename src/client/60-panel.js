@@ -74,7 +74,6 @@
       const [scrollMode, setScrollMode] = useState('self')
       const [botFlash, setBotFlash] = useState('')
       const [trustBusy, setTrustBusy] = useState(false)
-      const [metaBusy, setMetaBusy] = useState(false)
       const [treeView, setTreeView] = useState('list')
       const lastTabRef = useRef(readPrefs(workspace).defaultTab)
       useEffect(() => {
@@ -458,32 +457,6 @@
         setDetailLoading(null)
       }, [])
 
-      const saveDetailMeta = useCallback(async (patch) => {
-        const current = detailRef.current
-        if (!current || metaBusy) return false
-        setMetaBusy(true)
-        try {
-          const data = await request(`${API}/section-meta${withParams()}`, 15000, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              title: current.title,
-              expectedRevision: current.revision,
-              ...patch,
-            }),
-          })
-          if (!data?.ok) throw new Error(data?.message || t('detail.metaSaved'))
-          showToast(t('detail.metaSaved'))
-          await load(true, false, true)
-          return true
-        } catch (failure) {
-          showToast(errorTextFor(t, failure), true)
-          return false
-        } finally {
-          setMetaBusy(false)
-        }
-      }, [load, metaBusy, showToast, t, withParams])
-
       const setDetailAutoRecall = useCallback(async (enabled) => {
         const current = detailRef.current
         if (!current) return false
@@ -599,7 +572,7 @@
         initializeBusy, initializeMemory, closeDetail, treeView, setTreeView,
         firstLoad, groups, sections, healthCodes, reviewIssues,
         fullText, setFullText, scopes, scope, setScopeFilter, searching, page,
-        saveProjectSettings, projectSettingsBusy, metaBusy, saveDetailMeta, setDetailAutoRecall,
+        saveProjectSettings, projectSettingsBusy, setDetailAutoRecall,
         setWorkspaceTrust, trustBusy,
         activeCat, dirQuery, filteredGroups, detail, collapsedMap, setCollapsed, hasDirFilter, matchedCount,
       }
@@ -728,9 +701,10 @@
               onClick: () => setTreeView('graph'),
             }, t('dir.viewGraph')),
           ),
-          graphView
-            ? h(MemoryGraphPanel, { c: panelContext, standalone: true, embedded: true })
-            : panelOutlineTab(panelContext),
+          h('div', { className: 'fm-dir-pane fm-dir-list-pane', 'data-active': graphView ? 'false' : 'true', hidden: graphView },
+            panelOutlineTab(panelContext)),
+          h('div', { className: 'fm-dir-pane fm-dir-graph-pane', 'data-active': graphView ? 'true' : 'false', hidden: !graphView },
+            h(MemoryGraphPanel, { c: panelContext, standalone: true, embedded: true })),
         )
         const sidePane = h('div', { className: 'fm-side' },
           detailLoading !== null
@@ -771,7 +745,7 @@
         'data-motion-loading': prefs.motionLoading ? 'on' : 'off',
         'data-motion-toast': prefs.motionToast ? 'on' : 'off',
         'data-accent': prefs.accent,
-        'data-theme': globalUi.theme,
+        'data-theme': resolveEffectiveTheme(globalUi.theme),
         'data-glow': globalUi.glow === false ? 'off' : 'on',
         'data-bg-layer': globalUi.bgLayer === false ? 'off' : 'on',
         'data-bot-watermark': globalUi.bot?.inWatermark === false ? 'off' : 'on',

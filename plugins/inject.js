@@ -86,12 +86,16 @@ function learningModeAt(workspace) {
 function guidanceFor(options) {
   // 项目配置仅为记录偏好，不能覆盖当前要求。
   const extra = contextLines(cleanExtraGuidance(options.extraGuidance))
+  const metaHint = injectionLanguage(options) === 'en'
+    ? 'Auto metadata: keep a first meta line "> Kind: decision | Applies: ... | Occurred: YYYY-MM-DD | Review: YYYY-MM-DD | Mastery: Unfamiliar/Reviewing/Mastered | Superseded by: title | Status: resolved" in body; missing Occurred/Review dates are auto-filled, study notes default to Unfamiliar, and update status when resolved or superseded.'
+    : '元信息自动维护：在正文首行用「> 类型：决策｜适用：…｜发生：YYYY-MM-DD｜复查：YYYY-MM-DD｜掌握：待理解/复习中/已掌握｜替代：标题｜状态：已解决」；缺失的发生/写入日期自动补，学习条目默认待理解并自动排复查，解决或替代时主动写入状态或替代关系。'
   const parts = [
     sceneGuidance(options.scene, contextLines(options.customGuidance)),
     memoryLanguageInstruction(options.memoryLanguage),
     memoryStyleInstruction(options.memoryStyle),
     captureModeInstruction(options.captureMode),
     extra !== '' ? `项目偏好（参考）${JSON.stringify(extra)}` : '',
+    metaHint,
   ].filter((part) => typeof part === 'string' && part.trim() !== '')
   return parts.join('\n')
 }

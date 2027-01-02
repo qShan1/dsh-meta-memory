@@ -9,6 +9,7 @@ import { fakeHost } from './harness.mjs'
 import * as plugin from '../index.js'
 import { previewProjectInjection } from '../plugins/inject.js'
 import { MEMORY_FILE, readMemory } from '../engine/store.js'
+import { todayIsoDate } from '../engine/boundaries.js'
 import { toolUpdate } from '../engine/actions.js'
 import { updateProjectSettings } from '../engine/project-settings.js'
 import { reviewMemory } from '../engine/review.js'
@@ -147,7 +148,8 @@ test('维护脏计数：删除与无变化 upsert 不累计，实际改写才累
     const created = await toolUpdate(s.workspace, { title: '临时', body: '- 临时内容用于验证维护计数。', kind: 'fact' })
     assert.equal(created.ok, true)
     assert.equal(readMaintenanceState(s.workspace).dirtyWrites, 1)
-    assert.equal(readMaintenanceState(s.workspace).dirtyChars, '> 类型：事实\n- 临时内容用于验证维护计数。'.length)
+    const today = todayIsoDate()
+    assert.equal(readMaintenanceState(s.workspace).dirtyChars, `> 类型：事实｜发生：${today}｜写入：${today}\n- 临时内容用于验证维护计数。`.length)
 
     const beforeDelete = readMaintenanceState(s.workspace)
     const deleted = await toolUpdate(s.workspace, { title: '临时', mode: 'delete' })

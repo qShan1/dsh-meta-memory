@@ -4,7 +4,7 @@
 import { handleLearning, learningFor } from './learning.js'
 import { recallForTurn } from '../engine/recall.js'
 import { getRecallTrace, getSessionWrites, removeSessionWrite } from '../engine/recall-trace.js'
-import { updateSectionMeta } from '../engine/section-meta.js'
+import { maintainMetaOnFeedback, updateSectionMeta } from '../engine/section-meta.js'
 import { toolSearch, restoreRecycleEntry, purgeRecycleEntry } from '../engine/actions.js'
 import { restoreHistory, restoreHistoryEntry, readMemory } from '../engine/store.js'
 import { readRecycle, recycleItemView, RECYCLE_LIMIT } from '../engine/recycle.js'
@@ -130,6 +130,9 @@ function endpoints(ctx, config, queries) {
         if (outcome !== 'adopted' && outcome !== 'rejected') return failure(400, 'INVALID_ARGUMENT', 'outcome 只能是 adopted 或 rejected。')
         const record = recordFeedback(workspace.root, title, outcome)
         if (record === null) return failure(400, 'INVALID_ARGUMENT', '条目标题过长或无效。')
+        if (outcome === 'adopted') {
+          try { await maintainMetaOnFeedback(workspace.root, title, outcome) } catch { /* 元信息自动维护失败不影响反馈记录 */ }
+        }
         return [200, { ok: true, workspace: workspace.root, feedback: record }]
       },
     },

@@ -8,7 +8,7 @@ import { reviewMemory, reviewWriteWarnings } from './review.js'
 import { existsSync } from 'node:fs'
 import { projectSettingsPath, readProjectSettings } from './project-settings.js'
 import {
-  APPLIES_TO_LIMIT, MEMORY_KINDS, MEMORY_STATUSES, applyBoundaryMeta, effectiveMemoryStatus, memoryKindLabel,
+  APPLIES_TO_LIMIT, MEMORY_KINDS, MEMORY_STATUSES, applyBoundaryMeta, autoMaintainBoundaryMeta, effectiveMemoryStatus, memoryKindLabel,
   normalizeMemoryKind, normalizeMemoryStatus, parseBoundaryMeta,
 } from './boundaries.js'
 import { readMaintenanceState, recordMaintenanceWrite, settleMaintenanceDebt } from './maintenance.js'
@@ -414,6 +414,16 @@ export async function toolUpdate(root, args, options = {}) {
         return { ok: false, message: applied.message, title, mode, lines: 0 }
       }
       body = applied.body
+    }
+    if (typeof body === 'string' && !isHandoffTitle(title.trim())) {
+      let scene = ''
+      try { scene = readProjectSettings(root).scene } catch { /* 设置不可读时只维护日期 */ }
+      const auto = autoMaintainBoundaryMeta(body, {
+        scene,
+        existingUpdatedAt: existing?.updatedAt,
+        language: boundaryLanguage(root, title, body),
+      })
+      if (auto.ok) body = auto.body
     }
   } else if (mode === 'delete') {
     body = undefined

@@ -1,6 +1,7 @@
     function LearningDraft({ item, t, busy, data, act, preview }) {
       const [confirm, setConfirm] = useState(false)
       const [check, setCheck] = useState(null)
+      const [sourcesOpen, setSourcesOpen] = useState(false)
       const l = (name, args) => t('learn.' + name, args)
       const sources = item.sources || (item.quote ? [item.quote] : [])
       const removing = item.action === 'delete'
@@ -22,9 +23,20 @@
           item.before && side('before', item.before, 'old'),
           item.body && side('after', item.body, 'new')),
         removing && h('p', { className: 'fm-sub' }, l('keep', { title: item.related[0] })),
-        sources.length > 0 && !preview && h('details', { className: 'fm-learn-sources' },
-          h('summary', null, l('evidence', item)),
-          ...sources.map((s, i) => h('blockquote', { key: i }, s))),
+        sources.length > 0 && !preview && h('div', { className: 'fm-learn-fold fm-learn-sources', 'data-collapsed': sourcesOpen ? 'false' : 'true' },
+          h('button', {
+            type: 'button',
+            className: 'fm-learn-fold-head',
+            'aria-expanded': sourcesOpen ? 'true' : 'false',
+            onClick: () => setSourcesOpen((value) => !value),
+          },
+            h('span', { className: 'fm-learn-fold-title' }, l('evidence', item)),
+            h(Icon, { name: 'down', size: 12, className: `fm-learn-fold-arrow${sourcesOpen ? ' is-open' : ''}` }),
+          ),
+          h(FoldBody, { className: 'fm-learn-fold-body', open: sourcesOpen, innerClass: 'fm-learn-fold-inner' },
+            ...sources.map((s, i) => h('blockquote', { key: i }, s)),
+          ),
+        ),
         !preview && h('div', { className: 'fm-learn-row fm-learn-actions' },
           confirm ? h('span', { className: 'fm-learn-caution' }, l('confirmDelete'))
             : h('span', { className: 'fm-sub' }, check === data.token + data.revision && l('clearImpact')),
@@ -67,6 +79,8 @@
       const [filter, setFilter] = useState(false)
       const [seed, setSeed] = useState('')
       const [recent, setRecent] = useState('')
+      const [previewOpen, setPreviewOpen] = useState(false)
+      const [storageOpen, setStorageOpen] = useState(false)
       const active = useRef(false)
       const pendingRefresh = useRef(false)
       const live = useRef(false)
@@ -230,13 +244,11 @@
           h('h3', { className: 'fm-learn-heading' }, l('title'), fmHelpTip(l('hint'))),
           h('div', { className: 'fm-learn-inline' },
             data.busy ? h('span', { className: 'fm-learn-pill' }, l('busy')) : !blocked && h('span', {
-              className: 'fm-learn-state' + (featureCount ? ' active' : '') }, featureCount ? l('enabledCount', { count: featureCount }) : l('allOff')), refresh)),
+              className: 'fm-learn-state' + (featureCount ? ' active' : '') }, featureCount ? l('enabledCount', { count: featureCount }) : l('allOff')),
+            !blocked && button('run', () => action('distill'), 'ghost'), refresh)),
         h('div', { className: 'fm-learn-scenes' }, h('strong', null, l('scene'), fmHelpTip(l(scene) + (scene === 'custom' && settings.customGuidance ? ' ' + settings.customGuidance : ''))),
-          ...['standard', 'dev', 'chat', 'design', 'custom'].map(id => h('button', {
-            key: id, type: 'button', 'aria-pressed': scene === id, className: 'fm-preset' + (scene === id ? ' on' : ''),
-            disabled: blocked || locked, onClick: () => { if (scene !== id) void onSave({ scene: id }) },
-          }, t('settings.scene' + id[0].toUpperCase() + id.slice(1)))),
-          scene === 'custom' && button('customEdit', onSettings, 'ghost')),
+          h('span', { className: 'fm-preset on', 'aria-current': 'true' }, t('settings.scene' + scene[0].toUpperCase() + scene.slice(1))),
+          button('customEdit', onSettings, 'ghost')),
         h('div', { className: 'fm-learn-grid' },
           feature('capture', capture, 'spark', () => configure('mode', capture ? 'off' : data.handling)),
           feature('background', data.background, 'flow', () => configure('background', !data.background)),
@@ -256,33 +268,31 @@
                 data.stats.modelReported ? l('modelUsage', { tokens: data.stats.modelTokens, reported: data.stats.modelReported,
                   calls: data.stats.modelCalls }) : l('noUsage'))),
             toggle(data.handling === 'smart' ? 'aiJudge' : 'model', !!data.model, () => configure('model', !data.model), !data.route && !data.model))),
-        !blocked && h('details', { className: 'fm-learn-fold fm-learn-preview' },
-          h('summary', null, l('preview'), fmHelpTip(l('previewHint'))),
-          h('textarea', { rows: 3, 'aria-label': l('text'), placeholder: l('exampleText'), value: example, maxLength: 5000,
-            onChange: e => { sampleVersion.current++; setExample(e.target.value); setPreview(null) } }),
-          h('div', { className: 'fm-learn-inline' }, button('try', () => action('preview', { text: example }), 'primary', !example.trim()),
-            button('demoTask', () => trySample('demoTask'), 'ghost'),
-            button('demoWrite', () => trySample('demoWrite'), 'ghost')),
-          preview?.tools && h(LearningToolPreview, { value: preview.tools, t }),
-          preview && (!preview.items.length ? h('p', { className: 'fm-sub' }, l('none'))
-            : preview.items.map((item, i) => h(LearningDraft, { key: i, item, t, preview: true })))))
+        !blocked && h('div', { className: 'fm-learn-fold fm-learn-preview', 'data-collapsed': previewOpen ? 'false' : 'true' },
+          h('button', {
+            type: 'button',
+            className: 'fm-learn-fold-head',
+            'aria-expanded': previewOpen ? 'true' : 'false',
+            onClick: () => setPreviewOpen((value) => !value),
+          },
+            h('span', { className: 'fm-learn-fold-title' }, l('preview'), fmHelpTip(l('previewHint'))),
+            h(Icon, { name: 'down', size: 12, className: `fm-learn-fold-arrow${previewOpen ? ' is-open' : ''}` }),
+          ),
+          h(FoldBody, { className: 'fm-learn-fold-body', open: previewOpen, innerClass: 'fm-learn-fold-inner' },
+            h('textarea', { rows: 3, 'aria-label': l('text'), placeholder: l('exampleText'), value: example, maxLength: 5000,
+              onChange: e => { sampleVersion.current++; setExample(e.target.value); setPreview(null) } }),
+            h('div', { className: 'fm-learn-inline' }, button('try', () => action('preview', { text: example }), 'primary', !example.trim()),
+              button('demoTask', () => trySample('demoTask'), 'ghost'),
+              button('demoWrite', () => trySample('demoWrite'), 'ghost')),
+            preview?.tools && h(LearningToolPreview, { value: preview.tools, t }),
+            preview && (!preview.items.length ? h('p', { className: 'fm-sub' }, l('none'))
+              : preview.items.map((item, i) => h(LearningDraft, { key: i, item, t, preview: true }))),
+          ),
+        ))
 
 
       const attention = data.pending.filter(p => p.conflict || p.reason)
       const filtered = filter && attention.length ? attention : data.pending
-      const report = data.report
-      const summary = h('section', { className: 'fm-card fm-learn-report' },
-        h('div', { className: 'fm-learn-row' },
-          h('h3', { className: 'fm-learn-heading' }, h(Icon, { name: 'flow', size: 16 }), l('report'), fmHelpTip(l(data.background ? 'cadence' : 'once'))),
-          h('div', { className: 'fm-learn-inline' }, report && h('time', { className: 'fm-sub' }, formatHistoryTime(report.at, uiLocale)),
-            button('run', () => action('distill')))),
-        report && (report.stale ? h('p', { className: 'fm-learn-caution' }, l('outdated')) :
-          h('div', null, h('p', { className: 'fm-learn-line' }, l('counts', report.counts)),
-            report.issues.length > 0 && h('details', { className: 'fm-learn-fold' },
-              h('summary', null, l('details')),
-              ...report.issues.map((item, i) => h('div', { key: i, className: 'fm-learn-issue' },
-                h('span', { className: 'fm-learn-pill' + (item.type === 'conflict' ? ' warn' : '') }, l('issue.' + item.type)),
-                h('span', null, [item.appliesTo, ...item.titles].filter(Boolean).join(' · '))))))))
       const queue = h('section', { className: 'fm-card fm-learn-queue' },
         h('div', { className: 'fm-learn-row' }, h('h3', { className: 'fm-learn-heading' },
           h(Icon, { name: 'inbox', size: 16 }), l('pending'), h('span', { className: 'fm-learn-pill' }, data.pending.length)),
@@ -300,14 +310,25 @@
         })),
         filtered.length > limit && h('button', { type: 'button', className: 'fm-btn ghost', onClick: () => setLimit(limit + 5) },
           l('more', { n: Math.min(5, filtered.length - limit) })))
-      const storage = h('details', { className: 'fm-card fm-learn-storage', open: data.broken || undefined },
-        h('summary', null, l('manage'), fmHelpTip(l('private'))),
-        h('div', { className: 'fm-learn-inline' },
-          !blocked && data.stats.rejected > 0 && button('forget', () => action('forgetIgnored'), 'ghost'),
-          !reset && button('reset', () => setReset(true), 'ghost fm-learn-danger')),
-        reset && !data.broken && h('div', null, h('p', { className: 'fm-learn-caution' }, l('resetHint')),
-          h('div', { className: 'fm-learn-inline' }, button('cancel', () => setReset(false)),
-            button('confirmReset', () => action('reset'), 'fm-learn-danger'))))
+      const storage = h('div', { className: 'fm-card fm-learn-storage fm-learn-fold', 'data-collapsed': (storageOpen || data.broken) ? 'false' : 'true' },
+        h('button', {
+          type: 'button',
+          className: 'fm-learn-fold-head',
+          'aria-expanded': (storageOpen || data.broken) ? 'true' : 'false',
+          onClick: () => setStorageOpen((value) => !value),
+        },
+          h('span', { className: 'fm-learn-fold-title' }, l('manage'), fmHelpTip(l('private'))),
+          h(Icon, { name: 'down', size: 12, className: `fm-learn-fold-arrow${(storageOpen || data.broken) ? ' is-open' : ''}` }),
+        ),
+        h(FoldBody, { className: 'fm-learn-fold-body', open: storageOpen || data.broken, innerClass: 'fm-learn-fold-inner' },
+          h('div', { className: 'fm-learn-inline' },
+            !blocked && data.stats.rejected > 0 && button('forget', () => action('forgetIgnored'), 'ghost'),
+            !reset && button('reset', () => setReset(true), 'ghost fm-learn-danger')),
+          reset && !data.broken && h('div', null, h('p', { className: 'fm-learn-caution' }, l('resetHint')),
+            h('div', { className: 'fm-learn-inline' }, button('cancel', () => setReset(false)),
+              button('confirmReset', () => action('reset'), 'fm-learn-danger'))),
+        ),
+      )
       return h('div', { className: 'fm-main fm-anim fm-learning', id: 'fm-panel-learning', role: 'tabpanel',
         'aria-labelledby': 'fm-tab-learning', 'aria-busy': busy },
         blocked && h('div', { role: 'alert', className: 'fm-card fm-learn-caution fm-learn-blocked' },
@@ -319,7 +340,6 @@
         !data.broken && settingsPanel,
         !blocked && (handlingEnabled || data.pending.length > 0 || data.managed.activity.length > 0) && (data.handling === 'smart' && (handlingEnabled || !data.pending.length || data.managed.activity.length > 0)
           ? h(LearningDecisions, { data, t, uiLocale, busy: locked, act: action, onHistory: props.onHistory }) : queue),
-        !blocked && summary,
         !blocked && data.quality && h(LearningQuality, { data, t, uiLocale, busy: locked, act: action, seed, onSeed: setSeed }),
         storage, noticeView)
     }

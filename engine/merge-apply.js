@@ -4,7 +4,7 @@
 
 import { readMemory, replaceAllMemory } from './store.js'
 import { buildMergePreview } from './merge-preview.js'
-import { parseBoundaryMeta } from './boundaries.js'
+import { autoMaintainBoundaryMeta, parseBoundaryMeta } from './boundaries.js'
 import { validateEntry, nl } from './format.js'
 import { recordRecycle } from './recycle.js'
 
@@ -23,7 +23,9 @@ function composeBody(keepBody, draft) {
   const parsed = parseBoundaryMeta(keepBody)
   const content = nl(draft).trim()
   if (!parsed.hasMeta) return content
-  return `${parsed.metaLine}\n${content}`
+  const next = `${parsed.metaLine}\n${content}`
+  const auto = autoMaintainBoundaryMeta(next, { existingUpdatedAt: Date.now() })
+  return auto.ok ? auto.body : next
 }
 
 /**

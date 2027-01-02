@@ -171,33 +171,34 @@ function MemoryRecyclePanel(props) {
     ]
   }
 
-  return h('div', { className: 'fm-card fm-anim fm-recycle-card' },
-    h('button', {
-      type: 'button',
-      className: 'fm-graph-toggle fm-recycle-toggle',
+  return h('div', { className: 'fm-card fm-anim fm-recycle-card', 'data-collapsed': open ? 'false' : 'true' },
+    h('div', {
+      className: 'fm-card-head fm-fold-head fm-recycle-head fm-recycle-toggle',
+      role: 'button',
+      tabIndex: 0,
       'aria-expanded': open ? 'true' : 'false',
       onClick: toggleOpen,
+      onKeyDown: (event) => {
+        if (event?.key === 'Enter' || event?.key === ' ') { event.preventDefault(); toggleOpen() }
+      },
     },
-      h('span', { className: 'fm-graph-toggle-icon' }, h(Icon, { name: 'trash', size: 14 })),
-      h('span', { className: 'fm-graph-toggle-copy' },
-        h('span', { className: 'fm-graph-toggle-title' }, t('recycle.title')),
-        h('span', { className: 'fm-graph-toggle-sub' }, count > 0 ? t('recycle.summary', { count, limit: 50 }) : t('recycle.subtitle')),
+      h('div', { className: 'fm-grow fm-recycle-head-main' },
+        h('h3', { className: 'fm-card-title' }, h(Icon, { name: 'trash', size: 14 }), t('recycle.title'), fmHelpTip(t('recycle.restoreHint'))),
+        h('span', { className: 'fm-card-fold-summary' }, count > 0 ? t('recycle.summary', { count, limit: 50 }) : t('recycle.subtitle')),
       ),
-      h('span', { className: 'fm-graph-chevron' + (open ? ' is-open' : '') }, h(Icon, { name: 'down', size: 12 })),
+      h('span', { className: 'fm-graph-chevron' + (open ? ' is-open' : ''), 'aria-hidden': 'true' }, h(Icon, { name: 'down', size: 12 })),
     ),
-    open
-      ? h('div', { className: 'fm-recycle-body' },
-        h('div', { className: 'fm-recycle-toolbar' },
-          fmHelpTip(t('recycle.restoreHint')),
-          h('button', {
-            type: 'button',
-            className: 'fm-btn ghost fm-graph-reset',
-            disabled: loading,
-            onClick: load,
-          }, h(Icon, { name: 'refresh', size: 12 }), t('action.refresh')),
-        ),
-        renderBody(),
-      )
-      : null,
+    h(FoldBody, { className: 'fm-recycle-fold-body', open, innerClass: 'fm-recycle-fold-inner' },
+      h('div', { className: 'fm-recycle-toolbar' },
+        h('span', null),
+        h('button', {
+          type: 'button',
+          className: 'fm-btn ghost fm-graph-reset',
+          disabled: loading,
+          onClick: load,
+        }, h(Icon, { name: 'refresh', size: 12 }), t('action.refresh')),
+      ),
+      h('div', { className: 'fm-recycle-body' }, renderBody()),
+    ),
   )
 }
